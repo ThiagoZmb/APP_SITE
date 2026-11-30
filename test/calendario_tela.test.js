@@ -245,6 +245,20 @@ test('layout.js: item no menu logo depois de Corte de vidros (seção Comercial)
   }
 });
 
+test('Lista: dias da mesma semana (segunda a domingo) num bloco com a chave "Semana N" e o intervalo', () => {
+  assert.equal(K.semanaDoMes('2026-12-01'), 1);   // terça: semana de 30/11 a 06/12
+  assert.equal(K.semanaDoMes('2026-12-06'), 1);   // domingo fecha a semana 1
+  assert.equal(K.semanaDoMes('2026-12-07'), 2);   // segunda abre a semana 2
+  assert.equal(K.semanaDoMes('2026-11-01'), 1);   // domingo dia 1 = semana 1 sozinho
+  assert.equal(K.semanaDoMes('2026-11-02'), 2);
+  assert.deepEqual(K.chaveSemana('2026-12-03'), { rotulo: 'Semana 1', intervalo: '30/11 a 06/12', completo: 'Semana 1 de dezembro, 30/11 a 06/12' });
+  const sem = K.montarGrade([dia('2026-12-01', [ped(1)]), dia('2026-12-04', [ped(2)]), dia('2026-12-08', [ped(3)])], '2026-12', '');
+  const h = K.htmlFolha(sem, 'abertos');
+  assert.equal((h.match(/<div class="folha-semana" /g) || []).length, 2);
+  assert.match(h, /aria-label="Semana 1 de dezembro, 30\/11 a 06\/12"[^]*01\/12\/2026[^]*04\/12\/2026[^]*Semana 2<small>07\/12 a 13\/12<\/small>[^]*08\/12\/2026/);
+  assert.doesNotMatch(h, /divisor-semana/);
+});
+
 test('index.js registra o módulo do calendário e inicio_menu.js aceita "voltar"', () => {
   assert.match(ler('index.js'), /registrarCalendario\(\{ rota: registro\.rota, pool \}\)/);
   assert.match(ler('inicio_menu.js'), /voltar=\$\{enc\(cfg\.voltar \|\| 'inicio\.html'\)\}/);

@@ -83,8 +83,19 @@ body #cal-corpo:not([data-modo="lista"]) .btn-imprimir { display: none; }
 .folha-dia h3 a:hover { text-decoration: underline; }
 .folha-dia.hoje h3 a { color: var(--primary-color); }
 .folha-dia ul { list-style: none; }
-/* linha dividindo as semanas (segunda a domingo), como na lista de Pedidos e Orçamentos */
+/* linha dividindo as semanas (segunda a domingo), como na lista de Pedidos e Orçamentos (lista do celular) */
 .folha-dia.divisor-semana, .dia-lista.divisor-semana { border-top: 2px solid var(--primary-color); }
+/* Lista: cada semana (segunda a domingo) é um bloco com a chave lateral "Semana N" = colchete na cor primária + rótulo em pé.
+   O rótulo acompanha a rolagem (sticky) enquanto a semana estiver na tela. */
+.folha-semana { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 10px; border-top: 2px solid var(--primary-color); }
+.folha-semana:first-child { border-top: 0; }
+.folha-semana + .folha-semana { margin-top: 6px; }
+.folha-semana-dias > .folha-dia:first-child { border-top: 0; }
+.folha-semana-chave { position: relative; }
+.folha-semana-chave::before { content: ""; position: absolute; top: 12px; bottom: 12px; right: 0; width: 12px; border: 2px solid var(--primary-color); border-right: 0; border-radius: 12px 0 0 12px; }
+.folha-semana-chave span { position: sticky; top: calc(var(--cal-topo-tema, 24px) + var(--cal-fixo-altura, 0px) + 16px); display: flex; align-items: center; gap: 8px; margin: 14px 0; padding-right: 14px;
+  writing-mode: vertical-rl; transform: rotate(180deg); font-size: 12.5px; font-weight: 800; letter-spacing: .04em; color: var(--primary-color); white-space: nowrap; }
+.folha-semana-chave small { font-size: 11px; font-weight: 600; color: var(--text-light); letter-spacing: 0; }
 .folha-linha { padding: 3px 6px; border-radius: 4px; font-size: 14px; line-height: 1.5; cursor: context-menu; }
 .folha-linha:hover { background: var(--hover-linha); }
 .folha-linha:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--primary-ring); }
@@ -188,6 +199,10 @@ body #cal-corpo:not([data-modo="lista"]) .btn-imprimir { display: none; }
     .welcome-subtitle { display: none; }
     .painel { border: none; box-shadow: none; }
     #cal-corpo[data-modo="lista"] .folha-dia { break-inside: avoid; border-top-color: black; }
+    #cal-corpo[data-modo="lista"] .folha-semana { border-top-color: black; }
+    .folha-semana-chave::before { border-color: black; }
+    .folha-semana-chave span { position: static; color: black; }
+    .folha-semana-chave small { color: black; }
     #cal-corpo[data-modo="lista"] .folha-dia h3 a, #cal-corpo[data-modo="lista"] .folha-linha, .folha-final, .folha-sit { color: black; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

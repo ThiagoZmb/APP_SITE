@@ -202,12 +202,38 @@
       `<span class="folha-p">${p.reagendado ? 'RA ' : ''}${esc(p.numero)}</span> - <span class="folha-cli">${esc(p.cliente || '—')}</span>${p.clienteFinal ? ` | <span class="folha-final">${esc(p.clienteFinal)}</span>` : ''}${sit} ${seloSituacao(p)}${seloEntrega(p) ? ' ' + seloEntrega(p) : ''}` +
       (p.atrasado ? ' <span class="folha-atraso">Atrasado</span>' : '') + '</li>';
   }
+  // Semana do mês (segunda a domingo) de um dia 'AAAA-MM-DD': a semana que contém o dia 1 é a 1. Ex.: 01/12/2026 (terça) = 1; 07/12/2026 (segunda) = 2.
+  function semanaDoMes(dia) {
+    const [a, m, d] = String(dia).split('-').map(Number);
+    const desloc = (new Date(Date.UTC(a, m - 1, 1)).getUTCDay() + 6) % 7;   // dias antes do dia 1 na primeira semana (segunda = 0)
+    return Math.floor((d + desloc - 1) / 7) + 1;
+  }
+  // Chave lateral da semana na Lista: "Semana N", com o mês e o intervalo segunda a domingo no texto de apoio
+  function chaveSemana(dia) {
+    const seg = inicioSemana(dia), dom = somarDias(seg, 6);
+    const n = semanaDoMes(dia), mes = MESES[Number(String(dia).slice(5, 7)) - 1].toLowerCase();
+    return { rotulo: `Semana ${n}`, intervalo: `${dataBR(seg).slice(0, 5)} a ${dataBR(dom).slice(0, 5)}`, completo: `Semana ${n} de ${mes}, ${dataBR(seg).slice(0, 5)} a ${dataBR(dom).slice(0, 5)}` };
+  }
+  function htmlFolhaDia(c, situacao, busca, marcados) {
+    return `<section class="folha-dia${c.hoje ? ' hoje' : ''}${c.pedidos.some(p => pedidoCasa(p, busca)) ? ' dia-achou' : ''}"><h3><a href="${esc(urlDia(c.dia, situacao))}">${esc(dataBR(c.dia))} (${DIAS_EXTENSO[new Date(c.dia + 'T00:00:00Z').getUTCDay()]})</a></h3>` +
+      `<ul>${c.pedidos.map(p => htmlLinhaFolha(p, situacao, busca, marcados)).join('')}</ul></section>`;
+  }
+  // Os dias de uma mesma semana (segunda a domingo) ficam num bloco com a chave lateral "Semana N" (colchete na cor primária), para ver de relance o que cai em cada semana.
   function htmlFolha(semanas, situacao, busca, marcados) {
     const dias = semanas.flat().filter(c => c.doMes && c.pedidos.length);
     if (!dias.length) return '<p class="vazio">Nenhum pedido previsto neste mês.</p>';
-    const sem = classesSemana(dias);
-    return dias.map((c, i) => `<section class="folha-dia${sem[i]}${c.hoje ? ' hoje' : ''}${c.pedidos.some(p => pedidoCasa(p, busca)) ? ' dia-achou' : ''}"><h3><a href="${esc(urlDia(c.dia, situacao))}">${esc(dataBR(c.dia))} (${DIAS_EXTENSO[new Date(c.dia + 'T00:00:00Z').getUTCDay()]})</a></h3>` +
-      `<ul>${c.pedidos.map(p => htmlLinhaFolha(p, situacao, busca, marcados)).join('')}</ul></section>`).join('');
+    const grupos = [];
+    for (const c of dias) {
+      const sem = inicioSemana(c.dia);
+      const ult = grupos[grupos.length - 1];
+      if (ult && ult.sem === sem) ult.dias.push(c); else grupos.push({ sem, dias: [c] });
+    }
+    return grupos.map(g => {
+      const k = chaveSemana(g.dias[0].dia);
+      return `<div class="folha-semana" role="group" aria-label="${esc(k.completo)}">` +
+        `<div class="folha-semana-chave" title="${esc(k.completo)}" aria-hidden="true"><span>${esc(k.rotulo)}<small>${esc(k.intervalo)}</small></span></div>` +
+        `<div class="folha-semana-dias">${g.dias.map(c => htmlFolhaDia(c, situacao, busca, marcados)).join('')}</div></div>`;
+    }).join('');
   }
   // alternador "Calendário | Lista" ao lado do título: só os botões (o contêiner #cal-visao é o .tipo-toggle do tema.css, o mesmo de Pedidos | Orçamentos no Início)
   function htmlVisao(visao) {
@@ -262,5 +288,5 @@
   }
 
   return { MESES, DIAS_SEMANA, SITUACOES, VISOES, COR_CLASSE, MAX_ETIQUETAS, esc, dataBR, dataValida, situacaoValida, visaoValida, htmlFolha, htmlLinhaFolha, htmlVisao, mesValido, mesDe, somarMeses, somarDias, nomeMes, dataExtenso, hojeISO,
-    normalizarBusca, pedidoCasa, localizar, textoBusca, celulasDeBusca, textoBuscaServidor,deveRolarBusca, comportamentoRolagem, alturaBarraFixa, montarGrade, inicioSemana, abreviar, moeda, urlDia, urlMes, htmlEtiqueta, htmlCelula, rotuloPedido, textoItens, infoEntrega, seloEntrega, htmlGrade, htmlListaDias, htmlLinhaDia, htmlSituacao, ligarMenu, abrirMenuDaLinha, iniciarComum, C };
+    normalizarBusca, pedidoCasa, localizar, textoBusca, celulasDeBusca, textoBuscaServidor,deveRolarBusca, comportamentoRolagem, alturaBarraFixa, montarGrade, inicioSemana, semanaDoMes, chaveSemana, abreviar, moeda, urlDia, urlMes, htmlEtiqueta, htmlCelula, rotuloPedido, textoItens, infoEntrega, seloEntrega, htmlGrade, htmlListaDias, htmlLinhaDia, htmlSituacao, ligarMenu, abrirMenuDaLinha, iniciarComum, C };
 });

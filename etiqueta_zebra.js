@@ -6,6 +6,7 @@
 // EtiquetaZebra.imprimir(numero, { apiBase, loginUrl, token }) -> false se não dá para imprimir neste PC/sessão (sem serviço local ou 401).
 // EtiquetaZebra.perguntarDepoisDePronto(numero ou [numeros], { apiBase, loginUrl, token, pode }): chamada pelas telas DEPOIS que o servidor
 // confirmou a mudança para Pronto; só pergunta a quem tem pedidos.pdf. Com vários, uma pergunta só e depois uma janela por vez.
+// A primeira pergunta é uma janela própria "OK / Não" (não bloqueia a página: a Promise só resolve depois da resposta e da impressão).
 // EtiquetaZebra.imprimirRj(numero, cfg): etiquetas "Rio de Janeiro" (OC, Consultor, NFe, Volumes totais; um par por volume), pela mesma
 // janela e pelo mesmo envio (POST /etiquetas/pedido/:n/rj). Não entra na pergunta depois de Pronto.
 (function () {
@@ -239,13 +240,50 @@ const MAX_ETIQUETAS = 200; // mesmo teto do servidor (calculo/etiqueta_edicao.js
     } catch (err) { alert('Não foi possível imprimir as etiquetas: ' + err.message); return false; }
   }
 
+  // Pergunta "OK / Não" (window.confirm não deixa renomear os botões). -> Promise<true (OK) | false (Não ou Esc)>.
+  // O clique no fundo não responde: a pergunta não volta, então um toque fora não pode descartá-la.
+  function perguntaOkNao(texto) {
+    return new Promise(resolver => {
+      const fundo = el('div', 'dp-fundo');
+      const caixa = el('div', 'dp-caixa pg-caixa');
+      caixa.setAttribute('role', 'dialog'); caixa.setAttribute('aria-modal', 'true'); caixa.setAttribute('aria-labelledby', 'pg-texto');
+      const p = el('div', 'dp-sub', texto); p.id = 'pg-texto';
+      const acoes = el('div', 'dp-acoes');
+      const bNao = el('button', 'dp-btn', 'Não'); bNao.type = 'button';
+      const bOk = el('button', 'dp-btn dp-btn-ok', 'OK'); bOk.type = 'button';
+      const fecha = valor => { document.removeEventListener('keydown', teclas, true); fundo.remove(); resolver(valor); };
+      // Enter e Espaço ficam com o botão focado (clique nativo); as teclas não chegam aos atalhos da tela de baixo
+      const teclas = e => {
+        e.stopPropagation();
+        if (e.key === 'Escape') { e.preventDefault(); fecha(false); }
+        else if (e.key === 'Enter' && e.repeat) e.preventDefault(); // Enter preso na ação anterior não responde sozinho
+        else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === bOk ? bNao : bOk).focus(); }
+      };
+      bOk.addEventListener('click', () => fecha(true));
+      bNao.addEventListener('click', () => fecha(false));
+      fundo.addEventListener('mousedown', e => { if (e.target !== bOk && e.target !== bNao) e.preventDefault(); }); // o foco fica no botão
+      document.addEventListener('keydown', teclas, true);
+      acoes.append(bNao, bOk);
+      caixa.append(p, acoes);
+      fundo.append(caixa);
+      document.body.append(fundo);
+      bOk.focus();
+    });
+  }
+
   async function oferecer(lista, cfg) {
     const texto = lista.length === 1 ? `Pedido ${lista[0]} marcado como Pronto.` : `Pedidos ${lista.join(', ')} marcados como Pronto.`;
-    if (!confirm(`${texto} Imprimir as etiquetas agora?`)) return;
-    for (let i = 0; i < lista.length; i++) {
-      // o próximo só abre depois de a janela anterior fechar; Cancelar aqui para o resto
-      if (i && !confirm(`Abrir agora as etiquetas do pedido ${lista[i]} (${i + 1} de ${lista.length})? Cancelar para parar.`)) return;
-      if (await imprimir(lista[i], cfg) === false) return;
+    const anterior = document.activeElement;
+    try {
+      if (!(await perguntaOkNao(`${texto} Imprimir as etiquetas agora?`))) return;
+      for (let i = 0; i < lista.length; i++) {
+        // o próximo só abre depois de a janela anterior fechar; Cancelar aqui para o resto
+        if (i && !confirm(`Abrir agora as etiquetas do pedido ${lista[i]} (${i + 1} de ${lista.length})? Cancelar para parar.`)) return;
+        if (await imprimir(lista[i], cfg) === false) return;
+      }
+    } finally {
+      // o foco volta para onde estava antes da pergunta (se o elemento ainda está na tela)
+      if (anterior && anterior.isConnected !== false && anterior.focus) anterior.focus();
     }
   }
 

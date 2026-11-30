@@ -255,13 +255,13 @@ test('erro do serviço local na impressão é mostrado dentro da janela', async 
 test('visual: janela sem estilo inline nem innerHTML, reaproveita dp-* e os ez-* existem no tema.css (versão do tema igual em todas as páginas)', () => {
   assert.ok(!/\.style\b|style=|innerHTML|#[0-9a-fA-F]{3,6}\b|rgba?\(/.test(modulo), 'sem estilo nem cor solta no JS');
   const css = ler('tema.css');
-  for (const cls of ['dp-fundo', 'dp-caixa', 'ez-caixa', 'ez-lista', 'ez-item', 'ez-campos', 'ez-campo', 'ez-liga', 'ez-erro', 'ez-geral', 'ez-ajuda']) assert.match(css, new RegExp('\\.' + cls + '\\b'), cls);
+  for (const cls of ['dp-fundo', 'dp-caixa', 'ez-caixa', 'ez-lista', 'ez-item', 'ez-campos', 'ez-campo', 'ez-liga', 'ez-erro', 'ez-geral', 'ez-ajuda', 'pg-caixa']) assert.match(css, new RegExp('\\.' + cls + '\\b'), cls);
   const bloco = css.slice(css.indexOf('janela "Imprimir etiquetas (Zebra)"'));
   assert.ok(!/#[0-9a-fA-F]{3,6}\b|rgba?\(/.test(bloco), 'só variáveis do tema');
   const htmls = fs.readdirSync(path.join(__dirname, '..')).filter(n => n.endsWith('.html'));
   const temas = new Set(htmls.flatMap(f => [...ler(f).matchAll(/tema\.css\?v=(\d+)/g)].map(m => m[1])));
   assert.equal(temas.size, 1);
-  for (const f of ['inicio.html', 'painel_inicial.html', 'calendario.html', 'calendario_dia.html']) assert.match(ler(f), /etiqueta_zebra\.js\?v=202612021000/, f);
+  for (const f of ['inicio.html', 'painel_inicial.html', 'calendario.html', 'calendario_dia.html']) assert.match(ler(f), /etiqueta_zebra\.js\?v=202612061400/, f);
 });
 
 test('total acima de 200 etiquetas bloqueia o envio na própria janela, dizendo o total e o limite', async () => {

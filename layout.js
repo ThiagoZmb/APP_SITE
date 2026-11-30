@@ -65,7 +65,7 @@
         { href: 'pesos.html', texto: 'Pesos', icone: 'produtos', sub: true },   // subitem de Produtos (peso por produto, para o peso das portas)
         { href: 'fornecedores.html', texto: 'Fornecedores', icone: 'fornecedores' },
         { href: 'funcionarios.html', texto: 'Funcionários', icone: 'funcionarios' },
-        { href: 'epis.html', texto: 'EPIs', icone: 'epis' },   // entrega de EPI, estoque e foto da ficha assinada (epi.ver)
+        { href: 'epis.html', texto: 'EPIs', icone: 'epis', sub: true },   // subitem de Funcionários (entrega de EPI, estoque e foto da ficha assinada; epi.ver)
         { href: 'financeiro.html', texto: 'Financeiro', icone: 'financeiro' },
         { href: 'notas_fiscais.html', texto: 'Notas fiscais', icone: 'financeiro', sub: true },   // subitem do Financeiro (notas de entrada e saída, só cabeçalho)
         { href: 'danfe_envio.html', texto: 'Enviar arquivos', icone: 'financeiro', sub: true },   // subitem do Financeiro (envio dos PDFs das notas fiscais e vínculo com o pedido)

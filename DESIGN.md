@@ -308,11 +308,13 @@ Cantos curtos e consistentes: **6px** (controles, botões, linhas de ranking), *
 - **Selos:** pílula 11.5px/700 com bolinha de 6px, usando os pares `--selo-*`.
 
 ### Navigation
-- **Sidebar** `#0d0f12` com grupos em maiúsculas pequenas; item de 14px/600; ativo em Cobre Fundo com texto cobre; subitens recuados com guia de 1px.
+- **Sidebar** `#0d0f12` com grupos em maiúsculas pequenas; item de 14px/600; subitens recuados com guia de 1px. **Ativo** (o mais forte): degradê `--primary-ring` para `--primary-light`, contorno `--primary-ring`, texto e ícone cobre, peso 800 e barra cobre de 3px.
+- **Hover e foco por teclado no menu** (só itens não ativos): degradê `--primary-light` que entra da esquerda e some à direita, barrinha cobre de 3px que cresce (mais curta que a do ativo), ícone cobre a 1,12 e texto 3px à direita; 0,15 a 0,2 s `ease-out`; o item não muda de tamanho. Subitem: barra de 2px, ícone 1,08 e texto 2px. Sem contorno e sem texto cobre (isso é do ativo). Hover só em `(hover: hover)`; com `prefers-reduced-motion` ficam as cores e a barra, sem movimento. "Sair": tom vermelho e ícone 3px à direita.
 - **Abas:** 13.5px/700 em Tinta Suave, ativa em cobre com sublinhado de 2px.
 
 ### Overlays
 - **Modal:** raio 10px, filete, fundo `rgba(8,9,11,.62)`. **Gaveta:** topo em Painel Elevado com texto claro, filete à esquerda. **Toast:** raio 8px; sucesso `#1f6b46`, erro `#a8344a`, informação Painel Elevado com filete.
+- **Pergunta curta (OK / Não):** quando `window.confirm` não serve (rótulos próprios), janela `dp-fundo` + `dp-caixa pg-caixa`: só a pergunta e dois botões de 44px à direita (secundário, depois o primário já focado). Esc = o secundário; clique no fundo não responde.
 
 ### Movimento
 Transições de 0,12–0,25 s; entrada de página de 0,45 s. Com `prefers-reduced-motion`, quase zero.

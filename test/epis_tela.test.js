@@ -108,7 +108,7 @@ test('epis.js: o Resumo só é pedido ao abrir a aba; nada de armazenamento nem 
 
 test('menu: "EPIs" logo abaixo de Funcionários, com a página protegida por epi.ver; piloto removido', () => {
   const l = ler('layout.js');
-  assert.match(l, /href: 'funcionarios\.html'[^\n]*\n\s*\{ href: 'epis\.html', texto: 'EPIs'/);
+  assert.match(l, /href: 'funcionarios\.html'[^\n]*\n\s*\{ href: 'epis\.html', texto: 'EPIs', icone: 'epis', sub: true \}/);
   assert.match(l, /'epis\.html': \['epi\.ver'\]/);
   assert.ok(!fs.existsSync(path.join(__dirname, '..', 'epi.html')));
 });

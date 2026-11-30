@@ -199,23 +199,47 @@ body .container > .sidebar .menu-item, body .container > nav .menu-item {
     border-radius: 6px !important;
     color: var(--side-text) !important; text-decoration: none !important;
     font-size: 14px !important; font-weight: 600 !important;
-    background: transparent !important; box-shadow: none !important;
-    position: relative; transition: background .18s ease, color .18s ease;
+    /* o degradê do hover já está aqui com largura 0: no hover ele só "entra" da esquerda (nada muda de tamanho) */
+    background: linear-gradient(90deg, var(--primary-light) 35%, transparent) left center / 0% 100% no-repeat transparent !important;
+    box-shadow: none !important;
+    position: relative; transition: background-size .2s ease-out, color .18s ease-out;
 }
 body .container > .sidebar .menu-item svg, body .container > nav .menu-item svg { width: 19px; height: 19px; flex-shrink: 0; opacity: .85; }
-body .container > .sidebar .menu-item:hover, body .container > nav .menu-item:hover {
-    background: rgba(255, 255, 255, .06) !important; color: var(--text-dark) !important;
+/* barrinha de destaque: invisível no repouso; cresce no hover/foco e fica no item ativo */
+body .container > :is(.sidebar, nav) .menu-item::after {
+    content: ''; position: absolute; left: -1px; top: 9px; bottom: 9px; width: 3px;
+    border-radius: 0 3px 3px 0; background: var(--primary-color); opacity: 0; pointer-events: none;
+}
+/* hover (só com ponteiro de verdade, para não "grudar" no toque) e foco por teclado; o ativo fica de fora, é o mais forte */
+@media (hover: hover) {
+    body .container > :is(.sidebar, nav) .menu-item:not(.active):hover { background-size: 100% 100% !important; color: var(--text-dark) !important; }
+    body .container > :is(.sidebar, nav) .menu-item:not(.active):hover::after { opacity: 1; }
+    body .container > :is(.sidebar, nav) .menu-item:not(.active):hover svg { opacity: 1; color: var(--primary-color); }
+}
+body .container > :is(.sidebar, nav) .menu-item:not(.active):focus-visible { background-size: 100% 100% !important; color: var(--text-dark) !important; }
+body .container > :is(.sidebar, nav) .menu-item:not(.active):focus-visible::after { opacity: 1; }
+body .container > :is(.sidebar, nav) .menu-item:not(.active):focus-visible svg { opacity: 1; color: var(--primary-color); }
+/* movimento só para quem não pediu menos movimento; sem ele ficam só as cores */
+@media (prefers-reduced-motion: no-preference) {
+    body .container > :is(.sidebar, nav) .menu-item::after { transform: scaleY(0); transition: transform .2s ease-out, opacity .15s ease-out; }
+    body .container > :is(.sidebar, nav) .menu-item.active::after, body .container > :is(.sidebar, nav) .menu-item:not(.active):focus-visible::after { transform: none; }
+    body .container > :is(.sidebar, nav) .menu-item svg { transition: transform .2s ease-out, color .18s ease-out, opacity .18s ease-out; }
+    body .container > :is(.sidebar, nav) .menu-item span { transition: transform .2s ease-out; }
+    body .container > :is(.sidebar, nav) .menu-item:not(.active):focus-visible svg { transform: scale(1.12); }
+    body .container > :is(.sidebar, nav) .menu-item:not(.active):focus-visible span { transform: translateX(3px); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    body .container > :is(.sidebar, nav) .menu-item:not(.active):hover::after { transform: none; }
+    body .container > :is(.sidebar, nav) .menu-item:not(.active):hover svg { transform: scale(1.12); }
+    body .container > :is(.sidebar, nav) .menu-item:not(.active):hover span { transform: translateX(3px); }
 }
 body .container > .sidebar .menu-item.active, body .container > nav .menu-item.active {
     color: var(--primary-color) !important;
-    background: var(--primary-light) !important;
+    background: linear-gradient(90deg, var(--primary-ring), var(--primary-light) 70%) !important;
     box-shadow: inset 0 0 0 1px var(--primary-ring) !important;
     font-weight: 800 !important;
 }
-body .container > .sidebar .menu-item.active::after, body .container > nav .menu-item.active::after {
-    content: ''; position: absolute; left: -1px; top: 6px; bottom: 6px; width: 3px;
-    border-radius: 0 3px 3px 0; background: var(--primary-color);
-}
+body .container > .sidebar .menu-item.active::after, body .container > nav .menu-item.active::after { top: 6px; bottom: 6px; opacity: 1; }
 body .container > .sidebar .menu-item.active svg, body .container > nav .menu-item.active svg { opacity: 1; color: var(--primary-color); }
 body .container .menu-item[hidden] { display: none !important; }
 /* subitem do menu: recuado, com um traço ligando ao item pai */
@@ -223,6 +247,16 @@ body .container > .sidebar .menu-item.sub, body .container > nav .menu-item.sub 
 body .container > .sidebar .menu-item.sub::before, body .container > nav .menu-item.sub::before {
     content: ''; position: absolute; left: -12px; top: -6px; bottom: 50%; width: 10px; border-left: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong); border-bottom-left-radius: 4px; }
 body .container > .sidebar .menu-item.sub svg, body .container > nav .menu-item.sub svg { width: 16px; height: 16px; }
+/* subitem: mesmo efeito, mais discreto (barrinha fina, ícone e texto andam menos) */
+body .container > :is(.sidebar, nav) .menu-item.sub:not(.active)::after { width: 2px; top: 8px; bottom: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+    body .container > :is(.sidebar, nav) .menu-item.sub:not(.active):focus-visible svg { transform: scale(1.08); }
+    body .container > :is(.sidebar, nav) .menu-item.sub:not(.active):focus-visible span { transform: translateX(2px); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    body .container > :is(.sidebar, nav) .menu-item.sub:not(.active):hover svg { transform: scale(1.08); }
+    body .container > :is(.sidebar, nav) .menu-item.sub:not(.active):hover span { transform: translateX(2px); }
+}
 /* linha fina entre um grupo (item de 1º nível + subitens) e o próximo; a classe "grupo" é posta por layout.js (desenharMenu) */
 body .container > .sidebar .menu-item.grupo, body .container > nav .menu-item.grupo { margin-top: 9px !important; }
 body .container > .sidebar .menu-item.grupo::before, body .container > nav .menu-item.grupo::before {
@@ -235,10 +269,16 @@ body .container > .sidebar .sb-secao.grupo::before, body .container > nav .sb-se
 .sb-sair {
     display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 6px;
     border: 1px solid var(--border-color); background: transparent;
-    color: var(--side-text); font-size: 13.5px; font-weight: 600; cursor: pointer; transition: all .18s ease;
+    color: var(--side-text); font-size: 13.5px; font-weight: 600; cursor: pointer; transition: background .18s ease-out, border-color .18s ease-out, color .18s ease-out;
 }
-.sb-sair:hover { background: var(--danger-bg); border-color: var(--danger-borda); color: var(--danger-fg); }
+@media (hover: hover) { .sb-sair:hover { background: var(--danger-bg); border-color: var(--danger-borda); color: var(--danger-fg); } }
+.sb-sair:focus-visible { background: var(--danger-bg); border-color: var(--danger-borda); color: var(--danger-fg); }
 .sb-sair svg { width: 18px; height: 18px; }
+@media (prefers-reduced-motion: no-preference) {
+    .sb-sair svg { transition: transform .2s ease-out; }
+    .sb-sair:focus-visible svg { transform: translateX(3px); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .sb-sair:hover svg { transform: translateX(3px); } }
 .sb-fundo { display: none; }
 
 /* conteúdo */
@@ -855,6 +895,9 @@ select option:disabled { color: var(--text-disabled); }
 .dp-btn { padding: 10px 16px; border-radius: var(--radius-sm); font: inherit; font-weight: 700; cursor: pointer; background: var(--white); color: var(--text-dark); border: 1px solid var(--border-strong); }
 .dp-btn-ok { background: var(--primary-color); color: var(--on-primary); border-color: var(--primary-color); }
 .dp-btn:disabled { opacity: .5; cursor: not-allowed; }
+/* pergunta "OK / Não" (etiqueta_zebra.js): rola quando o lote tem muitos números; botões curtos com área de toque de 44px */
+.pg-caixa { max-height: calc(100vh - 32px); overflow-y: auto; overflow-wrap: anywhere; }
+.pg-caixa .dp-btn { min-width: 96px; min-height: 44px; }
 
 /* janela "Transformar em pedido" (virar_pedido.js): reaproveita os dp-*; campos empilhados e três botões que quebram de linha no celular */
 .vp-caixa { max-width: 440px; }
