@@ -57,7 +57,7 @@ Classificação da situação (`classificarSituacao`, os mesmos grupos de `paine
 
 ## Chave "Semana N" na visão Lista (2026-11-30)
 - Na Lista (`htmlFolha`), os dias de uma mesma semana (segunda a domingo, `inicioSemana`) ficam num bloco `.folha-semana` com uma chave lateral à esquerda: colchete na cor primária e rótulo em pé "Semana N" + intervalo "dd/mm a dd/mm" (o rótulo acompanha a rolagem; na impressão sai em preto). Substitui, só na Lista, a linha `divisor-semana` (que continua na lista do celular).
-- N = semana do mês do primeiro dia do bloco (`semanaDoMes`: a semana, segunda a domingo, que contém o dia 1 é a 1). Ex.: 01/12/2026 (terça) = Semana 1 (30/11 a 06/12). Na pesquisa em todas as datas vale o mês de cada bloco. Rótulo completo (`chaveSemana`) em `aria-label` do grupo e no `title`.
+- N = número da semana do ano, padrão ISO 8601 (`semanaDoAno`: segunda a domingo; a semana 1 é a que tem a primeira quinta-feira do ano, então dias do fim de dezembro podem ser a semana 1 do ano seguinte e dias do começo de janeiro a 52/53 do anterior). Ex.: 01/12/2026 = Semana 49 (30/11 a 06/12). Rótulo completo (`chaveSemana`, "Semana 49 de 2026, 30/11 a 06/12") em `aria-label` do grupo e no `title`.
 - Não testado em navegador real.
 
 ## Pesquisa em todas as datas (2026-11-16; substitui "só destaca sobre o mês")

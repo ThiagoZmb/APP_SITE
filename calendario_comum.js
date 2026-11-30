@@ -202,17 +202,20 @@
       `<span class="folha-p">${p.reagendado ? 'RA ' : ''}${esc(p.numero)}</span> - <span class="folha-cli">${esc(p.cliente || '—')}</span>${p.clienteFinal ? ` | <span class="folha-final">${esc(p.clienteFinal)}</span>` : ''}${sit} ${seloSituacao(p)}${seloEntrega(p) ? ' ' + seloEntrega(p) : ''}` +
       (p.atrasado ? ' <span class="folha-atraso">Atrasado</span>' : '') + '</li>';
   }
-  // Semana do mês (segunda a domingo) de um dia 'AAAA-MM-DD': a semana que contém o dia 1 é a 1. Ex.: 01/12/2026 (terça) = 1; 07/12/2026 (segunda) = 2.
-  function semanaDoMes(dia) {
+  // Semana do ano (ISO 8601: segunda a domingo; a semana 1 é a que tem a primeira quinta-feira do ano) de um dia 'AAAA-MM-DD'.
+  // Devolve { semana, ano }: o ano é o da quinta-feira da semana (29/12/2025 = semana 1 de 2026). Ex.: 01/12/2026 = semana 49 de 2026.
+  function semanaDoAno(dia) {
     const [a, m, d] = String(dia).split('-').map(Number);
-    const desloc = (new Date(Date.UTC(a, m - 1, 1)).getUTCDay() + 6) % 7;   // dias antes do dia 1 na primeira semana (segunda = 0)
-    return Math.floor((d + desloc - 1) / 7) + 1;
+    const qui = new Date(Date.UTC(a, m - 1, d));
+    qui.setUTCDate(qui.getUTCDate() + 3 - ((qui.getUTCDay() + 6) % 7));   // quinta-feira da mesma semana
+    const ano = qui.getUTCFullYear();
+    return { semana: Math.floor((qui - Date.UTC(ano, 0, 1)) / 86400000 / 7) + 1, ano };
   }
-  // Chave lateral da semana na Lista: "Semana N", com o mês e o intervalo segunda a domingo no texto de apoio
+  // Chave lateral da semana na Lista: "Semana N" (do ano), com o intervalo segunda a domingo no texto de apoio
   function chaveSemana(dia) {
     const seg = inicioSemana(dia), dom = somarDias(seg, 6);
-    const n = semanaDoMes(dia), mes = MESES[Number(String(dia).slice(5, 7)) - 1].toLowerCase();
-    return { rotulo: `Semana ${n}`, intervalo: `${dataBR(seg).slice(0, 5)} a ${dataBR(dom).slice(0, 5)}`, completo: `Semana ${n} de ${mes}, ${dataBR(seg).slice(0, 5)} a ${dataBR(dom).slice(0, 5)}` };
+    const { semana: n, ano } = semanaDoAno(dia);
+    return { rotulo: `Semana ${n}`, intervalo: `${dataBR(seg).slice(0, 5)} a ${dataBR(dom).slice(0, 5)}`, completo: `Semana ${n} de ${ano}, ${dataBR(seg).slice(0, 5)} a ${dataBR(dom).slice(0, 5)}` };
   }
   function htmlFolhaDia(c, situacao, busca, marcados) {
     return `<section class="folha-dia${c.hoje ? ' hoje' : ''}${c.pedidos.some(p => pedidoCasa(p, busca)) ? ' dia-achou' : ''}"><h3><a href="${esc(urlDia(c.dia, situacao))}">${esc(dataBR(c.dia))} (${DIAS_EXTENSO[new Date(c.dia + 'T00:00:00Z').getUTCDay()]})</a></h3>` +
@@ -288,5 +291,5 @@
   }
 
   return { MESES, DIAS_SEMANA, SITUACOES, VISOES, COR_CLASSE, MAX_ETIQUETAS, esc, dataBR, dataValida, situacaoValida, visaoValida, htmlFolha, htmlLinhaFolha, htmlVisao, mesValido, mesDe, somarMeses, somarDias, nomeMes, dataExtenso, hojeISO,
-    normalizarBusca, pedidoCasa, localizar, textoBusca, celulasDeBusca, textoBuscaServidor,deveRolarBusca, comportamentoRolagem, alturaBarraFixa, montarGrade, inicioSemana, semanaDoMes, chaveSemana, abreviar, moeda, urlDia, urlMes, htmlEtiqueta, htmlCelula, rotuloPedido, textoItens, infoEntrega, seloEntrega, htmlGrade, htmlListaDias, htmlLinhaDia, htmlSituacao, ligarMenu, abrirMenuDaLinha, iniciarComum, C };
+    normalizarBusca, pedidoCasa, localizar, textoBusca, celulasDeBusca, textoBuscaServidor,deveRolarBusca, comportamentoRolagem, alturaBarraFixa, montarGrade, inicioSemana, semanaDoAno, chaveSemana, abreviar, moeda, urlDia, urlMes, htmlEtiqueta, htmlCelula, rotuloPedido, textoItens, infoEntrega, seloEntrega, htmlGrade, htmlListaDias, htmlLinhaDia, htmlSituacao, ligarMenu, abrirMenuDaLinha, iniciarComum, C };
 });
