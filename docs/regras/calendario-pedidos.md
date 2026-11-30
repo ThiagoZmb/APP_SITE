@@ -56,8 +56,7 @@ Classificação da situação (`classificarSituacao`, os mesmos grupos de `paine
 - Etiqueta de pedido: classe `etq` (a classe `chip` já é do `tema.css`). Cores só por variáveis do tema (selos).
 
 ## Chave "Semana N" na visão Lista (2026-11-30)
-- Na Lista (`htmlFolha`), os dias de uma mesma semana (segunda a domingo, `inicioSemana`) ficam num bloco `.folha-semana` com uma chave lateral à esquerda: colchete na cor primária e rótulo em pé "Semana N" + intervalo "dd/mm a dd/mm" (o rótulo acompanha a rolagem; na impressão sai em preto). Substitui, só na Lista, a linha `divisor-semana` (que continua na lista do celular).
-- N = número da semana do ano, padrão ISO 8601 (`semanaDoAno`: segunda a domingo; a semana 1 é a que tem a primeira quinta-feira do ano, então dias do fim de dezembro podem ser a semana 1 do ano seguinte e dias do começo de janeiro a 52/53 do anterior). Ex.: 01/12/2026 = Semana 49 (30/11 a 06/12). Rótulo completo (`chaveSemana`, "Semana 49 de 2026, 30/11 a 06/12") em `aria-label` do grupo e no `title`.
+- Na Lista (`htmlFolha`), os dias de uma mesma semana (segunda a domingo, `inicioSemana`) ficam num bloco `.folha-semana` com um colchete lateral à esquerda na cor primária (na impressão, preto). **Sem texto de semana na tela** (decisão do dono, 2026-11-30: o rótulo "Semana N" confundia quando a semana se dividia entre páginas). Só o `aria-label`/`title` do bloco diz "Semana de dd/mm a dd/mm" (`rotuloSemana`). Substitui, só na Lista, a linha `divisor-semana` (que continua na lista do celular).
 - Não testado em navegador real.
 
 ## Pesquisa em todas as datas (2026-11-16; substitui "só destaca sobre o mês")

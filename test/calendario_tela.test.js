@@ -245,20 +245,13 @@ test('layout.js: item no menu logo depois de Corte de vidros (seção Comercial)
   }
 });
 
-test('Lista: dias da mesma semana (segunda a domingo) num bloco com a chave "Semana N" (semana do ano) e o intervalo', () => {
-  assert.deepEqual(K.semanaDoAno('2026-12-01'), { semana: 49, ano: 2026 });   // terça: semana de 30/11 a 06/12
-  assert.deepEqual(K.semanaDoAno('2026-11-30'), { semana: 49, ano: 2026 });   // segunda abre a 49
-  assert.deepEqual(K.semanaDoAno('2026-12-06'), { semana: 49, ano: 2026 });   // domingo fecha a 49
-  assert.deepEqual(K.semanaDoAno('2026-12-07'), { semana: 50, ano: 2026 });
-  assert.deepEqual(K.semanaDoAno('2026-01-01'), { semana: 1, ano: 2026 });    // quinta-feira
-  assert.deepEqual(K.semanaDoAno('2025-12-29'), { semana: 1, ano: 2026 });    // ISO: semana da primeira quinta do ano
-  assert.deepEqual(K.semanaDoAno('2027-01-01'), { semana: 53, ano: 2026 });   // sexta: ainda na 53 de 2026
-  assert.deepEqual(K.semanaDoAno('2027-01-04'), { semana: 1, ano: 2027 });
-  assert.deepEqual(K.chaveSemana('2026-12-03'), { rotulo: 'Semana 49', intervalo: '30/11 a 06/12', completo: 'Semana 49 de 2026, 30/11 a 06/12' });
+test('Lista: dias da mesma semana (segunda a domingo) num bloco com o colchete lateral, sem texto de semana na tela', () => {
+  assert.equal(K.rotuloSemana('2026-12-03'), 'Semana de 30/11 a 06/12');
   const sem = K.montarGrade([dia('2026-12-01', [ped(1)]), dia('2026-12-04', [ped(2)]), dia('2026-12-08', [ped(3)])], '2026-12', '');
   const h = K.htmlFolha(sem, 'abertos');
   assert.equal((h.match(/<div class="folha-semana" /g) || []).length, 2);
-  assert.match(h, /aria-label="Semana 49 de 2026, 30\/11 a 06\/12"[^]*01\/12\/2026[^]*04\/12\/2026[^]*Semana 50<small>07\/12 a 13\/12<\/small>[^]*08\/12\/2026/);
+  assert.match(h, /aria-label="Semana de 30\/11 a 06\/12"[^]*01\/12\/2026[^]*04\/12\/2026[^]*aria-label="Semana de 07\/12 a 13\/12"[^]*08\/12\/2026/);
+  assert.match(h, /<div class="folha-semana-chave" [^>]*aria-hidden="true"><\/div>/);   // colchete vazio: nenhum texto visível
   assert.doesNotMatch(h, /divisor-semana/);
 });
 
