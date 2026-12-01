@@ -60,13 +60,15 @@ const foraDosEstados = (req, estado) => {
 };
 
 // Todas as linhas de um documento (Carregar_Pedido_Com_DNA). travar: FOR UPDATE no cabeçalho (dentro de transação).
-async function lerDocumento(db, tipo, numero, { travar = false } = {}) {
+// comPP: false pula web_pp_itens (linhas.pp = []) para quem não calcula a impressão digital, não copia nem traduz itens
+// (ações do botão direito, carimbo dos desenhos): dentro de uma transação cada leitura é mais uma ida ao banco em fila (~190 ms).
+async function lerDocumento(db, tipo, numero, { travar = false, comPP = true } = {}) {
   const [cab] = await db.execute(`SELECT * FROM ped_orc WHERE NUMERO = ? AND TIPO = ?${travar ? ' FOR UPDATE' : ''}`, [numero, tipo]);
   if (!cab.length) return null;
-  const linhas = { cab: cab[0], vidros: [], perfis: [] };
+  const linhas = { cab: cab[0], vidros: [], perfis: [], pp: [] };
   // As leituras das tabelas do documento são independentes: saem JUNTAS (cada ida ao banco custa ~190 ms no Render). Dentro de uma transação
   // (`db` = uma conexão) o mysql2 as enfileira na mesma conexão, então nada muda ali; no pool elas usam conexões diferentes.
-  const pedidos = Object.entries(TABELAS_DOC).map(([tabela, chave]) => [chave, db.execute(`SELECT * FROM ${tabela} WHERE NUMERO = ? AND TIPO = ? ORDER BY id`, [numero, tipo])]);
+  const pedidos = Object.entries(TABELAS_DOC).filter(([tabela]) => comPP || tabela !== 'web_pp_itens').map(([tabela, chave]) => [chave, db.execute(`SELECT * FROM ${tabela} WHERE NUMERO = ? AND TIPO = ? ORDER BY id`, [numero, tipo])]);
   // vidros/perfis não têm TIPO: só pertencem ao pedido (spec da parte 1, §5.5)
   if (tipo === 'Pedido') for (const t of ['vidros', 'perfis']) pedidos.push([t, db.execute(`SELECT * FROM ${t} WHERE NUMERO = ? ORDER BY id`, [numero])]);
   const resultados = await Promise.all(pedidos.map(([, p]) => p));
@@ -84,9 +86,9 @@ async function conferirEstadosDoCliente(conn, req, razaoSocial) {
   const [cli] = await conn.execute('SELECT ESTADO FROM cadastro_clientes WHERE RAZAO_SOCIAL = ? LIMIT 1', [razaoSocial]);
   if (foraDosEstados(req, cli[0]?.ESTADO)) throw new ErroUsuario(403, MSG_SEM_ACESSO);
 }
-// documento travado + conferência de estado do cliente; devolve as linhas ou lança ErroUsuario
+// documento travado + conferência de estado do cliente; devolve as linhas ou lança ErroUsuario (sem web_pp_itens: nenhuma ação usa a fotografia)
 async function docParaAcao(conn, req, tipo, numero) {
-  const linhas = await lerDocumento(conn, tipo, numero, { travar: true });
+  const linhas = await lerDocumento(conn, tipo, numero, { travar: true, comPP: false });
   if (!linhas) throw new ErroUsuario(404, `${tipo} nº ${numero} não encontrado.`);
   await conferirEstadosDoCliente(conn, req, linhas.cab.RAZAO_SOCIAL);
   return linhas;
@@ -151,6 +153,9 @@ class ErroItem extends Error {
   constructor(status, msg, extra) { super(msg); this.status = status; this.extra = extra; }
 }
 
+// complemento das recusas do livro de regras (validar e o produto pronto em prepararProdutoPronto)
+const comoResolverItem = n => ` Para resolver, abra o item ${n} (✏️) e clique em Atualizar.`;
+
 // Validação do corpo, na ordem e com as mensagens do VB (SalvarPedidoOrçamentoToolStripMenuItem_Click)
 // itensDoServidor (opção INTERNA, nunca lida do corpo): posições dos itens que o próprio servidor montou a partir de um documento já
 // gravado (virar_pedido e a conversão da tela); são cópias sem mudança e não passam de novo pelo livro de regras (mesma razão do 'intacto').
@@ -200,7 +205,7 @@ function validar(b, { itensDoServidor = new Set() } = {}) {
     // livro de regras (calculo/regras_item.js): bloqueia sempre recusa; confirma exige o código em item.confirmacoes; avisa nunca bloqueia
     if (itensDoServidor.has(i)) continue;
     const achados = Regras.avaliar(it);
-    const comoResolver = ` Para resolver, abra o item ${i + 1} (✏️) e clique em Atualizar.`;
+    const comoResolver = comoResolverItem(i + 1);
     const bloqueio = achados.find(r => r.nivel === Regras.NIVEIS.BLOQUEIA);
     if (bloqueio) return `Item ${i + 1}: ${bloqueio.mensagem}${comoResolver}`;
     const confirmadas = Array.isArray(it.confirmacoes) ? it.confirmacoes : [];
@@ -277,15 +282,17 @@ async function prepararProdutoPronto(leitor, cliente, item, n, { modelos = new M
   if (doServidor && item.ppGravado) return produtoProntoDaFotografia(item, n);
   const modelo = modelos.get(item.pp.modeloId);
   if (!modelo) throw new ErroItem(422, `Item ${n}: modelo de produto pronto não encontrado.`, { item: n });
+  // a versão vem primeiro: com o modelo mudado, os limites do Livro também podem ter mudado (o item precisa ser recalculado de qualquer jeito)
+  const versao = Number(item.pp.versao);
+  if (versao !== modelo.versao) {
+    const vista = item.pp.versao !== null && item.pp.versao !== '' && Number.isFinite(versao) ? versao : '?';
+    throw new ErroItem(409, `Item ${n}: o modelo "${modelo.nome}" mudou (versão ${vista} → ${modelo.versao}) desde o cálculo deste item. Abra o item (✏️) e clique em "Recalcular valor".`,
+      { item: n, erro: 'modelo_mudou' });
+  }
   // itens que o próprio servidor montou de um documento gravado não passam de novo pelo livro (como em validar)
   if (!doServidor) {
     const bloqueio = Regras.avaliar(item, { modelo }).find(r => r.nivel === Regras.NIVEIS.BLOQUEIA);
-    if (bloqueio) throw new ErroItem(400, `Item ${n}: ${bloqueio.mensagem}`, { item: n });
-  }
-  const versao = Number(item.pp.versao);
-  if (versao !== modelo.versao) {
-    throw new ErroItem(409, `Item ${n}: o modelo "${modelo.nome}" mudou (versão ${item.pp.versao} → ${modelo.versao}) desde o cálculo deste item. Abra o item (✏️) e clique em "Recalcular valor".`,
-      { item: n, erro: 'modelo_mudou' });
+    if (bloqueio) throw new ErroItem(400, `Item ${n}: ${bloqueio.mensagem}${comoResolverItem(n)}`, { item: n });
   }
   const semPct = { ...item, percentuais: '' };
   let r, entrada;
@@ -652,7 +659,7 @@ function registrarPedOrc({ rota, pool }) {
       const v = validarPng(png);
       if (!v.ok) return res.status(400).json({ error: 'Envie o desenho como imagem PNG válida.' });
       try {
-        const linhas = await lerDocumento(pool, tipo, numero);
+        const linhas = await lerDocumento(pool, tipo, numero, { comPP: false });   // só o carimbo e os itens da lista
         const naoAchou = () => res.status(404).json({ error: 'Item não encontrado.' });
         if (!linhas || !linhas.lista.some(l => Number(l.ITEM) === item)) return naoAchou();
         if ((req.acesso?.estados || []).length) {
@@ -723,13 +730,13 @@ function registrarPedOrc({ rota, pool }) {
 
     let cliente, preparados = [];
     try {
-      cliente = await lerCliente(pool, { clienteCodigo: b.clienteCodigo });
-      if (!cliente) return res.status(400).json({ error: 'Favor selecionar um cliente!' });
-      if (foraDosEstados(req, cliente.estado)) return res.status(403).json({ error: MSG_SEM_ACESSO });
-      // modelos dos produtos prontos que serão recalculados: uma consulta só (modelo inativo continua valendo aqui)
+      // modelos dos produtos prontos que serão recalculados: uma consulta só, junto com a do cliente (modelo inativo continua valendo aqui)
       // (o item com a fotografia copiada pelo servidor não lê o modelo)
       const idsPP = b.itens.filter((it, i) => !ehCopia(it) && it.frente === FRENTE_PP && !(itensDoServidor.has(i) && it.ppGravado)).map(it => it.pp.modeloId);
-      const modelos = idsPP.length ? await lerModelos(pool, idsPP) : new Map();
+      let modelos;
+      [cliente, modelos] = await Promise.all([lerCliente(pool, { clienteCodigo: b.clienteCodigo }), idsPP.length ? lerModelos(pool, idsPP) : new Map()]);
+      if (!cliente) return res.status(400).json({ error: 'Favor selecionar um cliente!' });
+      if (foraDosEstados(req, cliente.estado)) return res.status(403).json({ error: MSG_SEM_ACESSO });
       for (let i = 0; i < b.itens.length; i++) {
         const it = b.itens[i];
         preparados.push(ehCopia(it)
@@ -774,7 +781,7 @@ function registrarPedOrc({ rota, pool }) {
       let desenhosConv = [];
       const od = b.origemDesenhos;
       if (od && od.tipo === 'Orçamento' && tipo === 'Pedido' && Number.isInteger(od.numero) && od.numero > 0 && preparados.some(x => !x.copia && Number.isInteger(x.item.desenhoDe))) {
-        const linhasOd = await lerDocumento(conn, 'Orçamento', od.numero);
+        const linhasOd = await lerDocumento(conn, 'Orçamento', od.numero, { comPP: false });   // só para o carimbo
         if (linhasOd) {
           let liberado = true;
           if ((req.acesso?.estados || []).length) {
@@ -845,7 +852,7 @@ function registrarPedOrc({ rota, pool }) {
       // item sem alteração leva o desenho do item de origem para a posição nova, com o carimbo do documento recém-gravado
       const comDesenho = preparados.filter(x => x.copia && desenhosSrc.some(d => Number(d.item) === x.origemItem));
       if (comDesenho.length) {
-        const carimbo = carimboItens(await lerDocumento(conn, tipo, numero));
+        const carimbo = carimboItens(await lerDocumento(conn, tipo, numero, { comPP: false }));   // carimbo não usa web_pp_itens
         for (const p of comDesenho) {
           const d = desenhosSrc.find(x => Number(x.item) === p.origemItem);
           await conn.execute('INSERT INTO web_item_desenhos (tipo, numero, item, png, carimbo, criado_em) VALUES (?, ?, ?, ?, ?, ?)',
@@ -854,7 +861,7 @@ function registrarPedOrc({ rota, pool }) {
       }
       const conv = preparados.filter(x => !x.copia && Number.isInteger(x.item.desenhoDe) && desenhosConv.some(d => Number(d.item) === x.item.desenhoDe));
       if (conv.length) {
-        const carimbo = carimboItens(await lerDocumento(conn, tipo, numero));
+        const carimbo = carimboItens(await lerDocumento(conn, tipo, numero, { comPP: false }));   // carimbo não usa web_pp_itens
         for (const p of conv) {
           const d = desenhosConv.find(x => Number(x.item) === p.item.desenhoDe);
           await conn.execute('INSERT INTO web_item_desenhos (tipo, numero, item, png, carimbo, criado_em) VALUES (?, ?, ?, ?, ?, ?)',

@@ -231,7 +231,16 @@ test('produto pronto: traduz com a fotografia; sem a linha vira travado; linha �
 test('impressão digital: documento sem produto pronto não muda; com produto pronto muda com a fotografia; carimbo ignora web_pp_itens', () => {
   const a = { cab: { NUMERO: 1 }, lista: [{ id: 1, ITEM: 1 }], itensV4: [], complementos: [], furacao: [], serralheria: [], serralheriaComp: [] };
   assert.equal(impressaoDigital({ ...a, pp: [] }, 'Orçamento'), impressaoDigital(a, 'Orçamento'));
-  assert.notEqual(impressaoDigital({ ...a, pp: [{ id: 2, ITEM: 1, DADOS: 'x' }] }, 'Orçamento'), impressaoDigital({ ...a, pp: [{ id: 2, ITEM: 1, DADOS: 'y' }] }, 'Orçamento'));
-  assert.notEqual(impressaoDigital({ ...a, pp: [{ id: 2, ITEM: 1, DADOS: 'x' }] }, 'Orçamento'), impressaoDigital(a, 'Orçamento'));
+  // documento sem produto pronto: linha órfã de web_pp_itens (mesmo ITEM ou outro) nunca muda a impressão
+  assert.equal(impressaoDigital({ ...a, pp: [{ id: 2, ITEM: 1, DADOS: 'x' }] }, 'Orçamento'), impressaoDigital(a, 'Orçamento'));
+  assert.equal(impressaoDigital({ ...a, pp: [{ id: 2, ITEM: 7, DADOS: 'x' }] }, 'Pedido'), impressaoDigital(a, 'Pedido'));
+  // com produto pronto: a fotografia do item entra; a órfã de outro ITEM não
+  const comPP = { ...a, lista: [{ id: 1, ITEM: 1, TIPO_PRODUTO: 'Produto pronto' }] };
+  const fx = { id: 2, ITEM: 1, DADOS: 'x' }, orfa = { id: 3, ITEM: 2, DADOS: 'z' };
+  assert.notEqual(impressaoDigital({ ...comPP, pp: [fx] }, 'Orçamento'), impressaoDigital({ ...comPP, pp: [{ ...fx, DADOS: 'y' }] }, 'Orçamento'));
+  assert.notEqual(impressaoDigital({ ...comPP, pp: [fx] }, 'Orçamento'), impressaoDigital(comPP, 'Orçamento'));
+  assert.equal(impressaoDigital({ ...comPP, pp: [fx, orfa] }, 'Orçamento'), impressaoDigital({ ...comPP, pp: [fx] }, 'Orçamento'));
+  // produto pronto sem a fotografia: mesma regra de antes (sem a tabela)
+  assert.equal(impressaoDigital({ ...comPP, pp: [orfa] }, 'Orçamento'), impressaoDigital(comPP, 'Orçamento'));
   assert.equal(carimboItens({ ...a, pp: [{ id: 2, ITEM: 1, DADOS: 'x' }] }), carimboItens(a));
 });

@@ -233,3 +233,73 @@ test('peso: produto pronto fica sem cálculo, como avulso', async t => {
   assert.equal(j.pesoDocumentoKg, null);
   assert.equal(j.parcial, false);
 });
+
+// ---- leituras do documento que não precisam da fotografia (revisão da Task 7) ----
+const { carimboItens } = require('../calculo/leitura_vb');
+const consultasPP = b => b.f.chamadas.filter(c => /web_pp_itens/.test(c.sql));
+const selectsPP = b => consultasPP(b).filter(c => /^SELECT/.test(c.sql));
+
+test('ações sobre o documento (situação, data de pronto, desconto, cancelar, excluir) não leem web_pp_itens', async t => {
+  const b = banco();
+  const { chamar } = await prepararPedOrc(t, { banco: b });
+  assert.equal((await chamar('/ped_orc/salvar', 'POST', doc('Pedido', [itemPP()]))).status, 200);
+  const acoes = [
+    ['/ped_orc/Pedido/1/situacao', 'POST', { situacao: 'Pronto' }],
+    ['/ped_orc/Pedido/1/data_pronto', 'POST', { dataPronto: '2026-12-28' }],
+    ['/ped_orc/Pedido/1/desconto', 'POST', { descontoPct: 5, conferencia: { descontoPct: 0, total: 1088.36 } }],
+    ['/ped_orc/Pedido/1/cancelar', 'POST', {}]
+  ];
+  for (const [caminho, metodo, corpo] of acoes) {
+    b.f.chamadas.length = 0;
+    const r = await chamar(caminho, metodo, corpo);
+    assert.equal(r.status, 200, caminho);
+    assert.deepEqual(consultasPP(b), [], caminho);
+  }
+  b.f.chamadas.length = 0;
+  assert.equal((await chamar('/ped_orc/Pedido/1', 'DELETE')).status, 200);
+  assert.deepEqual(selectsPP(b), []);
+  assert.equal(b.ppItens.length, 0);   // o DELETE de TABELAS_ITENS continua apagando
+});
+
+for (const comPP of [true, false]) {
+  test(`impressão do GET confere no salvar, com desenho copiado (releitura do carimbo sem web_pp_itens): ${comPP ? 'com' : 'sem'} produto pronto`, async t => {
+    const b = banco();
+    const { chamar } = await prepararPedOrc(t, { banco: b });
+    assert.equal((await chamar('/ped_orc/salvar', 'POST', doc('Orçamento', comPP ? [avulso(), itemPP()] : [avulso()]))).status, 200);
+    // desenho guardado do item 1, com o carimbo atual dos itens
+    const doDoc = l => l.filter(x => x.TIPO === 'Orçamento' && x.NUMERO === 1);
+    b.desenhos.push({ tipo: 'Orçamento', numero: 1, item: 1, png: 'png', carimbo: carimboItens({ lista: doDoc(b.listaItens), itensV4: doDoc(b.itensV4), furacao: doDoc(b.furacao) }), criado_em: '' });
+    for (let vez = 1; vez <= 2; vez++) {
+      const aberto = await (await chamar('/ped_orc/Orçamento/1')).json();
+      b.f.chamadas.length = 0;
+      const itens = aberto.itens.map(i => ({ ...i, valorTela: i.valor }));
+      const r = await chamar('/ped_orc/salvar', 'POST', doc('Orçamento', itens, { modo: 'atualizar', numero: 1, impressao: aberto.impressao }));
+      assert.equal(r.status, 200, `vez ${vez}`);
+      // só a leitura do documento de origem (impressão + cópia) lê a fotografia; a releitura do carimbo do desenho não
+      assert.equal(selectsPP(b).length, 1, `vez ${vez}`);
+      assert.equal(b.desenhos.length, 1, `vez ${vez}: desenho copiado`);
+    }
+    assert.equal(b.ppItens.length, comPP ? 1 : 0);
+  });
+}
+
+test('versão do modelo é conferida antes do Livro; versão ausente aparece como "?"', async t => {
+  const b = banco();
+  const { chamar } = await prepararPedOrc(t, { banco: b });
+  const r = await chamar('/ped_orc/salvar', 'POST', doc('Orçamento', [itemPP({ largura: 300, pp: { ...PP, versao: 1 } })]));
+  assert.equal(r.status, 409);
+  assert.equal((await r.json()).erro, 'modelo_mudou');
+  for (const versao of [undefined, 'abc']) {
+    const pp = { ...PP, versao };
+    const j = await (await chamar('/ped_orc/salvar', 'POST', doc('Orçamento', [itemPP({ pp })]))).json();
+    assert.match(j.error, /\(versão \? → 2\)/, String(versao));
+  }
+});
+
+test('bloqueio do Livro no produto pronto traz o mesmo "Para resolver" do validar', async t => {
+  const b = banco();
+  const { chamar } = await prepararPedOrc(t, { banco: b });
+  const r = await chamar('/ped_orc/salvar', 'POST', doc('Orçamento', [avulso(), itemPP({ largura: 300 })]));
+  assert.equal(r.status, 400);
+  assert.equal((await r.json()).error, 'Item 2: Largura (L) fora do modelo: use de 400 a 1600 mm. Para resolver, abra o item 2 (✏️) e clique em Atualizar.');
+});

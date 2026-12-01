@@ -254,13 +254,17 @@ function traduzirDocumento(linhas, { sistemas = {}, componentesSerr = {}, puxado
 }
 
 // SHA-256 de todas as linhas do documento (colunas em ordem alfabética, linhas por id) — detecta edição por outra pessoa
-// web_pp_itens (pp) só entra quando o documento tem produto pronto: os demais documentos mantêm a mesma impressão de antes
+// web_pp_itens (pp) só entra com as fotografias de itens 'Produto pronto' da lista: linha órfã (número reaproveitado pelo VB) nunca muda
+// a impressão, e os documentos sem produto pronto mantêm, byte a byte, a mesma impressão de antes
 function impressaoDigital(linhas, tipo) {
+  const itensPP = new Set((linhas.lista || []).filter(l => l.TIPO_PRODUTO === FRENTE_PP).map(l => Number(l.ITEM)));
+  const pp = (linhas.pp || []).filter(r => itensPP.has(Number(r.ITEM)));
   const tabelas = ['cab', 'lista', 'itensV4', 'complementos', 'furacao', 'serralheria', 'serralheriaComp', ...(tipo === 'Pedido' ? ['vidros', 'perfis'] : []),
-    ...((linhas.pp || []).length ? ['pp'] : [])];
+    ...(pp.length ? ['pp'] : [])];
   const canon = r => Object.keys(r).sort().map(k => [k, r[k] === null || r[k] === undefined ? null : String(r[k])]);
   const idDe = r => num(r.id ?? r.ID);
-  const dados = tabelas.map(t => [t, (t === 'cab' ? [linhas.cab] : [...(linhas[t] || [])].sort((a, b) => idDe(a) - idDe(b))).map(canon)]);
+  const fonte = { ...linhas, pp };
+  const dados = tabelas.map(t => [t, (t === 'cab' ? [linhas.cab] : [...(fonte[t] || [])].sort((a, b) => idDe(a) - idDe(b))).map(canon)]);
   return crypto.createHash('sha256').update(JSON.stringify(dados)).digest('hex');
 }
 
