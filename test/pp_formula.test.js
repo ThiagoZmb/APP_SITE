@@ -86,6 +86,27 @@ test('limites exatos, casos de borda de escrita e de texto', () => {
   assert.match(F.compilar('(1,5)').erro, /ponto/);
 });
 
+test('vírgula colada entre dois dígitos é recusada, mesmo dentro de função', () => {
+  for (const t of ['max(L*0,5, 100)', 'arredondar(L*0,5)', 'min(1,2)', 'se(1, 0,5, 2)', '0,5 * L'])
+    assert.match(F.compilar(t).erro || '', /ponto.*espaço depois da vírgula/, t);
+  assert.equal(calc('min(1, 2)'), 1);
+  assert.equal(calc('min(1 ,2)'), 1);
+  assert.equal(calc('min(L,2)', { L: 5 }), 2);
+  assert.equal(calc('led = "1,5"', { led: '1,5' }), 1);   // dentro de texto não é vírgula da fórmula
+});
+
+test('comparações de números ignoram o resto binário', () => {
+  assert.equal(calc('0.1+0.2 = 0.3'), 1);
+  assert.equal(calc('0.1+0.2 == 0.3'), 1);
+  assert.equal(calc('0.1+0.2 <> 0.3'), 0);
+  assert.equal(calc('0.1+0.2 != 0.3'), 0);
+  assert.equal(calc('0.1+0.2 > 0.3'), 0);
+  assert.equal(calc('0.1+0.2 <= 0.3'), 1);
+  assert.equal(calc('0.3 < 0.1+0.2'), 0);
+  assert.equal(calc('0.3 >= 0.1+0.2'), 1);
+  assert.equal(calc('1.0001 > 1'), 1);
+});
+
 test('operadores restantes, preguiça de se() e arredondamentos de borda', () => {
   assert.equal(calc('2 == 2'), 1);
   assert.equal(calc('2 != 2'), 0);

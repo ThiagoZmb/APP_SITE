@@ -24,6 +24,8 @@
     ['arredondar', [1, 2]], ['arredondar_cima', [1, 2]], ['arredondar_baixo', [1, 2]]
   ]);
   const USE_PONTO = 'Vírgula fora de lugar: use ponto como separador decimal.';
+  // "0,5" dentro de função viraria dois valores (0 e 5) sem ninguém perceber
+  const VIRGULA_COLADA = 'Vírgula entre dois números: use ponto para decimais (0.5) e, para separar valores, ponha um espaço depois da vírgula (min(1, 2)).';
 
   class ErroFormula extends Error {
     constructor(mensagem) { super(mensagem); this.name = 'ErroFormula'; }
@@ -48,7 +50,10 @@
       else if (cadeia !== undefined) {
         if (cadeia.length > MAX_TEXTO) throw new ErroFormula(`Texto entre aspas com mais de ${MAX_TEXTO} caracteres.`);
         tokens.push({ tipo: 'texto', valor: cadeia, trecho });
-      } else if (simbolo !== undefined) tokens.push({ tipo: 'op', valor: simbolo, trecho });
+      } else if (simbolo !== undefined) {
+        if (simbolo === ',' && /\d/.test(texto.charAt(posicao - 1)) && /\d/.test(texto.charAt(posicao + 1))) throw new ErroFormula(VIRGULA_COLADA);
+        tokens.push({ tipo: 'op', valor: simbolo, trecho });
+      }
     }
     return tokens;
   }
@@ -164,7 +169,7 @@
     if (!Number.isFinite(n)) throw new ErroFormula('O resultado da conta não é um número finito.');
     return n + 0;
   };
-  // tira o resto binário (1.005 * 100 = 100.49999999999999) antes de arredondar
+  // tira o resto binário (1.005 * 100 = 100.49999999999999) antes de arredondar ou comparar
   const limpar = n => Number(n.toPrecision(15));
 
   function arredondamento(nome, x, segundo) {
@@ -199,11 +204,13 @@
     function binaria(no) {
       const op = no.op;
       if (op === '=' || op === '==' || op === '<>' || op === '!=') {
-        const a = valor(no.a), b = valor(no.b);
+        let a = valor(no.a), b = valor(no.b);
         if (typeof a !== typeof b) throw new ErroFormula(`Conta com texto: não dá para comparar "${a}" com "${b}".`);
+        if (typeof a === 'number') { a = limpar(a); b = limpar(b); }
         return (a === b) === (op === '=' || op === '==') ? 1 : 0;
       }
-      const a = numero(no.a), b = numero(no.b);   // os dois lados são sempre calculados: erro não fica escondido
+      let a = numero(no.a), b = numero(no.b);   // os dois lados são sempre calculados: erro não fica escondido
+      if (COMPARADORES.includes(op)) { a = limpar(a); b = limpar(b); }   // 0.1+0.2 = 0.3
       switch (op) {
         case '+': return finito(a + b);
         case '-': return finito(a - b);
