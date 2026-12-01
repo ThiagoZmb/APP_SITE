@@ -2,6 +2,7 @@
 // Livro de regras de orçamentos/pedidos (funções puras). As regras só LEEM o item, nunca alteram valor nem preço.
 // Item = formato de coletarForm() de orcamentos.html: { frente, altura, largura, detalhes: { perfil, acabamento, cor, ... } }.
 const { tipoCorDoAcabamento } = require('./cores');
+const { medidasForaDoModelo } = require('./pp_definicao');
 
 const LIMITES = Object.freeze({ portaMedidaAlertaMm: 300, puxadorEmbutidoMinMm: 50, puxadorEmbutidoMaxMm: 400 });
 const NIVEIS = Object.freeze({ BLOQUEIA: 'bloqueia', CONFIRMA: 'confirma', AVISA: 'avisa' });
@@ -54,6 +55,8 @@ const CAMPOS_INTEIROS = Object.freeze([
   ['Peça {n} (quantidade)', ['pecas', '*', 'qtd']], ['Peça {n} (qtd. de altura)', ['pecas', '*', 'qtdAltura']], ['Peça {n} (qtd. de largura)', ['pecas', '*', 'qtdLargura']],
   ['Peça {n} (qtd. de profundidade)', ['pecas', '*', 'qtdProfundidade']], ['Peça {n} (soldas)', ['pecas', '*', 'soldas']],
   ['Complemento {n} (quantidade)', ['complementos', '*', 'qtd']],
+  ['Componente {n} (quantidade ajustada)', ['pp', 'ajustes', '*', 'quantidade']], ['Item acrescentado {n} (quantidade)', ['pp', 'extras', '*', 'quantidade']],
+  ['Item acrescentado {n} (comprimento)', ['pp', 'extras', '*', 'comprimento']], ['Item acrescentado {n} (largura)', ['pp', 'extras', '*', 'largura']],
 ].map(([rotulo, caminho]) => Object.freeze({ rotulo, caminho: Object.freeze(caminho) })));
 
 // Vazio/ausente não dispara (obrigatoriedade é de outras regras); número exige inteiro; texto só dígitos.
@@ -151,13 +154,20 @@ const REGRAS = Object.freeze([
     // devolve uma mensagem por campo inválido (verifica pode devolver lista)
     verifica: item => camposInteirosInvalidos(item).map(r => r + ': só números inteiros, sem vírgula nem ponto.'),
   },
+  {
+    codigo: 'pp_medida_fora_limites', nivel: NIVEIS.BLOQUEIA, escopo: ESCOPOS.ITEM,
+    titulo: 'Produto pronto: medidas dentro do mínimo e do máximo do modelo',
+    // só com o modelo no contexto (quem chama é que o lê do banco); item.frente é o texto exato da frente
+    verifica: (item, contexto) => (item && item.frente === 'Produto pronto' && contexto && contexto.modelo
+      ? medidasForaDoModelo(contexto.modelo.definicao, { L: item.largura, A: item.altura, P: item.profundidade }) : null),
+  },
 ]);
 
-function rodar(escopo, alvo) {
+function rodar(escopo, alvo, contexto) {
   const out = [];
   for (const r of REGRAS) {
     if (r.escopo !== escopo) continue;
-    const res = r.verifica(alvo);
+    const res = r.verifica(alvo, contexto);
     for (const mensagem of (Array.isArray(res) ? res : [res])) {
       if (mensagem) out.push({ codigo: r.codigo, nivel: r.nivel, mensagem });
     }
@@ -165,8 +175,9 @@ function rodar(escopo, alvo) {
   return out;
 }
 
-const avaliar = item => rodar(ESCOPOS.ITEM, item);
-const avaliarDocumento = corpo => rodar(ESCOPOS.DOCUMENTO, corpo);
+// contexto: o que a regra precisa e não vem no item ({ modelo } do produto pronto)
+const avaliar = (item, contexto = {}) => rodar(ESCOPOS.ITEM, item, contexto);
+const avaliarDocumento = corpo => rodar(ESCOPOS.DOCUMENTO, corpo, {});
 const livro = () => REGRAS.map(({ codigo, nivel, escopo, titulo }) => ({ codigo, nivel, escopo, titulo }));
 
 module.exports = { CAMPOS_INTEIROS, LIMITES, NIVEIS, ESCOPOS, inteiroOuNull, ehPorta, acabamentoEfetivoDoPuxador, dimensaoDaPortaParaPuxador, REGRAS, avaliar, avaliarDocumento, livro };

@@ -212,3 +212,18 @@ test('Frente de gaveta continua sendo porta nas outras regras', () => {
   const r = achar({ frente: 'Frente de gaveta', altura: 600, largura: 600, detalhes: { perfil: 'P1', acabamento: '' } }, 'acabamento_perfil');
   assert.strictEqual(r.nivel, 'bloqueia');
 });
+
+test('pp_medida_fora_limites: só com o modelo no contexto; quantidades do produto pronto só inteiras', () => {
+  const { MODELO_ESPELHO } = require('./apoio/ppEspelho');
+  const pp = { frente: 'Produto pronto', qtd: 1, largura: 300, altura: 600, pp: { ajustes: [{ id: 'fonte', quantidade: '1,5' }], extras: [] } };
+  assert.ok(!R.avaliar(pp).some(r => r.codigo === 'pp_medida_fora_limites'));
+  assert.ok(!R.avaliar(pp, null).some(r => r.codigo === 'pp_medida_fora_limites'));
+  assert.deepEqual(R.avaliar(pp, { modelo: MODELO_ESPELHO }).filter(r => r.codigo === 'pp_medida_fora_limites').map(r => r.mensagem),
+    ['Largura (L) fora do modelo: use de 400 a 1600 mm.']);
+  assert.ok(R.avaliar(pp).some(r => r.codigo === 'numero_inteiro' && /Componente 1 \(quantidade ajustada\)/.test(r.mensagem)));
+  const extra = { ...pp, pp: { ajustes: [], extras: [{ quantidade: '1.5', comprimento: '10,5', largura: 2.5 }] } };
+  assert.deepEqual(R.avaliar(extra).filter(r => r.codigo === 'numero_inteiro').map(r => r.mensagem.split(':')[0]),
+    ['Item acrescentado 1 (quantidade)', 'Item acrescentado 1 (comprimento)', 'Item acrescentado 1 (largura)']);
+  const porta = { frente: 'Porta de giro', altura: 2100, largura: 900, detalhes: { perfil: 'P', acabamento: 'A' } };
+  assert.deepEqual(R.avaliar(porta, { modelo: MODELO_ESPELHO }), R.avaliar(porta));
+});

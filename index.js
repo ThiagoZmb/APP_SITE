@@ -57,7 +57,8 @@ const { registrarTotalPeriodo } = require('./rotas/total_periodo');
 const { registrarEtapasProducao } = require('./rotas/etapas_producao');
 const { registrarFornecedores } = require('./rotas/fornecedores');
 const { registrarTintas } = require('./rotas/tintas');
-const { registrarProdutosProntos } = require('./rotas/produtos_prontos');
+const { registrarProdutosProntos, lerModelo } = require('./rotas/produtos_prontos');
+const { calcularProdutoPronto, FRENTE_PP } = require('./calculo/pp_motor');
 const { registrarPesos } = require('./rotas/pesos');
 const { registrarDanfe } = require('./rotas/danfe');
 const { registrarChecklist } = require('./rotas/checklist');
@@ -1110,7 +1111,17 @@ registro.rota('post', '/calcular_preco', ['orcamentos.criar', 'valores.ver'], as
   const leitorCadastro = aud ? leitorRegistrado(leitorBase, aud) : leitorBase;
   const comAuditoria = cliente => (aud ? { auditoria: respostaAuditoria(aud, cliente, b) } : {});
   try {
-    const cliente = await lerCliente(pool, { clienteCodigo: b.clienteCodigo, cliente: b.cliente });
+    const ehProdutoPronto = b.frente === FRENTE_PP;
+    const [cliente, modelo] = await Promise.all([lerCliente(pool, { clienteCodigo: b.clienteCodigo, cliente: b.cliente }),
+      ehProdutoPronto ? lerModelo(pool, b.pp?.modeloId) : null]);
+    // produto pronto: antes das outras frentes (frente que ninguém reconhece cai nas portas).
+    // O % do modelo (e a soma) só sai, na resposta e na auditoria, para quem gere os modelos.
+    if (ehProdutoPronto) {
+      const mostrarPercentual = !!req.acesso?.permissoes.has('produtos_prontos.gerir');
+      const r = await calcularProdutoPronto({ modelo, item: b }, cliente, leitorCadastro, { aud, mostrarPercentual });
+      return res.json({ unitario: r.unitario, total: r.total, componentes: r.componentes, frase: r.frase, versao: r.versao, modeloNome: r.modeloNome,
+        avisos: r.avisos, ...(mostrarPercentual ? { soma: r.soma, percentual: modelo.percentual } : {}), ...comAuditoria(cliente) });
+    }
     // portas: acessórios somam ao item (frmPortasAbrir: base = portas + acessórios)
     const acessorios = Array.isArray(b.acessorios) && b.frente !== 'Serralheria' && b.frente !== 'Avulso'
       ? b.acessorios.slice(0, 100).filter(a => a && typeof a.nome === 'string').map(a => ({ nome: a.nome, qtd: Math.min(9999, Math.max(1, parseInt(a.qtd) || 1)),
@@ -1875,7 +1886,7 @@ registrarPortalUsuarios({ portal: registro.portal, pool, sessoes: sessoesPortal,
 registrarEstoqueMovimentos({ rota: registro.rota, pool });
 registrarPedidosCompra({ rota: registro.rota, pool });
 registrarEstoqueQr({ rota: registro.rota, pool });
-registrarRegras({ rota: registro.rota });
+registrarRegras({ rota: registro.rota, pool });
 registrarPedOrc({ rota: registro.rota, pool });
 registrarEntregas({ rota: registro.rota, pool });
 registrarEntregaChecklist({ rota: registro.rota, pool });

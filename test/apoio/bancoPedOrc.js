@@ -58,7 +58,9 @@ function bancoPedOrc() {
     // módulo Entregas (só o que a exclusão de pedido toca)
     entregas: [], entregaEventos: [], entregaAnexos: [],
     // desenhos das portas guardados para o PDF (web_item_desenhos)
-    desenhos: []
+    desenhos: [],
+    // modelos de produtos prontos (web_pp_modelos, forma de linhaModelo)
+    ppModelos: []
   };
   // falhas simuladas: { 'ped_orc': n } → as n próximas gravações nessa tabela falham
   const falhas = {};
@@ -81,6 +83,7 @@ function bancoPedOrc() {
     [/^DELETE FROM web_item_desenhos WHERE tipo = \? AND numero = \?/, (sql, [t, n]) => {
       const fica = estado.desenhos.filter(d => !(d.tipo === t && Number(d.numero) === Number(n)));
       estado.desenhos.splice(0, estado.desenhos.length, ...fica); return { affectedRows: 1 }; }],
+    [/FROM web_pp_modelos WHERE id/, (sql, params) => estado.ppModelos.filter(m => params.map(Number).includes(m.id)).map(m => ({ ...m }))],
     // cadastro
     [/FROM cadastro_clientes WHERE CODIGO = \?/, (sql, [c]) => estado.clientes.filter(x => String(x.CODIGO) === String(c))],
     [/FROM cadastro_de_produtos WHERE TRIM\(MODELO\) = TRIM\(\?\) AND SITUACAO/, (sql, [m]) => estado.produtos.filter(p => norm(p.MODELO) === norm(m))],

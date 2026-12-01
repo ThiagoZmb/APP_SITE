@@ -31,4 +31,13 @@ const PRECOS_ESPELHO = { 'Perfil Espelho': 50, 'Espelho 4mm': 200, 'Fita LED 300
 const linhaModelo = (modelo = MODELO_ESPELHO) => ({ id: modelo.id, nome: modelo.nome, ativo: modelo.ativo === false ? 0 : 1,
   percentual: Number(modelo.percentual).toFixed(2), versao: modelo.versao, definicao: JSON.stringify(modelo.definicao) });
 
-module.exports = { comp, DEF_ESPELHO, MODELO_ESPELHO, PRECOS_ESPELHO, linhaModelo };
+// põe o espelho no banco simulado de pedidos/orçamentos (bancoPedOrc): produtos, acabamento e modelo
+function semearEspelho(banco) {
+  for (const [MODELO, VALOR_FIXO] of Object.entries(PRECOS_ESPELHO)) {
+    banco.estado.produtos.push({ MODELO, VALOR_FIXO, DESCONTO_VIDRO: 0, DESC_PERF_PUX: 0, TIPO_PUXADOR: '', SITUACAO: 'Ativo' });
+  }
+  banco.estado.acabamentos.push({ ACABAMENTO: 'Anodizado', VALOR: 10 });
+  banco.estado.ppModelos.push(linhaModelo(MODELO_ESPELHO));
+}
+
+module.exports = { comp, DEF_ESPELHO, MODELO_ESPELHO, PRECOS_ESPELHO, linhaModelo, semearEspelho };
