@@ -63,6 +63,7 @@
         { href: 'notas_compra.html', texto: 'Notas de compra (SEFAZ)', icone: 'estoque', sub: true },   // subitem do Estoque (NF-e de compra pelo serviço local do PC)
         { href: 'produtos.html', texto: 'Produtos', icone: 'produtos' },
         { href: 'pesos.html', texto: 'Pesos', icone: 'produtos', sub: true },   // subitem de Produtos (peso por produto, para o peso das portas)
+        { href: 'produtos_prontos.html', texto: 'Produtos prontos', icone: 'produtos', sub: true },   // subitem de Produtos (modelos parametrizados com Testar; produtos_prontos.gerir)
         { href: 'fornecedores.html', texto: 'Fornecedores', icone: 'fornecedores' },
         { href: 'funcionarios.html', texto: 'Funcionários', icone: 'funcionarios' },
         { href: 'epis.html', texto: 'EPIs', icone: 'epis', sub: true },   // subitem de Funcionários (entrega de EPI, estoque e foto da ficha assinada; epi.ver)
@@ -120,6 +121,7 @@
         'tintas.html': ['tintas.ver'],
         'notas_compra.html': ['compras_nfe.ver'],
         'pesos.html': ['pesos.ver'],
+        'produtos_prontos.html': ['produtos_prontos.gerir'],
         'funcionarios.html': ['funcionarios.ver'],
         'epis.html': ['epi.ver'],
         'orcamentos.html': ['orcamentos.criar', 'valores.ver'],

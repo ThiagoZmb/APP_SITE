@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://elegance-backend-hrho.onrender.com; connect-src 'self' https://elegance-backend-hrho.onrender.com; object-src 'self' blob:; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elegance Dashboard - Produtos prontos</title>
+    <link rel="stylesheet" href="produtos_prontos.css?v=202612011800">
+    <link rel="stylesheet" href="tema.css?v=202612061500">
+    <script src="layout.js?v=202612061200" defer></script>
+    <script src="entregas_comum.js?v=202611281000" defer></script>
+    <script src="calculo/pp_formula.js?v=202612011800" defer></script>
+    <script src="calculo/pp_definicao.js?v=202612011800" defer></script>
+    <script src="produtos_prontos.js?v=202612011800" defer></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo" id="user-empresa"></div>
+            <div class="user-profile">
+                <div class="user-avatar" id="user-avatar">E</div>
+                <div class="user-info">
+                    <span id="user-name">Usuário</span>
+                    <span class="user-cargo" id="user-cargo"></span>
+                </div>
+            </div>
+        </header>
+        <nav class="sidebar">
+            <div class="menu-title">Menu Principal</div>
+        </nav>
+        <main>
+            <h1 class="welcome-title">Produtos prontos</h1>
+            <p class="welcome-subtitle">Modelos de produto com medidas, perguntas e componentes calculados por fórmula. O vendedor escolhe o modelo no orçamento, digita as medidas e responde as perguntas; o preço sai da soma dos componentes. Modelo não se apaga: inative o que não deve mais aparecer para orçar.</p>
+
+            <section class="painel">
+                <div class="painel-corpo pp-barra">
+                    <h2>Modelos</h2>
+                    <div class="pp-barra-acoes">
+                        <button type="button" class="btn btn-secondary" id="btn-pp-atualizar">Atualizar</button>
+                        <button type="button" class="btn btn-secondary" id="btn-pp-novo">Novo modelo</button>
+                    </div>
+                </div>
+                <div class="tabela-wrap pp-lista" id="pp-lista"><p class="vazio">Carregando…</p></div>
+            </section>
+
+            <section class="painel" id="pp-editor" hidden>
+                <div class="painel-corpo">
+                    <div class="pp-editor-cab">
+                        <div>
+                            <h2 id="pp-titulo-editor">Novo modelo</h2>
+                            <p class="cinza" id="pp-status" aria-live="polite"></p>
+                        </div>
+                    </div>
+
+                    <div class="pp-grade-cab">
+                        <div class="form-group">
+                            <label for="pp-nome">Nome do modelo</label>
+                            <input type="text" id="pp-nome" maxlength="80" autocomplete="off">
+                        </div>
+                        <div class="form-group">
+                            <label for="pp-percentual">Percentual do modelo (%)</label>
+                            <div class="sufixo" data-sufixo="%"><input type="text" id="pp-percentual" inputmode="decimal" maxlength="6" autocomplete="off"></div>
+                            <p class="pp-ajuda">Acréscimo sobre a soma dos componentes, de 0 a 300 (até 2 casas). Só quem cadastra modelos vê este número.</p>
+                        </div>
+                    </div>
+
+                    <h3 class="pp-sec">Medidas</h3>
+                    <p class="pp-ajuda">Em milímetros inteiros. O vendedor só consegue orçar entre o mínimo e o máximo; o padrão já vem preenchido. Profundidade é opcional.</p>
+                    <div id="pp-medidas"></div>
+
+                    <details class="pp-ajuda-formulas">
+                        <summary>Como escrever as fórmulas</summary>
+                        <ul>
+                            <li>Variáveis: <code>L</code>, <code>A</code> e <code>P</code> (medidas em mm), o código de cada pergunta e de cada cálculo de cima.</li>
+                            <li>Número decimal usa ponto: <code>1.5</code> (nunca <code>1,5</code>).</li>
+                            <li>Para separar os valores de uma função, ponha um espaço depois da vírgula: <code>max(L, 300)</code>, <code>se(A &gt; 2000, 2, 1)</code>.</li>
+                            <li>Funções: <code>se(condição, valor se sim, valor se não)</code>, <code>min</code>, <code>max</code>, <code>arredondar</code>, <code>arredondar_cima</code>, <code>arredondar_baixo</code>. Operadores: <code>+ - * /</code>, <code>= &lt;&gt; &lt; &lt;= &gt; &gt;=</code>, <code>e</code>, <code>ou</code>, <code>nao</code>.</li>
+                            <li><code>e</code> e <code>ou</code> não param no meio: os dois lados são sempre calculados. Por isso uma divisão que pode dar zero precisa ser protegida com <code>se()</code>: <code>se(gavetas &gt; 0, A / gavetas, 0)</code>.</li>
+                            <li>Texto vai entre aspas: compare a pergunta de escolha com o código da opção, <code>se(luz = "quente", 1, 0)</code>.</li>
+                            <li>A quantidade precisa dar um número inteiro (use <code>arredondar_cima</code>); zero tira o componente. A condição vazia faz o componente entrar sempre; condição que dá 0 tira o componente.</li>
+                        </ul>
+                    </details>
+
+                    <div class="pp-sec-cab">
+                        <h3 class="pp-sec">Perguntas</h3>
+                        <button type="button" class="btn-mini" id="btn-pp-add-pergunta">+ Pergunta</button>
+                    </div>
+                    <div id="pp-perguntas"></div>
+
+                    <div class="pp-sec-cab">
+                        <h3 class="pp-sec">Cores</h3>
+                        <button type="button" class="btn-mini" id="btn-pp-add-cor">+ Cor</button>
+                    </div>
+                    <div id="pp-cores"></div>
+
+                    <div class="pp-sec-cab">
+                        <h3 class="pp-sec">Cálculos</h3>
+                        <button type="button" class="btn-mini" id="btn-pp-add-calculo">+ Cálculo</button>
+                    </div>
+                    <div id="pp-calculos"></div>
+
+                    <div class="pp-sec-cab">
+                        <h3 class="pp-sec">Componentes</h3>
+                        <button type="button" class="btn-mini" id="btn-pp-add-componente">+ Componente</button>
+                    </div>
+                    <p class="pp-ajuda">O id de cada componente nasce do nome e não muda depois que o modelo é salvo. Os atalhos preenchem a cobrança e as fórmulas de comprimento e largura (com folga em mm, que pode ser negativa); a quantidade digitada fica.</p>
+                    <div class="tabela-wrap pp-componentes-wrap">
+                        <table id="pp-componentes">
+                            <thead>
+                                <tr>
+                                    <th>Nome</th><th>Id</th><th>Papel</th><th>Produto</th><th>Acabamento</th><th>Cor</th><th>Atalho</th>
+                                    <th>Cobrança</th><th>Quantidade</th><th>Comprimento</th><th>Largura</th><th>Espessura</th><th>Condição</th><th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="pp-componentes-corpo"></tbody>
+                        </table>
+                    </div>
+
+                    <h3 class="pp-sec">Frase do PDF</h3>
+                    <div class="form-group">
+                        <label for="pp-frase">Texto que aparece no pedido</label>
+                        <textarea id="pp-frase" maxlength="400" rows="3" spellcheck="true"></textarea>
+                    </div>
+                    <p class="pp-ajuda"><code>{código}</code> escreve a medida ou a resposta; <code>[código: texto]</code> só entra quando a resposta é sim ou um número diferente de zero (pergunta de escolha entra sempre); <code>[#id: texto]</code> só entra quando o componente está no produto. Clique para inserir:</p>
+                    <div class="pp-frase-campos" id="pp-frase-campos"></div>
+
+                    <div class="pp-erros" id="pp-erros" role="alert" hidden></div>
+
+                    <div class="pp-rodape">
+                        <button type="button" class="btn btn-secondary" id="btn-pp-fechar">Fechar</button>
+                        <button type="button" class="btn btn-primary" id="btn-pp-salvar">Salvar modelo</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="painel" id="pp-testar" data-perm="valores.ver" hidden>
+                <div class="painel-corpo">
+                    <h2>Testar</h2>
+                    <p class="pp-ajuda">Calcula um item com o modelo como está na tela, antes de salvar, sem cliente (sem desconto). Nada é gravado.</p>
+                    <div class="pp-teste-entradas" id="pp-teste-entradas"></div>
+                    <div class="pp-teste-acao"><button type="button" class="btn btn-secondary" id="btn-pp-testar">Testar</button></div>
+                    <div id="pp-teste-resultado" aria-live="polite"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <datalist id="pp-produtos-lista"></datalist>
+
+    <dialog id="pp-dlg-duplicar" class="dlg-padrao" aria-labelledby="pp-dup-titulo">
+        <div class="dlg-cab"><h3 id="pp-dup-titulo">Duplicar modelo</h3>
+            <p>A cópia nasce inativa, com o mesmo percentual e a mesma definição. Confira e ative quando estiver pronta.</p></div>
+        <div class="dlg-corpo">
+            <div class="form-group">
+                <label for="pp-dup-nome">Nome da cópia</label>
+                <input type="text" id="pp-dup-nome" maxlength="80" autocomplete="off">
+            </div>
+        </div>
+        <div class="dlg-rodape">
+            <div class="msg erro" id="pp-dup-msg" role="alert"></div>
+            <button type="button" class="btn-mini" id="pp-dup-cancelar">Cancelar</button>
+            <button type="button" class="btn-mini prim" id="pp-dup-confirmar">Duplicar</button>
+        </div>
+    </dialog>
+
+    <div id="toasts" aria-live="polite"></div>
+</body>
+</html>
