@@ -79,3 +79,10 @@ Progresso = etapas **OK sobre as que se aplicam** (as N/A saem da conta; decisã
 - Re-salvar o pedido pela tela de orçamentos (ou o VB) pode voltar a situação para Em Produção com o finalizado OK; dar OK de novo marca Pronto.
 - O VB não conhece as etapas (só vê a situação Pronto quando o finalizado é marcado).
 - Não testado em navegador real, em MySQL real nem em celular/tablet real; o banco foi simulado (`test/apoio/bancoEtapas.js`, `bancoCorte.js`, `bancoVidros.js`, `bancoPedOrc.js`).
+
+## Produto pronto (2026-12-01)
+
+- Item da lista com `TIPO_PRODUTO` `Produto pronto` conta em `qtdProntos` (antes caía em "desconhecido"). Os papéis vêm da fotografia `web_pp_itens` (`TEM_PERFIL`/`TEM_VIDRO`) do MESMO `ITEM`; linha de `web_pp_itens` cujo item da lista não é produto pronto é ignorada (órfã).
+- Aplicabilidade: Perfil aplica-se também com `qtdProntosPerfil > 0`; Vidro com `qtdProntosVidro > 0` (continua N/A em serralheria sem portas, e produto pronto tira o pedido de "serralheria sem portas"); Portas montadas sempre se aplica ao produto pronto. Produto pronto só elétrico = Perfil/Vidro N/A e Montadas pendente.
+- O corte automático nunca marca "Perfil cortado" nem "Vidro cortado" em pedido com produto pronto (o plano de corte não cobre essas peças): essas etapas são manuais. `reavaliarEtapaCorte` lê `itensDosPedidos` para os dois grupos.
+- `itensDosPedidos` faz três leituras juntas (`Promise.all`): lista, serralheria e `web_pp_itens`. Pedido sem produto pronto se comporta como antes.

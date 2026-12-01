@@ -26,8 +26,8 @@ test('aplicabilidade: grupo sem peças NEM pendências nasce N/A; pendência de 
 test('classificarItens: porta, serralheria (Metalons OU linha em ped_orc_serralheria), avulso e desconhecido, sem diferenciar caixa/acento', () => {
   const lista = [{ ITEM: 1, TIPO_PRODUTO: 'Porta de giro' }, { ITEM: 2, TIPO_PRODUTO: 'Metalons' }, { ITEM: 3, TIPO_PRODUTO: 'Estrutura' }, { ITEM: 4, TIPO_PRODUTO: 'Serviço' },
     { ITEM: 5, TIPO_PRODUTO: 'PORTA DE CORRER' }, { ITEM: 6, TIPO_PRODUTO: 'Algo do VB' }, { ITEM: 7, TIPO_PRODUTO: 'Acessorio' }];
-  assert.deepEqual(E.classificarItens(lista, [3]), { qtdItens: 7, qtdPortas: 2, qtdSerralheria: 2, qtdAvulsos: 2, qtdDesconhecidos: 1 });
-  assert.deepEqual(E.classificarItens([], []), { qtdItens: 0, qtdPortas: 0, qtdSerralheria: 0, qtdAvulsos: 0, qtdDesconhecidos: 0 });
+  assert.deepEqual(E.classificarItens(lista, [3]), { qtdItens: 7, qtdPortas: 2, qtdSerralheria: 2, qtdAvulsos: 2, qtdDesconhecidos: 1, qtdProntos: 0, qtdProntosPerfil: 0, qtdProntosVidro: 0 });
+  assert.deepEqual(E.classificarItens([], []), { qtdItens: 0, qtdPortas: 0, qtdSerralheria: 0, qtdAvulsos: 0, qtdDesconhecidos: 0, qtdProntos: 0, qtdProntosPerfil: 0, qtdProntosVidro: 0 });
 });
 
 test('aplicabilidade por tipo de pedido: só serralheria, só porta, misto e sem itens', () => {

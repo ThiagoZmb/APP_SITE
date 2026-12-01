@@ -28,7 +28,9 @@ function regrasItens(estado) {
   const de = (linhas, ns) => linhas.filter(l => ns.map(Number).includes(l.NUMERO) && l.TIPO === 'Pedido');
   return [
     [/^SELECT NUMERO, ITEM, TIPO_PRODUTO FROM ped_orc_lista_itens WHERE TIPO = 'Pedido' AND NUMERO IN/, (sql, ns) => de(estado.lista, ns).map(l => ({ NUMERO: l.NUMERO, ITEM: l.ITEM, TIPO_PRODUTO: l.TIPO_PRODUTO }))],
-    [/^SELECT NUMERO, ITEM_PEDIDO FROM ped_orc_serralheria WHERE TIPO = 'Pedido' AND NUMERO IN/, (sql, ns) => de(estado.serralheria, ns).map(s => ({ NUMERO: s.NUMERO, ITEM_PEDIDO: s.ITEM_PEDIDO }))]
+    [/^SELECT NUMERO, ITEM_PEDIDO FROM ped_orc_serralheria WHERE TIPO = 'Pedido' AND NUMERO IN/, (sql, ns) => de(estado.serralheria, ns).map(s => ({ NUMERO: s.NUMERO, ITEM_PEDIDO: s.ITEM_PEDIDO }))],
+    // fotografia dos produtos prontos (web_pp_itens), sobre `estado.pp` (ausente = nenhuma)
+    [/^SELECT NUMERO, ITEM, TEM_PERFIL, TEM_VIDRO FROM web_pp_itens WHERE TIPO = 'Pedido' AND NUMERO IN/, (sql, ns) => de(estado.pp || [], ns).map(p => ({ NUMERO: p.NUMERO, ITEM: p.ITEM, TEM_PERFIL: p.TEM_PERFIL, TEM_VIDRO: p.TEM_VIDRO }))]
   ];
 }
 
@@ -65,7 +67,7 @@ function regrasEtapas(estado) {
 }
 
 function bancoEtapas() {
-  const estado = { pedidos: [], clientes: [], perfis: [], itens: [], vidros: [], lista: [], serralheria: [], etapas: [], eventos: [], auditoria: [], entregas: [], entregaEventos: [] };
+  const estado = { pedidos: [], clientes: [], perfis: [], itens: [], vidros: [], lista: [], serralheria: [], pp: [], etapas: [], eventos: [], auditoria: [], entregas: [], entregaEventos: [] };
   const { pedidos, clientes, perfis, itens, vidros, lista, serralheria, auditoria, entregas } = estado;
   let proxPerfil = 1, proxVidro = 1, proxEntrega = 1;
   const doNumero = (linhas, ns) => linhas.filter(l => ns.map(Number).includes(l.NUMERO));

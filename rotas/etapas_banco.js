@@ -33,10 +33,15 @@ async function itensDosPedidos(db, numeros) {
   const mapa = new Map();
   if (!numeros.length) return mapa;
   const ph = numeros.map(() => '?').join(',');
-  const [lista] = await db.execute(`SELECT NUMERO, ITEM, TIPO_PRODUTO FROM ped_orc_lista_itens WHERE TIPO = 'Pedido' AND NUMERO IN (${ph})`, numeros);
-  const [serr] = await db.execute(`SELECT NUMERO, ITEM_PEDIDO FROM ped_orc_serralheria WHERE TIPO = 'Pedido' AND NUMERO IN (${ph})`, numeros);
+  // leituras independentes saem juntas (numa transação o mysql2 as enfileira na mesma conexão)
+  const [[lista], [serr], [prontos]] = await Promise.all([
+    db.execute(`SELECT NUMERO, ITEM, TIPO_PRODUTO FROM ped_orc_lista_itens WHERE TIPO = 'Pedido' AND NUMERO IN (${ph})`, numeros),
+    db.execute(`SELECT NUMERO, ITEM_PEDIDO FROM ped_orc_serralheria WHERE TIPO = 'Pedido' AND NUMERO IN (${ph})`, numeros),
+    db.execute(`SELECT NUMERO, ITEM, TEM_PERFIL, TEM_VIDRO FROM web_pp_itens WHERE TIPO = 'Pedido' AND NUMERO IN (${ph})`, numeros)
+  ]);
+  const de = (linhas, n) => (linhas || []).filter(l => Number(l.NUMERO) === n);
   for (const n of numeros) {
-    mapa.set(n, E.classificarItens((lista || []).filter(l => Number(l.NUMERO) === n), (serr || []).filter(s => Number(s.NUMERO) === n).map(s => s.ITEM_PEDIDO)));
+    mapa.set(n, E.classificarItens(de(lista, n), de(serr, n).map(s => s.ITEM_PEDIDO), de(prontos, n)));
   }
   return mapa;
 }
@@ -95,8 +100,8 @@ async function reavaliarEtapaCorte(pool, { numero, grupo, quem = '', estadoCorte
       const [linhas] = await conn.execute(`SELECT ${COLUNAS} FROM web_producao_etapas WHERE numero = ? AND etapa = ? FOR UPDATE`, [numero, etapa]);
       const linha = (linhas || [])[0];
       const est = await estadoCorte(conn, numero);
-      // pedido com serralheria: o plano de corte de perfis não calcula essas peças, então "Perfil cortado" é só manual (o gatilho só desmarca o que ele mesmo marcou)
-      const itens = grupo === 'perfil' ? (await itensDosPedidos(conn, [numero])).get(numero) : null;
+      // pedido com serralheria (perfil) ou produto pronto (perfil e vidro): o plano de corte não calcula essas peças, então a etapa é só manual (o gatilho só desmarca o que ele mesmo marcou)
+      const itens = (await itensDosPedidos(conn, [numero])).get(numero);
       const completo = E.corteAutomaticoAplica(grupo, itens) && E.corteCompleto(est);
       const novo = E.decidirAutomatico(linha, completo);
       if (novo) {

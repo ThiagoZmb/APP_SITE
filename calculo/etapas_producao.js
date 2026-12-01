@@ -35,13 +35,20 @@ const TIPOS_PORTA = ['porta de giro', 'porta basculante', 'frente de gaveta', 'p
 const TIPOS_AVULSO = ['servico', 'perfil', 'puxador', 'revestimento', 'trilhos', 'acessorio'];
 const normTipo = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 // lista: [{ ITEM, TIPO_PRODUTO }]; itensSerralheria: números de item (ITEM_PEDIDO) com linha em ped_orc_serralheria
-function classificarItens(lista = [], itensSerralheria = []) {
+// prontos: linhas de web_pp_itens [{ ITEM, TEM_PERFIL, TEM_VIDRO }]; só valem para item da lista com TIPO_PRODUTO 'Produto pronto' (linha órfã é ignorada)
+function classificarItens(lista = [], itensSerralheria = [], prontos = []) {
   const serr = new Set((itensSerralheria || []).map(Number));
-  const r = { qtdItens: 0, qtdPortas: 0, qtdSerralheria: 0, qtdAvulsos: 0, qtdDesconhecidos: 0 };
+  const foto = new Map((prontos || []).map(p => [Number(p.ITEM), p]));
+  const r = { qtdItens: 0, qtdPortas: 0, qtdSerralheria: 0, qtdAvulsos: 0, qtdDesconhecidos: 0, qtdProntos: 0, qtdProntosPerfil: 0, qtdProntosVidro: 0 };
   for (const l of lista || []) {
     const t = normTipo(l.TIPO_PRODUTO);
     r.qtdItens++;
-    if (t === 'metalons' || serr.has(Number(l.ITEM))) r.qtdSerralheria++;
+    if (t === 'produto pronto') {
+      r.qtdProntos++;
+      const f = foto.get(Number(l.ITEM));
+      if (f && Number(f.TEM_PERFIL) === 1) r.qtdProntosPerfil++;
+      if (f && Number(f.TEM_VIDRO) === 1) r.qtdProntosVidro++;
+    } else if (t === 'metalons' || serr.has(Number(l.ITEM))) r.qtdSerralheria++;
     else if (TIPOS_PORTA.includes(t)) r.qtdPortas++;
     else if (TIPOS_AVULSO.includes(t)) r.qtdAvulsos++;
     else r.qtdDesconhecidos++;
@@ -49,7 +56,7 @@ function classificarItens(lista = [], itensSerralheria = []) {
   return r;
 }
 // "serralheria sem portas": tem item de serralheria e nenhum item de porta nem de tipo desconhecido (avulsos podem existir)
-const serralheriaSemPortas = it => !!it && it.qtdSerralheria > 0 && it.qtdPortas === 0 && it.qtdDesconhecidos === 0;
+const serralheriaSemPortas = it => !!it && it.qtdSerralheria > 0 && it.qtdPortas === 0 && it.qtdDesconhecidos === 0 && !(it.qtdProntos > 0);
 
 // { perfil: { qtdPecas, qtdPendencias }, vidro: {...}, itens: classificarItens(...) } -> { perfil, vidro, montagem }
 // - perfil: peças OU pendências do plano de corte de perfis (pendência é trabalho que existe e não foi resolvido) OU algum item de serralheria
@@ -62,11 +69,12 @@ function aplicabilidade(grupos = {}) {
   const tem = g => !!g && (Number(g.qtdPecas) || 0) + (Number(g.qtdPendencias) || 0) > 0;
   const it = grupos.itens || null;
   const soSerr = serralheriaSemPortas(it);
-  return { perfil: tem(grupos.perfil) || !!(it && it.qtdSerralheria > 0), vidro: !soSerr && tem(grupos.vidro), montagem: !soSerr };
+  return { perfil: tem(grupos.perfil) || !!(it && (it.qtdSerralheria > 0 || it.qtdProntosPerfil > 0)), vidro: !soSerr && (tem(grupos.vidro) || !!(it && it.qtdProntosVidro > 0)), montagem: !soSerr };
 }
 // o gatilho automático do corte vale para a etapa? Vidro: sempre. Perfil: só sem serralheria (o plano de corte de perfis não calcula
 // serralheria, então num pedido com serralheria "todas as peças cortadas" não cobre o pedido inteiro: Perfil cortado é só manual).
-const corteAutomaticoAplica = (grupo, itens) => grupo === 'vidro' || !(itens && itens.qtdSerralheria > 0);
+// Produto pronto no pedido: o plano de corte não o cobre (nem perfil nem vidro), então o corte automático nunca marca.
+const corteAutomaticoAplica = (grupo, itens) => !(itens && itens.qtdProntos > 0) && (grupo === 'vidro' || !(itens && itens.qtdSerralheria > 0));
 
 // linha gravada (web_producao_etapas) ou undefined -> estado efetivo mostrado na tela
 function estadoEfetivo(linha, aplicavel) {
