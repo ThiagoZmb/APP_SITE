@@ -21,7 +21,10 @@ tabela do VB continuam intocáveis.
 
 ## Opções disponíveis
 - Tipos de produto: valores distintos de `perfis_permitidos.TIPO_PRODUTO`. Acabamentos: tabela `acabamentos`.
-- **Limitação:** não há critério de classe confiável para puxador, revestimento e divisor; as opções são os valores já usados na respectiva tabela `*_permitidos` que ainda são produtos ativos em `cadastro_de_produtos`. Um puxador/revestimento/divisor nunca usado por nenhum perfil não aparece para marcar (um tipo de produto novo também precisa já existir em algum perfil).
+- **Puxador e revestimento:** não há critério de classe confiável; as opções são os valores já usados na respectiva tabela `*_permitidos` que ainda são produtos ativos em `cadastro_de_produtos`. Um puxador/revestimento nunca usado por nenhum perfil não aparece para marcar (um tipo de produto novo também precisa já existir em algum perfil).
+- **Divisores (2026-12-01, pedido do dono):** a lista é a **união, sem repetir e sem diferenciar maiúsculas, ordenada**, de (a) o que já está em `divisores_permitidos` e é produto Ativo (regra antiga) e (b) todo produto de `cadastro_de_produtos` com `SITUACAO = 'Ativo'` cujo `MODELO` **começa** com "Divisor" (`LOWER(LEFT(TRIM(MODELO), 7)) = 'divisor'`; "Caixa Divisor" não entra). Assim um divisor nunca ligado a perfil (ex.: "Divisor 3034") já aparece para marcar. Como a validação do PUT usa as mesmas opções (`opcoesDe`), esses valores são aceitos e gravados. Um perfil cujo próprio nome comece com "Divisor" pode aparecer na lista de divisores (regra só pelo nome, sem exceção).
+- Puxadores, revestimentos, acabamentos e tipos de produto **não** usam a regra por nome.
+- Fora desta rota: a lista de divisores do orçamento (`/catalogos`, `TABELAS_CATALOGO.divisores` em `index.js`) ainda usa `CLASSE = 'Divisor'`, e `GET /produtos/item` só lista o que está gravado. Não foram alterados.
 
 ## Migração
 `acrescentarPermissoesProdutosDependencias` (`seguranca/instalacao.js`) dá a chave ao Administrador uma vez (auditoria `permissoes_produtos_dependencias`); Interno completo não recebe.

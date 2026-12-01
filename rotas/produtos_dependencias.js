@@ -10,17 +10,26 @@ const PERMISSAO = ['produtos.dependencias'];
 
 // por grupo: tabela do VB, coluna do valor, SQL das opções (valores que podem ser marcados)
 const ativosDe = (tabela, col) => `SELECT DISTINCT p.${col} AS v FROM ${tabela} p INNER JOIN cadastro_de_produtos c ON c.MODELO = p.${col} WHERE c.SITUACAO = 'Ativo' ORDER BY p.${col}`;
+// Divisores (2026-12-01, pedido do dono): além do que já está em divisores_permitidos, todo produto Ativo cujo MODELO COMEÇA com "Divisor"
+// (sem diferenciar maiúsculas; no meio do nome não conta). Não há classe confiável para divisor, então o critério é o nome.
+const DIVISORES_PELO_NOME = "SELECT MODELO AS v FROM cadastro_de_produtos WHERE SITUACAO = 'Ativo' AND LOWER(LEFT(TRIM(MODELO), 7)) = 'divisor' ORDER BY MODELO";
 const GRUPOS = {
   tiposProduto: { tabela: 'perfis_permitidos', col: 'TIPO_PRODUTO', opcoes: 'SELECT DISTINCT TIPO_PRODUTO AS v FROM perfis_permitidos ORDER BY TIPO_PRODUTO' },
   acabamentos: { tabela: 'acabamentos_permitidos', col: 'ACABAMENTO', opcoes: 'SELECT ACABAMENTO AS v FROM acabamentos ORDER BY ACABAMENTO' },
   // sem critério de classe confiável para puxador/revestimento/divisor: opções = valores já usados na tabela que ainda são produtos ativos
   puxadores: { tabela: 'puxadores_permitidos', col: 'PUXADOR_PERMITIDO', opcoes: ativosDe('puxadores_permitidos', 'PUXADOR_PERMITIDO') },
   revestimentos: { tabela: 'revestimentos_permitidos', col: 'REVESTIMENTO_PERMITIDO', opcoes: ativosDe('revestimentos_permitidos', 'REVESTIMENTO_PERMITIDO') },
-  divisores: { tabela: 'divisores_permitidos', col: 'DIVISOR', opcoes: ativosDe('divisores_permitidos', 'DIVISOR') }
+  // opções = união (sem repetir, sem diferenciar maiúsculas) de `opcoes` (já usados e ativos) e `opcoesExtra` (nome começa com "Divisor")
+  divisores: { tabela: 'divisores_permitidos', col: 'DIVISOR', opcoes: ativosDe('divisores_permitidos', 'DIVISOR'), opcoesExtra: DIVISORES_PELO_NOME }
 };
 const NOMES = Object.keys(GRUPOS);
 
 const limpar = v => [...new Set((v || []).map(x => String(x ?? '').trim()).filter(Boolean))];
+const unirSemCaixa = (a, b) => {
+  const out = [];
+  for (const x of [...a, ...b]) if (!out.some(y => y.toLowerCase() === x.toLowerCase())) out.push(x);
+  return out.sort((x, y) => x.localeCompare(y, 'pt-BR'));
+};
 
 async function listaDe(exec, sql, params = []) {
   const [r] = await exec.execute(sql, params);
@@ -33,7 +42,10 @@ const atuais = async (exec, modelo) => {
 };
 const opcoesDe = async exec => {
   const out = {};
-  for (const g of NOMES) out[g] = await listaDe(exec, GRUPOS[g].opcoes);
+  for (const g of NOMES) {
+    const base = await listaDe(exec, GRUPOS[g].opcoes);
+    out[g] = GRUPOS[g].opcoesExtra ? unirSemCaixa(base, await listaDe(exec, GRUPOS[g].opcoesExtra)) : base;
+  }
   return out;
 };
 const mesmoConjunto = (a, b) => a.length === b.length && a.every(x => b.some(y => y.toLowerCase() === x.toLowerCase()));

@@ -14,6 +14,14 @@ aceitarSidDeTeste(sessoes);
 
 const PERFIS = { Editor: ['produtos.dependencias', 'produtos.ver'], 'Só produtos': ['produtos.ver', 'produtos.editar'] };
 const PRODUTOS = { 13: { CODIGO: 13, MODELO: '1036' }, 14: { CODIGO: 14, MODELO: 'P-14' } };
+// cadastro de produtos falso (só MODELO e SITUACAO importam para as opções de divisor)
+const CATALOGO = [
+  { MODELO: 'Divisor 3034', SITUACAO: 'Ativo' },   // nunca ligado a nenhum perfil: deve aparecer
+  { MODELO: 'divisor 2003', SITUACAO: 'Ativo' },   // minúsculas: conta
+  { MODELO: 'Divisor oculto', SITUACAO: 'Inativo' }, // inativo: não aparece
+  { MODELO: 'Caixa Divisor', SITUACAO: 'Ativo' },  // "Divisor" só no meio: não conta por (b)
+  { MODELO: 'PX1', SITUACAO: 'Ativo' }
+];
 const TABELAS = {
   perfis_permitidos: 'TIPO_PRODUTO', acabamentos_permitidos: 'ACABAMENTO', puxadores_permitidos: 'PUXADOR_PERMITIDO',
   revestimentos_permitidos: 'REVESTIMENTO_PERMITIDO', divisores_permitidos: 'DIVISOR'
@@ -37,6 +45,9 @@ async function preparar(t, perfil = 'Editor', { falharEm } = {}) {
     [/^SELECT DISTINCT p\.PUXADOR_PERMITIDO AS v/, () => [{ v: 'PX1' }, { v: 'PX2' }]],
     [/^SELECT DISTINCT p\.REVESTIMENTO_PERMITIDO AS v/, () => [{ v: 'ACM' }, { v: 'Vidro' }]],
     [/^SELECT DISTINCT p\.DIVISOR AS v/, () => [{ v: 'DV1' }, { v: 'DV2' }]],
+    // divisores pelo nome: o banco falso só entende esta SQL exata; o filtro (Ativo + começa com "Divisor") é refeito aqui
+    [/^SELECT MODELO AS v FROM cadastro_de_produtos WHERE SITUACAO = 'Ativo' AND LOWER\(LEFT\(TRIM\(MODELO\), 7\)\) = 'divisor'/, () =>
+      CATALOGO.filter(p => p.SITUACAO === 'Ativo' && /^divisor/i.test(p.MODELO.trim())).map(p => ({ v: p.MODELO }))],
     [/^SELECT (\w+) AS v FROM (\w+_permitidos) WHERE MODELO = \?/, (sql, [m]) => {
       const tab = /FROM (\w+_permitidos)/.exec(sql)[1];
       return dados[tab].filter(l => l[0] === m).map(l => ({ v: l[1] })).sort((a, b) => a.v.localeCompare(b.v));
@@ -180,4 +191,40 @@ test('permissão: catálogo tem produtos.dependencias, só o Administrador a rec
   assert.equal((await acrescentarPermissoesProdutosDependencias(f)).feito, true);
   assert.deepEqual(ins, [[1, 'produtos.dependencias']]);
   assert.equal((await acrescentarPermissoesProdutosDependencias(f)).feito, false);
+});
+
+test('divisores: opções = já usados e ativos + nome que COMEÇA com "Divisor" (ativo, sem diferenciar maiúsculas); puxadores inalterados', async t => {
+  const m = await preparar(t);
+  const j = await (await m.get('/produtos/13/permitidos')).json();
+  // união sem repetir: DV1/DV2 (já usados) + Divisor 3034 (nunca ligado) + divisor 2003 (minúsculas)
+  assert.deepEqual([...j.opcoes.divisores].sort(), ['DV1', 'DV2', 'Divisor 3034', 'divisor 2003'].sort());
+  assert.ok(!j.opcoes.divisores.includes('Divisor oculto'), 'inativo não aparece');
+  assert.ok(!j.opcoes.divisores.includes('Caixa Divisor'), '"Divisor" no meio do nome não entra por (b)');
+  assert.deepEqual(j.permitidos.divisores, ['DV1'], 'o que está marcado não muda');
+  assert.deepEqual(j.opcoes.puxadores, ['PX1', 'PX2'], 'puxadores inalterados');
+  assert.deepEqual(j.opcoes.revestimentos, ['ACM', 'Vidro'], 'revestimentos inalterados');
+  assert.deepEqual(j.opcoes.acabamentos, ['Anodizado', 'Branco', 'Preto'], 'acabamentos inalterados');
+});
+
+test('PUT grava um divisor novo (nunca ligado antes) e audita; inativo e "Divisor" só no meio são recusados', async t => {
+  const m = await preparar(t);
+  const ok = await m.put('/produtos/13/permitidos', { divisores: ['DV1', 'divisor 2003'] });
+  assert.equal(ok.status, 200);
+  assert.deepEqual((await ok.json()).permitidos.divisores, ['DV1', 'divisor 2003']);
+  const so = m.dados.divisores_permitidos.filter(l => l[0] === '1036').map(l => l[1]).sort();
+  assert.deepEqual(so, ['DV1', 'divisor 2003']);
+  assert.equal(m.auditoria.length, 1);
+  assert.deepEqual(m.auditoria[0].detalhe.grupos.divisores, { antes: ['DV1'], depois: ['DV1', 'divisor 2003'] });
+
+  const r = await m.put('/produtos/13/permitidos', { divisores: ['Divisor oculto', 'Caixa Divisor'] });
+  assert.equal(r.status, 400);
+  assert.deepEqual((await r.json()).invalidos, { divisores: ['Divisor oculto', 'Caixa Divisor'] });
+});
+
+test('puxadores não aceitam nomes "Divisor" (a regra por nome é só de divisores)', async t => {
+  const m = await preparar(t);
+  const r = await m.put('/produtos/13/permitidos', { puxadores: ['Divisor 3034'] });
+  assert.equal(r.status, 400);
+  assert.deepEqual((await r.json()).invalidos, { puxadores: ['Divisor 3034'] });
+  assert.deepEqual(m.dados, m.inicial);
 });
