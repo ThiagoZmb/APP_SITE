@@ -96,12 +96,32 @@ const ladoPorExtenso = lado => {
   return 'esquerda';
 };
 
+// Produto pronto: a frase (DESCRICAO) em todo PDF; só na Guia de Produção entram os componentes da fotografia
+// (web_pp_itens.DADOS), sem os removidos e NUNCA com valor.
+function descricaoProdutoPronto({ descricao, pp, producao }) {
+  const L = [{ texto: textoVB(descricao), estilo: 'negrito' }];
+  const comps = producao && pp && Array.isArray(pp.componentes) ? pp.componentes.filter(c => c && !c.removido) : [];
+  if (!comps.length) return L;
+  L.push({ texto: ' ', estilo: 'normal' }, { texto: 'Componentes (por produto):', estilo: 'sublinhado' });
+  for (const c of comps) {
+    const medidas = [c.comprimento, c.largura, c.espessura].map(Number).filter(n => n > 0);
+    const acab = textoVB(c.acabamento).trim(), cor = textoVB(c.cor).trim();
+    L.push({
+      texto: textoVB(c.quantidade) + ' - ' + textoVB(c.nome) + ': ' + textoVB(c.produto) + (acab ? ' ' + acab : '') + (cor ? ' | Cor: ' + cor : '')
+        + (medidas.length ? ' | ' + medidas.join(' x ') + ' mm' : '') + (c.acrescentado ? ' (acrescentado)' : ''),
+      estilo: 'normal'
+    });
+  }
+  return L;
+}
+
 // Texto da coluna Descrição de um item (bloco 11 do VB), linha a linha.
 // estilo: 'negrito' (fonteCelula), 'normal' (fonteNormal), 'sublinhado' (fonteSublinhada); todas Arial 7.
 // grupos = { v4, complementos, serralheria, compSerralheria, furos } já filtrados para o item.
 function descricaoItem(tipoProduto, grupos = {}) {
   const L = [];
   const add = (texto, estilo) => L.push({ texto, estilo });
+  if (tipoProduto === 'Produto pronto') return descricaoProdutoPronto(grupos);
   const v4 = grupos.v4 || [];
   const blocos = blocosDeFuros(grupos.furos);
   const furosJaEscritos = new Set();
@@ -472,12 +492,19 @@ function desenharPedOrc(doc, dados, { verValores = false, producao = false, logo
     serralheria: agruparPor(dados.serralheria, 'ITEM_PEDIDO'), compSerralheria: agruparPor(dados.compSerralheria, 'ITEM_PEDIDO'),
     furos: agruparPor(dados.furos, 'ITEM')
   };
+  // produtos prontos: ITEM da lista -> fotografia lida do JSON (ilegível = null: sai só a frase)
+  const pp = {};
+  for (const r of dados.pp || []) {
+    const k = String(r.ITEM ?? '').trim();
+    try { pp[k] = JSON.parse(r.DADOS); } catch { pp[k] = null; }
+  }
   const linhas = (dados.itens || []).map(it => {
     const id = String(it.ITEM ?? '').trim();
     const { qtd: qtdLinha, unitario: unitLinha } = qtdUnitarioPdf(it, g.v4[id]);
     const desc = descricaoItem(textoVB(it.TIPO_PRODUTO), {
       v4: g.v4[id], complementos: g.complementos[id], serralheria: g.serralheria[id],
       compSerralheria: g.compSerralheria[id], furos: g.furos[id],
+      descricao: it.DESCRICAO, pp: pp[id], producao,
       qtdInflada: textoVB(it.TIPO_PRODUTO) === 'Porta de correr' && qtdInfladaVB(g.v4[id], it.DESCRICAO)
     });
     const linha = [cel7(textoVB(it.ITEM)), cel7(textoVB(qtdLinha)), imagemDoItem(doc, dados.desenhos?.[Number(id)]),

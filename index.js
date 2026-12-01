@@ -944,7 +944,7 @@ registro.rota('get', '/dados_pdf', ['pedidos.pdf'], async (req, res) => {
       if (foraDosEstados(req, res, est[0]?.ESTADO)) return;
     }
     const verValores = podeVerValores(req);
-    const { itens, v4, serr, comps, compSerr, furos, medicao, desenhos } = await carregarCorpoPedOrc(pool, { numero, tipo, cab, producao });
+    const { itens, v4, serr, comps, compSerr, furos, medicao, desenhos, pp } = await carregarCorpoPedOrc(pool, { numero, tipo, cab, producao });
 
     res.setHeader('Content-Type', 'application/pdf');
     // nome e pasta iguais aos do VB; a tela usa X-Pdf-Pasta/X-Pdf-Nome para gravar em "C:\Programa Elegance\<pasta>\"
@@ -959,7 +959,7 @@ registro.rota('get', '/dados_pdf', ['pedidos.pdf'], async (req, res) => {
     const camposDinheiro = ['SUB_TOTAL', 'TOTAL', 'DESCONTO', 'UNITARIO', 'VALOR_UNITARIO', 'VALOR_TOTAL', 'VALOR'];
     pdfPedOrc.desenharPedOrc(doc, {
       tipo, numero, cab: semValores(req, cab, camposDinheiro), itens: semValores(req, itens, camposDinheiro),
-      v4, complementos: comps, serralheria: serr, compSerralheria: semValores(req, compSerr, camposDinheiro), furos, medicao, desenhos
+      v4, complementos: comps, serralheria: serr, compSerralheria: semValores(req, compSerr, camposDinheiro), furos, medicao, desenhos, pp
     }, { verValores, producao });
     doc.end();
   } catch (err) {
