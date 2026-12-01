@@ -58,15 +58,28 @@ test('desenharPedOrc liga a linha da lista à fotografia pelo ITEM; DADOS ilegí
   assert.doesNotMatch(cli, /Perfil do quadro|Componentes|Touch/);
 });
 
-test('carregarCorpoPedOrc devolve pp; /dados_pdf passa pp ao desenho', async () => {
+test('carregarCorpoPedOrc: só a Guia lê web_pp_itens; cliente/portal não, mesmo com a leitura falhando', async () => {
   const p = criarPoolFalso([[/FROM web_pp_itens/, [{ ITEM: 1, DADOS: '{}' }]]]);
-  const r = await carregarCorpoPedOrc(p, { numero: '1', tipo: 'Pedido', cab: {}, producao: false });
-  assert.deepEqual(r.pp, [{ ITEM: 1, DADOS: '{}' }]);
-  const chamada = p.chamadas.find(c => /FROM web_pp_itens/.test(c.sql));
-  assert.deepEqual(chamada.params, ['1', 'Pedido']);
+  const g = await carregarCorpoPedOrc(p, { numero: '1', tipo: 'Pedido', cab: {}, producao: true });
+  assert.deepEqual(g.pp, [{ ITEM: 1, DADOS: '{}' }]);
+  assert.deepEqual(p.chamadas.find(c => /FROM web_pp_itens/.test(c.sql)).params, ['1', 'Pedido']);
+  const p2 = criarPoolFalso([]);
+  const orig = p2.execute;
+  p2.execute = async (sql, params) => { if (/web_pp_itens/.test(sql)) throw new Error('sem tabela'); return orig(sql, params); };
+  const c = await carregarCorpoPedOrc(p2, { numero: '1', tipo: 'Pedido', cab: {}, producao: false });
+  assert.deepEqual(c.pp, []);
+  assert.ok(!p2.chamadas.some(x => /web_pp_itens/.test(x.sql)));
+});
+
+test('medida infinita ou inválida não sai no PDF', () => {
+  const t = textos(pdf.descricaoItem('Produto pronto', { descricao: FRASE, producao: true,
+    pp: { componentes: [{ nome: 'A', produto: 'B', quantidade: 1, comprimento: 1e999, largura: 'x', espessura: 4 }] } })).join('|');
+  assert.ok(t.includes('1 - A: B | 4 mm'));
+  assert.doesNotMatch(t, /Infinity|NaN/);
+});
+
+test('/dados_pdf lê pp do corpo e o passa a desenharPedOrc', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'index.js'), 'utf8');
-  const i = src.indexOf('pdfPedOrc.desenharPedOrc(doc, {');
-  assert.ok(i > 0);
-  assert.match(src.slice(i, i + 700), /\bpp\b/);
-  assert.match(src.slice(src.indexOf('await carregarCorpoPedOrc(pool, { numero, tipo, cab, producao })') - 200, i), /\bpp\b/);
+  assert.match(src, /const \{[^}]*\bpp\b[^}]*\} = await carregarCorpoPedOrc\(pool, \{ numero, tipo, cab, producao \}\)/);
+  assert.match(src, /pdfPedOrc\.desenharPedOrc\(doc, \{[^]*?medicao, desenhos, pp\s*\}, \{ verValores, producao \}\)/);
 });

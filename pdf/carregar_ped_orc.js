@@ -23,8 +23,8 @@ async function carregarCorpoPedOrc(pool, { numero, tipo, cab, producao }) {
     pool.execute(`SELECT * FROM furacao_pedidos_orcamentos WHERE NUMERO = ? AND TIPO = ? ORDER BY id`, [numero, tipo]),
     producao ? pool.execute('SELECT MEDICAO FROM cadastro_clientes WHERE RAZAO_SOCIAL = ? LIMIT 1', [cab.RAZAO_SOCIAL]) : Promise.resolve([[]]),
     pool.execute('SELECT item, png, carimbo FROM web_item_desenhos WHERE tipo = ? AND numero = ?', [tipo, numero]).catch(() => null),
-    // produtos prontos: fotografia dos componentes (falha derruba o PDF como as demais leituras)
-    pool.execute('SELECT ITEM, DADOS FROM web_pp_itens WHERE NUMERO = ? AND TIPO = ?', [numero, tipo])
+    // produtos prontos: fotografia dos componentes, SÓ na Guia de Produção (DADOS traz valores; o PDF do cliente/portal nunca a lê)
+    producao ? pool.execute('SELECT ITEM, DADOS FROM web_pp_itens WHERE NUMERO = ? AND TIPO = ?', [numero, tipo]) : Promise.resolve([[]])
   ]);
   const medicao = producao ? (med[0][0]?.MEDICAO ?? '') : '';
   // desenhos das portas guardados na configuração: só valem se o carimbo ainda bate com os itens de agora (o VB pode ter mudado o documento);

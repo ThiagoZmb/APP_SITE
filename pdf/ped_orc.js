@@ -104,7 +104,7 @@ function descricaoProdutoPronto({ descricao, pp, producao }) {
   if (!comps.length) return L;
   L.push({ texto: ' ', estilo: 'normal' }, { texto: 'Componentes (por produto):', estilo: 'sublinhado' });
   for (const c of comps) {
-    const medidas = [c.comprimento, c.largura, c.espessura].map(Number).filter(n => n > 0);
+    const medidas = [c.comprimento, c.largura, c.espessura].map(Number).filter(n => Number.isFinite(n) && n > 0);
     const acab = textoVB(c.acabamento).trim(), cor = textoVB(c.cor).trim();
     L.push({
       texto: textoVB(c.quantidade) + ' - ' + textoVB(c.nome) + ': ' + textoVB(c.produto) + (acab ? ' ' + acab : '') + (cor ? ' | Cor: ' + cor : '')
