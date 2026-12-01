@@ -273,6 +273,8 @@ function valorDoItem(item, n, valorCalculado) {
 // Produto pronto: o motor recalcula a partir do modelo (lido antes, em `modelos`) e devolve a fotografia que vai para web_pp_itens.
 // A % da linha (historico) é aplicada aqui, fora do motor: o item.percentuais da tela não entra (unitarioBase = unitário do motor).
 async function prepararProdutoPronto(leitor, cliente, item, n, { modelos = new Map(), doServidor = false } = {}) {
+  // item que o servidor remontou de um documento gravado (transformar em pedido): a fotografia é COPIADA, nunca recalculada
+  if (doServidor && item.ppGravado) return produtoProntoDaFotografia(item, n);
   const modelo = modelos.get(item.pp.modeloId);
   if (!modelo) throw new ErroItem(422, `Item ${n}: modelo de produto pronto não encontrado.`, { item: n });
   // itens que o próprio servidor montou de um documento gravado não passam de novo pelo livro (como em validar)
@@ -297,6 +299,25 @@ async function prepararProdutoPronto(leitor, cliente, item, n, { modelos = new M
   return { item, n, historico, valor, divergencia, totalItem: arred2(valor * qtd), acessorios: [], folhas: [], grupos: [],
     linha: { tipoProduto: FRENTE_PP, produto: modelo.nome, qtd, descricao: r.frase },
     pp: { modeloId: modelo.id, versao: modelo.versao, modeloNome: modelo.nome, temPerfil: r.temPerfil, temVidro: r.temVidro, dados: dadosParaGravar(r, entrada, modelo) } };
+}
+
+// Produto pronto a partir da fotografia gravada (`item.ppGravado` = linha de web_pp_itens do documento de origem, posta SÓ pelo servidor):
+// transformar orçamento em pedido copia a composição combinada com o cliente, mesmo que o modelo tenha mudado ou sumido depois (decisão do
+// plano; as outras frentes regeneram os itens). Não lê o modelo nem roda o motor nem o livro. Valor: o da tela (valorDoItem); a divergência
+// é contra o unitário base da fotografia com a % da linha.
+function produtoProntoDaFotografia(item, n) {
+  const g = item.ppGravado;
+  let dados = null;
+  try { dados = typeof g.DADOS === 'string' ? JSON.parse(g.DADOS) : g.DADOS; } catch { dados = null; }
+  const base = dados && typeof dados === 'object' ? Number(dados.unitarioBase) : NaN;
+  if (!Number.isFinite(base)) throw new ErroItem(422, `Item ${n}: composição do produto pronto ilegível.`, { item: n });
+  const historico = corta(item.historico, 500);
+  const { valor, divergencia } = valorDoItem(item, n, arred2(base * fatorHistorico(historico)));
+  const qtd = Math.max(1, parseInt(item.qtd) || 1);
+  return { item, n, historico, valor, divergencia, totalItem: arred2(valor * qtd), acessorios: [], folhas: [], grupos: [],
+    linha: { tipoProduto: FRENTE_PP, produto: g.MODELO_NOME, qtd, descricao: typeof dados.frase === 'string' ? dados.frase : '' },
+    pp: { modeloId: Number(g.MODELO_ID), versao: Number(g.MODELO_VERSAO), modeloNome: g.MODELO_NOME, temPerfil: Number(g.TEM_PERFIL) === 1,
+      temVidro: Number(g.TEM_VIDRO) === 1, dados, dadosTexto: typeof g.DADOS === 'string' ? g.DADOS : JSON.stringify(g.DADOS) } };
 }
 
 // Preço + engenharia de um item, sem gravar nada. Erros viram ErroItem com o nº do item.
@@ -373,6 +394,13 @@ function linhasDoItem(src, origemItem) {
   return r;
 }
 
+// Fotografia gravada (linha de web_pp_itens) de um item de produto pronto traduzido do documento `linhas` (item da tela, com origem.item);
+// null para as outras frentes ou sem fotografia. Usada só pelo servidor (remontarConversao e virar_pedido): o corpo nunca a traz.
+function ppGravadoDe(linhas, item) {
+  if (!item || item.frente !== FRENTE_PP || !item.origem || !Number.isInteger(item.origem.item)) return null;
+  return linhasDoItem(linhas, item.origem.item).pp[0] || null;
+}
+
 // "só %": nova porcentagem sobre o valor original salvo (UNITARIO ÷ fator da % antiga), como o MotorPercentual do VB
 function aplicarSoPct(linhas, historico) {
   const l0 = linhas.lista[0];
@@ -414,7 +442,7 @@ async function gravarItem(conn, { tipo, numero, medicao }, p) {
   // produto pronto: só a linha da lista + a fotografia (nada em itens_v4, vidros, perfis)
   if (item.frente === FRENTE_PP) {
     await inserir(conn, 'web_pp_itens', { TIPO: tipo, NUMERO: numero, ITEM: n, MODELO_ID: p.pp.modeloId, MODELO_VERSAO: p.pp.versao, MODELO_NOME: p.pp.modeloNome,
-      TEM_PERFIL: p.pp.temPerfil ? 1 : 0, TEM_VIDRO: p.pp.temVidro ? 1 : 0, DADOS: JSON.stringify(p.pp.dados), CRIADO_EM: agoraLocal() });
+      TEM_PERFIL: p.pp.temPerfil ? 1 : 0, TEM_VIDRO: p.pp.temVidro ? 1 : 0, DADOS: p.pp.dadosTexto ?? JSON.stringify(p.pp.dados), CRIADO_EM: agoraLocal() });
     return;
   }
   if (item.frente === 'Serralheria') {
@@ -665,8 +693,9 @@ function registrarPedOrc({ rota, pool }) {
       const src = c && ['intacto', 'so_pct'].includes(c.estado) && Number.isInteger(k) && k > 0
         ? doBanco.find(x => x.origem && x.origem.estado === 'intacto' && x.origem.item === k) : null;
       if (!src) throw new ErroUsuario(400, `Item ${i + 1}: não pertence a este documento.`);
+      const ppGravado = ppGravadoDe(linhas, src);
       b.itens[i] = { ...OrcamentoPedido.itemParaGravar(src), desenhoDe: k,
-        ...(c.estado === 'so_pct' ? { historico: it.historico || '', valorTela: it.valorTela } : {}) };
+        ...(c.estado === 'so_pct' ? { historico: it.historico || '', valorTela: it.valorTela } : {}), ...(ppGravado ? { ppGravado } : {}) };
       posicoes.add(i);
     }
     return posicoes;
@@ -698,7 +727,8 @@ function registrarPedOrc({ rota, pool }) {
       if (!cliente) return res.status(400).json({ error: 'Favor selecionar um cliente!' });
       if (foraDosEstados(req, cliente.estado)) return res.status(403).json({ error: MSG_SEM_ACESSO });
       // modelos dos produtos prontos que serão recalculados: uma consulta só (modelo inativo continua valendo aqui)
-      const idsPP = b.itens.filter(it => !ehCopia(it) && it.frente === FRENTE_PP).map(it => it.pp.modeloId);
+      // (o item com a fotografia copiada pelo servidor não lê o modelo)
+      const idsPP = b.itens.filter((it, i) => !ehCopia(it) && it.frente === FRENTE_PP && !(itensDoServidor.has(i) && it.ppGravado)).map(it => it.pp.modeloId);
       const modelos = idsPP.length ? await lerModelos(pool, idsPP) : new Map();
       for (let i = 0; i < b.itens.length; i++) {
         const it = b.itens[i];
@@ -862,6 +892,8 @@ function registrarPedOrc({ rota, pool }) {
       if (foraDosEstados(req, cli?.ESTADO)) return res.status(403).json({ error: MSG_SEM_ACESSO });
       const corpo = OrcamentoPedido.montarCorpo({ cabecalho, itens, clienteCodigo: cli?.CODIGO ?? null, numeroOrcamento: numero, ...p.valores });
       if (!corpo.ok) return res.status(422).json({ error: corpo.erro });
+      // produto pronto: a fotografia do orçamento vai junto (montarCorpo mantém a ordem dos itens)
+      corpo.corpo.itens.forEach((ci, i) => { const g = ppGravadoDe(linhas, itens[i]); if (g) ci.ppGravado = g; });
       if (!(req.body || {}).confirmarDuplicado) {
         const [antes] = await pool.execute('SELECT detalhe FROM web_auditoria WHERE alvo = ? AND acao = ? ORDER BY id DESC LIMIT 1', [`Orçamento ${numero}`, 'orcamento_virou_pedido']);
         if (antes.length) {

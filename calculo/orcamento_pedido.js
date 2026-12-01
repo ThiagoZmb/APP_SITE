@@ -27,7 +27,9 @@ function itemParaGravar(it) {
   return { frente: it.frente, qtd: it.qtd, altura: it.altura, largura: it.largura, profundidade: it.profundidade, soldas: it.soldas, furos: it.furos,
     detalhes: it.detalhes, acessorios: it.acessorios || [], historico: it.historico || '', obs: it.obs || '', valorTela: it.valor,
     ...(it.frente === 'Serralheria' ? { pecas: it.pecas || [], complementos: (it.complementos || []).map(c => ({ id: c.id, qtd: c.qtd })),
-      qtdAltura: it.qtdAltura, qtdLargura: it.qtdLargura, qtdProfundidade: it.qtdProfundidade } : {}) };
+      qtdAltura: it.qtdAltura, qtdLargura: it.qtdLargura, qtdProfundidade: it.qtdProfundidade } : {}),
+    // produto pronto: os dados do modelo (a fotografia gravada, `ppGravado`, quem põe é a rota, nunca o corpo)
+    ...(it.frente === 'Produto pronto' ? { pp: it.pp } : {}) };
 }
 
 // { ok, corpo } ou { ok: false, erro }. Item 🔒 (só o VB edita) não tem os dados para o pedido ser gerado do zero: recusa dizendo qual é.
