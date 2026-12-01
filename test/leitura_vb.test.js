@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { traduzirDocumento, impressaoDigital } = require('../calculo/leitura_vb');
+const { traduzirDocumento, impressaoDigital, carimboItens } = require('../calculo/leitura_vb');
 
 const cab = { id: 1, TIPO: 'Pedido', NUMERO: 123, RAZAO_SOCIAL: 'CLIENTE TESTE', CLIENTE_FINAL: 'Fulano', OBS_GERAL: 'obs', DESCONTO: 5,
   DATA: '2026-08-10 14:30:00', DATA_PRONTO: '2026-09-01 00:00:00', SITUACAO: 'Em Produção', FINANCEIRO: 'A Receber' };
@@ -204,4 +204,34 @@ test('QTD inflada do VB: só com "Portas: N", N linhas e todas com QTD = N; grup
   assert.equal(qtdInfladaVB(L(3, 3, 3), 'sem a contagem na descrição'), false);
   assert.equal(qtdInfladaVB(L(3, 3), 'Portas: 3'), false, 'linhas diferentes de N');
   assert.equal(qtdInfladaVB(L(1), 'Portas: 1'), false);
+});
+
+test('produto pronto: traduz com a fotografia; sem a linha vira travado; linha órfã ignorada', () => {
+  const dados = JSON.stringify({ esquema: 1, medidas: { L: 800, A: 600, P: 0 }, respostas: {}, cores: {}, ajustes: [], extras: [], componentes: [{ id: 'fonte' }], frase: 'F', percentual: 20 });
+  const base = { cab: { TIPO: 'Orçamento', NUMERO: 1 }, itensV4: [], complementos: [], furacao: [], serralheria: [], serralheriaComp: [] };
+  const pp = { ITEM: 1, MODELO_ID: 3, MODELO_VERSAO: 2, MODELO_NOME: 'Espelho iluminado', DADOS: dados };
+  const lista = [{ ITEM: 1, TIPO_PRODUTO: 'Produto pronto', QTD: 2, UNITARIO: 544.18, DESCRICAO: 'F', PORCENTAGEM: '', OBSERVACAO: '' }];
+  const ok = traduzirDocumento({ ...base, lista, pp: [pp] }).itens[0];
+  assert.deepEqual([ok.frente, ok.pp.modeloId, ok.travado], ['Produto pronto', 3, undefined]);
+  assert.deepEqual([ok.qtd, ok.largura, ok.altura, ok.profundidade, ok.valor, ok.valorBase, ok.descricao], [2, 800, 600, 0, 544.18, 544.18, 'F']);
+  assert.deepEqual(ok.origem, { item: 1, estado: 'intacto' });
+  assert.doesNotMatch(JSON.stringify(ok), /percentual/);
+  assert.match(traduzirDocumento({ ...base, lista, pp: [] }).itens[0].motivo, /sem a composição gravada/);
+  // documento antigo (sem a chave pp) também trava, sem quebrar
+  assert.match(traduzirDocumento({ ...base, lista }).itens[0].motivo, /sem a composição gravada/);
+  // fotografia ilegível trava em vez de derrubar a leitura do documento
+  const ruim = traduzirDocumento({ ...base, lista, pp: [{ ...pp, DADOS: '{quebrado' }] }).itens[0];
+  assert.equal(ruim.travado, true);
+  // a fotografia de outro item não serve
+  assert.equal(traduzirDocumento({ ...base, lista, pp: [{ ...pp, ITEM: 2 }] }).itens[0].travado, true);
+  const porta = traduzirDocumento({ ...base, lista: [{ ITEM: 1, TIPO_PRODUTO: 'Serviço', QTD: 1, UNITARIO: 10 }], itensV4: [{ ITEM_PEDIDO: 1, ITEM: 1, QTD: 1, PERFIL: 'Corte' }], pp: [pp] }).itens[0];
+  assert.equal(porta.frente, 'Avulso');   // linha órfã de web_pp_itens não muda o item do VB
+});
+
+test('impressão digital: documento sem produto pronto não muda; com produto pronto muda com a fotografia; carimbo ignora web_pp_itens', () => {
+  const a = { cab: { NUMERO: 1 }, lista: [{ id: 1, ITEM: 1 }], itensV4: [], complementos: [], furacao: [], serralheria: [], serralheriaComp: [] };
+  assert.equal(impressaoDigital({ ...a, pp: [] }, 'Orçamento'), impressaoDigital(a, 'Orçamento'));
+  assert.notEqual(impressaoDigital({ ...a, pp: [{ id: 2, ITEM: 1, DADOS: 'x' }] }, 'Orçamento'), impressaoDigital({ ...a, pp: [{ id: 2, ITEM: 1, DADOS: 'y' }] }, 'Orçamento'));
+  assert.notEqual(impressaoDigital({ ...a, pp: [{ id: 2, ITEM: 1, DADOS: 'x' }] }, 'Orçamento'), impressaoDigital(a, 'Orçamento'));
+  assert.equal(carimboItens({ ...a, pp: [{ id: 2, ITEM: 1, DADOS: 'x' }] }), carimboItens(a));
 });

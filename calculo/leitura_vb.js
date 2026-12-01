@@ -5,7 +5,8 @@
 // ============================================================
 const crypto = require('crypto');
 const { folhasDoItem, agruparFolhas, furosUnicos, qtdInfladaVB } = require('./engenharia');
-const { fatorHistorico } = require('./precos');
+const { fatorHistorico, ErroPreco } = require('./precos');
+const { FRENTE_PP, ppParaTela } = require('./pp_motor');
 
 const FRENTE_DA_TELA = { 'Porta de giro': 'Porta de giro', 'Porta basculante': 'Porta basculante', 'Frente de gaveta': 'Frente de gaveta', 'Porta de correr': 'Porta de Correr' };
 const CATEGORIAS_AVULSO = ['Serviço', 'Perfil', 'Puxador', 'Revestimento', 'Trilhos', 'Acessório'];
@@ -209,6 +210,25 @@ function traduzirAvulso(l, linhas) {
     detalhes: { ...detalhesVazios(), categoria: l.TIPO_PRODUTO, avProduto: txt(c.PERFIL), avAcab: txt(c.ACABAMENTO_PERFIL), avCor: txt(c.COR_PERFIL) }, obs: txt(l.OBSERVACAO) };
 }
 
+// Produto pronto: a composição vem da fotografia gravada em web_pp_itens (linha do mesmo ITEM); sem ela, o item não se reabre.
+// O % do modelo e o unitário base da fotografia nunca vão para a tela (ppParaTela só devolve o que a tela usa).
+function traduzirProdutoPronto(l, linhas) {
+  const n = Number(l.ITEM);
+  const linha = (linhas.pp || []).find(r => Number(r.ITEM) === n);
+  if (!linha) throw new Trava('produto pronto sem a composição gravada');
+  let pp, dados;
+  try {
+    pp = ppParaTela(linha);
+    dados = typeof linha.DADOS === 'string' ? JSON.parse(linha.DADOS) : linha.DADOS;
+  } catch (err) {
+    if (err instanceof ErroPreco || err instanceof SyntaxError) throw new Trava('composição do produto pronto ilegível');
+    throw err;
+  }
+  const m = dados && typeof dados.medidas === 'object' && dados.medidas ? dados.medidas : {};
+  return { frente: FRENTE_PP, qtd: num(l.QTD), largura: num(m.L), altura: num(m.A), profundidade: num(m.P), soldas: 0,
+    furos: { lista: [], lados: [], referenciaInvertida: false }, acessorios: [], detalhes: detalhesVazios(), obs: txt(l.OBSERVACAO), pp };
+}
+
 function traduzirDocumento(linhas, { sistemas = {}, componentesSerr = {}, puxadores = {} } = {}) {
   const itens = [...linhas.lista].sort((a, b) => num(a.ITEM) - num(b.ITEM)).map(l => {
     const origem = { item: Number(l.ITEM), estado: 'intacto' };
@@ -218,6 +238,7 @@ function traduzirDocumento(linhas, { sistemas = {}, componentesSerr = {}, puxado
       if (FRENTE_DA_TELA[l.TIPO_PRODUTO]) it = traduzirPorta(l, linhas, sistemas, puxadores);
       else if (l.TIPO_PRODUTO === 'Metalons') it = traduzirSerralheria(l, linhas, componentesSerr);
       else if (CATEGORIAS_AVULSO.includes(l.TIPO_PRODUTO)) it = traduzirAvulso(l, linhas);
+      else if (l.TIPO_PRODUTO === FRENTE_PP) it = traduzirProdutoPronto(l, linhas);
       else throw new Trava('tipo de produto que só o VB edita');
       // porta de correr: a lista guarda o conjunto (QTD 1); a tela mostra por folha
       const valor = it.frente === 'Porta de Correr' ? arred2(num(l.UNITARIO) / it.qtd) : num(l.UNITARIO);
@@ -233,8 +254,10 @@ function traduzirDocumento(linhas, { sistemas = {}, componentesSerr = {}, puxado
 }
 
 // SHA-256 de todas as linhas do documento (colunas em ordem alfabética, linhas por id) — detecta edição por outra pessoa
+// web_pp_itens (pp) só entra quando o documento tem produto pronto: os demais documentos mantêm a mesma impressão de antes
 function impressaoDigital(linhas, tipo) {
-  const tabelas = ['cab', 'lista', 'itensV4', 'complementos', 'furacao', 'serralheria', 'serralheriaComp', ...(tipo === 'Pedido' ? ['vidros', 'perfis'] : [])];
+  const tabelas = ['cab', 'lista', 'itensV4', 'complementos', 'furacao', 'serralheria', 'serralheriaComp', ...(tipo === 'Pedido' ? ['vidros', 'perfis'] : []),
+    ...((linhas.pp || []).length ? ['pp'] : [])];
   const canon = r => Object.keys(r).sort().map(k => [k, r[k] === null || r[k] === undefined ? null : String(r[k])]);
   const idDe = r => num(r.id ?? r.ID);
   const dados = tabelas.map(t => [t, (t === 'cab' ? [linhas.cab] : [...(linhas[t] || [])].sort((a, b) => idDe(a) - idDe(b))).map(canon)]);

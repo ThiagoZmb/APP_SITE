@@ -14,6 +14,8 @@ const express = require('express');
 const { validarPng } = require('../calculo/png');
 const { traduzirDocumento, impressaoDigital, carimboItens, puxadoresComTipoLateral } = require('../calculo/leitura_vb');
 const { emTransacao, ErroUsuario, ehDuplicado, agoraLocal, hojeLocal, validarData } = require('./estoque_movimentos');
+const { FRENTE_PP, calcularProdutoPronto, entradaDoItem, dadosParaGravar } = require('../calculo/pp_motor');
+const { lerModelos } = require('./produtos_prontos');
 const { liberarPlanosDoPedido } = require('./corte');
 const { liberarPlanosVidroDoPedido } = require('./corte_vidros');
 const { desmarcarEtapasDoCorte, apagarEtapasDoPedido } = require('./etapas_banco');
@@ -33,14 +35,15 @@ const MAX_QTD_ITEM = 500; // folhas/peças por item (cada folha vira um objeto n
 const corta = (v, n) => String(v ?? '').trim().slice(0, n);
 const nulo = v => (String(v ?? '').trim() === '' ? null : v);
 // tabelas apagadas por NUMERO + TIPO antes de regravar (Gravar_Pedido_Com_DNA_Transacional, passo 2)
-const TABELAS_ITENS = ['ped_orc_lista_itens', 'ped_orc_itens_v4', 'ped_orc_complementos', 'furacao_pedidos_orcamentos', 'ped_orc_serralheria', 'ped_orc_serralheria_complementos'];
+// web_pp_itens (fotografia do produto pronto) é da web, mas pertence ao documento como as outras: sai e volta junto
+const TABELAS_ITENS = ['ped_orc_lista_itens', 'ped_orc_itens_v4', 'ped_orc_complementos', 'furacao_pedidos_orcamentos', 'ped_orc_serralheria', 'ped_orc_serralheria_complementos', 'web_pp_itens'];
 
 const SEM_CLIENTE = { isFixo: false, desconto: 0 };
 const arred2 = v => Math.round(v * 100) / 100;
 
 // tabelas do documento: nome no banco → chave em Linhas (calculo/leitura_vb.js)
 const TABELAS_DOC = { ped_orc_lista_itens: 'lista', ped_orc_itens_v4: 'itensV4', ped_orc_complementos: 'complementos', furacao_pedidos_orcamentos: 'furacao',
-  ped_orc_serralheria: 'serralheria', ped_orc_serralheria_complementos: 'serralheriaComp' };
+  ped_orc_serralheria: 'serralheria', ped_orc_serralheria_complementos: 'serralheriaComp', web_pp_itens: 'pp' };
 const MSG_SEM_ACESSO = 'Sem acesso a este documento.';
 const MSG_ALTERADO = 'Este documento foi alterado por outra pessoa desde que você abriu. Recarregue para ver a versão atual.';
 // itens abertos que o servidor copia do banco (a tela só diz qual item e o estado)
@@ -49,7 +52,7 @@ const ehCopia = it => !!it && !!it.origem && ESTADOS_COPIA.includes(it.origem.es
 // coluna que guarda o nº do item em cada tabela (Linhas → tabela no banco)
 const COPIA_TABELAS = [['lista', 'ped_orc_lista_itens', 'ITEM'], ['itensV4', 'ped_orc_itens_v4', 'ITEM_PEDIDO'], ['complementos', 'ped_orc_complementos', 'ITEM_PEDIDO'],
   ['furacao', 'furacao_pedidos_orcamentos', 'ITEM'], ['serralheria', 'ped_orc_serralheria', 'ITEM_PEDIDO'],
-  ['serralheriaComp', 'ped_orc_serralheria_complementos', 'ITEM_PEDIDO'], ['vidros', 'vidros', 'ITEM'], ['perfis', 'perfis', 'ITEM']];
+  ['serralheriaComp', 'ped_orc_serralheria_complementos', 'ITEM_PEDIDO'], ['vidros', 'vidros', 'ITEM'], ['perfis', 'perfis', 'ITEM'], ['pp', 'web_pp_itens', 'ITEM']];
 // usuário com estados (representante) só mexe em clientes desses estados
 const foraDosEstados = (req, estado) => {
   const estados = req.acesso?.estados || [];
@@ -183,6 +186,9 @@ function validar(b, { itensDoServidor = new Set() } = {}) {
     }
     const q = Number(it.qtd);
     if (!(Number.isInteger(q) && q >= 1 && q <= MAX_QTD_ITEM)) return `Item ${i + 1}: quantidade inválida (1 a ${MAX_QTD_ITEM}).`;
+    if (it.frente === FRENTE_PP && !(it.pp && typeof it.pp === 'object' && !Array.isArray(it.pp) && Number.isInteger(it.pp.modeloId) && it.pp.modeloId > 0)) {
+      return `Item ${i + 1}: faltam os dados do produto pronto.`;
+    }
     if (it.frente === 'Serralheria' && Array.isArray(it.pecas)) {
       for (const [j, p] of it.pecas.entries()) {
         if (p && p.qtd !== undefined && p.qtd !== null && p.qtd !== '' &&
@@ -251,8 +257,52 @@ async function gruposDoItem(leitor, item, folhas, n) {
   return grupos;
 }
 
+// Valor gravado do item: o da tela quando válido (nada de recalcular ao salvar/converter em pedido); sem ele, o calculado.
+// Valor da tela diferente do preço que o servidor calcula para a configuração gravada (com a % da lista): AVISA, nunca bloqueia
+// nem troca o valor gravado (decisão do dono, 2026-11-11; caso Orçamento 21440 item 3). Tolerância: 1 centavo.
+function valorDoItem(item, n, valorCalculado) {
+  const valorTela = Number(item.valorTela);
+  const temValorTela = item.valorTela !== null && item.valorTela !== '' && Number.isFinite(valorTela) && valorTela > 0 && valorTela < 1e9;
+  const valor = temValorTela ? arred2(valorTela) : valorCalculado;
+  const diferenca = arred2(valor - valorCalculado);
+  const divergencia = temValorTela && Math.round(Math.abs(diferenca) * 100) > 1
+    ? { item: n, valorTela: valor, valorCalculado, diferenca } : null;
+  return { valor, divergencia };
+}
+
+// Produto pronto: o motor recalcula a partir do modelo (lido antes, em `modelos`) e devolve a fotografia que vai para web_pp_itens.
+// A % da linha (historico) é aplicada aqui, fora do motor: o item.percentuais da tela não entra (unitarioBase = unitário do motor).
+async function prepararProdutoPronto(leitor, cliente, item, n, { modelos = new Map(), doServidor = false } = {}) {
+  const modelo = modelos.get(item.pp.modeloId);
+  if (!modelo) throw new ErroItem(422, `Item ${n}: modelo de produto pronto não encontrado.`, { item: n });
+  // itens que o próprio servidor montou de um documento gravado não passam de novo pelo livro (como em validar)
+  if (!doServidor) {
+    const bloqueio = Regras.avaliar(item, { modelo }).find(r => r.nivel === Regras.NIVEIS.BLOQUEIA);
+    if (bloqueio) throw new ErroItem(400, `Item ${n}: ${bloqueio.mensagem}`, { item: n });
+  }
+  const versao = Number(item.pp.versao);
+  if (versao !== modelo.versao) {
+    throw new ErroItem(409, `Item ${n}: o modelo "${modelo.nome}" mudou (versão ${item.pp.versao} → ${modelo.versao}) desde o cálculo deste item. Abra o item (✏️) e clique em "Recalcular valor".`,
+      { item: n, erro: 'modelo_mudou' });
+  }
+  const semPct = { ...item, percentuais: '' };
+  let r, entrada;
+  try {
+    r = await calcularProdutoPronto({ modelo, item: semPct }, cliente, leitor);
+    entrada = entradaDoItem(semPct);
+  } catch (err) { if (err instanceof ErroPreco) throw new ErroItem(422, `Item ${n}: ${err.message}`, { item: n }); throw err; }
+  const historico = corta(item.historico, 500);
+  const { valor, divergencia } = valorDoItem(item, n, arred2(r.unitario * fatorHistorico(historico)));
+  const qtd = Math.max(1, parseInt(item.qtd) || 1);
+  return { item, n, historico, valor, divergencia, totalItem: arred2(valor * qtd), acessorios: [], folhas: [], grupos: [],
+    linha: { tipoProduto: FRENTE_PP, produto: modelo.nome, qtd, descricao: r.frase },
+    pp: { modeloId: modelo.id, versao: modelo.versao, modeloNome: modelo.nome, temPerfil: r.temPerfil, temVidro: r.temVidro, dados: dadosParaGravar(r, entrada, modelo) } };
+}
+
 // Preço + engenharia de um item, sem gravar nada. Erros viram ErroItem com o nº do item.
-async function prepararItem(db, leitor, cliente, item, n) {
+// opcoes (produto pronto): modelos = Map id → modelo lido em gravarDocumento; doServidor = item montado pelo servidor (não passa no livro de novo)
+async function prepararItem(db, leitor, cliente, item, n, opcoes = {}) {
+  if (item.frente === FRENTE_PP) return prepararProdutoPronto(leitor, cliente, item, n, opcoes);
   const d = item.detalhes || {};
   const ehPorta = FRENTES_PORTA.includes(item.frente);
   if (!ehPorta && item.frente !== 'Serralheria' && item.frente !== 'Avulso') throw new ErroItem(400, `Item ${n}: tipo de produto inválido.`);
@@ -300,16 +350,8 @@ async function prepararItem(db, leitor, cliente, item, n) {
   catch (err) { if (err instanceof ErroPreco) throw new ErroItem(422, `Item ${n}: ${err.message}`, { item: n }); throw err; }
   const historico = corta(item.historico, 500);
   // O valor mostrado na tela (orçamento aberto ou item conferido) é o que vale: nada de recalcular ao salvar/converter em pedido.
-  // Só sem valor de tela válido (item novo vindo de fora, importação) o servidor usa o preço calculado.
-  const valorTela = Number(item.valorTela);
-  const temValorTela = item.valorTela !== null && item.valorTela !== '' && Number.isFinite(valorTela) && valorTela > 0 && valorTela < 1e9;
-  const valorCalculado = arred2(preco.unitario * fatorHistorico(historico));
-  const valor = temValorTela ? arred2(valorTela) : valorCalculado;
-  // Valor da tela diferente do preço que o servidor calcula para a configuração gravada (com a % da lista): AVISA, nunca bloqueia
-  // nem troca o valor gravado (decisão do dono, 2026-11-11; caso Orçamento 21440 item 3). Tolerância: 1 centavo.
-  const diferenca = arred2(valor - valorCalculado);
-  const divergencia = temValorTela && Math.round(Math.abs(diferenca) * 100) > 1
-    ? { item: n, valorTela: valor, valorCalculado, diferenca } : null;
+  // Só sem valor de tela válido (item novo vindo de fora, importação) o servidor usa o preço calculado (valorDoItem).
+  const { valor, divergencia } = valorDoItem(item, n, arred2(preco.unitario * fatorHistorico(historico)));
   const qtdTela = Math.max(1, parseInt(item.qtd) || 1);
   const r = { item, n, historico, valor, divergencia, totalItem: arred2(valor * qtdTela), acessorios: preco.acessorios || [], folhas, grupos: [],
     fator: fatorHistorico(historico), pecasSerr: preco.pecas, pecasDetalhe: preco.pecasDetalhe || [], complementosSerr: preco.complementos || [] };
@@ -326,6 +368,8 @@ async function prepararItem(db, leitor, cliente, item, n) {
 function linhasDoItem(src, origemItem) {
   const r = {};
   for (const [chave, , coluna] of COPIA_TABELAS) r[chave] = (src[chave] || []).filter(l => Number(l[coluna]) === origemItem);
+  // fotografia só acompanha item de produto pronto (linha órfã de um número reaproveitado pelo VB fica para trás)
+  if (!r.lista.some(l => l.TIPO_PRODUTO === FRENTE_PP)) r.pp = [];
   return r;
 }
 
@@ -367,6 +411,12 @@ async function gravarItem(conn, { tipo, numero, medicao }, p) {
   await inserir(conn, 'ped_orc_lista_itens', { TIPO: tipo, NUMERO: numero, ITEM: n, TIPO_PRODUTO: linha.tipoProduto, PRODUTO: linha.produto,
     QTD: linha.qtd, DESCRICAO: linha.descricao, UNITARIO: unitLinha, TOTAL: totalItem, OBSERVACAO: nulo(corta(item.obs, 2000)), PORCENTAGEM: p.historico });
 
+  // produto pronto: só a linha da lista + a fotografia (nada em itens_v4, vidros, perfis)
+  if (item.frente === FRENTE_PP) {
+    await inserir(conn, 'web_pp_itens', { TIPO: tipo, NUMERO: numero, ITEM: n, MODELO_ID: p.pp.modeloId, MODELO_VERSAO: p.pp.versao, MODELO_NOME: p.pp.modeloNome,
+      TEM_PERFIL: p.pp.temPerfil ? 1 : 0, TEM_VIDRO: p.pp.temVidro ? 1 : 0, DADOS: JSON.stringify(p.pp.dados), CRIADO_EM: agoraLocal() });
+    return;
+  }
   if (item.frente === 'Serralheria') {
     // ProcessarSerralheriaNoBanco: uma linha por peça (ITEM 1..n), com o valor da própria peça;
     // com complementos (ou várias peças), a linha da peça leva só o valor dela (os complementos vão para a tabela deles)
@@ -639,16 +689,22 @@ function registrarPedOrc({ rota, pool }) {
     const erro = validar(b, { itensDoServidor });
     if (erro) return res.status(400).json({ error: erro });
 
+    // a fotografia de um produto pronto só pode vir do servidor (Task 8: itens remontados de um documento gravado); a do corpo é descartada
+    b.itens.forEach((it, i) => { if (it && typeof it === 'object' && !itensDoServidor.has(i)) delete it.ppGravado; });
+
     let cliente, preparados = [];
     try {
       cliente = await lerCliente(pool, { clienteCodigo: b.clienteCodigo });
       if (!cliente) return res.status(400).json({ error: 'Favor selecionar um cliente!' });
       if (foraDosEstados(req, cliente.estado)) return res.status(403).json({ error: MSG_SEM_ACESSO });
+      // modelos dos produtos prontos que serão recalculados: uma consulta só (modelo inativo continua valendo aqui)
+      const idsPP = b.itens.filter(it => !ehCopia(it) && it.frente === FRENTE_PP).map(it => it.pp.modeloId);
+      const modelos = idsPP.length ? await lerModelos(pool, idsPP) : new Map();
       for (let i = 0; i < b.itens.length; i++) {
         const it = b.itens[i];
         preparados.push(ehCopia(it)
           ? { copia: true, item: it, n: i + 1, estado: it.origem.estado, origemItem: it.origem.item, historico: corta(it.historico, 500) }
-          : await prepararItem(pool, leitor, cliente, it, i + 1));
+          : await prepararItem(pool, leitor, cliente, it, i + 1, { modelos, doServidor: itensDoServidor.has(i) }));
       }
     } catch (err) {
       if (err instanceof ErroItem) return res.status(err.status).json({ error: err.message, ...(err.extra || {}) });
@@ -749,6 +805,9 @@ function registrarPedOrc({ rota, pool }) {
       }
       // desenhos: o número é regravado por inteiro (apaga também sobras de um número reaproveitado)
       await conn.execute('DELETE FROM web_item_desenhos WHERE tipo = ? AND numero = ?', [tipo, numero]);
+      // fotografias de produto pronto: no número NOVO também (o VB exclui documentos sem limpar web_pp_itens e o número é reaproveitado);
+      // ao atualizar, TABELAS_ITENS já as apagou
+      if (b.modo !== 'atualizar') await conn.execute('DELETE FROM web_pp_itens WHERE NUMERO = ? AND TIPO = ?', [numero, tipo]);
       for (const p of preparados) {
         if (p.copia) await gravarCopia(conn, p.linhas, { tipo, numero, n: p.n, origemItem: p.origemItem });
         else await gravarItem(conn, { tipo, numero, medicao: cliente.medicao }, p);

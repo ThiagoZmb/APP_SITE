@@ -60,7 +60,9 @@ function bancoPedOrc() {
     // desenhos das portas guardados para o PDF (web_item_desenhos)
     desenhos: [],
     // modelos de produtos prontos (web_pp_modelos, forma de linhaModelo)
-    ppModelos: []
+    ppModelos: [],
+    // fotografia do item de produto pronto (web_pp_itens)
+    ppItens: []
   };
   // falhas simuladas: { 'ped_orc': n } → as n próximas gravações nessa tabela falham
   const falhas = {};
@@ -69,7 +71,7 @@ function bancoPedOrc() {
   let ultimoId = 1000;
   const TABELA = { ped_orc_lista_itens: 'listaItens', ped_orc_itens_v4: 'itensV4', vidros: 'vidros', perfis: 'perfis',
     furacao_pedidos_orcamentos: 'furacao', ped_orc_complementos: 'complementos', ped_orc_serralheria: 'serralheria',
-    ped_orc_serralheria_complementos: 'serralheriaComp', ped_orc: 'pedOrc', web_auditoria: 'auditoria' };
+    ped_orc_serralheria_complementos: 'serralheriaComp', ped_orc: 'pedOrc', web_auditoria: 'auditoria', web_pp_itens: 'ppItens' };
   const norm = t => String(t ?? '').trim();
   const regras = [
     // desenhos das portas (antes das regras genéricas de INSERT/DELETE por NUMERO)

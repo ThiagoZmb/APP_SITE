@@ -5,6 +5,7 @@
 const { criarLeitor } = require('../calculo/precos');
 const { folhasDoItem, temSistemaCorrer, ErroEngenharia } = require('../calculo/engenharia');
 const { montarTabela, pesoItem } = require('../calculo/peso');
+const { FRENTE_PP } = require('../calculo/pp_motor');
 const { lerSistemaCorrer, gruposDoItem, ErroItem, FRENTES_PORTA, MAX_QTD_ITEM } = require('./ped_orc');
 
 const MAX_ITENS = 100;
@@ -29,7 +30,7 @@ function registrarPesoItens({ rota, pool }) {
       for (const [i, item] of itens.entries()) {
         const n = i + 1;
         if (!item || typeof item !== 'object' || Array.isArray(item)) { resultados.push(semPeso('item incompleto')); continue; }
-        if (item.frente === 'Serralheria' || item.frente === 'Avulso') { resultados.push(semPeso(SEM_CALCULO)); continue; }
+        if (item.frente === 'Serralheria' || item.frente === 'Avulso' || item.frente === FRENTE_PP) { resultados.push(semPeso(SEM_CALCULO)); continue; }
         // frente desconhecida/ausente: não é porta nem tipo sem peso — fica sem peso e deixa o total parcial
         const falha = motivo => { resultados.push(semPeso(motivo)); parcial = true; };
         if (!FRENTES_PORTA.includes(item.frente)) { falha('tipo de produto inválido'); continue; }
