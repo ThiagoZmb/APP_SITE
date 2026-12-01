@@ -77,6 +77,39 @@ async function gravarNome(conn, nome, sql, params) {
 }
 const INSERIR = 'INSERT INTO web_pp_modelos (nome, ativo, percentual, versao, definicao, criado_em, criado_por) VALUES (?, ?, ?, ?, ?, ?, ?)';
 
+// Códigos que orçamentos já gravados usam: pergunta (e o tipo dela), opção de escolha e cor. Num modelo já gravado eles não
+// somem nem mudam; acrescentar e mudar rótulos, fórmulas e componentes continua livre. Devolve a lista de problemas (vazia = ok).
+const CONSELHO_CODIGOS = 'Já usado em orçamentos: para mudar, duplique o modelo e inative este.';
+function codigosGravadosAlterados(anterior, nova) {
+  const erros = [];
+  const lista = v => (Array.isArray(v) ? v : []);
+  const novas = new Map(lista(nova && nova.perguntas).map(p => [p.codigo, p]));
+  for (const p of lista(anterior && anterior.perguntas)) {
+    if (!p || typeof p.codigo !== 'string') continue;
+    const nome = `A pergunta "${p.rotulo || p.codigo}" (código "${p.codigo}")`;
+    const q = novas.get(p.codigo);
+    if (!q) { erros.push(`${nome} foi removida ou teve o código trocado.`); continue; }
+    if (q.tipo !== p.tipo) { erros.push(`${nome} não pode mudar de tipo.`); continue; }
+    if (p.tipo !== 'escolha') continue;
+    const opcoes = new Set(lista(q.opcoes).map(o => o.codigo));
+    for (const o of lista(p.opcoes)) {
+      if (o && !opcoes.has(o.codigo)) erros.push(`A opção "${o.rotulo || o.codigo}" (código "${o.codigo}") da pergunta "${p.rotulo || p.codigo}" foi removida ou teve o código trocado.`);
+    }
+  }
+  const cores = new Set(lista(nova && nova.cores).map(c => c.codigo));
+  for (const c of lista(anterior && anterior.cores)) {
+    if (c && !cores.has(c.codigo)) erros.push(`A cor "${c.rotulo || c.codigo}" (código "${c.codigo}") foi removida ou teve o código trocado.`);
+  }
+  return erros.length ? [...erros, CONSELHO_CODIGOS] : [];
+}
+
+// a cópia recém-duplicada (versão 1, inativa e sem nenhum item em orçamento) ainda é livre; o resto está travado
+async function codigosTravados(db, linha) {
+  if (Number(linha.versao) > 1 || Number(linha.ativo)) return true;
+  const [usos] = await db.execute('SELECT 1 FROM web_pp_itens WHERE MODELO_ID = ? LIMIT 1', [Number(linha.id)]);
+  return usos.length > 0;
+}
+
 async function travarModelo(conn, id) {
   const [[atual]] = await conn.execute('SELECT id, nome, ativo, percentual, versao, definicao FROM web_pp_modelos WHERE id = ? FOR UPDATE', [id]);
   if (!atual) throw new ErroUsuario(404, 'Modelo não encontrado.');
@@ -109,8 +142,9 @@ function registrarProdutosProntos({ rota, pool }) {
     try {
       const m = await lerModelo(pool, req.params.id);
       if (!m) return naoEncontrado(res);
-      res.json({ modelo: { id: m.id, nome: m.nome, ativo: m.ativo, versao: m.versao, definicao: m.definicao,
-        ...(gere(req) ? { percentual: m.percentual } : {}) } });
+      // quem gere recebe também se os códigos gravados já estão travados (a tela deixa só leitura)
+      const extra = gere(req) ? { percentual: m.percentual, travado: await codigosTravados(pool, m) } : {};
+      res.json({ modelo: { id: m.id, nome: m.nome, ativo: m.ativo, versao: m.versao, definicao: m.definicao, ...extra } });
     } catch (err) { falha(res, 'GET /produtos_prontos/modelos/:id', err); }
   });
 
@@ -139,6 +173,10 @@ function registrarProdutosProntos({ rota, pool }) {
       const atual = await travarModelo(conn, id);
       if (Number(atual.versao) !== corpo.versao) {
         throw new ErroUsuario(409, 'O modelo foi alterado por outra pessoa. Abra de novo antes de salvar.', { erro: 'alterado' });
+      }
+      if (await codigosTravados(conn, atual)) {
+        const erros = codigosGravadosAlterados(modeloDaLinha(atual).definicao, d.definicao);
+        if (erros.length) throw new ErroUsuario(400, erros.join(' '), { erros });
       }
       await conferirNome(conn, d.nome, id);
       const versao = corpo.versao + 1;
@@ -211,4 +249,4 @@ function registrarProdutosProntos({ rota, pool }) {
   });
 }
 
-module.exports = { registrarProdutosProntos, lerModelo, lerModelos };
+module.exports = { registrarProdutosProntos, lerModelo, lerModelos, codigosGravadosAlterados };

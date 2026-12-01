@@ -246,3 +246,61 @@ test('GET de modelo com definição ilegível no banco responde 503 sem detalhe 
   assert.equal(r.status, 503);
   assert.deepEqual(await r.json(), { error: 'Erro ao ler o cadastro (produtos prontos).', erro: 'erro_cadastro' });
 });
+
+// ---------- códigos gravados travados (perguntas, opções, cores e tipo da pergunta) ----------
+const clonar = o => JSON.parse(JSON.stringify(o));
+const comDef = muda => { const d = clonar(DEF_ESPELHO); muda(d); return { ...NOVO, definicao: d, versao: 2 }; };
+
+test('modelo gravado: trocar código, tipo ou tirar pergunta/opção/cor = 400 com o nome, nada gravado', async t => {
+  const banco = bancoProdutosProntos(); banco.semear.modelo({ id: 1 });
+  const { chamar } = await prepararProdutosProntos(t, { banco });
+  const antes = JSON.stringify(banco.modelos);
+  const casos = [
+    [d => { d.perguntas[1].codigo = 'touch_novo'; d.componentes[4].formulas.condicao = 'touch_novo'; }, /tem_touch/],
+    [d => { d.perguntas[1] = { codigo: 'tem_touch', rotulo: 'Touch', tipo: 'numero', min: 0, max: 1, padrao: 1, inteiro: true }; }, /tipo/],
+    [d => { d.perguntas[0].opcoes.pop(); }, /6000k/],
+    [d => { d.perguntas[0].opcoes[1].codigo = '6500k'; }, /6000k/],
+    [d => { d.cores = []; d.componentes[0].cor = ''; }, /cor_perfil/]
+  ];
+  for (const [muda, nome] of casos) {
+    const r = await chamar('/produtos_prontos/modelos/1', 'PUT', comDef(muda));
+    assert.equal(r.status, 400);
+    const j = await r.json();
+    assert.match(j.error, nome);
+    assert.match(j.error, /duplique o modelo e inative este/);
+    assert.ok(Array.isArray(j.erros) && j.erros.length);
+  }
+  assert.equal(JSON.stringify(banco.modelos), antes);
+  assert.equal(banco.auditoria.length, 0);
+});
+
+test('modelo gravado: acrescentar pergunta/opção/cor e mudar rótulos, fórmulas e componentes é aceito', async t => {
+  const banco = bancoProdutosProntos(); banco.semear.modelo({ id: 1 });
+  const { chamar } = await prepararProdutosProntos(t, { banco });
+  const r = await chamar('/produtos_prontos/modelos/1', 'PUT', comDef(d => {
+    d.perguntas[0].rotulo = 'Cor da luz';
+    d.perguntas[0].opcoes[0].rotulo = 'Quente';
+    d.perguntas[0].opcoes.push({ codigo: '4000k', rotulo: '4000K', produto: 'Fita LED 4000K' });
+    d.perguntas.push({ codigo: 'gavetas', rotulo: 'Gavetas', tipo: 'numero', min: 0, max: 3, padrao: 0, inteiro: true });
+    d.cores.push({ codigo: 'cor_moldura', rotulo: 'Moldura' });
+    d.cores[0].rotulo = 'Perfil';
+    d.calculos[0].codigo = 'm_led'; d.componentes[2].formulas.comprimento = 'm_led*1000';
+    d.componentes.pop(); d.frase = 'Espelho {L} x {A}';
+  }));
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { id: 1, versao: 3 });
+});
+
+test('cópia nunca gravada (versão 1, inativa, sem uso) aceita trocar códigos; com uso em orçamento, não', async t => {
+  const banco = bancoProdutosProntos(); banco.semear.modelo({ id: 1, versao: 1, ativo: 0 }); banco.semear.modelo({ id: 2, nome: 'Usado', versao: 1, ativo: 0 });
+  banco.ppItens.push({ MODELO_ID: 2 });
+  const { chamar } = await prepararProdutosProntos(t, { banco });
+  const renomear = d => { d.cores[0].codigo = 'cor_nova'; d.componentes[0].cor = 'cor_nova'; };
+  assert.equal((await (await chamar('/produtos_prontos/modelos/1')).json()).modelo.travado, false);
+  assert.equal((await (await chamar('/produtos_prontos/modelos/2')).json()).modelo.travado, true);
+  const livre = await chamar('/produtos_prontos/modelos/1', 'PUT', { ...comDef(renomear), versao: 1 });
+  assert.equal(livre.status, 200);
+  assert.equal((await (await chamar('/produtos_prontos/modelos/1')).json()).modelo.travado, true, 'depois de salvar trava');
+  const usado = await chamar('/produtos_prontos/modelos/2', 'PUT', { ...comDef(renomear), nome: 'Usado', versao: 1 });
+  assert.equal(usado.status, 400);
+});

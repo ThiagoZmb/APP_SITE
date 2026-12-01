@@ -119,6 +119,20 @@
     return { percentual: String(percentual == null ? '' : percentual).trim(), definicao, item };
   }
 
+  // Num modelo já gravado, perguntas (código e tipo), opções e cores ficam travadas: orçamentos guardam esses códigos.
+  // O servidor confere de novo (PUT); aqui é só para a tela deixar os campos em leitura.
+  const AVISO_TRAVADO = 'Já usado em orçamentos: para mudar, duplique o modelo e inative este.';
+  function travadosDe(def) {
+    const t = new Set();
+    for (const p of (def && def.perguntas) || []) {
+      if (!p) continue;
+      t.add(p);
+      for (const o of Array.isArray(p.opcoes) ? p.opcoes : []) if (o) t.add(o);
+    }
+    for (const c of (def && def.cores) || []) if (c) t.add(c);
+    return t;
+  }
+
   const SEM_CONEXAO = 'Sem conexão. Tente de novo.';
   // erro da API -> o que a tela mostra; o formulário nunca é limpo por causa de um erro
   function mensagemDeErro(err) {
@@ -203,20 +217,21 @@
     }
     const podeTrocar = () => !sujo || win.confirm('Há alterações não salvas neste modelo. Descartar?');
 
-    async function abrir(id) {
-      if (!podeTrocar()) return;
+    // forcar: Recarregar depois de um 409 (descarta o que está na tela; o "sujo" só some se a leitura der certo)
+    async function abrir(id, { forcar = false } = {}) {
+      if (!forcar && !podeTrocar()) return;
       try {
         const r = await chamar(`/produtos_prontos/modelos/${encodeURIComponent(id)}`);
         const m = r.modelo;
         const def = { ...definicaoNova(), ...(m.definicao || {}) };
         atual = { id: m.id, versao: m.versao, ativo: m.ativo, nome: m.nome, percentual: m.percentual == null ? '' : String(m.percentual), def,
-          salvos: new Set((def.componentes || []).map(c => c.id)) };
+          salvos: new Set((def.componentes || []).map(c => c.id)), travados: m.travado === true ? travadosDe(def) : new Set() };
         mostrarEditor();
       } catch (err) { toast(mensagemDeErro(err).texto, 'erro'); }
     }
     function novo() {
       if (!podeTrocar()) return;
-      atual = { id: null, versao: null, ativo: true, nome: '', percentual: '0', def: definicaoNova(), salvos: new Set() };
+      atual = { id: null, versao: null, ativo: true, nome: '', percentual: '0', def: definicaoNova(), salvos: new Set(), travados: new Set() };
       mostrarEditor();
       $('pp-nome').focus();
     }
@@ -224,7 +239,7 @@
       try {
         await chamar(`/produtos_prontos/modelos/${encodeURIComponent(m.id)}/ativo`, { metodo: 'POST', corpo: { ativo: !m.ativo } });
         toast(m.ativo ? 'Modelo inativado: não aparece mais para orçar.' : 'Modelo ativado.', 'ok');
-        if (atual && atual.id === m.id) atual.ativo = !m.ativo;
+        if (atual && atual.id === m.id) { atual.ativo = !m.ativo; $('pp-status').textContent = textoStatus(); }
         await carregarLista();
       } catch (err) { toast(mensagemDeErro(err).texto, 'erro'); }
     }
@@ -259,7 +274,7 @@
       $('pp-editor').hidden = false;
       $('pp-testar').hidden = false;
       $('pp-titulo-editor').textContent = atual.id ? `Modelo: ${atual.nome}` : 'Novo modelo';
-      $('pp-status').textContent = atual.id ? `Versão ${atual.versao}${atual.ativo ? '' : ' · inativo'}` : 'Ainda não salvo.';
+      $('pp-status').textContent = textoStatus();
       $('pp-nome').value = atual.nome;
       $('pp-percentual').value = atual.percentual;
       $('pp-frase').value = atual.def.frase || '';
@@ -269,6 +284,7 @@
       desenharLista();
       $('pp-editor').scrollIntoView({ block: 'start' });
     }
+    const textoStatus = () => (atual.id ? `Versão ${atual.versao}${atual.ativo ? '' : ' · inativo'}${sujo ? ' · alterações não salvas' : ''}` : 'Ainda não salvo.');
     function desenharTudo() {
       desenharMedidas();
       desenharPerguntas();
@@ -284,13 +300,16 @@
     ].filter(c => c && c !== exceto);
 
     // campo de texto ligado a obj[chave]; numero = guarda lerNumero
-    function entrada(obj, chave, { numero = false, classe = '', aoMudar, rotulo, max, placeholder, somenteLeitura } = {}) {
+    function entrada(obj, chave, { numero = false, classe = '', aoMudar, rotulo, max, placeholder, somenteLeitura, titulo } = {}) {
       const v = obj[chave];
       return el('input', { type: 'text', classe: 'pp-in ' + classe, valor: v === undefined || v === null || Number.isNaN(v) ? '' : v, 'aria-label': rotulo,
-        maxlength: max, placeholder, readonly: somenteLeitura, inputmode: numero ? 'decimal' : undefined, spellcheck: 'false',
+        maxlength: max, placeholder, title: titulo, readonly: somenteLeitura, inputmode: numero ? 'decimal' : undefined, spellcheck: 'false',
         oninput: ev => { obj[chave] = numero ? lerNumero(ev.target.value) : ev.target.value; marcarSujo(); if (aoMudar) aoMudar(ev); } });
     }
+    const travado = obj => !!atual && atual.travados.has(obj);
+    const avisarTravado = () => toast(AVISO_TRAVADO, 'info');
     const remover = (lista, item, desenhar) => botaoMini('Remover', () => {
+      if (travado(item)) { avisarTravado(); return; }
       const i = lista.indexOf(item);
       if (i >= 0) { lista.splice(i, 1); marcarSujo(); desenhar(); desenharCamposFrase(); desenharEntradasTeste(); }
     }, 'pp-remover');
@@ -318,10 +337,10 @@
             : [el('span', { classe: 'cinza', texto: '—' })]))
         ]);
       };
-      $('pp-medidas').replaceChildren(el('table', { classe: 'pp-tabela-curta' }, [
+      $('pp-medidas').replaceChildren(el('div', { classe: 'tabela-wrap pp-wrap-curto' }, [el('table', { classe: 'pp-tabela-curta' }, [
         el('thead', {}, [el('tr', {}, ['Medida', 'Mínimo (mm)', 'Máximo (mm)', 'Padrão (mm)'].map(t => el('th', { texto: t })))]),
         el('tbody', {}, [linha('L', 'Largura (L)'), linha('A', 'Altura (A)'), linha('P', 'Profundidade (P)')])
-      ]));
+      ])]));
     }
 
     function desenharPerguntas() {
@@ -338,14 +357,13 @@
           especifico.push(el('label', { classe: 'pp-check' }, [el('input', { type: 'checkbox', marcado: p.padrao === true, onchange: ev => { p.padrao = ev.target.checked; marcarSujo(); } }), ' Padrão: sim']));
         } else if (p.tipo === 'escolha') {
           if (!Array.isArray(p.opcoes)) p.opcoes = [];
-          const selPadrao = el('select', { classe: 'pp-in', 'aria-label': 'Opção padrão', onchange: ev => { p.padrao = ev.target.value; marcarSujo(); } },
-            [el('option', { valor: '', texto: '(escolha)' }), ...p.opcoes.filter(o => o.codigo).map(o => el('option', { valor: o.codigo, texto: o.rotulo || o.codigo, selected: o.codigo === p.padrao }))]);
+          const selPadrao = selectPadrao(p);
           especifico.push(campo('Padrão', selPadrao));
         }
         const cab = el('div', { classe: 'pp-pergunta-cab' }, [
           campo('Rótulo', entrada(p, 'rotulo', { max: PPDefinicao.LIMITES.rotulo, rotulo: 'Rótulo da pergunta' })),
-          campo('Código', entrada(p, 'codigo', { classe: 'pp-cod', max: MAX_ID, aoMudar: atualizarDependentes, rotulo: 'Código da pergunta (usado nas fórmulas)' })),
-          campo('Tipo', el('select', { classe: 'pp-in', onchange: ev => {
+          campo('Código', entrada(p, 'codigo', { classe: 'pp-cod', max: MAX_ID, aoMudar: atualizarDependentes, rotulo: 'Código da pergunta (usado nas fórmulas)', somenteLeitura: travado(p), titulo: travado(p) ? AVISO_TRAVADO : undefined })),
+          campo('Tipo', el('select', { classe: 'pp-in', disabled: travado(p), title: travado(p) ? AVISO_TRAVADO : undefined, onchange: ev => {
             p.tipo = ev.target.value;
             if (p.tipo === 'numero') Object.assign(p, { min: p.min ?? 0, max: p.max ?? 10, padrao: typeof p.padrao === 'number' ? p.padrao : 0, inteiro: p.inteiro ?? true });
             else if (p.tipo === 'simnao') p.padrao = p.padrao === true;
@@ -360,13 +378,26 @@
         return bloco;
       }));
     }
+    // select "Padrão" da pergunta de escolha; refeito quando uma opção muda de código ou rótulo
+    const selectsPadrao = new WeakMap();
+    function selectPadrao(p) {
+      const sel = el('select', { classe: 'pp-in', 'aria-label': 'Opção padrão', onchange: ev => { p.padrao = ev.target.value; marcarSujo(); } },
+        [el('option', { valor: '', texto: '(escolha)' }), ...p.opcoes.filter(o => o.codigo).map(o => el('option', { valor: o.codigo, texto: o.rotulo || o.codigo, selected: o.codigo === p.padrao }))]);
+      selectsPadrao.set(p, sel);
+      return sel;
+    }
+    function atualizarPadrao(p) {
+      const antigo = selectsPadrao.get(p);
+      if (antigo && antigo.isConnected) antigo.replaceWith(selectPadrao(p));
+    }
     function desenharOpcoes(p) {
       const redesenhar = () => { desenharPerguntas(); desenharEntradasTeste(); };
       const linhas = p.opcoes.map(o => el('tr', {}, [
-        el('td', {}, [entrada(o, 'rotulo', { max: PPDefinicao.LIMITES.rotulo, rotulo: 'Rótulo da opção' })]),
-        el('td', {}, [entrada(o, 'codigo', { classe: 'pp-cod', max: MAX_ID, rotulo: 'Código da opção', aoMudar: () => desenharEntradasTeste() })]),
+        el('td', {}, [entrada(o, 'rotulo', { max: PPDefinicao.LIMITES.rotulo, rotulo: 'Rótulo da opção', aoMudar: () => atualizarPadrao(p) })]),
+        el('td', {}, [entrada(o, 'codigo', { classe: 'pp-cod', max: MAX_ID, rotulo: 'Código da opção', somenteLeitura: travado(o), titulo: travado(o) ? AVISO_TRAVADO : undefined,
+          aoMudar: () => { desenharEntradasTeste(); atualizarPadrao(p); } })]),
         el('td', {}, [entradaProduto(o, 'Produto da opção (opcional; obrigatório se um componente usa esta pergunta)')]),
-        el('td', { classe: 'pp-acoes' }, [botaoMini('Remover', () => { p.opcoes.splice(p.opcoes.indexOf(o), 1); marcarSujo(); redesenhar(); }, 'pp-remover')])
+        el('td', { classe: 'pp-acoes' }, [botaoMini('Remover', () => { if (travado(o)) { avisarTravado(); return; } p.opcoes.splice(p.opcoes.indexOf(o), 1); marcarSujo(); redesenhar(); }, 'pp-remover')])
       ]));
       return el('div', { classe: 'pp-opcoes' }, [
         el('div', { classe: 'tabela-wrap pp-wrap-curto' }, [el('table', {}, [
@@ -384,28 +415,28 @@
       const lista = def().cores;
       const caixa = $('pp-cores');
       if (!lista.length) { caixa.replaceChildren(el('p', { classe: 'cinza', texto: 'Nenhuma cor. Cada cor aqui vira uma escolha do vendedor e pode ser ligada a componentes.' })); return; }
-      caixa.replaceChildren(el('table', { classe: 'pp-tabela-curta' }, [
+      caixa.replaceChildren(el('div', { classe: 'tabela-wrap pp-wrap-curto' }, [el('table', { classe: 'pp-tabela-curta' }, [
         el('thead', {}, [el('tr', {}, ['Rótulo', 'Código', ''].map(t => el('th', { texto: t })))]),
         el('tbody', {}, lista.map(c => el('tr', {}, [
           el('td', {}, [entrada(c, 'rotulo', { max: PPDefinicao.LIMITES.rotulo, rotulo: 'Rótulo da cor' })]),
-          el('td', {}, [entrada(c, 'codigo', { classe: 'pp-cod', max: MAX_ID, rotulo: 'Código da cor', aoMudar: () => { desenharEntradasTeste(); atualizarSelectsDeCor(); } })]),
+          el('td', {}, [entrada(c, 'codigo', { classe: 'pp-cod', max: MAX_ID, rotulo: 'Código da cor', somenteLeitura: travado(c), titulo: travado(c) ? AVISO_TRAVADO : undefined, aoMudar: () => { desenharEntradasTeste(); atualizarSelectsDeCor(); } })]),
           el('td', { classe: 'pp-acoes' }, [remover(lista, c, () => { desenharCores(); desenharComponentes(); })])
         ])))
-      ]));
+      ])]));
     }
 
     function desenharCalculos() {
       const lista = def().calculos;
       const caixa = $('pp-calculos');
       if (!lista.length) { caixa.replaceChildren(el('p', { classe: 'cinza', texto: 'Nenhum cálculo. Um cálculo guarda uma conta para usar em várias fórmulas (cada um só enxerga os de cima).' })); return; }
-      caixa.replaceChildren(el('table', { classe: 'pp-tabela-curta' }, [
+      caixa.replaceChildren(el('div', { classe: 'tabela-wrap pp-wrap-curto' }, [el('table', { classe: 'pp-tabela-curta' }, [
         el('thead', {}, [el('tr', {}, ['Código', 'Fórmula', ''].map(t => el('th', { texto: t })))]),
         el('tbody', {}, lista.map(c => el('tr', {}, [
           el('td', {}, [entrada(c, 'codigo', { classe: 'pp-cod', max: MAX_ID, rotulo: 'Código do cálculo' })]),
           el('td', {}, [entrada(c, 'formula', { classe: 'pp-formula', max: PPFormula.MAX_TAMANHO, rotulo: 'Fórmula do cálculo' })]),
           el('td', { classe: 'pp-acoes' }, [...mover(lista, c, desenharCalculos), remover(lista, c, desenharCalculos)])
         ])))
-      ]));
+      ])]));
     }
 
     // ---------- componentes ----------
@@ -530,7 +561,7 @@
       const caixa = $('pp-erros');
       const filhos = [el('p', { classe: 'pp-erros-titulo', texto })];
       if (lista && lista.length) filhos.push(el('ul', {}, lista.map(e => el('li', { texto: e }))));
-      if (recarregar) filhos.push(el('button', { type: 'button', classe: 'btn btn-secondary', texto: 'Recarregar', onclick: () => { sujo = false; abrir(atual.id); } }));
+      if (recarregar) filhos.push(el('button', { type: 'button', classe: 'btn btn-secondary', texto: 'Recarregar', onclick: () => abrir(atual.id, { forcar: true }) }));
       caixa.replaceChildren(...filhos);
       caixa.hidden = false;
       caixa.scrollIntoView({ block: 'nearest' });
@@ -558,6 +589,9 @@
         atual.id = r.id;
         atual.versao = r.versao;
         atual.salvos = new Set(def().componentes.map(c => c.id));
+        atual.travados = travadosDe(def());
+        desenharPerguntas();
+        desenharCores();
         sujo = false;
         $('pp-titulo-editor').textContent = `Modelo: ${atual.nome.trim()}`;
         $('pp-status').textContent = `Salvo. Versão ${atual.versao}${atual.ativo ? '' : ' · inativo'}`;
@@ -695,5 +729,6 @@
     carregarLista();
   }
 
-  return { idDoNome, componenteNovo, aplicarAtalho, linhasDoTeste, definicaoNova, lerNumero, errosDoModelo, camposDaFrase, corpoDoTeste, mensagemDeErro, iniciar };
+  return { idDoNome, componenteNovo, aplicarAtalho, linhasDoTeste, definicaoNova, lerNumero, errosDoModelo, camposDaFrase, corpoDoTeste, mensagemDeErro,
+    travadosDe, AVISO_TRAVADO, iniciar };
 });

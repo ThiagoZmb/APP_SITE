@@ -169,3 +169,19 @@ test('mensagemDeErro: 413, 409 alterado, lista do servidor e sem conexão', () =
   assert.deepEqual(T.mensagemDeErro(v).lista, ['a', 'b']);
   assert.match(T.mensagemDeErro(new Error('Sem conexão. Tente de novo.')).texto, /Sem conexão/);
 });
+
+test('códigos gravados: travadosDe marca perguntas, opções e cores (não cálculos nem componentes) e o aviso é o combinado', () => {
+  const T = require('../produtos_prontos.js');
+  const def = T.definicaoNova();
+  def.perguntas.push({ codigo: 'luz', rotulo: 'Luz', tipo: 'escolha', padrao: 'a', opcoes: [{ codigo: 'a', rotulo: 'A', produto: 'X' }] });
+  def.cores.push({ codigo: 'moldura', rotulo: 'Moldura' });
+  def.calculos.push({ codigo: 'c1', formula: 'L' });
+  def.componentes.push(T.componenteNovo('Fita', []));
+  const t = T.travadosDe(def);
+  assert.ok(t.has(def.perguntas[0]) && t.has(def.perguntas[0].opcoes[0]) && t.has(def.cores[0]));
+  assert.ok(!t.has(def.calculos[0]) && !t.has(def.componentes[0]));
+  assert.equal(T.travadosDe(null).size, 0);
+  assert.equal(T.AVISO_TRAVADO, 'Já usado em orçamentos: para mudar, duplique o modelo e inative este.');
+  const js = semComentarios(ler('produtos_prontos.js'));
+  assert.match(js, /forcar: true/, 'Recarregar só limpa o "sujo" depois de reabrir');
+});

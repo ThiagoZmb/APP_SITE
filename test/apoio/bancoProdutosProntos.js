@@ -36,8 +36,8 @@ function comoLike(padrao) {
 }
 
 function bancoProdutosProntos() {
-  const estado = { modelos: [], produtos: [], acabamentos: [{ ACABAMENTO: 'Anodizado', VALOR: 10 }], auditoria: [] };
-  const { modelos, produtos, acabamentos, auditoria } = estado;
+  const estado = { modelos: [], produtos: [], acabamentos: [{ ACABAMENTO: 'Anodizado', VALOR: 10 }], auditoria: [], ppItens: [] };
+  const { modelos, produtos, acabamentos, auditoria, ppItens } = estado;
   const porId = id => modelos.filter(m => m.id === Number(id)).map(copia);
   const nomeLivre = (nome, id) => {
     if (modelos.some(m => m.id !== id && chave(m.nome) === chave(nome))) throw Object.assign(new Error('Duplicate entry'), { code: 'ER_DUP_ENTRY' });
@@ -66,6 +66,7 @@ function bancoProdutosProntos() {
       Object.assign(modelos.find(m => m.id === id), { ativo, alterado_em, alterado_por });
       return { affectedRows: 1 };
     }],
+    [/^SELECT 1 FROM web_pp_itens WHERE MODELO_ID = \? LIMIT 1/, (sql, [id]) => ppItens.filter(i => i.MODELO_ID === id).slice(0, 1).map(() => ({ 1: 1 }))],
     // busca de produto da tela do modelo
     [/^SELECT DISTINCT TRIM\(MODELO\) AS nome, CLASSE AS classe FROM cadastro_de_produtos/, (sql, [padrao]) => {
       const re = comoLike(padrao);
