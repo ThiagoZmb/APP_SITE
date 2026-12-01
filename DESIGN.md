@@ -301,6 +301,7 @@ Cantos curtos e consistentes: **6px** (controles, botões, linhas de ranking), *
 - **Foco:** borda cobre + anel de 3px. **Somente leitura:** número em cobre. **Desabilitado:** `#181c22`, borda tracejada, cursor bloqueado.
 - **Anotação em post-it amarelo** (observação geral do pedido, `#ped-obs`): fundo `--post-it-bg` (`#fff9c4`) fixo nos dois temas, texto `--post-it-texto` (`#1a1a1a`), cursor igual ao texto, placeholder `--post-it-placeholder` (`#5c5c5c`). Texto claro do tema escuro sobre amarelo é ilegível; contraste ~16:1.
 - Busca com lupa clara à esquerda; seleção com seta própria; checkbox com `accent-color` cobre; `color-scheme: dark` para controles nativos.
+- **Campo com unidade dentro (`.sufixo` + `data-sufixo="%"` ou `"mm"`):** o número reserva espaço à direita (`padding-right: 34px`, regra `body .form-group .sufixo input` no tema.css, `!important` para vencer o padding do campo) e a unidade fica por cima do reserva. Sem isso o "%" cobre o número. Os campos de desconto de produtos (`#f-desc-vidro`, `#f-desc-pux`) reservam 48px.
 
 ### Tables
 - Cabeçalho em Painel Elevado, 11px/700 maiúsculas Tinta Suave. Células 13.5px, divisória `#21262e`, hover sutil.

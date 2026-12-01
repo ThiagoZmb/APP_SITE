@@ -3,7 +3,7 @@
 // e listas de apoio da tela (acessórios permitidos, itens do sistema de correr).
 // ==========================================================================
 const { semValores } = require('../seguranca/valores');
-const { criarLeitor, lerCliente, precoAcessorio, valoresAcessorio, precoComAcessorios, precoSerralheria, fatorHistorico, ErroPreco, ErroCadastro } = require('../calculo/precos');
+const { criarLeitor, lerCliente, precoAcessorio, valoresAcessorio, pintadoComOPerfil, dadosPintados, precoComAcessorios, precoSerralheria, fatorHistorico, ErroPreco, ErroCadastro } = require('../calculo/precos');
 const { larguraRealDoVao, acessoriosDoSistema, folhasDoItem, agruparFolhas, medidasVidro, medidasPerfil, exigePerfil, temSistemaCorrer, ErroEngenharia } = require('../calculo/engenharia');
 const { linhaComercial } = require('../calculo/linhas_vb');
 const Regras = require('../calculo/regras_item');
@@ -284,7 +284,7 @@ async function prepararItem(db, leitor, cliente, item, n) {
       acessorios = [...doSistema.map(a => {
         const pedida = editadas.get(a.nome);
         const qtd = Number.isInteger(pedida) && pedida >= 1 && pedida <= 9999 ? pedida : a.qtd;
-        return { nome: a.nome, qtd, tamanho: a.tamanho, origem: 'SISTEMA DE CORRER' };
+        return { nome: a.nome, classe: a.classe, qtd, tamanho: a.tamanho, origem: 'SISTEMA DE CORRER' };
       }), ...acessorios];
     }
     folhas = folhasDoItem(item, { descontoAlturaSistema, acabPuxadorDoPerfil: true });
@@ -488,16 +488,18 @@ function registrarPedOrc({ rota, pool }) {
       const folhas = Math.max(1, parseInt(req.query.folhas) || 2);
       // o sistema e o cliente são independentes; depois, o cadastro de cada acessório também: tudo que pode sair junto sai junto
       // (cada ida ao banco custa ~190 ms no Render; os acessórios eram lidos um por um)
-      const [sis, clienteLido] = await Promise.all([
+      const [sis, clienteLido, taxaPerfil] = await Promise.all([
         lerSistemaCorrer(pool, String(req.query.nome || ''), folhas),
-        lerCliente(pool, { clienteCodigo: req.query.clienteCodigo })
+        lerCliente(pool, { clienteCodigo: req.query.clienteCodigo }),
+        leitor.taxaAcabamento(String(req.query.acabPerfil || '')) // trilhos e bandeira são pintados no acabamento do perfil
       ]);
       if (!sis) return res.status(404).json({ error: 'Sistema de correr não encontrado.' });
       const cliente = clienteLido || SEM_CLIENTE;
       const lista = acessoriosDoSistema(sis.itens, sis.config, {
         larguraVao: parseFloat(req.query.larguraVao) || 0, folhas, incluirDesempenador: req.query.desempenador === '1' });
       const produtos = await Promise.all(lista.map(a => leitor.produto(a.nome)));
-      const acessorios = lista.map((a, i) => ({ ...a, ...valoresAcessorio(produtos[i], cliente, a) }));
+      const acessorios = lista.map((a, i) => ({ ...a, ...valoresAcessorio(
+        pintadoComOPerfil({ ...a, origem: 'SISTEMA DE CORRER' }, 'Porta de Correr') ? dadosPintados(produtos[i], taxaPerfil) : produtos[i], cliente, a) }));
       res.json(semValores(req, {
         descontoAltura: sis.descontoAltura,
         temDesempenador: sis.itens.some(i => i.classe === 'Desempenador'),

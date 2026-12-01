@@ -489,7 +489,9 @@ body .busca::before, body .search-box::before {
     z-index: 1; pointer-events: none; position: absolute; top: 50%; transform: translateY(-50%);
 }
 body .busca, body .search-box { position: relative; }
-/* Reserva espaço para a unidade nos campos com sufixo, evitando que ela cubra o número digitado. */
+/* Reserva espaço para a unidade (.sufixo::after: %, mm...) nos campos com sufixo, evitando que ela cubra o número digitado.
+   !important + especificidade 0,4,3: vence "body .form-group input:not(...)" (padding 10px 12px !important, linha ~452). */
+body .form-group .sufixo input:not([type=checkbox]):not([type=radio]) { padding-right: 34px !important; }
 body .form-group input#f-desc-vidro, body .form-group input#f-desc-pux { padding-right: 48px !important; }
 body input[type="checkbox"] { accent-color: var(--primary-color); width: 17px; height: 17px; min-height: 0; cursor: pointer; vertical-align: middle; }
 body .viz-check { display: inline-flex !important; align-items: center; gap: 8px; cursor: pointer; }

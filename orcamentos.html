@@ -440,7 +440,7 @@
         .lp-item-acoes { padding: 6px 12px; border-top: 1px solid var(--border-color); display: flex; gap: 6px; flex-wrap: wrap; }
         @media (max-width: 640px) { .lp-linha { grid-template-columns: 1fr; } .lp-linha .lp-acoes { justify-content: flex-start; } }
     </style>
-    <link rel="stylesheet" href="tema.css?v=202612061400">
+    <link rel="stylesheet" href="tema.css?v=202612061500">
     <style>
         /* ===== MODO COMPACTO (vem depois do tema.css): mais campos por tela, menos rolagem ===== */
         html body .container > main { padding: 18px 24px 28px !important; }
@@ -1652,7 +1652,7 @@
                             cliente: clienteNome, clienteCodigo,
                             altura: mp ? mp.altura : g('f-altura'), largura: mp ? mp.largura : g('f-largura'),
                             ...(temLarguraEditada() ? { largurasFolhas: largurasDasFolhas() } : {}),
-                            acessorios: acessoriosItem.map(a => ({ nome: a.nome, qtd: a.qtd, tamanho: a.tamanho || 0, origem: a.origem })),
+                            acessorios: acessoriosItem.map(a => ({ nome: a.nome, classe: a.classe, qtd: a.qtd, tamanho: a.tamanho || 0, origem: a.origem })),
                             qtd: qtdEfetiva(),                                        // ✅ CORREÇÃO ③
                             perfil: g('f-perfil'), acabPerfil: g('f-acab'),
                             puxador: g('f-puxador'), acabPuxador: g('f-acab-pux'),
@@ -1728,8 +1728,8 @@
                             try {
                                 const d = await fetchAutenticado(`${API_BASE}/calcular_preco`, {
                                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ frente: frenteAtual, cliente: clienteNome, clienteCodigo, somenteAcessorios: true,
-                                        acessorios: acessoriosItem.map(a => ({ nome: a.nome, qtd: a.qtd, tamanho: a.tamanho || 0, origem: a.origem })) })
+                                    body: JSON.stringify({ frente: frenteAtual, cliente: clienteNome, clienteCodigo, somenteAcessorios: true, acabPerfil: g('f-acab'),
+                                        acessorios: acessoriosItem.map(a => ({ nome: a.nome, classe: a.classe, qtd: a.qtd, tamanho: a.tamanho || 0, origem: a.origem })) })
                                 });
                                 if (seq !== seqAcessoriosSo || !Array.isArray(d.acessorios)) return;
                                 d.acessorios.forEach((a, i) => { if (acessoriosItem[i] && acessoriosItem[i].nome === a.nome) Object.assign(acessoriosItem[i], { valorUnitario: a.valorUnitario, valorTotal: a.valorTotal }); });
@@ -3509,7 +3509,7 @@
                 return;
             }
             const q = new URLSearchParams({ nome: val('f-sistema'), folhas: qtdEfetiva(), larguraVao: vaoRealCorrer(),
-                desempenador: document.getElementById('chk-desempenador').checked ? '1' : '0', clienteCodigo: val('sel-cliente') });
+                desempenador: document.getElementById('chk-desempenador').checked ? '1' : '0', clienteCodigo: val('sel-cliente'), acabPerfil: val('f-acab') });
             definirPrecoPendente(true); // o preço só sai depois do sistema (calcularPrecoAutomatico abaixo libera)
             try {
                 const r = await fetchAutenticado(`${API_BASE}/ped_orc/sistema_correr?${q}`);

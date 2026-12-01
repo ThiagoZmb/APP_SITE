@@ -1113,7 +1113,9 @@ registro.rota('post', '/calcular_preco', ['orcamentos.criar', 'valores.ver'], as
     const acessorios = Array.isArray(b.acessorios) && b.frente !== 'Serralheria' && b.frente !== 'Avulso'
       ? b.acessorios.slice(0, 100).filter(a => a && typeof a.nome === 'string').map(a => ({ nome: a.nome, qtd: Math.min(9999, Math.max(1, parseInt(a.qtd) || 1)),
           tamanho: Math.min(100000, Math.max(0, parseFloat(a.tamanho) || 0)),
-          origem: a.origem === 'SISTEMA DE CORRER' ? 'SISTEMA DE CORRER' : 'MANUAL' }))
+          origem: a.origem === 'SISTEMA DE CORRER' ? 'SISTEMA DE CORRER' : 'MANUAL',
+          // classe do item do sistema: diz o que é pintado no acabamento do perfil (trilho, bandeira)
+          ...(a.origem === 'SISTEMA DE CORRER' && typeof a.classe === 'string' ? { classe: a.classe.slice(0, 100) } : {}) }))
       : [];
     if (b.frente === 'Serralheria') {
       const comps = (Array.isArray(b.complementos) ? b.complementos : []).slice(0, 100)
@@ -1124,7 +1126,7 @@ registro.rota('post', '/calcular_preco', ['orcamentos.criar', 'valores.ver'], as
     }
     // porta ainda incompleta (sem perfil/medidas): só o preço dos acessórios já escolhidos
     if (b.somenteAcessorios === true && acessorios.length) {
-      const { precificados } = await precificarAcessorios(cliente, leitorCadastro, acessorios, aud);
+      const { precificados } = await precificarAcessorios(cliente, leitorCadastro, acessorios, aud, { frente: b.frente, acabPerfil: b.acabPerfil });
       return res.json({ acessorios: precificados, ...comAuditoria(cliente) });
     }
     if (acessorios.length) {

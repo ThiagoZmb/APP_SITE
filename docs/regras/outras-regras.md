@@ -42,6 +42,15 @@ _Movido do CLAUDE.md sem alteração; o CLAUDE.md guarda só o resumo._
 - **Limite conhecido**: o tipo da coluna `ped_orc.DESCONTO` no banco não foi conferido (sem acesso de leitura em 2026-11-10). Se guardar só 2 casas, o `TOTAL` continua exato, mas o % salvo pode ficar arredondado. **Não testado no navegador real.**
 - Testes: `test/desconto_pedido.test.js` (contas e rotas) e `test/desconto_pedido_tela.test.js` (janela com DOM falso).
 
+## Pintura dos trilhos, da bandeira e dos divisores (decisão do dono, 2026-12-01)
+- Porta de correr: os **trilhos (superior e inferior) e a bandeira de acabamento incluídos pelo sistema** são sempre pintados no acabamento do PERFIL da porta do próprio item e levam o mesmo % (`comAcab`, como perfil e divisor), uma única vez. **Muda a conta anterior** (antes o trilho não levava %).
+- Não mudam: KIT, amortecedor, desempenador, acessórios manuais (mesmo que o produto seja um trilho), outras frentes e Avulso. O desconto do cliente (só desconto fixo no acessório) e a % do histórico são os de sempre.
+- Quem é pintado: `pintadoComOPerfil` (`calculo/precos.js`) = frente Porta de Correr, origem `SISTEMA DE CORRER` e CLASSE do item do sistema com TRILHO ou BANDEIRA (o nome só vale se a classe não vier, em tela aberta antes da mudança).
+- O mesmo valor em `POST /calcular_preco` (a tela manda a `classe` de cada acessório e o `acabPerfil`), em `GET /ped_orc/sistema_correr?acabPerfil=` e na gravação. `ped_orc_complementos.UNITARIO` passa a guardar o preço de tabela já com a pintura. O passo da auditoria mostra a pintura.
+- Nada é recalculado sozinho: item salvo e item copiado sem alteração mantêm o valor do banco. Item de correr antigo com perfil pintado, quando editado e salvo com o valor antigo, gera o aviso `precoDivergente`.
+- Divisores: preço com o % do acabamento do perfil (já era assim) e gravação com `ACABAMENTO_DIVISOR`/`COR_DIVISOR` iguais aos do perfil. O PDF do pedido não imprime o divisor.
+- Testes: `test/pintura_trilho_correr.test.js`.
+
 ## Ações em lote na lista de Pedidos (`painel_inicial.html`, 2026-11-25)
 - Só na aba **Pedidos** (Orçamentos não tem lote; não há impressão em lote). Mesmas ações da visão Lista do calendário: "Alterar data de pronto" (`pedidos.data_pronto`) e "Mudar situação" (`pedidos.situacao`); sem nenhuma das duas nem a coluna de seleção aparece.
 - **Nenhuma regra nem rota nova**: `painel_lote.js` só liga a tela; seleção, perguntas (`perguntarData`, `perguntarSituacao`), execução um pedido por vez e resumo (`rodarLote`) são de `calendario_lote.js`, as mesmas do calendário (409 de entregas em aberto vira falha; sessão expirada interrompe; falhos continuam selecionados). Detalhe das regras: `docs/regras/calendario-pedidos.md`, "Ações em lote".

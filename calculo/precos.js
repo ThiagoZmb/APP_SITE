@@ -140,6 +140,16 @@ function precoAcessorio(dados, cliente) {
   return cliente.isFixo ? dados.valorFixo * (100 - (cliente.desconto || 0)) / 100 : dados.valorFixo;
 }
 
+// Decisão do dono (2026-12-01): na porta de correr, os trilhos (superior e inferior) e a bandeira de acabamento INCLUÍDOS PELO
+// SISTEMA são sempre pintados no acabamento do perfil e levam o mesmo % (comAcab) do perfil/divisor. Kit, amortecedor, desempenador
+// e acessório manual não. Vale a classe do sistema; o nome só quando a classe não vem (tela aberta antes da mudança).
+function pintadoComOPerfil(acessorio, frente) {
+  return frente === 'Porta de Correr' && acessorio.origem === 'SISTEMA DE CORRER'
+    && /TRILHO|BANDEIRA/i.test(String(acessorio.classe || acessorio.nome || ''));
+}
+// cadastro do acessório já com a pintura (o desconto do cliente continua em precoAcessorio)
+const dadosPintados = (dados, taxa) => (dados && taxa ? { ...dados, valorFixo: comAcab(precoBase(dados), taxa) } : dados);
+
 // Acessório com tamanho (trilho, bandeira) é cobrado por metro: qtd × tamanho/1000 × preço; sem tamanho, qtd × preço
 function valoresAcessorio(dados, cliente, { qtd, tamanho }) {
   const tabela = precoAcessorio(dados, cliente);
@@ -385,20 +395,24 @@ async function calcularPrecoItem(b, cliente, leitor, aud = null) {
 
 // Porta + acessórios (frmPortasAbrir.vb:2096-2110): base = portas + acessórios; unitário = base / folhas.
 // acessorios: [{ nome, qtd, tamanho?, origem }] já validados; devolve cada um com valorUnitario.
-async function precificarAcessorios(cliente, leitor, acessorios, aud = null) {
+// porta: { frente, acabPerfil, taxa? } do item — `taxa` é a do perfil já lida pelo motor (evita ir de novo ao banco)
+async function precificarAcessorios(cliente, leitor, acessorios, aud = null, porta = {}) {
+  let taxaPerfil = porta.taxa;
+  if (taxaPerfil === undefined && acessorios.some(a => pintadoComOPerfil(a, porta.frente))) taxaPerfil = await leitor.taxaAcabamento(porta.acabPerfil);
   const precificados = [];
   let somaAc = 0;
   for (const a of acessorios) {
     const dados = await leitor.produto(a.nome);
     if (!dados) throw new ErroPreco(`Acessório '${a.nome}' não encontrado ou sem preços.`);
     const tamanho = parseFloat(a.tamanho) || 0;
-    const v = valoresAcessorio(dados, cliente || { isFixo: false, desconto: 0 }, { qtd: parseInt(a.qtd) || 0, tamanho });
+    const pintado = pintadoComOPerfil(a, porta.frente);
+    const v = valoresAcessorio(pintado ? dadosPintados(dados, taxaPerfil) : dados, cliente || { isFixo: false, desconto: 0 }, { qtd: parseInt(a.qtd) || 0, tamanho });
     somaAc += v.valorTotal;
     precificados.push({ ...a, tamanho, ...v });
     aud && anotar(aud, 'acessorio', { titulo: `Acessório ${a.nome} (${a.origem || 'MANUAL'})`,
-      formula: `tabela = ${dados.valorFixo} (VALOR_FIXO)${cliente && cliente.isFixo ? ` × (100 − ${cliente.desconto || 0})/100 (cliente de desconto fixo)` : ''} = ${v.valorTabela}` +
+      formula: `tabela = ${dados.valorFixo} (VALOR_FIXO)${pintado ? ` × (1 + ${taxaPerfil}/100) (pintura: acabamento do perfil "${porta.acabPerfil || ''}")` : ''}${cliente && cliente.isFixo ? ` × (100 − ${cliente.desconto || 0})/100 (cliente de desconto fixo)` : ''} = ${v.valorTabela}` +
         (tamanho > 0 ? `; por metro: × ${tamanho}/1000 = ${v.valorUnitario}` : '') + `; × ${parseInt(a.qtd) || 0} un = ${v.valorTotal}`,
-      resultado: v.valorTotal, valorTabela: v.valorTabela, valorUnitario: v.valorUnitario, qtd: parseInt(a.qtd) || 0, tamanho });
+      ...(pintado ? { taxaAcabamento: taxaPerfil } : {}), resultado: v.valorTotal, valorTabela: v.valorTabela, valorUnitario: v.valorUnitario, qtd: parseInt(a.qtd) || 0, tamanho });
   }
   aud && anotar(aud, 'acessorios_soma', { titulo: 'Soma dos acessórios', formula: `${acessorios.length} acessório(s)`, resultado: r2a(somaAc) });
   return { precificados, somaAc };
@@ -409,7 +423,8 @@ async function precoComAcessorios(entrada, cliente, leitor, acessorios = [], aud
   // sem acessórios: exatamente o que o /calcular_preco devolve à tela (mesmo arredondamento)
   if (!acessorios.length) return { unitario: r.unitario, total: r.total, acessorios: [], diag: r.diag };
   const qtd = parseFloat(entrada.qtd) > 0 ? parseFloat(entrada.qtd) : 1;
-  const { precificados, somaAc } = await precificarAcessorios(cliente, leitor, acessorios, aud);
+  const { precificados, somaAc } = await precificarAcessorios(cliente, leitor, acessorios, aud,
+    { frente: entrada.frente, acabPerfil: entrada.acabPerfil, taxa: r.diag.perfil?.taxaAcab });
   const base = Math.round((r.total + somaAc) * 100) / 100;
   const res = { unitario: Math.round(base / qtd * 100) / 100, total: base, acessorios: precificados, diag: r.diag };
   aud && anotar(aud, 'final_acessorios', { titulo: 'Resultado com acessórios', formula: `total = arred2(${r.total} portas + ${r2a(somaAc)} acessórios) = ${base}; unitário = arred2(${base} ÷ ${qtd})`, unitario: res.unitario, total: res.total });
@@ -463,4 +478,4 @@ async function precoSerralheria(entrada, cliente, leitor, complementos = [], aud
   return res;
 }
 
-module.exports = { ErroCadastro, novoRastro, leitorRegistrado, acabamentoDoPuxador, precoSerralheria, valoresAcessorio, precoComAcessorios, precificarAcessorios, ErroPreco, criarLeitor, lerCliente, calcularPrecoItem, precoAcessorio, fatorHistorico, aplicarPercentuais, chavePosicaoPreco };
+module.exports = { pintadoComOPerfil, dadosPintados, ErroCadastro, novoRastro, leitorRegistrado, acabamentoDoPuxador, precoSerralheria, valoresAcessorio, precoComAcessorios, precificarAcessorios, ErroPreco, criarLeitor, lerCliente, calcularPrecoItem, precoAcessorio, fatorHistorico, aplicarPercentuais, chavePosicaoPreco };
