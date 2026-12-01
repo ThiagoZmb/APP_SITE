@@ -25,6 +25,8 @@ const ehObjeto = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const tem = (o, k) => ehObjeto(o) && Object.prototype.hasOwnProperty.call(o, k);
 // tira o resto binário antes de arredondar (1.005 × 100 = 100.49999999999999)
 const limpar = n => Number(n.toPrecision(15));
+// resultado de fórmula em mm ou peças: além do resto relativo, o resto absoluto perto de zero (0.3-0.1-0.2 = -2.8e-17) vira 0
+const semResto = n => { const v = Math.round(limpar(n) * 1e9) / 1e9; return v === 0 ? 0 : v; };
 const arred2 = v => Math.round(limpar(v * 100)) / 100;
 const r4 = v => (Number.isFinite(v) ? Math.round(v * 10000) / 10000 : v);   // só para exibir na auditoria
 
@@ -74,7 +76,7 @@ function lerExtra(x, i) {
   const medida = (v, campo) => {
     if (v === undefined || v === null || v === '') return 0;
     const n = inteiroDe(v);
-    if (n === null || n > LIMITES.medidaMax) throw new ErroPreco(`${quem}: ${campo} é um número inteiro de milímetros de 0 a ${LIMITES.medidaMax}.`);
+    if (n === null || n < 0 || n > LIMITES.medidaMax) throw new ErroPreco(`${quem}: ${campo} é um número inteiro de milímetros de 0 a ${LIMITES.medidaMax}.`);
     return n;
   };
   return { id: x.id, produto, papel, acabamento: textoOpcional(x.acabamento, quem, 'acabamento', MAX_ACABAMENTO),
@@ -172,9 +174,9 @@ function medidaDoComponente(c, campo, variaveis, precisa) {
     if (precisa) throw new ErroPreco(`${onde} — o modelo não tem a fórmula.`);
     return null;
   }
-  const v = numeroOuFalhar(formula, variaveis, onde);
+  const v = semResto(numeroOuFalhar(formula, variaveis, onde));
   if (v < 0) throw new ErroPreco(`${onde} — deu negativo (${r4(v)} mm).`);
-  const mm = Math.round(limpar(v));
+  const mm = Math.round(v);
   if (precisa && mm === 0) throw new ErroPreco(`${onde} — deu zero; a forma de cobrança precisa dessa medida.`);
   return mm;
 }
@@ -211,9 +213,13 @@ function avaliarItem(definicao, entrada) {
 
   const doModelo = definicao.componentes || [];
   const idsModelo = new Set(doModelo.map(c => c.id));
+  const idsExtras = new Set(entrada.extras.map(x => x.id));
   const ajustes = new Map();
+  const avisos = [];
   for (const a of entrada.ajustes) {
-    if (!idsModelo.has(a.id)) throw new ErroPreco(`Ajuste de um componente que não existe no modelo ("${a.id.slice(0, 40)}").`);
+    if (idsExtras.has(a.id)) throw new ErroPreco(`Ajuste do item acrescentado "${a.id}": um item acrescentado se edita direto, não por ajuste.`);
+    // o componente saiu do modelo (nova versão): o ajuste é descartado e a tela avisa
+    if (!idsModelo.has(a.id)) { avisos.push(`O componente "${a.id.slice(0, 40)}" saiu do modelo; o ajuste foi descartado.`); continue; }
     ajustes.set(a.id, a);
   }
 
@@ -240,7 +246,7 @@ function avaliarItem(definicao, entrada) {
     let quantidade;
     if (aj.quantidade !== undefined) quantidade = aj.quantidade;
     else {
-      const q = limpar(numeroOuFalhar(c.formulas && c.formulas.quantidade, variaveis, `Componente "${c.nome}": quantidade`));
+      const q = semResto(numeroOuFalhar(c.formulas && c.formulas.quantidade, variaveis, `Componente "${c.nome}": quantidade`));
       if (q === 0) continue;
       if (q < 0 || !Number.isInteger(q)) throw new ErroPreco(`Componente "${c.nome}": quantidade — a quantidade de peças precisa ser inteira (use arredondar_cima); deu ${r4(q)}.`);
       quantidade = q;
@@ -264,7 +270,7 @@ function avaliarItem(definicao, entrada) {
   }
 
   const presentes = new Set(componentes.filter(c => !c.acrescentado && !c.removido).map(c => c.id));
-  return { componentes, contexto: { valores, rotulos, verdade, presentes } };
+  return { componentes, avisos, contexto: { valores, rotulos, verdade, presentes } };
 }
 
 // lista dos componentes; o contexto da frase vai junto, numa propriedade que não aparece no JSON
@@ -294,7 +300,7 @@ async function calcularProdutoPronto({ modelo, item }, cliente, leitor, { aud = 
   const definicao = modelo.definicao;
   const entrada = entradaDoItem(item);
   const percentual = percentualDoModelo(modelo);
-  const { componentes, contexto } = avaliarItem(definicao, entrada);
+  const { componentes, avisos, contexto } = avaliarItem(definicao, entrada);
   const ativos = componentes.filter(c => !c.removido);
   if (!ativos.length) throw new ErroPreco('O produto ficou sem nenhum componente.');
 
@@ -349,7 +355,7 @@ async function calcularProdutoPronto({ modelo, item }, cliente, leitor, { aud = 
   const frase = PPDefinicao.montarFrase(partes.partes, contexto).slice(0, MAX_FRASE);
 
   return { unitario, total, soma, componentes: comValor, frase, versao: modelo.versao, modeloNome: modelo.nome,
-    temPerfil: ativos.some(c => c.papel === 'perfil'), temVidro: ativos.some(c => c.papel === 'vidro') };
+    temPerfil: ativos.some(c => c.papel === 'perfil'), temVidro: ativos.some(c => c.papel === 'vidro'), avisos };
 }
 
 // ---------------- fotografia (gravar) e volta para a tela ----------------
@@ -365,7 +371,8 @@ function dadosParaGravar(resultado, entrada, modelo) {
     medidas: { L: Number(entrada.medidas.L), A: Number(entrada.medidas.A), P: usaP ? Number(entrada.medidas.P) : 0 },
     respostas,
     cores,
-    ajustes: entrada.ajustes,
+    // ajuste de componente que saiu do modelo foi descartado no cálculo: não entra na fotografia
+    ajustes: entrada.ajustes.filter(a => (def.componentes || []).some(c => c.id === a.id)),
     extras: entrada.extras,
     componentes: resultado.componentes,
     frase: resultado.frase,

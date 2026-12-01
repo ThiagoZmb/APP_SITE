@@ -118,7 +118,6 @@ test('entrada: forma inválida do item vira ErroPreco, nunca é ignorada', async
 });
 
 test('ajuste de componente inexistente, extra com id do modelo e extra por metro sem comprimento', async () => {
-  await rejeita(calc(item({ ajustes: [{ id: 'nao_existe', removido: true }] })), /não existe no modelo/);
   await rejeita(calc(item({ extras: [{ id: 'fonte', produto: 'Touch', cobranca: 'unidade', quantidade: 1 }] })), /já é de um componente/);
   await rejeita(calc(item({ extras: [{ id: 'x1', produto: 'Perfil Espelho', cobranca: 'metro', quantidade: 1, comprimento: 0 }] })), /comprimento/);
   const r = await calc(item({ extras: [{ id: 'x1', produto: 'Perfil Espelho', papel: 'perfil', cobranca: 'metro', quantidade: 2, comprimento: 1000 }] }));
@@ -142,4 +141,33 @@ test('ajuste de quantidade continua valendo quando a medida muda; modelo com per
   const p = r.componentes.find(c => c.id === 'perfil');
   assert.deepEqual([p.quantidade, p.comprimento, p.acabamento, p.ajustado, p.valor], [2, 3200, '', true, 384]);
   await rejeita(calc(item(), null, leitor(), { ...MODELO_ESPELHO, percentual: 'abc' }), /percentual inválido/);
+});
+
+test('ajuste de componente que saiu do modelo é descartado com aviso e não vai para a fotografia', async () => {
+  const it = item({ ajustes: [{ id: 'saiu', removido: true }, { id: 'fonte', quantidade: 2 }] });
+  const r = await calc(it);
+  assert.deepEqual(r.avisos, ['O componente "saiu" saiu do modelo; o ajuste foi descartado.']);
+  assert.equal(r.componentes.find(c => c.id === 'fonte').valor, 192);
+  const dados = M.dadosParaGravar(r, M.entradaDoItem(it), MODELO_ESPELHO);
+  assert.deepEqual(dados.ajustes.map(a => a.id), ['fonte']);
+  assert.ok(!('avisos' in dados));
+  assert.deepEqual((await calc(item())).avisos, []);
+  await rejeita(calc(item({ ajustes: [{ id: 'x1', quantidade: 2 }],
+    extras: [{ id: 'x1', produto: 'Touch', cobranca: 'unidade', quantidade: 1 }] })), /acrescentado/);
+});
+
+test('item acrescentado com medida negativa é recusado', () => {
+  for (const v of [-5, '-5']) {
+    assert.throws(() => M.entradaDoItem(item({ extras: [{ id: 'x1', produto: 'Perfil Espelho', cobranca: 'metro', quantidade: 1, comprimento: v }] })),
+      e => e instanceof ErroPreco && /de 0 a 10000/.test(e.message));
+    assert.throws(() => M.entradaDoItem(item({ extras: [{ id: 'x1', produto: 'Espelho 4mm', cobranca: 'm2', quantidade: 1, comprimento: 100, largura: v }] })),
+      e => e instanceof ErroPreco && /de 0 a 10000/.test(e.message));
+  }
+});
+
+test('resto binário de uma medida calculada vira zero, não "negativo"', async () => {
+  const def = clone(DEF_ESPELHO);
+  def.componentes[3].formulas.espessura = '0.3-0.1-0.2';   // -2.7e-17 em ponto flutuante
+  const r = await calc(item(), null, leitor(), { ...MODELO_ESPELHO, definicao: def });
+  assert.equal(r.componentes.find(c => c.id === 'fonte').espessura, 0);
 });
