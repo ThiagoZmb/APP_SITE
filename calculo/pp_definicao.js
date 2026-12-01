@@ -131,30 +131,63 @@
     }).filter(Boolean);
   }
 
+  const IGUALDADES = ['=', '==', '<>', '!='];
+
+  // percorre a árvore atrás do que só falharia na hora de orçar: escolha comparada com texto que não é opção, ou usada em conta
+  function conferirEscolhas(ast, quem, campo, escolhas, erros) {
+    const escolhaDe = no => (no.tipo === 'var' ? escolhas.get(no.nome) : undefined);
+    const emConta = no => {
+      const p = escolhaDe(no);
+      if (p) erros.push(`${quem}: ${campo} usa a pergunta de escolha "${p.rotulo}" numa conta; compare com o código de uma opção.`);
+    };
+    const visitar = no => {
+      if (no.tipo === 'neg' || no.tipo === 'nao') { emConta(no.a); visitar(no.a); }
+      else if (no.tipo === 'bin') {
+        if (IGUALDADES.includes(no.op)) {
+          for (const [lado, outro] of [[no.a, no.b], [no.b, no.a]]) {
+            const p = escolhaDe(lado);
+            if (p && outro.tipo === 'valor' && typeof outro.valor === 'string' && !p.opcoes.has(outro.valor)) {
+              erros.push(`${quem}: ${campo} compara a pergunta "${p.rotulo}" com "${outro.valor}", que não é o código de nenhuma opção.`);
+            }
+          }
+        } else { emConta(no.a); emConta(no.b); }
+        visitar(no.a);
+        visitar(no.b);
+      } else if (no.tipo === 'func') {
+        // no "se" só a condição entra em conta; os dois ramos podem devolver texto
+        (no.nome === 'se' ? no.args.slice(0, 1) : no.args).forEach(emConta);
+        no.args.forEach(visitar);
+      }
+    };
+    visitar(ast);
+  }
+
   // compila a fórmula e confere se só usa variáveis conhecidas neste ponto do modelo
-  function conferirFormula(formula, quem, campo, variaveis, usaP, erros) {
+  function conferirFormula(formula, quem, campo, { variaveis, escolhas, usaP, erros }) {
     const c = PPFormula.compilar(formula);
     if (!c.ok) { erros.push(`${quem}: ${campo}: ${c.erro}`); return; }
+    conferirEscolhas(c.ast, quem, campo, escolhas, erros);
     for (const v of c.variaveis) {
       if (v === 'P' && !usaP) erros.push(`${quem}: ${campo} usa "P", mas o modelo não usa profundidade.`);
       else if (!variaveis.has(v)) erros.push(`${quem}: ${campo} usa a variável "${v}", que não existe ou vem depois.`);
     }
   }
 
-  function validarCalculos(valor, usados, variaveis, usaP, erros) {
+  function validarCalculos(valor, contexto) {
+    const { usados, variaveis, erros } = contexto;
     return lista(valor, 'cálculos', LIMITES.calculos, erros).map((c, i) => {
       if (!ehObjeto(c)) { erros.push(`Cálculo ${i + 1}: formato inválido.`); return null; }
       const quem = apelido('Cálculo', c.codigo, '', i);
       const codigo = registrarCodigo(c.codigo, quem, usados, erros);
       const formula = campoTexto(c.formula, quem, 'a fórmula', PPFormula.MAX_TAMANHO, erros);
-      if (formula && formula.length <= PPFormula.MAX_TAMANHO) conferirFormula(formula, quem, 'fórmula', variaveis, usaP, erros);
+      if (formula && formula.length <= PPFormula.MAX_TAMANHO) conferirFormula(formula, quem, 'fórmula', contexto);
       if (codigo) variaveis.add(codigo);   // só os cálculos seguintes (e os componentes) enxergam este
       return { codigo, formula };
     }).filter(Boolean);
   }
 
   function validarComponente(c, i, contexto) {
-    const { usados, perguntas, cores, variaveis, usaP, erros } = contexto;
+    const { usados, perguntas, cores, erros } = contexto;
     if (!ehObjeto(c)) { erros.push(`Componente ${i + 1}: formato inválido.`); return null; }
     const quem = apelido('Componente', c.nome, c.id, i);
     const id = registrarCodigo(c.id, quem, usados, erros);
@@ -198,7 +231,7 @@
       const valor = campoTexto(f[campo], quem, rotulo, PPFormula.MAX_TAMANHO, erros, !!obrigatorias[campo]);
       formulas[campo] = valor;
       // fórmula vazia não é compilada: quando é obrigatória, a falta já foi apontada
-      if (valor && valor.length <= PPFormula.MAX_TAMANHO) conferirFormula(valor, quem, campo, variaveis, usaP, erros);
+      if (valor && valor.length <= PPFormula.MAX_TAMANHO) conferirFormula(valor, quem, campo === 'condicao' ? 'condição' : campo, contexto);
     }
 
     return { id, nome, papel: c.papel, tipo: 'produto', origem: c.origem, produto, pergunta, acabamento, cor, cobranca: c.cobranca, formulas,
@@ -302,10 +335,13 @@
     const perguntas = validarPerguntas(def.perguntas, usados, erros);
     const cores = validarCores(def.cores, usados, erros);
     const variaveis = new Set(['L', 'A', ...(usaP ? ['P'] : []), ...perguntas.map(p => p.codigo).filter(Boolean)]);
-    const calculos = validarCalculos(def.calculos, usados, variaveis, usaP, erros);
+    // pergunta de escolha: a variável vale o código (texto) da opção
+    const escolhas = new Map(perguntas.filter(p => p.tipo === 'escolha' && p.opcoes.length)
+      .map(p => [p.codigo, { rotulo: p.rotulo || p.codigo, opcoes: new Set(p.opcoes.map(o => o.codigo)) }]));
+    const contexto = { usados, perguntas, cores, variaveis, escolhas, usaP, erros };
+    const calculos = validarCalculos(def.calculos, contexto);
 
     if (!Array.isArray(def.componentes) || !def.componentes.length) erros.push('O modelo precisa de pelo menos um componente.');
-    const contexto = { usados, perguntas, cores, variaveis, usaP, erros };
     const componentes = lista(Array.isArray(def.componentes) ? def.componentes : [], 'componentes', LIMITES.componentes, erros)
       .map((c, i) => validarComponente(c, i, contexto)).filter(Boolean);
 
@@ -353,11 +389,21 @@
     area: { cobranca: 'm2', comprimento: 'L', largura: 'A' }
   };
 
+  // folga em milímetros inteiros (número ou texto, com ponto ou vírgula); vazia = 0, e o que não servir é erro, nunca 0
+  function lerFolga(folga) {
+    if (folga === undefined || folga === null) return 0;
+    const t = typeof folga === 'string' ? folga.trim() : null;
+    if (t === '') return 0;
+    const n = typeof folga === 'number' ? folga : t !== null && /^[+-]?\d+([.,]\d+)?$/.test(t) ? Number(t.replace(',', '.')) : NaN;
+    if (!Number.isSafeInteger(n)) throw new Error('Folga inválida: informe um número inteiro de milímetros.');
+    return n;
+  }
+
   // a folga (mm, pode ser negativa) é somada a cada medida preenchida pelo atalho
   function formulasDoAtalho(atalho, folgaMm = 0) {
     if (!Object.prototype.hasOwnProperty.call(ATALHOS, atalho)) throw new Error(`Atalho de fórmula desconhecido: ${atalho}`);
     const { cobranca, comprimento, largura } = ATALHOS[atalho];
-    const folga = Number(folgaMm) || 0;
+    const folga = lerFolga(folgaMm);
     const comFolga = f => (f && folga ? `${f}${folga > 0 ? '+' : ''}${folga}` : f);
     return { cobranca, quantidade: '1', comprimento: comFolga(comprimento), largura: comFolga(largura) };
   }

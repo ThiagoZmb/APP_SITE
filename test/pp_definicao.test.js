@@ -119,3 +119,42 @@ test('validarCabecalho', () => {
   assert.equal(D.validarCabecalho(null).ok, false);
   assert.equal(D.validarCabecalho({ nome: 'x'.repeat(81), percentual: 0 }).ok, false);
 });
+
+test('comparar pergunta de escolha com texto que não é opção é erro, em qualquer fórmula', () => {
+  for (const campo of ['quantidade', 'comprimento', 'largura', 'espessura', 'condicao']) {
+    const d = clone(DEF_ESPELHO); d.componentes[3].formulas[campo] = 'se(led = "4000k", 1, 2)';
+    assert.match(errosDe(d), /Componente "Fonte".*pergunta "LED".*"4000k"/, campo);
+  }
+  for (const op of ['=', '==', '<>', '!=']) {
+    const d = clone(DEF_ESPELHO); d.calculos.push({ codigo: 'c2', formula: `"3000K" ${op} led` });
+    assert.match(errosDe(d), /Cálculo "c2".*pergunta "LED".*"3000K"/, op);
+  }
+  const ok = clone(DEF_ESPELHO); ok.componentes[3].formulas.condicao = 'led = "3000k" ou "6000k" <> led';
+  ok.calculos.push({ codigo: 'c2', formula: 'se(tem_touch, led, "6000k")' });
+  assert.ok(D.validarDefinicao(ok).ok, JSON.stringify(D.validarDefinicao(ok).erros));
+});
+
+test('pergunta de escolha direto numa conta é erro', () => {
+  for (const f of ['led + 1', '2 * led', '-led', 'nao led', 'led > 1', 'led e tem_touch', 'max(1, led)', 'arredondar(led)', 'se(led, 1, 2)']) {
+    const d = clone(DEF_ESPELHO); d.componentes[3].formulas.quantidade = f;
+    assert.match(errosDe(d), /Componente "Fonte".*pergunta de escolha "LED".*conta/, f);
+  }
+});
+
+test('mensagens dizem "condição", com acento', () => {
+  const d = clone(DEF_ESPELHO); d.componentes[4].formulas.condicao = 'nada';
+  const m = errosDe(d);
+  assert.match(m, /Componente "Touch": condição usa a variável "nada"/);
+  d.componentes[4].formulas.condicao = '1 +';
+  assert.match(errosDe(d), /Componente "Touch": condição:/);
+  assert.doesNotMatch(m + errosDe(d), /condicao/);
+});
+
+test('folga do atalho: aceita inteiro em número ou texto, recusa o resto sem virar zero', () => {
+  const comp = f => D.formulasDoAtalho('largura', f).comprimento;
+  assert.deepEqual([comp('-20'), comp(' +10 '), comp('-20,0'), comp('15.00')], ['L-20', 'L+10', 'L-20', 'L+15']);
+  assert.deepEqual([comp(undefined), comp(null), comp(''), comp('  '), comp(0), comp('-0')], ['L', 'L', 'L', 'L', 'L', 'L']);
+  for (const f of ['-20,5', 'abc', '2.5', 1.5, NaN, Infinity, '1e3', {}, [], true]) {
+    assert.throws(() => D.formulasDoAtalho('largura', f), /Folga inválida/, String(f));
+  }
+});
