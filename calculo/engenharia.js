@@ -149,6 +149,9 @@ function medidasPerfil(f, puxador) {
 }
 
 // frmPortasCorrer.CarregarItensDoSistemaNaMemoria
+// Decisão do dono (2026-12-01): a bandeira de acabamento incluída pelo sistema é SEMPRE 2 (uma de cada lado do trilho), sem
+// multiplicar por folhas, QTD do cadastro ou trilhos. QTD 0 no cadastro continua de fora; o usuário ainda pode editar na tabela.
+const QTD_BANDEIRA = 2;
 function acessoriosDoSistema(itensSistema, config, { larguraVao, folhas, incluirDesempenador }) {
   const multSup = config?.qtdTrilhoSup ?? 1, multInf = config?.qtdTrilhoInf ?? 1;
   const n = folhas > 0 ? folhas : 2;
@@ -164,7 +167,7 @@ function acessoriosDoSistema(itensSistema, config, { larguraVao, folhas, incluir
     let tamanho = 0;
     if (C.includes('TRILHO') && (C.includes('SUP') || N.includes('SUP'))) { tamanho = larguraVao; qtd = qtdBase * multSup; }
     else if (C.includes('TRILHO') && (C.includes('INF') || N.includes('INF'))) { tamanho = larguraVao; qtd = qtdBase * multInf; }
-    else if (C.includes('BANDEIRA') || N.includes('BANDEIRA')) { tamanho = larguraVao; qtd = qtdBase * multSup; }
+    else if (C.includes('BANDEIRA') || N.includes('BANDEIRA')) { tamanho = larguraVao; qtd = qtdBase > 0 ? QTD_BANDEIRA : 0; }
     if (qtd > 0) saida.push({ nome, classe, qtd, tamanho }); // qtd 0 (config ou receita) não entra: nem na tela nem na gravação
   }
   return saida;

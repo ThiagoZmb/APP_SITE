@@ -126,6 +126,19 @@ function descricaoItem(tipoProduto, grupos = {}) {
       if (puxadorSemProduto) puxador = c('TIPO_PUXADOR') || 'Puxador';
       const linhaPerfil = 'Perfil: ' + perfil + ' ' + acabPerfil + (corPerfil !== '' ? ' | Cor: ' + corPerfil : '');
 
+      // divisor da folha (material e quantidades); acabamento/cor em branco = os do perfil (o divisor é da cor do perfil)
+      const divisor = c('DIVISOR').trim();
+      const divH = parseInt(d.QTD_HORIZONTAL, 10) || 0, divV = parseInt(d.QTD_VERTICAL, 10) || 0;
+      const linhasDivisor = [];
+      if (divisor !== '' && (divH > 0 || divV > 0)) {
+        const acab = c('ACABAMENTO_DIVISOR').trim() || acabPerfil, cor = c('COR_DIVISOR').trim() || corPerfil;
+        const qtds = [[divH, 'horizontal', 'horizontais'], [divV, 'vertical', 'verticais']]
+          .filter(([n]) => n > 0).map(([n, um, varios]) => n + ' ' + divisor + ' ' + (n === 1 ? um : varios));
+        linhasDivisor.push('Divisor: ' + divisor + (acab !== '' ? ' ' + acab : '') + (cor !== '' ? ' | Cor: ' + cor : ''),
+          'Qtd de divisores: ' + qtds.join(' | '));
+      }
+      const addDivisor = estilo => linhasDivisor.forEach(t => add(t, estilo));
+
       if (tipoProduto === 'Porta de giro' || tipoProduto === 'Porta basculante' || tipoProduto === 'Frente de gaveta') {
         add(' ', 'negrito');
         add(linhaPerfil, 'negrito');
@@ -135,6 +148,7 @@ function descricaoItem(tipoProduto, grupos = {}) {
           add('Puxador: ' + qtdPuxador + ' - ' + puxador + ' ' + acabPuxador, 'negrito');
           add('Posição: ' + posPuxador + '   |   Tamanho: ' + tamPuxador + ' mm', 'negrito');
         }
+        addDivisor('negrito');
         add(' ', 'negrito');
         add('Tamanho: ' + altura + ' x ' + largura, 'sublinhado');
         // furação desta folha (o "fallback" do VB usa qtd_furosPDF, que nunca é preenchida nesse procedimento)
@@ -163,6 +177,7 @@ function descricaoItem(tipoProduto, grupos = {}) {
               add('Posição: ' + posPuxador, 'normal');
               add('Tamanho: ' + tamPuxador + ' mm', 'normal');
             }
+            addDivisor('normal');
           } else {
             add(' ', 'negrito');
             add(nomeFolha + ': H = ' + altura + ' x L = ' + largura + ' mm', 'sublinhado');
@@ -171,6 +186,7 @@ function descricaoItem(tipoProduto, grupos = {}) {
               add('Posição: ' + posPuxador, 'normal');
               add('Tamanho: ' + tamPuxador + ' mm', 'normal');
             }
+            addDivisor('normal');
             add(' ', 'negrito');
           }
           folhaCorrer++;

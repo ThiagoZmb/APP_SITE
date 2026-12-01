@@ -49,6 +49,7 @@ const { criarLeitor, lerCliente, calcularPrecoItem, precoComAcessorios, precific
 const { registrarPedOrc } = require('./rotas/ped_orc');
 const { registrarEntregas, sincronizarFila } = require('./rotas/entregas');
 const { statusNaLista } = require('./calculo/entregas');
+const { juntarBancos } = require('./calculo/fluxo_bancos');
 const { juntarEntregaPrincipal, colunasQtdEntregas } = require('./rotas/entregas_resumo');
 const { registrarCalendario } = require('./rotas/calendario');
 const { registrarIndicadores } = require('./rotas/indicadores');
@@ -1688,19 +1689,30 @@ registro.rota('get', '/fluxo/resumo', ['financeiro.ver', 'valores.ver'], async (
   }
 });
 
+// Tabela do cadastro de bancos (colunas NUMERO, NOME). NOME pendente de confirmação no banco real (SHOW TABLES LIKE '%banc%').
+const TABELA_BANCOS_CADASTRO = 'bancos';
+
 // Combos: situações existentes, formas de pagamento, bancos, clientes, fornecedores e próximo ID
 registro.rota('get', '/fluxo/opcoes', ['financeiro.ver', 'valores.ver'], async (req, res) => {
   const lista = async sql => { try { const [r] = await pool.execute(sql); return r.map(x => x.v).filter(Boolean); } catch { return []; } };
-  // as 6 leituras são independentes: saem JUNTAS (cada ida ao banco custa ~190 ms no Render; eram 6 em série)
-  const [[[mx]], situacoes, formas, bancos, clientes, fornecedores] = await Promise.all([
+  // Bancos = cadastro de bancos (NUMERO, NOME) + bancos já usados em movimentos (DISTINCT BANCO). Antes só havia
+  // o DISTINCT: banco cadastrado sem movimento nunca aparecia. A tabela do cadastro é lida à parte: se faltar ou
+  // falhar, a lista continua só com os bancos dos movimentos (o erro vai ao log, só com o código).
+  const bancosCadastrados = pool.execute(`SELECT NOME AS v FROM ${TABELA_BANCOS_CADASTRO} WHERE TRIM(NOME) <> '' ORDER BY NOME`)
+    .then(([r]) => r.map(x => x.v))
+    .catch(err => { console.error('Erro /fluxo/opcoes (cadastro de bancos):', err.code || 'sem código'); return []; });
+  // as leituras são independentes: saem JUNTAS (cada ida ao banco custa ~190 ms no Render; eram 6 em série)
+  const [[[mx]], situacoes, formas, bancosMovimentos, cadastrados, clientes, fornecedores] = await Promise.all([
     pool.execute('SELECT MAX(ID) AS m FROM fluxo_de_caixa').catch(() => [[{ m: 0 }]]),
     lista('SELECT DISTINCT SITUACAO AS v FROM fluxo_de_caixa ORDER BY SITUACAO ASC'),
     lista("SELECT DISTINCT FORMA_PGTO AS v FROM fluxo_de_caixa WHERE FORMA_PGTO <> '' ORDER BY FORMA_PGTO"),
     lista("SELECT DISTINCT BANCO AS v FROM fluxo_de_caixa WHERE BANCO <> '' ORDER BY BANCO"),
+    bancosCadastrados,
     lista('SELECT RAZAO_SOCIAL AS v FROM cadastro_clientes ORDER BY RAZAO_SOCIAL'),
     lista(`SELECT RAZAO_FABRICANTE AS v FROM cadastro_fornecedores WHERE RAZAO_FABRICANTE <> ''
            UNION SELECT DISTINCT RAZAO_FABRICANTE FROM fluxo_de_caixa WHERE RAZAO_FABRICANTE <> '' ORDER BY v`)
   ]);
+  const bancos = juntarBancos(cadastrados, bancosMovimentos);
   res.json({ proximoId: (parseInt(mx.m, 10) || 0) + 1, situacoes, formas, bancos, clientes, fornecedores });
 });
 
