@@ -247,7 +247,7 @@ const MAX_ETIQUETAS = 200; // mesmo teto do servidor (calculo/etiqueta_edicao.js
       const fundo = el('div', 'dp-fundo');
       const caixa = el('div', 'dp-caixa pg-caixa');
       caixa.setAttribute('role', 'dialog'); caixa.setAttribute('aria-modal', 'true'); caixa.setAttribute('aria-labelledby', 'pg-texto');
-      const p = el('div', 'dp-sub', texto); p.id = 'pg-texto';
+      const p = el('div', 'dp-sub', '🏷️ ' + texto); p.id = 'pg-texto'; // mesmo ícone de etiqueta do menu "Imprimir etiquetas (Zebra)"
       const acoes = el('div', 'dp-acoes');
       const bNao = el('button', 'dp-btn', 'Não'); bNao.type = 'button';
       const bOk = el('button', 'dp-btn dp-btn-ok', 'OK'); bOk.type = 'button';
