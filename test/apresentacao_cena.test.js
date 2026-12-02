@@ -210,3 +210,43 @@ test('divisória: a pessoa não fica dentro dos móveis', () => {
   const objetos = c.ambiente.filter(x => x.papel === 'objeto');
   c.ambiente.filter(x => x.papel === 'pessoa').forEach(p => objetos.forEach(o => assert.ok(!cruza(p, o), `${p.id} x ${o.id}`)));
 });
+
+const sup = (nome, qtd) => [{ nome, qtd, classe: 'Trilho superior' }];
+
+test('mão no correr: qualquer folha corre no trilho, até a borda do vão, mesmo a que a abertura deixa parada', () => {
+  const c = C.montar(correr(2, sup('Trilho Duplo 1055', 1)), {});
+  const fechadas = C.posicoesFechadas(c);
+  const dir = C.arrastarCorrer(c, fechadas, 0, 5000);
+  assert.equal(Math.round(dir[0] + c.folhas[0].largura), Math.round(c.vao.largura));
+  assert.equal(dir[1], fechadas[1]);
+  assert.equal(C.arrastarCorrer(c, fechadas, 1, -5000)[1], 0);
+  assert.equal(C.poses(c, null, dir)[0].dx, dir[0] - fechadas[0]);
+});
+
+test('mão no correr: não atravessa a folha do mesmo trilho', () => {
+  const c = C.montar(correr(3, sup('Trilho Duplo 1055', 1)), {});
+  const xs = C.arrastarCorrer(c, C.posicoesFechadas(c), 2, -5000);
+  assert.equal(Math.round(xs[2]), Math.round(xs[0] + c.folhas[0].largura));
+});
+
+test('mão no correr por fora do vão: vai do fechado até o aberto', () => {
+  const c = C.montar(correr(1, sup('Trilho Superior 3086', 1)), { abertura: 'fora-esq' });
+  const f = C.posicoesFechadas(c);
+  assert.equal(C.arrastarCorrer(c, f, 0, -9999)[0], C.posicoesAbertas(c)[0]);
+  assert.equal(C.arrastarCorrer(c, f, 0, 9999)[0], f[0]);
+});
+
+test('mão no giro: a porta segue o ponteiro ao longo do caminho do ponto segurado', () => {
+  const arco = Array.from({ length: 41 }, (_, k) => { const a = k / 40 * Math.PI / 2; return [300 * Math.cos(a), 300 * Math.sin(a)]; });
+  const meio = [arco[20][0] - arco[0][0], arco[20][1] - arco[0][1]];
+  perto(C.arrastarArco(arco, meio, 0), 0.5, 0.02);
+  perto(C.arrastarArco(arco, [0, 0], 0.5), 0.5, 0.02);
+  assert.equal(C.arrastarArco(arco, [-900, 900], 0), 1);
+  assert.equal(C.arrastarArco(arco, [900, -900], 1), 0);
+});
+
+test('mão em caminho quase parado na tela (gaveta vista de frente): arrastar para baixo abre', () => {
+  const parado = Array.from({ length: 41 }, () => [100, 100]);
+  perto(C.arrastarArco(parado, [0, 100], 0), 0.5, 0.01);
+  assert.equal(C.arrastarArco(parado, [0, -100], 0), 0);
+});

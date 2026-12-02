@@ -12,11 +12,10 @@
 .ap3d-campo select { min-height: 40px; width: auto; }
 .ap3d-avisos { color: var(--warning-fg, #edc26b); }
 .ap3d-avisos:empty { display: none; }
-.ap3d-palco { flex: 1; min-height: 220px; position: relative; overflow: hidden; border: 1px solid var(--border-color, #2a303a); border-radius: 12px; cursor: grab; }
-.ap3d-palco:active { cursor: grabbing; }
+.ap3d-palco { flex: 1; min-height: 220px; position: relative; overflow: hidden; border: 1px solid var(--border-color, #2a303a); border-radius: 12px; }
 .ap3d-palco canvas { display: block; position: absolute; inset: 0; }
 .ap3d-controles { display: flex; flex-direction: column; gap: 8px; }
-.ap3d-controles input[type="range"] { flex: 1; min-width: 160px; min-height: 32px; accent-color: var(--primary-color, #e8895a); }
+.ap3d-dica { color: var(--text-mid, #adb5c0); font-size: .95rem; }
 .ap3d .ap3d-abrir { min-width: 110px; font-weight: 700; }
 .ap3d-cores { display: flex; align-items: center; gap: 6px; }
 .ap3d .ap3d-cor { width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 2px solid var(--border-control, #667180); cursor: pointer; }

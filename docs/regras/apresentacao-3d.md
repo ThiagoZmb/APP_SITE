@@ -20,6 +20,8 @@ Projeto: `docs/superpowers/specs/2026-12-02-apresentacao-3d-design.md`.
 - Porta única do tamanho do vão (ou 2 num trilho) sai do vão; o trilho continua do tamanho do vão.
 - Ambiente: armário 600 mm (aéreo 350 mm a 1450 do piso; gaveteiro com gaveta a 400), divisória com móveis simples, vão na parede; pessoa de 1700 mm.
 
+- Mover com a mão (pedido do dono; sem barra deslizante): segurar uma folha e arrastar. No correr qualquer folha corre no seu trilho dentro do vão (por fora: do fechado ao aberto), sem atravessar a do mesmo trilho; o botão "Abrir" e o seletor "Abertura" fazem o movimento pronto. Giro, basculante e gaveta seguem o ponteiro. Arrastar fora da folha gira a vista; toque curto abre ou fecha só aquela folha.
+
 ## Limitações conhecidas
 
 - O orçamento conta os trilhos pela primeira configuração cadastrada do sistema. Em kits em que ela tem 1 trilho com 2 portas (AL31 embutido, AL86), a cena só oferece afastar as portas.

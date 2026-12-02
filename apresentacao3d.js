@@ -101,7 +101,7 @@
   function montarTela(s, T, raizEl, corpo) {
     const escolhas = { cenario: null, abertura: null, folha: 0, invertido: false };
     const cores = lerCores();
-    const v = { cena: null, progresso: [], alvo: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [] };
+    const v = { cena: null, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [] };
 
     // ----- área do desenho e controles -----
     const palco = el('div', { classe: 'ap3d-palco' });
@@ -111,9 +111,13 @@
     const grupoAbertura = el('label', { classe: 'ap3d-campo', texto: '' }, [el('span', { texto: 'Abertura' }), selAbertura]);
     const selFolha = el('select', { attrs: { 'aria-label': 'Folha representada' } });
     const grupoFolha = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Folha' }), selFolha]);
-    const bAbrir = botao('Abrir', () => animar(v.alvo.every(t => t === 1) ? 0 : 1), 'btn-mini ap3d-abrir');
-    const faixa = el('input', { attrs: { type: 'range', min: '0', max: '100', value: '0', 'aria-label': 'Fechada a aberta' } });
-    const bInverter = botao('Inverter lado', () => { escolhas.invertido = !escolhas.invertido; escolhas.abertura = null; reconstruir(); });
+    const bAbrir = botao('Abrir', () => animar(estaAberta() ? fechado() : aberto()), 'btn-mini ap3d-abrir');
+    const dica = el('span', { classe: 'ap3d-dica', texto: 'Segure uma porta e arraste. Arraste fora dela para girar a vista.' });
+    const bInverter = botao('Inverter lado', () => {
+      escolhas.invertido = !escolhas.invertido; escolhas.abertura = null;
+      if (s.dados.frente === 'Porta de Correr') v.estado = []; // outro lado: começa fechada
+      reconstruir();
+    });
     const bOutro = botao('Outro lado', () => { v.az += 180; pedirQuadro(); });
     const bPessoa = botao('Pessoa', () => { v.pessoa = !v.pessoa; marcar(bPessoa, v.pessoa); reconstruir(); });
     marcar(bPessoa, true);
@@ -131,7 +135,7 @@
     };
 
     const controles = el('div', { classe: 'ap3d-controles' }, [
-      el('div', { classe: 'ap3d-linha' }, [bAbrir, el('span', { texto: 'Fechada' }), faixa, el('span', { texto: 'Aberta' }), bInverter]),
+      el('div', { classe: 'ap3d-linha' }, [bAbrir, bInverter, dica]),
       el('div', { classe: 'ap3d-linha' }, [
         botao('Frente', () => vista(0, 4)), botao('Perspectiva', () => { if (v.cena.ok) vista(v.cena.vista.az, v.cena.vista.el); }), bOutro, bPessoa,
         bolinhas('Parede', PAREDES, 'parede'), bolinhas('Móvel', MOVEIS, 'movel'),
@@ -219,9 +223,16 @@
       aplicarPoses();
     }
 
+    const ehCorrer = () => !!(v.cena && v.cena.plano);
+    const fechado = () => (ehCorrer() ? Cena.posicoesFechadas(v.cena) : v.cena.folhas.map(() => 0));
+    const aberto = () => (ehCorrer() ? Cena.posicoesAbertas(v.cena) : v.cena.folhas.map(() => 1));
+    const posesAtuais = estado => (ehCorrer() ? Cena.poses(v.cena, null, estado) : Cena.poses(v.cena, estado));
+    const igual = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 0.5 / (ehCorrer() ? 1 : 1000));
+    const estaAberta = () => igual(v.anim ? v.anim.para : v.estado, aberto());
+
     function aplicarPoses() {
       if (!v.cena || !v.cena.ok) return;
-      Cena.poses(v.cena, v.progresso).forEach((p, i) => {
+      posesAtuais(v.estado).forEach((p, i) => {
         const { pivo, dentro } = v.folhas[i], o = v.cena.folhas[i].origem;
         pivo.rotation.set(0, 0, 0);
         if (p.tipo === 'girar') {
@@ -246,7 +257,8 @@
       if (!v.cena.ok) { soltarGrupo(); pedirQuadro(); return; }
       const c = v.cena, n = c.folhas.length;
       // mesma quantidade de folhas: mantém o que já estava aberto
-      if (v.progresso.length !== n) { v.progresso = Array(n).fill(0); v.alvo = Array(n).fill(0); }
+      v.anim = null;
+      if (v.estado.length !== n) v.estado = fechado();
       escolhas.cenario = c.cenario;
       linhaCenarios.replaceChildren(...c.cenarios.map(id => {
         const b = botao(ROTULO_CENARIO[id], () => { escolhas.cenario = id; reconstruir(); v.az = v.cena.vista.az; v.el = v.cena.vista.el; enquadrar(); });
@@ -262,37 +274,25 @@
       bInverter.hidden = !(giroSimples || correrSimples);
       bOutro.hidden = c.cenario !== 'divisoria';
       const semMovimento = s.dados.frente === 'Porta de Correr' && !c.aberturas.length;
-      bAbrir.disabled = faixa.disabled = semMovimento;
+      bAbrir.disabled = semMovimento;
       construir();
       atualizarControles();
       pedirQuadro();
     }
 
     function atualizarControles() {
-      const media = v.progresso.reduce((a, t) => a + t, 0) / (v.progresso.length || 1);
-      faixa['value'] = String(Math.round(media * 100));
-      bAbrir.textContent = v.alvo.length && v.alvo.every(t => t === 1) ? 'Fechar' : 'Abrir';
+      bAbrir.textContent = v.cena && v.cena.ok && estaAberta() ? 'Fechar' : 'Abrir';
     }
 
-    function animar(destino, folha) {
-      v.alvo = v.alvo.map((t, i) => (folha === undefined || folha === i ? destino : t));
-      v.anim = { de: v.progresso.slice(), inicio: null };
+    function animar(para) {
+      v.anim = { de: v.estado.slice(), para, inicio: null };
       atualizarControles();
       pedirQuadro();
     }
 
-    faixa.addEventListener('input', () => {
-      const t = Number(faixa['value']) / 100;
-      v.anim = null;
-      v.progresso = v.progresso.map(() => t);
-      v.alvo = v.progresso.slice();
-      aplicarPoses();
-      bAbrir.textContent = t === 1 ? 'Fechar' : 'Abrir';
-      pedirQuadro();
-    });
     selAbertura.addEventListener('change', () => {
       escolhas.abertura = selAbertura['value']; escolhas.invertido = false;
-      v.anim = null; v.progresso = []; // abertura nova começa fechada
+      v.estado = []; // abertura nova começa fechada
       reconstruir();
     });
     selFolha.addEventListener('change', () => { escolhas.folha = Number(selFolha['value']); reconstruir(); });
@@ -325,7 +325,7 @@
       if (v.anim) {
         if (v.anim.inicio === null) v.anim.inicio = agora;
         const k = limitar((agora - v.anim.inicio) / DURACAO_MS, 0, 1), suave = k * k * (3 - 2 * k);
-        v.progresso = v.anim.de.map((de, i) => de + (v.alvo[i] - de) * suave);
+        v.estado = v.anim.de.map((de, i) => de + (v.anim.para[i] - de) * suave);
         if (k >= 1) v.anim = null;
         aplicarPoses();
         atualizarControles();
@@ -342,18 +342,69 @@
     }
     function pedirQuadro() { if (!v.raf && !s.fechado) v.raf = requestAnimationFrame(desenhar); }
 
-    // ----- ponteiro: arrastar gira, pinça/roda aproxima, toque curto numa folha abre só ela -----
+    // ----- ponteiro: segurar uma folha e arrastar move a folha (como com a mão); fora dela gira a vista; pinça/roda aproxima -----
     const dedos = new Map();
-    let toque = null;
+    let toque = null, mao = null;
     tela.style.touchAction = 'none';
+
+    function sobPonteiro(e) {
+      if (!v.grupo || !v.cena || !v.cena.ok) return null;
+      const r = tela.getBoundingClientRect();
+      const raio = new T.Raycaster();
+      raio.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+      const acerto = raio.intersectObject(v.grupo, true).find(h => h.object.isMesh);
+      const i = acerto ? acerto.object.userData.folha : undefined;
+      return i === undefined ? null : { i, ponto: [acerto.point.x, acerto.point.y, acerto.point.z] };
+    }
+    function naTela(p) {
+      const q = new T.Vector3(p[0], p[1], p[2]).project(camera), r = tela.getBoundingClientRect();
+      return [(q.x + 1) / 2 * r.width, (1 - q.y) / 2 * r.height];
+    }
+    function segurar(e) {
+      if (bAbrir.disabled) return null;
+      const h = sobPonteiro(e);
+      if (!h) return null;
+      v.anim = null;
+      const base = { i: h.i, x: e.clientX, y: e.clientY, de: v.estado[h.i] };
+      if (ehCorrer()) { // quantos pixels valem 100 mm de trilho, no ponto segurado
+        const a = naTela(h.ponto), b = naTela([h.ponto[0] + 100, h.ponto[1], h.ponto[2]]);
+        return { ...base, eixo: [b[0] - a[0], b[1] - a[1]] };
+      }
+      const pose = posesAtuais(v.estado)[h.i];
+      const desfeita = pose.tipo === 'girar' ? { ...pose, angulo: -pose.angulo } : { ...pose, dx: -pose.dx, dy: -pose.dy, dz: -pose.dz };
+      const fechadoNoPonto = Cena.aplicarPose(h.ponto, desfeita);
+      const caminho = Array.from({ length: 41 }, (_, k) => naTela(Cena.aplicarPose(fechadoNoPonto, posesAtuais(v.estado.map(() => k / 40))[h.i])));
+      return { ...base, caminho };
+    }
+    function arrastarFolha(e) {
+      const d = [e.clientX - mao.x, e.clientY - mao.y];
+      if (ehCorrer()) {
+        const q = mao.eixo[0] * mao.eixo[0] + mao.eixo[1] * mao.eixo[1];
+        if (q > 0) v.estado = Cena.arrastarCorrer(v.cena, v.estado, mao.i, mao.de + (d[0] * mao.eixo[0] + d[1] * mao.eixo[1]) / q * 100);
+      } else {
+        v.estado = v.estado.slice();
+        v.estado[mao.i] = Cena.arrastarArco(mao.caminho, d, mao.de);
+      }
+      aplicarPoses();
+      atualizarControles();
+    }
+    function tocarFolha(i) { // toque curto: abre ou fecha só aquela folha
+      const para = v.estado.slice(), f = fechado()[i];
+      const destino = Math.abs(v.estado[i] - f) < (ehCorrer() ? 1 : 0.01) ? aberto()[i] : f;
+      para[i] = ehCorrer() ? Cena.arrastarCorrer(v.cena, v.estado, i, destino)[i] : destino;
+      animar(para);
+    }
+
     tela.addEventListener('pointerdown', e => {
       dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      mao = dedos.size === 1 ? segurar(e) : null;
       toque = dedos.size === 1 ? { x: e.clientX, y: e.clientY, andou: 0 } : null;
+      if (mao) tela.style.cursor = 'grabbing';
       try { tela.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
     });
     tela.addEventListener('pointermove', e => {
       const ant = dedos.get(e.pointerId);
-      if (!ant) return;
+      if (!ant) { tela.style.cursor = !bAbrir.disabled && sobPonteiro(e) ? 'grab' : 'move'; return; }
       if (toque) toque.andou = Math.max(toque.andou, Math.hypot(e.clientX - toque.x, e.clientY - toque.y));
       const distancia = () => { const [a, b] = Array.from(dedos.values()); return Math.hypot(a.x - b.x, a.y - b.y); };
       if (dedos.size === 2) {
@@ -362,16 +413,20 @@
         const depois = distancia();
         if (antes > 0 && depois > 0) v.dist = limitar(v.dist * antes / depois, v.distBase * 0.3, v.distBase * 2.5);
       } else {
-        v.az -= (e.clientX - ant.x) * 0.4;
-        v.el = limitar(v.el + (e.clientY - ant.y) * 0.3, -5, 75);
         dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (mao) { if (toque && toque.andou >= 6) arrastarFolha(e); }
+        else {
+          v.az -= (e.clientX - ant.x) * 0.4;
+          v.el = limitar(v.el + (e.clientY - ant.y) * 0.3, -5, 75);
+        }
       }
       pedirQuadro();
     });
     const soltar = e => {
       dedos.delete(e.pointerId);
-      if (e.type === 'pointerup' && toque && toque.andou < 6 && !bAbrir.disabled) tocarFolha(e);
-      toque = null;
+      if (e.type === 'pointerup' && mao && toque && toque.andou < 6) tocarFolha(mao.i);
+      mao = null; toque = null;
+      tela.style.cursor = 'grab';
     };
     tela.addEventListener('pointerup', soltar);
     tela.addEventListener('pointercancel', soltar);
@@ -380,15 +435,6 @@
       v.dist = limitar(v.dist * (e.deltaY > 0 ? 1.1 : 0.9), v.distBase * 0.3, v.distBase * 2.5);
       pedirQuadro();
     }, { passive: false });
-
-    function tocarFolha(e) {
-      const r = tela.getBoundingClientRect();
-      const raio = new T.Raycaster();
-      raio.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-      const acerto = v.grupo ? raio.intersectObject(v.grupo, true).find(h => h.object.isMesh) : null;
-      const i = acerto ? acerto.object.userData.folha : undefined;
-      if (i !== undefined) animar(v.progresso[i] > 0.5 ? 0 : 1, i);
-    }
 
     reconstruir();
     if (v.cena.ok) { v.az = v.cena.vista.az; v.el = v.cena.vista.el; }

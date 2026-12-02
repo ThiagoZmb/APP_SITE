@@ -212,10 +212,55 @@
     return lista;
   }
 
-  // movimento de cada folha para um progresso (0 fechada .. 1 aberta) por folha
-  function poses(cena, progressos) {
+  const posicoesFechadas = cena => cena.plano.map(f => f.xFechada);
+  const posicoesAbertas = cena => Regras.posicoesCorrer(cena.plano, cena.plano.map(() => 1));
+  const entre = (v, a, b) => Math.min(Math.max(v, a), b);
+
+  // mão no correr: leva a folha i até x, como no trilho de verdade (dentro do vão, ou do fechado ao aberto quando corre por fora),
+  // sem atravessar a vizinha do mesmo trilho
+  function arrastarCorrer(cena, xs, i, x) {
+    const f = cena.plano[i], V = cena.vao.largura;
+    const porFora = f.xAberta < -0.5 || f.xAberta + f.largura > V + 0.5;
+    let min = porFora ? Math.min(f.xFechada, f.xAberta) : Math.min(0, f.xFechada);
+    let max = porFora ? Math.max(f.xFechada, f.xAberta) : Math.max(V - f.largura, f.xFechada);
+    cena.plano.forEach((o, k) => {
+      if (k === i || o.raia !== f.raia) return;
+      if (o.xFechada < f.xFechada) min = Math.max(min, xs[k] + o.largura);
+      else max = Math.min(max, xs[k] - f.largura);
+    });
+    const novo = xs.slice();
+    novo[i] = min > max ? xs[i] : entre(x, min, max);
+    return novo;
+  }
+
+  // mão no giro/basculante/gaveta: caminho = posições na tela do ponto segurado, de fechada (início) a aberta (fim);
+  // d = quanto o ponteiro andou desde que segurou; t0 = abertura naquele momento
+  function arrastarArco(caminho, d, t0) {
+    const n = caminho.length - 1;
+    const k = Math.min(n - 1, Math.floor(t0 * n)), r = t0 * n - k;
+    const de = [0, 1].map(e => caminho[k][e] + (caminho[k + 1][e] - caminho[k][e]) * r);
+    let comprimento = 0;
+    for (let j = 0; j < n; j++) comprimento += Math.hypot(caminho[j + 1][0] - caminho[j][0], caminho[j + 1][1] - caminho[j][1]);
+    if (comprimento < 60) { // quase não anda na tela (vista de frente, ou segurou junto à dobradiça): 200 px abrem tudo
+      const v = [caminho[n][0] - caminho[0][0], caminho[n][1] - caminho[0][1]], m = Math.hypot(v[0], v[1]);
+      const u = m > 1 ? [v[0] / m, v[1] / m] : [0, 1];
+      return entre(t0 + (d[0] * u[0] + d[1] * u[1]) / 200, 0, 1);
+    }
+    const alvo = [de[0] + d[0], de[1] + d[1]];
+    let melhor = t0, menor = Infinity;
+    for (let j = 0; j < n; j++) {
+      const a = caminho[j], v = [caminho[j + 1][0] - a[0], caminho[j + 1][1] - a[1]], q = v[0] * v[0] + v[1] * v[1];
+      const s = q > 0 ? entre(((alvo[0] - a[0]) * v[0] + (alvo[1] - a[1]) * v[1]) / q, 0, 1) : 0;
+      const dist = Math.hypot(a[0] + v[0] * s - alvo[0], a[1] + v[1] * s - alvo[1]);
+      if (dist < menor) { menor = dist; melhor = (j + s) / n; }
+    }
+    return melhor;
+  }
+
+  // movimento de cada folha: progresso (0 fechada .. 1 aberta) por folha; no correr, xs (posição de cada folha) tem prioridade
+  function poses(cena, progressos, xsLivres) {
     const t = i => Math.min(1, Math.max(0, num(progressos && progressos[i])));
-    const xs = cena.plano ? Regras.posicoesCorrer(cena.plano, cena.folhas.map((_, i) => t(i))) : null;
+    const xs = cena.plano ? xsLivres || Regras.posicoesCorrer(cena.plano, cena.folhas.map((_, i) => t(i))) : null;
     return cena.folhas.map((f, i) => {
       const [x, y, z] = f.origem, m = f.mov, frente = z + f.espessura / 2;
       if (m.tipo === 'correr') return { tipo: 'deslizar', dx: xs[i] - cena.plano[i].xFechada, dy: 0, dz: 0 };
@@ -237,5 +282,5 @@
     return [r[0] + pose.pivo[0], r[1] + pose.pivo[1], r[2] + pose.pivo[2]];
   }
 
-  return { montar, poses, aplicarPose };
+  return { montar, poses, aplicarPose, posicoesFechadas, posicoesAbertas, arrastarCorrer, arrastarArco };
 });
