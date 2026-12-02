@@ -290,6 +290,24 @@
         .tab-acess input.cp-qtd, .tab-acess input.ac-qtd { width: 64px; padding: 4px 6px; border: 1px solid var(--border-color); border-radius: 6px; font: inherit; }
         .tab-acess tr[data-origem="SISTEMA DE CORRER"] td:first-child::after { content: ' · sistema'; color: var(--text-light); font-size: 11px; }
         .tab-acess tbody:empty::before { content: 'Nenhum acessório'; display: block; padding: 6px; color: var(--text-light); }
+        /* ===== PRODUTO PRONTO (produto_pronto_tela.js) ===== */
+        .pp-bloco:empty { display: none; }
+        .pp-bloco { margin-top: 15px; }
+        .f-pp[hidden] { display: none !important; }
+        .pp-lim { display: block; margin-top: 4px; font-size: 12px; color: var(--text-light); }
+        .pp-lim.pp-fora { color: var(--danger-fg); font-weight: 600; }
+        #pp-componentes tbody:empty::before { content: 'Escolha o modelo para ver os componentes'; }
+        #pp-componentes select { width: auto; max-width: 180px; padding: 4px 6px; border: 1px solid var(--border-color); border-radius: 6px; font: inherit; }
+        #pp-componentes input.pp-qtd { width: 64px; padding: 4px 6px; border: 1px solid var(--border-color); border-radius: 6px; font: inherit; }
+        #pp-componentes .pp-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        #pp-componentes .pp-acoes { white-space: nowrap; }
+        #pp-componentes .pp-acoes .btn-mini + .btn-mini { margin-left: 6px; }
+        #pp-componentes tr.pp-removido td:not(.pp-acoes) { text-decoration: line-through; color: var(--text-light); }
+        .pp-selo { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--selo-neutro-bg); color: var(--selo-neutro-fg); }
+        .pp-frase { margin: 10px 0 6px; font-size: 13px; color: var(--text-light); }
+        .pp-frase:empty { display: none; }
+        .pp-aviso p { margin: 0 0 10px; padding: 8px 12px; border-radius: 6px; font-size: 13px; font-weight: 600; background: var(--selo-aviso-bg); color: var(--selo-aviso-fg); }
+        .pp-extra { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border-color); }
         .lbl-desemp { font-size: 13px; display: inline-flex; gap: 4px; align-items: center; }
         #sel-acessorio { max-width: 100%; }
         /* ===== salvar no banco ===== */
@@ -651,6 +669,7 @@
                         <button class="frente-btn" data-frente="Porta de Correr">↔️ Portas de Correr</button>
                         <button class="frente-btn" data-frente="Serralheria">🔧 Serralheria</button>
                         <button class="frente-btn" data-frente="Avulso">📦 Serviço / Perfil / Puxador / Revestimento / Trilhos</button>
+                        <button class="frente-btn" data-frente="Produto pronto">🧩 Produto pronto</button>
                     </div>
                     <div class="item-layout">
                     <div class="item-dados">
@@ -676,6 +695,15 @@
                             <div class="form-group" id="slot-obs-serr" style="display:none; grid-column: 1 / -1"><label for="f-obs">Observação do item</label></div>
                         </div>
                     </div>
+                    <!-- PRODUTO PRONTO: modelo, escolhas e cores (produto_pronto_tela.js; antes das medidas) -->
+                    <div class="secao-item secao-pp" style="display:none">
+                        <h4>🧩 Modelo e escolhas</h4>
+                        <div class="grid-form">
+                            <div class="form-group"><label for="pp-modelo">Modelo</label><select id="pp-modelo"><option value="">Carregando...</option></select></div>
+                        </div>
+                        <div class="grid-form pp-bloco" id="pp-perguntas"></div>
+                        <div class="grid-form pp-bloco" id="pp-cores"></div>
+                    </div>
                     <!-- MEDIDAS -->
                     <div class="secao-item" id="quadro-medidas">
                         <h4 id="tit-medidas">📐 Medidas e quantidade</h4>
@@ -687,6 +715,10 @@
                                 <label>&nbsp;</label>
                                 <label class="viz-check"><input type="checkbox" id="chk-pares"> Par de Portas (fatura 2 folhas)</label>
                             </div>
+                            <!-- produto pronto: medidas com o mínimo e o máximo do modelo ao lado -->
+                            <div class="form-group f-pp" style="display:none"><label for="pp-l">Largura L (mm)</label><input type="text" inputmode="numeric" data-inteiro id="pp-l" placeholder="0"><small class="pp-lim" id="pp-l-lim"></small></div>
+                            <div class="form-group f-pp" style="display:none"><label for="pp-a">Altura A (mm)</label><input type="text" inputmode="numeric" data-inteiro id="pp-a" placeholder="0"><small class="pp-lim" id="pp-a-lim"></small></div>
+                            <div class="form-group f-pp" id="pp-p-grupo" style="display:none" hidden><label for="pp-p">Profundidade P (mm)</label><input type="text" inputmode="numeric" data-inteiro id="pp-p" placeholder="0"><small class="pp-lim" id="pp-p-lim"></small></div>
                         </div>
                         <!-- serralheria: cada medida com o seu nº de barras; metros = o que é cobrado (MotorPrecificacaoSerralheria.CalcularMetragem) -->
                         <div class="f-serr medidas-serr" style="display:none">
@@ -708,6 +740,24 @@
                                 <button type="button" class="btn-mini" id="btn-peca-cancelar" style="display:none">Cancelar edição</button>
                             </div>
                         </div>
+                    </div>
+                    <!-- PRODUTO PRONTO: componentes calculados pelo servidor (valores só com valores.ver) e itens acrescentados pelo vendedor -->
+                    <div class="secao-item secao-pp" style="display:none">
+                        <h4>🧱 Componentes</h4>
+                        <div class="pp-aviso" id="pp-aviso-versao" role="status" aria-live="polite"></div>
+                        <div class="tabela-wrap pp-tabela">
+                            <table class="tab-acess" id="pp-componentes">
+                                <thead><tr><th>Componente</th><th>Produto</th><th>Acabamento</th><th>Qtd</th><th>Medidas (mm)</th><th data-perm="valores.ver">Valor</th><th></th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <p class="pp-frase" id="pp-frase"></p>
+                    </div>
+                    <div class="secao-item secao-pp" style="display:none">
+                        <h4>➕ Itens acrescentados</h4>
+                        <div id="pp-extras"></div>
+                        <datalist id="pp-produtos-lista"></datalist>
+                        <div class="viz-linha"><button type="button" class="btn-mini" id="btn-pp-extra" title="Acrescenta um produto do cadastro dentro deste produto (não entra na descrição do PDF)">＋ Item acrescentado</button></div>
                     </div>
                     <!-- PEÇAS DO CONJUNTO (frmSerralheria.listaItens): várias peças → uma linha no orçamento -->
                     <div class="secao-item secao-serr" id="quadro-pecas" style="display:none">
@@ -1023,6 +1073,7 @@
     <script src="regras_tela.js?v=202611231600"></script>
     <script src="leitura_pdf.js?v=202610262000"></script>
     <script src="auditoria_calculo.js?v=202611191400"></script>
+    <script src="produto_pronto_tela.js?v=202612011900"></script>
     <script>
         const API_BASE = 'https://elegance-backend-hrho.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';
@@ -1063,6 +1114,13 @@
         let sistemaCorrer = null; // porta de correr: { descontoAltura, temDesempenador } do sistema escolhido
         let seqSistema = 0;
         let editandoIndex = -1;
+        // Produto pronto (produto_pronto_tela.js): modelo, medidas, escolhas e componentes; o preço é sempre do servidor (calcularPrecoAutomatico)
+        const ppTela = window.ProdutoProntoTela ? ProdutoProntoTela.ligar({
+            api: { obter: caminho => fetchAutenticado(API_BASE + caminho) },
+            raiz: document,
+            verValores: () => !!(window.Acesso && Acesso.pode('valores.ver')),
+            aoMudar: () => calcularPrecoAutomatico()
+        }) : null;
         // Estado do frmPortasAbrir.vb (memória do projeto na RAM)
         const FRASE_REF_FUROS = '(Furos medidos de BAIXO para CIMA)';
         let coresGrupos = {};              // repo.List_Cores agrupada por Tipo
@@ -1163,14 +1221,16 @@
                 aplicarVisibilidadeCampos();
                 produtoPadraoSerr();
                 carregarPerfis();
+                if (frenteAtual === 'Produto pronto' && ppTela) ppTela.carregarModelos(true); // lista dos modelos ativos (lida de novo a cada escolha da frente)
                 calcularPrecoAutomatico();
             });
         });
         const rotuloFrente = f => f === 'Avulso' ? 'Item avulso' : f;
         function aplicarVisibilidadeCampos() {
             const ehAvulso = frenteAtual === 'Avulso';
-            const ehPorta = frenteAtual !== 'Serralheria' && !ehAvulso;
             const ehSerr = frenteAtual === 'Serralheria';
+            const ehPP = frenteAtual === 'Produto pronto';
+            const ehPorta = !ehSerr && !ehAvulso && !ehPP;
             // Porta basculante: chkPares invisível (frmPortasAbrir_Load)
             const wrapPares = document.getElementById('wrap-pares');
             // basculante e frente de gaveta: o campo continua visível, mas inativo (não existe "par")
@@ -1202,6 +1262,7 @@
             document.querySelectorAll('.secao-serr').forEach(el => el.style.display = ehSerr ? '' : 'none');
             document.querySelectorAll('.f-porta').forEach(el => el.style.display = ehPorta ? '' : 'none');
             document.querySelectorAll('.f-serr').forEach(el => el.style.display = ehSerr ? '' : 'none');
+            document.querySelectorAll('.secao-pp, .f-pp').forEach(el => el.style.display = ehPP ? '' : 'none');
             document.querySelector('label[for="f-qtd"]').textContent = ehSerr ? 'Qtd de conjuntos' : 'Qtd';
             document.getElementById('tit-medidas').textContent = ehSerr ? '📐 Medidas da peça' : '📐 Medidas e quantidade';
             atualizarMetragemSerr();
@@ -1273,15 +1334,17 @@
                 popularLista('f-produto', cat.produtos_serr);
                 produtoPadraoSerr();
                 popularLista('f-sistema', cat.sistemas);
+                // produto pronto: as cores são as mesmas do orçamento de hoje; acabamentos ativos para ajuste e itens acrescentados
+                if (ppTela) ppTela.definirCatalogos({ cores: cat.cores, acabamentos: cat.acabamentos });
             } catch (err) { console.error('Erro catálogos iniciais:', err); }
         }
         // ============ CASCATAS (fiel ao RepositorioProdutos.vb) ============
         function alternarCamposPuxador(puxador) {
-            const mostrar = !!puxador && frenteAtual !== 'Serralheria' && frenteAtual !== 'Avulso';
+            const mostrar = !!puxador && frenteAtual !== 'Serralheria' && frenteAtual !== 'Avulso' && frenteAtual !== 'Produto pronto';
             document.querySelectorAll('.f-pux-extra').forEach(el => el.style.display = mostrar ? '' : 'none');
         }
         async function carregarPerfis() {
-            if (frenteAtual === 'Serralheria' || frenteAtual === 'Avulso') return;
+            if (frenteAtual === 'Serralheria' || frenteAtual === 'Avulso' || frenteAtual === 'Produto pronto') return;
             const lista = await catalogoFiltro('perfis', frenteAtual);
             popularLista('f-perfil', lista);
             popularLista('f-acab', [], '— escolha o perfil —');
@@ -1634,6 +1697,8 @@
             const clienteCodigo = cliente.value || '';
             let payload = null;
             if (frenteAtual === 'Serralheria') return null;
+            // produto pronto: o corpo vem do produto_pronto_tela.js (modelo, medidas, respostas, cores, ajustes, itens acrescentados)
+            if (frenteAtual === 'Produto pronto') return ppTela ? ppTela.payload({ cliente: clienteNome, clienteCodigo, qtd: qtdEfetiva() }) : null;
             if (frenteAtual === 'Avulso') {
                 const cat = g('f-av-cat');
                 const alt = parseFloat(g('f-av-alt')) || 0, larg = parseFloat(g('f-av-larg')) || 0;
@@ -1700,6 +1765,7 @@
                 precificarPecasSerrPendentes();
                 return;
             }
+            if (frenteAtual === 'Produto pronto') { calcularPrecoProdutoPronto(meu, status); return; }
             const g = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
             const cliente = document.getElementById('sel-cliente');
             const clienteNome = cliente.options[cliente.selectedIndex]?.text || '';
@@ -1796,6 +1862,67 @@
         }
         const mensagemErroPreco = e => e && e.message === 'Erro HTTP: 400' ? 'Item sem preço no banco'
             : e && e.message === 'Erro HTTP: 503' ? 'Não foi possível calcular: erro ao ler o cadastro. Tente de novo.' : 'Erro no cálculo';
+        // Produto pronto: o 400 do servidor diz o que falta (pergunta sem resposta, cor, medida fora do modelo, componente sem preço),
+        // então a mensagem dele aparece no status (texto, nunca HTML); o resto do fluxo é o mesmo das outras frentes
+        // (seqPreco descarta resposta antiga, "Adicionar" travado enquanto calcula, auditoria, aviso de recálculo na edição).
+        async function pedirCalculoProdutoPronto(corpo) {
+            const res = await fetch(`${API_BASE}/calcular_preco`, { method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+            if (res.status === 401) { localStorage.removeItem('auth'); window.location.href = LOGIN_URL; throw new Error('Sessão expirada'); }
+            const j = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                const e = new Error(`Erro HTTP: ${res.status}`);
+                if (res.status === 400 && j && typeof j.error === 'string') e.textoServidor = j.error;
+                throw e;
+            }
+            return j;
+        }
+        function calcularPrecoProdutoPronto(meu, status) {
+            const payload = payloadPrecoAtual();
+            if (!payload) {
+                document.getElementById('f-valor').value = '';
+                atualizarTotalItem();
+                status.textContent = '';
+                return;
+            }
+            status.textContent = 'Calculando...';
+            definirPrecoPendente(true);
+            timerPreco = setTimeout(async () => {
+                if (meu !== seqPreco) return;
+                const aud = window.AuditoriaCalculo || null;
+                const reg = aud ? aud.inicio({ origem: 'motor (Produto pronto)', payload, campoAntes: val('f-valor'),
+                    edicao: edicaoPreco ? { item: edicaoPreco.item, base: edicaoPreco.base } : null }) : null;
+                let d;
+                try {
+                    d = await pedirCalculoProdutoPronto({ ...payload, ...(aud && aud.pedir() ? { auditoria: true } : {}) });
+                } catch (e) {
+                    if (meu !== seqPreco) { if (aud) aud.fim(reg, { estado: 'descartado', erro: e.message, campoDepois: val('f-valor') }); return; }
+                    status.textContent = '⚠️ ' + (e.textoServidor || mensagemErroPreco(e));
+                    document.getElementById('f-valor').value = '';
+                    atualizarTotalItem();
+                    definirPrecoPendente(false);
+                    if (aud) aud.fim(reg, { estado: 'erro', erro: e.textoServidor || e.message, campoDepois: '' });
+                    return;
+                }
+                if (meu !== seqPreco) { if (aud) aud.fim(reg, { estado: 'descartado', resposta: d, campoDepois: val('f-valor') }); return; }
+                try {
+                    document.getElementById('f-valor').value = (d.unitario || 0).toFixed(2);
+                    if (ppTela) ppTela.aplicar(d);
+                    atualizarTotalItem();
+                    conferirRecalculoEdicao(d.unitario);
+                    status.textContent = '✅ Calculado pelo motor';
+                    setTimeout(() => { if (status.textContent === '✅ Calculado pelo motor') status.textContent = ''; }, 3000);
+                    if (aud) aud.fim(reg, { estado: 'aplicado', resposta: d, campoDepois: val('f-valor') });
+                } catch (e) {
+                    status.textContent = '⚠️ ' + mensagemErroPreco(e);
+                    document.getElementById('f-valor').value = '';
+                    atualizarTotalItem();
+                    if (aud) aud.fim(reg, { estado: 'erro', resposta: d, erro: e.message, campoDepois: '' });
+                } finally {
+                    definirPrecoPendente(false);
+                }
+            }, 400);
+        }
         // Edição de um item salvo: depois que o usuário MEXE no item, o recálculo substitui o valor do campo. Quando o recalculado
         // é diferente do salvo, avisa na tela (nada é escolhido sozinho: o que estiver no campo é o que "Atualizar item" grava).
         function conferirRecalculoEdicao(unitario) {
@@ -2165,7 +2292,7 @@
         function atualizarResumoPuxador() {
             const el = document.getElementById('pux-resumo');
             if (!el) return;
-            if (!temPuxador() || frenteAtual === 'Serralheria' || frenteAtual === 'Avulso') { el.textContent = ''; return; }
+            if (!temPuxador() || frenteAtual === 'Serralheria' || frenteAtual === 'Avulso' || frenteAtual === 'Produto pronto') { el.textContent = ''; return; }
             const lista = Array.from({ length: qtdFolhasAtual() }, (_, i) => posicoesFolhas[i] || '');
             const faltam = lista.filter(p => !p).length;
             if (!ehCorrer() && faltam === lista.length) {
@@ -2544,7 +2671,10 @@
             const g = val;
             const ehSerr = frenteAtual === 'Serralheria';
             const ehAv = frenteAtual === 'Avulso';
-            if (!ehSerr && !ehAv) sincronizarFurosComMemoria();
+            const ehPP = frenteAtual === 'Produto pronto';
+            // produto pronto: o item sai do produto_pronto_tela.js (componentes e frase da última resposta do servidor)
+            if (ehPP) return ppTela.coletar({ qtd: qtdEfetiva(), valor: parseFloat(g('f-valor').replace(',', '.')) || 0, obs: g('f-obs') });
+            if (!ehSerr && !ehAv && !ehPP) sincronizarFurosComMemoria();
             const todaExt = document.getElementById('chk-toda-ext')?.checked || false;
             let desc = '';
             if (ehAv) {
@@ -2628,6 +2758,9 @@
                     }
                     selecionarComboPorTexto('f-av-cor', d.avCor);
                     set('f-av-alt', item.altura || ''); set('f-av-larg', item.largura || '');
+                } else if (item.frente === 'Produto pronto') {
+                    // modelo de hoje com as escolhas gravadas; a tabela mostra os componentes gravados (nada recalcula até mexer)
+                    if (ppTela) await ppTela.preencher(item);
                 } else if (item.frente !== 'Serralheria') {
                     // CADEIA 1: PERFIL → dependências com o perfil correto
                     await carregarPerfis();
@@ -2738,6 +2871,7 @@
             limparAcessorios();
             complementosSerr = []; renderComplementos();
             pecasSerr = []; pecaEditando = -1; renderPecas();
+            if (ppTela) ppTela.limpar();
             document.querySelectorAll('#form-item input, #form-item select, #form-item textarea').forEach(el => {
                 if (el.id !== 'f-qtd' && el.type !== 'checkbox') el.value = '';
             });
@@ -2838,7 +2972,8 @@
         const CAMPOS_TEXTO_INTEIRO = [['f-qtd', 'Quantidade'], ['f-altura', 'Altura'], ['f-largura', 'Largura'], ['f-transpasse', 'Transpasse'],
             ['f-altura-serr', 'Altura da peça'], ['f-qtd-a', 'Barras na altura'], ['f-largura-serr', 'Largura da peça'], ['f-qtd-l', 'Barras na largura'],
             ['f-profundidade', 'Profundidade'], ['f-qtd-p', 'Barras na profundidade'], ['f-soldas', 'Pontos de solda'], ['f-tamanho-pux', 'Tamanho do puxador'],
-            ['f-div-h', 'Divisores horizontais'], ['f-div-v', 'Divisores verticais'], ['f-av-alt', 'Tamanho (avulso)'], ['f-av-larg', 'Largura (avulso)']];
+            ['f-div-h', 'Divisores horizontais'], ['f-div-v', 'Divisores verticais'], ['f-av-alt', 'Tamanho (avulso)'], ['f-av-larg', 'Largura (avulso)'],
+            ['pp-l', 'Largura (L)'], ['pp-a', 'Altura (A)'], ['pp-p', 'Profundidade (P)']];
         const IDS_PECA_SERR = ['f-altura-serr', 'f-qtd-a', 'f-largura-serr', 'f-qtd-l', 'f-profundidade', 'f-qtd-p', 'f-soldas', 'f-qtd'];
         // TEXTO CRU dos campos de tamanho/quantidade (coletarForm converte com parseFloat/parseInt e esconderia um decimal): devolve os rótulos com algo além de dígitos
         function textoCruNaoInteiro(soSerralheria) {
@@ -2851,6 +2986,10 @@
                 linhas('#correr-larguras input', 'Largura da porta');
                 linhas('#quadro-acessorios .ac-qtd', 'Acessório (quantidade)');
                 linhas('#quadro-complementos .cp-qtd', 'Complemento (quantidade)');
+                // produto pronto (as linhas só existem com um modelo aberto): perguntas inteiras, quantidades ajustadas e itens acrescentados
+                linhas('#pp-perguntas [data-inteiro]', 'Pergunta do produto');
+                linhas('#pp-componentes .pp-qtd', 'Componente (quantidade)');
+                linhas('#pp-extras [data-inteiro]', 'Item acrescentado (quantidade/medida)');
             }
             return RegrasTela.camposComNaoDigito(campos);
         }
@@ -2876,7 +3015,7 @@
                 if (!pecasSerr.length) { alert('Insira ao menos uma peça na lista do conjunto.'); return; }
             }
             // a posição do puxador de cada folha só se define no desenho: avisa se alguma folha ficou sem (no correr, folha sem puxador é válida)
-            if (frenteAtual !== 'Serralheria' && frenteAtual !== 'Avulso' && !ehCorrer() && temPuxador()) {
+            if (frenteAtual !== 'Serralheria' && frenteAtual !== 'Avulso' && frenteAtual !== 'Produto pronto' && !ehCorrer() && temPuxador()) {
                 const faltam = Array.from({ length: qtdFolhasAtual() }, (_, i) => posicoesFolhas[i] || '').filter(p => !p).length;
                 if (faltam && !confirm(`${faltam} folha(s) sem posição do puxador (o puxador dessas folhas não entra no preço nem no desenho).\n\nPara posicionar, clique em "🎯 Posicionar puxador" e depois no desenho, em cada folha.\n\nAdicionar mesmo assim?`)) return;
             }
@@ -2904,7 +3043,7 @@
             limparForm();
         }
         const BADGE_FRENTE = { 'Porta de giro': 'bf-abrir', 'Porta basculante': 'bf-basculante', 'Frente de gaveta': 'bf-gaveta',
-                               'Porta de Correr': 'bf-correr', 'Serralheria': 'bf-serralheria', 'Avulso': 'bf-avulso' };
+                               'Porta de Correr': 'bf-correr', 'Serralheria': 'bf-serralheria', 'Avulso': 'bf-avulso', 'Produto pronto': 'bf-avulso' };
         const chipSistema = s => (!s || s === 'Sem sistema')
             ? '<span class="chip-sistema sem">Sem sistema</span>' : `<span class="chip-sistema">Com sistema: ${escapeHtml(s)}</span>`;
         // Só na lista (a descrição gravada não muda): porta de giro e basculante mostram "Altura × Largura" e escondem as
@@ -2933,6 +3072,10 @@
                 if (['Perfil', 'Trilhos', 'Puxador'].includes(cat)) return linhaMedida('Comprimento', alt > 0 ? `${mmCard(alt)} mm` : 'não informado');
                 if (cat === 'Revestimento') return linhaMedida('Altura × Largura', alt > 0 && larg > 0 ? `${mmCard(alt)} × ${mmCard(larg)} mm` : 'não informado');
                 return linhaMedida('Medidas', 'não se aplica (vendido por unidade)');
+            }
+            if (it.frente === 'Produto pronto') {
+                return linhaMedida(Number(it.profundidade) > 0 ? 'Largura × Altura × Profundidade' : 'Largura × Altura',
+                    larg > 0 && alt > 0 ? ProdutoProntoTela.medidasDoCard(it) : 'não informado');
             }
             return linhaMedida('Altura × Largura', alt > 0 && larg > 0 ? `${mmCard(alt)} × ${mmCard(larg)} mm` : 'não informado');
         }
@@ -3699,6 +3842,9 @@
                     // serralheria: o conjunto inteiro (peças, barras por eixo e complementos) — o servidor recalcula o preço com tudo isso
                     ...(it.frente === 'Serralheria' ? { pecas: it.pecas || [], complementos: (it.complementos || []).map(c => ({ id: c.id, qtd: c.qtd })),
                         qtdAltura: it.qtdAltura, qtdLargura: it.qtdLargura, qtdProfundidade: it.qtdProfundidade } : {}),
+                    // produto pronto: só as escolhas (modelo, versão, respostas, cores, ajustes, acrescentados); componentes e preço o servidor refaz.
+                    // Versão diferente da do modelo hoje = 409 'modelo_mudou' (a mensagem do servidor diz para abrir o item e "Recalcular valor")
+                    ...(it.frente === 'Produto pronto' ? { pp: ProdutoProntoTela.entradaParaGravar(it.pp) } : {}),
                     // origem (sem conversão) ou conversaoDe + desenhoDe (conversão, item do banco sem edição): regras em RegrasTela.origemNoCorpo
                     ...RegrasTela.origemNoCorpo(it, converte) }))
             };
