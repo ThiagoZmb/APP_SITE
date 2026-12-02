@@ -1101,7 +1101,7 @@
     <script src="leitura_pdf.js?v=202610262000"></script>
     <script src="auditoria_calculo.js?v=202611191400"></script>
     <script src="produto_pronto_tela.js?v=202612071200"></script>
-    <script src="kit_correr_tela.js?v=202612030200"></script>
+    <script src="kit_correr_tela.js?v=202612030900"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';
@@ -1169,6 +1169,7 @@
                 coletar: () => ({ item: coletarForm(),
                     editadas: acessoriosItem.filter(a => a.origem === ORIGEM_SIS && a.qtdMax != null && a.qtd !== a.qtdMax).map(a => a.nome) }),
                 aplicar: item => aplicarKitCorrer(item),
+                focarMedida: () => { const altura = document.getElementById('f-altura'); altura.focus(); altura.select(); },
                 reservar: () => reservarFormParaKit(),
                 liberar: () => liberarFormDoKit(),
                 contexto: () => frenteAtual + '|' + val('sel-cliente') + '|' + editandoIndex

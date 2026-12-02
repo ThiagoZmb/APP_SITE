@@ -150,6 +150,7 @@
         aplicado = true;
         avisar(textoFaltas(faltas));
       } finally { desfazer(); deps.liberar(); }
+      if (aplicado && deps.focarMedida) deps.focarMedida(); // o vendedor segue digitando o vão
     });
 
     const salvar = () => comTrava(async () => {

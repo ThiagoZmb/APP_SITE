@@ -93,7 +93,7 @@ function telaFalsa({ reservar = true, confirmar = true, montagem = false } = {})
     api: { obter: async () => { ordem.push('buscar'); return { kit: { nome: 'K', conteudo: { qtd: 1, detalhes: {}, acessorios: [] } } }; } },
     deps: { coletar: () => ({ item: { qtd: 1, obs: montagem ? 'algo' : '', detalhes: {}, acessorios: [] }, editadas: [] }), contexto: () => 'c',
       reservar: () => { ordem.push('reservar'); return reservar; }, liberar: () => ordem.push('liberar'),
-      aplicar: async () => { ordem.push('aplicar'); return []; } }
+      aplicar: async () => { ordem.push('aplicar'); return []; }, focarMedida: () => ordem.push('focar') }
   });
   return { escolher: () => ouvintes['kit-select:change'](), select: nos['kit-select'], ordem, avisos };
 }
@@ -101,7 +101,7 @@ function telaFalsa({ reservar = true, confirmar = true, montagem = false } = {})
 test('escolher o kit já aplica: reserva o formulário antes de buscar o kit e libera no fim', async () => {
   const t = telaFalsa();
   await t.escolher();
-  assert.deepEqual(t.ordem, ['reservar', 'buscar', 'aplicar', 'liberar']);
+  assert.deepEqual(t.ordem, ['reservar', 'buscar', 'aplicar', 'liberar', 'focar']); // o foco só depois de o formulário destravar
 });
 
 test('formulário ocupado: não busca nem aplica, e avisa', async () => {

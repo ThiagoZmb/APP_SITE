@@ -11,6 +11,7 @@ Montagem salva da frente Portas de correr, aplicada depois num orçamento. Desen
 - Com "toda extensão" o tamanho do puxador não é guardado (depende da altura).
 - O que não existe mais ou não é permitido fica vazio e aparece em "Ficou de fora do kit". Nunca entra outra opção no lugar. Sistema ausente fica vazio e "Adicionar item" exige escolher (trocar por "Sem sistema" mudaria o sentido das medidas).
 - Escolher o kit na lista já o aplica (sem botão "Aplicar", pedido do dono); se não aplicar, a lista volta ao "Escolha um kit…".
+- Depois de aplicado, o foco vai para o campo Altura (texto selecionado).
 - Aplicar com um item aberto em edição troca a montagem e recalcula o valor.
 - Da escolha do kit até o fim o formulário fica travado (`reservarFormParaKit`); se um item ainda está sendo carregado ou conferido, pede para aguardar.
 - Falha de rede durante a aplicação não vira "ficou de fora": o formulário é limpo (nunca fica meio kit). Falha antes de mexer no formulário o deixa como estava.

@@ -51,3 +51,7 @@ test('sistema ausente fica vazio e "Adicionar" exige escolher', () => {
   assert.match(corpo('async function adicionarItem'), /if \(kitSemSistema && ehCorrer\(\) && !val\('f-sistema'\)\)/);
   assert.match(corpo('function limparForm'), /kitSemSistema = false/);
 });
+
+test('depois de aplicar o kit o foco vai para a Altura', () => {
+  assert.match(html, /focarMedida: () => {[^}]*getElementById('f-altura')[^}]*.focus()/);
+});
