@@ -109,7 +109,7 @@
   }
 
   function montarTela(s, T, raizEl, corpo) {
-    const escolhas = { cenario: null, abertura: null, folha: 0, invertido: false };
+    const escolhas = { cenario: null, abertura: null, folha: 0, invertido: false, paredeAParede: true };
     const cores = lerCores();
     const v = { cena: null, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [] };
 
@@ -127,6 +127,8 @@
     const selFolha = el('select', { attrs: { 'aria-label': 'Folha representada' } });
     const grupoFolha = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Folha' }), selFolha]);
     const bAbrir = botao('Abrir', () => animar(estaAberta() ? fechado() : aberto()), 'btn-mini ap3d-abrir');
+    const guia = el('input', { classe: 'ap3d-guia', attrs: { type: 'range', min: '0', max: '100', value: '0', 'aria-label': 'Mover todas as portas, de fechadas a abertas' } });
+    const bParede = botao('Parede a parede', () => { escolhas.paredeAParede = !escolhas.paredeAParede; reconstruir(); enquadrar(); });
     const dica = el('span', { classe: 'ap3d-dica', texto: 'Segure uma porta e arraste. Arraste fora dela para girar a vista.' });
     const bInverter = botao('Inverter lado', () => {
       escolhas.invertido = !escolhas.invertido; escolhas.abertura = null;
@@ -152,7 +154,7 @@
     const coresPortal = bolinhas('Portal', PORTAIS.map(p => p[1]), 'portal');
 
     const controles = el('div', { classe: 'ap3d-controles' }, [
-      el('div', { classe: 'ap3d-linha' }, [bAbrir, bInverter, dica]),
+      el('div', { classe: 'ap3d-linha' }, [bAbrir, el('span', { texto: 'Fechadas' }), guia, el('span', { texto: 'Abertas' }), bInverter, dica]),
       el('div', { classe: 'ap3d-linha' }, [
         botao('Frente', () => vista(0, 4)), botao('Perspectiva', () => { if (v.cena.ok) vista(v.cena.vista.az, v.cena.vista.el); }), bOutro, bPessoa,
         bolinhas('Parede', PAREDES, 'parede'), bolinhas('Móvel', MOVEIS, 'movel'),
@@ -162,7 +164,7 @@
         })
       ])
     ]);
-    corpo.append(el('div', { classe: 'ap3d-linha' }, [linhaCenarios, grupoPar, grupoInst, coresPortal, grupoAbertura, grupoFolha]), avisos, palco, controles);
+    corpo.append(el('div', { classe: 'ap3d-linha' }, [linhaCenarios, grupoPar, grupoInst, bParede, coresPortal, grupoAbertura, grupoFolha]), avisos, palco, controles);
 
     // ----- Three.js -----
     const renderer = new T.WebGLRenderer({ antialias: true });
@@ -342,6 +344,11 @@
         return b;
       }));
       grupoPar.hidden = grupoInst.hidden = !c.divisoria;
+      bParede.hidden = !c.divisoria;
+      if (c.divisoria) {
+        bParede.disabled = !c.divisoria.podeParedeAParede;
+        marcar(bParede, c.divisoria.paredeAParede);
+      }
       coresPortal.hidden = !c.divisoria || c.divisoria.instalacao !== 'portal';
       if (c.divisoria) {
         opcoesDe(selPar, Ambientes.PARES.map(p => [p.id, p.rotulo]), c.divisoria.par);
@@ -356,7 +363,7 @@
       bInverter.hidden = !(giroSimples || correrSimples);
       bOutro.hidden = !(c.cenario === 'divisoria' || c.divisoria);
       const semMovimento = s.dados.frente === 'Porta de Correr' && !c.aberturas.length;
-      bAbrir.disabled = semMovimento;
+      bAbrir.disabled = guia.disabled = semMovimento;
       construir();
       atualizarControles();
       pedirQuadro();
@@ -372,9 +379,25 @@
     selPar.addEventListener('change', trocarDivisoria);
     selInst.addEventListener('change', trocarDivisoria);
 
-    function atualizarControles() {
-      bAbrir.textContent = v.cena && v.cena.ok && estaAberta() ? 'Fechar' : 'Abrir';
+    // quanto as portas estão abertas, em média (0 fechadas .. 1 abertas), para a guia acompanhar a mão e o botão
+    function abertura() {
+      const f = fechado(), a = aberto();
+      const partes = v.estado.map((x, i) => (Math.abs(a[i] - f[i]) > 1e-6 ? limitar((x - f[i]) / (a[i] - f[i]), 0, 1) : null)).filter(x => x !== null);
+      return partes.length ? partes.reduce((s, x) => s + x, 0) / partes.length : 0;
     }
+    function atualizarControles() {
+      const pronta = v.cena && v.cena.ok;
+      bAbrir.textContent = pronta && estaAberta() ? 'Fechar' : 'Abrir';
+      if (pronta) guia['value'] = String(Math.round(abertura() * 100));
+    }
+    guia.addEventListener('input', () => { // todas as portas juntas, pela abertura escolhida
+      const t = Number(guia['value']) / 100, f = fechado(), a = aberto();
+      v.anim = null;
+      v.estado = f.map((x, i) => x + (a[i] - x) * t);
+      aplicarPoses();
+      bAbrir.textContent = t === 1 ? 'Fechar' : 'Abrir';
+      pedirQuadro();
+    });
 
     function animar(para) {
       v.anim = { de: v.estado.slice(), para, inicio: null };

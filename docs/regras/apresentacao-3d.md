@@ -29,6 +29,8 @@ Projeto: `docs/superpowers/specs/2026-12-02-cenarios-correr-design.md`.
 - Pares: Varanda ↔ Sala, Cozinha ↔ Área de serviço, Cozinha ↔ Sala (o primeiro é onde a câmera começa), cada um com trilho **no gesso** (forro na altura do vão, só o rasgo) ou **em portal** (pórtico de 150 mm que esconde o trilho; quatro acabamentos). Porta de giro mantém a divisória simples.
 - Forro, paredes do cômodo e céu têm uma face só (somem vistos por fora); o guarda-corpo some quando a câmera sai da varanda.
 - Móveis nunca na passagem (|x| < vão/2 + 200 e |z| < 900); no correr o puxador não passa da lateral nem da espessura da folha.
+- **Vão de parede a parede é o inicial** (botão "Parede a parede"): o cômodo tem a largura do vão (mais o portal), os móveis da frente recuam 800 mm e se apertam em vãos menores que 3000; abertura que sai do vão (1 porta do tamanho do vão ou 2 num trilho) mostra a parede dos lados, com aviso.
+- A guia inferior (1/3 da tela) move todas as portas juntas, pela abertura escolhida; arrastar com a mão continua valendo.
 - Texturas de piso e madeira desenhadas em canvas; nenhuma imagem ou modelo externo.
 
 ## Limitações conhecidas

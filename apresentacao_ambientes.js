@@ -12,6 +12,8 @@
   'use strict';
 
   const FUNDO = 3500, PAREDE = 120, PORTAL = 150, PROF_PORTAL = 200;
+  const MEIA_MOVEIS = 1500; // meia-largura para a qual os móveis são desenhados; cômodo mais estreito os aperta
+  const RECUO = 800;        // de parede a parede, os móveis da frente ficam mais longe do vão (fora da passagem)
   const INSTALACOES = [{ id: 'gesso', rotulo: 'No gesso' }, { id: 'portal', rotulo: 'Em portal' }];
   const PARES = [
     { id: 'varanda-sala', rotulo: 'Varanda ↔ Sala', frente: 'varanda', fundo: 'sala' },
@@ -102,11 +104,12 @@
     }
   };
 
-  // montar({ id, vao:{altura,largura}, raias, passo, zs, porFora }) -> { pecas, forro, face }
-  function montar({ id, vao, raias, passo, zs, porFora }) {
+  // montar({ id, vao:{altura,largura}, raias, passo, zs, porFora, paredeAParede }) -> { pecas, forro, face }
+  function montar({ id, vao, raias, passo, zs, porFora, paredeAParede }) {
     const c = ler(id), par = PARES.find(p => p.id === c.par), portal = c.instalacao === 'portal';
     const V = vao.largura, A = vao.altura;
-    const meia = V / 2 + Math.max(1200, V);
+    const borda = V / 2 + (portal ? PORTAL : 0);
+    const meia = paredeAParede ? borda : V / 2 + Math.max(1200, V); // de parede a parede o cômodo tem a largura do vão
     const forro = portal ? Math.max(2700, A + 450) : A;
     const pecas = [];
     const add = (pid, material, x, y, z, w, h, d, extra) => pecas.push({ id: pid, papel: 'movel', material, x, y, z, w, h, d, ...extra });
@@ -125,10 +128,12 @@
     });
 
     // parede divisória em volta do vão
-    const borda = V / 2 + (portal ? PORTAL : 0), larg = meia - borda;
+    const larg = meia - borda;
     const parede = (pid, x, y, w, h) => add(pid, 'parede', x, y, 0, w, h, PAREDE, { papel: 'parede' });
-    parede('parede-esq', -borda - larg / 2, forro / 2, larg, forro);
-    parede('parede-dir', borda + larg / 2, forro / 2, larg, forro);
+    if (larg > 0) {
+      parede('parede-esq', -borda - larg / 2, forro / 2, larg, forro);
+      parede('parede-dir', borda + larg / 2, forro / 2, larg, forro);
+    }
 
     const meio = (Math.min(...zs) + Math.max(...zs)) / 2, profRaias = raias * passo + 20;
     if (portal) {
@@ -146,9 +151,18 @@
       add('rasgo', 'rasgo', 0, A - 2, meio, V, 4, profRaias, { papel: 'rasgo' });
     }
 
-    const m = { V, meia, forro, add, pe };
+    const meiaMoveis = paredeAParede ? Math.max(meia, MEIA_MOVEIS) : meia, inicio = pecas.length;
+    const m = { V, meia: meiaMoveis, forro, add, pe };
     MOVEIS[par.frente](m);
     MOVEIS[par.fundo](m);
+    if (paredeAParede) {
+      const aperto = meia / meiaMoveis;
+      pecas.slice(inicio).forEach(p => { p.x *= aperto; p.w *= aperto; if (p.z > 0 && p.papel !== 'guarda') p.z += RECUO; });
+      // o que é alto vai para perto da câmera (sai da frente da porta); a despensa não cabe
+      pecas.filter(p => p.id.startsWith('geladeira')).forEach(p => { p.z += 700; });
+      const despensa = pecas.findIndex(p => p.id === 'despensa');
+      if (despensa >= 0) pecas.splice(despensa, 1);
+    }
     return { pecas, forro, face: face(c.instalacao) };
   }
 

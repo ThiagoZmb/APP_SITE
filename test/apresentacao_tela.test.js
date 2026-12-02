@@ -17,7 +17,9 @@ test('orcamentos.html: a aba 3D abre a apresentação; o 3D pequeno saiu', () =>
   const a = h.indexOf('async function abrirApresentacao');
   const secoes = h.indexOf('await carregarSecoesPerfis()', a), abrir = h.indexOf('Apresentacao3D.abrir(', a);
   assert.ok(a > 0 && secoes > a && abrir > secoes);
-  assert.doesNotMatch(ler('apresentacao3d.js'), /type: 'range'/);
+  assert.match(ler('apresentacao3d.js'), /type: 'range'/);
+  assert.match(ler('apresentacao3d.js'), /'Parede a parede'/);
+  assert.match(ler('apresentacao3d.css'), /\.ap3d-guia \{[^}]*width: 33vw/);
   assert.match(ler('apresentacao3d.js'), /arrastarCorrer[^]*?arrastarArco|arrastarArco[^]*?arrastarCorrer/);
   assert.ok(!h.includes('id="viz3d"') && !h.includes('viz3d.ctl'));
 });

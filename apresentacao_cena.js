@@ -139,19 +139,26 @@
 
     const zs = folhas.map(f => f.origem[2]);
     let ambiente = montarAmbiente({ cenario: divisoria ? 'vao' : cenario, frente, V, A, base, raias: nRaias, passo, dados, zs });
-    let forro = 0;
+    let forro = 0, paredeAParede = false;
     if (divisoria) { // do 'vao' aproveita só a pessoa e o trilho inferior
-      const m = Ambientes.montar({ id: cenario, vao: { altura: A, largura: V }, raias: Math.max(1, nRaias), passo, zs, porFora });
+      // de parede a parede é o inicial; porta que sai do vão precisa de parede dos lados
+      paredeAParede = !porFora && e.paredeAParede !== false;
+      if (porFora) avisos.push('Esta abertura sai do vão: o ambiente aparece com parede dos lados.');
+      const m = Ambientes.montar({ id: cenario, vao: { altura: A, largura: V }, raias: Math.max(1, nRaias), passo, zs, porFora, paredeAParede });
       forro = m.forro;
-      ambiente = m.pecas.concat(ambiente.filter(p => p.papel === 'pessoa' || p.id === 'trilho-inf'));
+      let outros = ambiente.filter(p => p.papel === 'pessoa' || p.id === 'trilho-inf');
+      // de parede a parede a pessoa fica no segundo ambiente, vista através da porta sem tapá-la
+      if (paredeAParede) outros = outros.map(p => (p.papel === 'pessoa' ? { ...p, x: -V / 2 + 260, z: -1150 } : p));
+      ambiente = m.pecas.concat(outros);
     }
     const topo = base + A;
     const prof = armario ? (basc ? PROF_AEREO : Math.max(PROF_ARMARIO, nRaias * passo + 150)) : PROF_PAREDE;
-    const folga = divisoria ? 1500 : 800; // nos ambientes, o quadro pega os móveis ao lado
+    const folga = !divisoria ? 800 : paredeAParede ? 300 : 1500; // nos ambientes, o quadro pega os móveis ao lado
     const min = { x: -V / 2 - folga, y: 0, z: -prof }, max = { x: V / 2 + folga, y: Math.max(topo + 200, 2000), z: 500 };
     const limites = { min, max, centro: { x: 0, y: max.y / 2, z: (min.z + max.z) / 2 }, tamanho: { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z } };
-    const vista = divisoria ? { az: 18, el: 4, fov: 48 } : { az: 28, el: basc ? -4 : 12, fov: 35 }; // o aéreo abre acima dos olhos: visto de baixo
-    return { ok: true, motivo: '', vista, divisoria: divisoria ? { ...divisoria, forro } : null, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
+    // de parede a parede a câmera abre de frente: de lado ela sairia do cômodo e os móveis tapariam a porta
+    const vista = divisoria ? { az: paredeAParede ? 0 : 18, el: 4, fov: 48 } : { az: 28, el: basc ? -4 : 12, fov: 35 }; // o aéreo abre acima dos olhos: visto de baixo
+    return { ok: true, motivo: '', vista, divisoria: divisoria ? { ...divisoria, forro, paredeAParede, podeParedeAParede: !porFora } : null, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
   }
 
   function montarAmbiente({ cenario, frente, V, A, base, raias, passo, dados, zs }) {
