@@ -22,6 +22,15 @@ Projeto: `docs/superpowers/specs/2026-12-02-apresentacao-3d-design.md`.
 
 - Mover com a mão (pedido do dono; sem barra deslizante): segurar uma folha e arrastar. No correr qualquer folha corre no seu trilho dentro do vão (por fora: do fechado ao aberto), sem atravessar a do mesmo trilho; o botão "Abrir" e o seletor "Abertura" fazem o movimento pronto. Giro, basculante e gaveta seguem o ponteiro. Arrastar fora da folha gira a vista; toque curto abre ou fecha só aquela folha.
 
+## Ambientes das divisórias de correr (apresentacao_ambientes.js)
+
+Projeto: `docs/superpowers/specs/2026-12-02-cenarios-correr-design.md`.
+
+- Pares: Varanda ↔ Sala, Cozinha ↔ Área de serviço, Cozinha ↔ Sala (o primeiro é onde a câmera começa), cada um com trilho **no gesso** (forro na altura do vão, só o rasgo) ou **em portal** (pórtico de 150 mm que esconde o trilho; quatro acabamentos). Porta de giro mantém a divisória simples.
+- Forro, paredes do cômodo e céu têm uma face só (somem vistos por fora); o guarda-corpo some quando a câmera sai da varanda.
+- Móveis nunca na passagem (|x| < vão/2 + 200 e |z| < 900); no correr o puxador não passa da lateral nem da espessura da folha.
+- Texturas de piso e madeira desenhadas em canvas; nenhuma imagem ou modelo externo.
+
 ## Limitações conhecidas
 
 - O orçamento conta os trilhos pela primeira configuração cadastrada do sistema. Em kits em que ela tem 1 trilho com 2 portas (AL31 embutido, AL86), a cena só oferece afastar as portas.

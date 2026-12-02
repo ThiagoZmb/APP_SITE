@@ -277,3 +277,11 @@ test('correr nos ambientes: porta instalada, sem atravessar pórtico, parede nem
     for (const id of Amb.IDS) { const c = C.montar(estreito, { cenario: id }); const moveis = c.ambiente.filter(p => p.papel === 'movel');
       c.ambiente.filter(p => p.papel === 'pessoa').forEach(a => moveis.forEach(m => assert.ok(!cruzam(volPeca(a), volPeca(m)), `${id} estreito ${m.id}`))); } }
 });
+
+test('vista dos ambientes: mais aberta, e os móveis da frente cabem no quadro', () => {
+  const c = C.montar(correr(2, sup('Trilho Duplo 1055', 1)), { cenario: 'cozinha-servico:gesso' });
+  assert.equal(c.vista.fov, 48); assert.equal(C.montar(correr(2, sup('Trilho Duplo 1055', 1)), {}).vista.fov, 35);
+  assert.ok(c.limites.max.x >= c.vao.largura / 2 + 1500);
+  const g = c.ambiente.find(p => p.id === 'gabinete');
+  assert.ok(g.z + g.d / 2 <= 2400 && g.z - g.d / 2 >= 200, `${g.z}`);
+});

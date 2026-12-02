@@ -147,9 +147,10 @@
     }
     const topo = base + A;
     const prof = armario ? (basc ? PROF_AEREO : Math.max(PROF_ARMARIO, nRaias * passo + 150)) : PROF_PAREDE;
-    const min = { x: -V / 2 - 800, y: 0, z: -prof }, max = { x: V / 2 + 800, y: Math.max(topo + 200, 2000), z: 500 };
+    const folga = divisoria ? 1500 : 800; // nos ambientes, o quadro pega os móveis ao lado
+    const min = { x: -V / 2 - folga, y: 0, z: -prof }, max = { x: V / 2 + folga, y: Math.max(topo + 200, 2000), z: 500 };
     const limites = { min, max, centro: { x: 0, y: max.y / 2, z: (min.z + max.z) / 2 }, tamanho: { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z } };
-    const vista = divisoria ? { az: 18, el: 4 } : { az: 28, el: basc ? -4 : 12 }; // o aéreo abre acima dos olhos: visto de baixo
+    const vista = divisoria ? { az: 18, el: 4, fov: 48 } : { az: 28, el: basc ? -4 : 12, fov: 35 }; // o aéreo abre acima dos olhos: visto de baixo
     return { ok: true, motivo: '', vista, divisoria: divisoria ? { ...divisoria, forro } : null, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
   }
 

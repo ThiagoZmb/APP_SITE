@@ -6,11 +6,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ler = nome => fs.readFileSync(path.join(__dirname, '..', nome), 'utf8');
-const NOVOS = ['apresentacao_regras.js', 'apresentacao_cena.js', 'apresentacao3d.js'];
+const NOVOS = ['apresentacao_regras.js', 'apresentacao_ambientes.js', 'apresentacao_cena.js', 'apresentacao3d.js'];
 
 test('orcamentos.html: a aba 3D abre a apresentação; o 3D pequeno saiu', () => {
   const h = ler('orcamentos.html');
-  const pos = ['desenho3d.js', 'apresentacao_regras.js', 'apresentacao_cena.js', 'apresentacao3d.js'].map(n => h.indexOf(`<script src="${n}`));
+  const pos = ['desenho3d.js', 'apresentacao_regras.js', 'apresentacao_ambientes.js', 'apresentacao_cena.js', 'apresentacao3d.js'].map(n => h.indexOf(`<script src="${n}`));
   assert.ok(pos.every(p => p > 0) && pos.every((p, i) => !i || p > pos[i - 1]), String(pos));
   assert.ok(h.includes('href="apresentacao3d.css'));
   assert.ok(h.includes('id="aba-3d"') && h.includes('function dadosApresentacao'));
@@ -31,6 +31,13 @@ test('os arquivos da apresentação não enviam nada, não usam innerHTML e não
   const usos = ler('apresentacao3d.js').match(/localStorage\.\w+\([^,)]*/g) || [];
   assert.ok(usos.length && usos.every(u => u.endsWith('(CHAVE_CORES')), usos.join(' '));
   assert.match(ler('apresentacao3d.js'), /CHAVE_CORES = 'apresentacao3d_cores'/);
+});
+
+test('texturas dos ambientes são desenhadas em canvas e liberadas', () => {
+  const js = ler('apresentacao3d.js');
+  assert.match(js, /CanvasTexture/); assert.match(js, /\.map\.dispose\(\)/);
+  assert.doesNotMatch(js, /TextureLoader|new Image|\.(png|jpe?g|glb)/i);
+  assert.match(js, /'Ambientes'/); assert.match(js, /'Instalação'/);
 });
 
 test('desenho3d.js exporta o que a apresentação reaproveita', () => {

@@ -55,7 +55,7 @@
       m.add('quadro', 'almofada', -m.meia * 0.45, 1500, -FUNDO + 30, 900, 650, 30, { papel: 'movel' });
     },
     cozinha(m) {
-      const x = m.meia - 300, z = 2000, comp = 2000;
+      const x = m.meia - 300, z = 1300, comp = 2000;
       m.pe('gabinete', 'cinza', x, 100, z, 600, 760, comp);
       m.pe('gabinete-rodape', 'preto', x + 30, 0, z, 540, 100, comp);
       m.pe('tampo', 'pedra', x - 10, 860, z, 620, 40, comp + 20);
@@ -65,9 +65,9 @@
       m.pe('forno', 'preto', x - 305, 250, z + 500, 20, 520, 580);
       m.pe('aereo', 'branco', m.meia - 180, 1450, z, 360, Math.min(700, m.forro - 1500), comp);
       // geladeira na parede esquerda
-      m.pe('geladeira', 'inox', -m.meia + 360, 0, 2300, 700, 1850, 720);
-      m.pe('geladeira-puxador', 'preto', -m.meia + 725, 900, 2050, 30, 700, 30);
-      m.pe('despensa', 'branco', -m.meia + 330, 0, 3080, 640, Math.min(2100, m.forro - 50), 800);
+      m.pe('geladeira', 'inox', -m.meia + 360, 0, 1500, 700, 1850, 720);
+      m.pe('geladeira-puxador', 'preto', -m.meia + 725, 900, 1250, 30, 700, 30);
+      m.pe('despensa', 'branco', -m.meia + 330, 0, 2300, 640, Math.min(2100, m.forro - 50), 800);
     },
     servico(m) {
       const z = -FUNDO + 340;
@@ -88,14 +88,14 @@
       m.pe('guarda-corpo-corrimao', 'inox', 0, 1040, z, m.meia * 2, 50, 70, { papel: 'guarda' });
       m.pe('guarda-corpo-base', 'cinza', 0, 0, z, m.meia * 2, 80, 90, { papel: 'guarda' });
       const x = m.meia - 650;
-      m.pe('mesa-tampo', 'branco', x, 720, 2100, 700, 30, 700, { forma: 'cilindro' });
-      m.pe('mesa-pe', 'preto', x, 0, 2100, 80, 720, 80, { forma: 'cilindro' });
+      m.pe('mesa-tampo', 'branco', x, 720, 1300, 700, 30, 700, { forma: 'cilindro' });
+      m.pe('mesa-pe', 'preto', x, 0, 1300, 80, 720, 80, { forma: 'cilindro' });
       [-620, 620].forEach((dz, i) => {
-        m.pe(`cadeira${i}-assento`, 'madeira', x, 420, 2100 + dz, 450, 50, 450);
-        m.pe(`cadeira${i}-base`, 'preto', x, 0, 2100 + dz, 360, 420, 360);
-        m.pe(`cadeira${i}-encosto`, 'madeira', x, 470, 2100 + dz * 1.32, 450, 420, 50);
+        m.pe(`cadeira${i}-assento`, 'madeira', x, 420, 1300 + dz, 450, 50, 450);
+        m.pe(`cadeira${i}-base`, 'preto', x, 0, 1300 + dz, 360, 420, 360);
+        m.pe(`cadeira${i}-encosto`, 'madeira', x, 470, 1300 + dz * 1.32, 450, 420, 50);
       });
-      [[-m.meia + 300, 1500, 'vaso-a'], [-m.meia + 300, 2800, 'vaso-b']].forEach(([xv, zv, id]) => {
+      [[-m.meia + 300, 1100, 'vaso-a'], [-m.meia + 300, 2200, 'vaso-b']].forEach(([xv, zv, id]) => {
         m.pe(id, 'cinza', xv, 0, zv, 360, 420, 360, { forma: 'cilindro' });
         m.pe(`${id}-planta`, 'planta', xv, 420, zv, 480, 720, 480, { forma: 'cilindro' });
       });

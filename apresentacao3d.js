@@ -6,16 +6,26 @@
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
   const lib = fabrica(raiz, noNode ? require('./apresentacao_cena.js') : raiz.ApresentacaoCena,
-    noNode ? require('./desenho3d.js') : raiz.Desenho3D);
+    noNode ? require('./desenho3d.js') : raiz.Desenho3D,
+    noNode ? require('./apresentacao_ambientes.js') : raiz.ApresentacaoAmbientes);
   if (noNode) module.exports = lib;
   else raiz.Apresentacao3D = lib;
-})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3) {
+})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes) {
   'use strict';
 
   const CHAVE_CORES = 'apresentacao3d_cores';
   const PAREDES = ['#e8e4dc', '#c9d4d6', '#d9c7b4', '#5b626b'];
   const MOVEIS = ['#f1eee8', '#b98a5e', '#6b4a35', '#3a3f45'];
   const CORES_FIXAS = { piso: '#a8957c', objeto: '#8d97a5', pessoa: '#5f6d80', trilho: '#5f6670' };
+  // acabamentos do portal: [nome, cor, textura de madeira]
+  const PORTAIS = [['Amadeirado claro', '#c49a6c', true], ['Amadeirado escuro', '#6b4630', true], ['Preto', '#232528', false], ['Branco', '#f1eee8', false]];
+  // materiais dos ambientes: [cor, rugosidade, metal, opacidade, textura]
+  const MATERIAIS = {
+    gesso: ['#f4f2ee', 0.95], parede: [null, 0.9], 'piso-madeira': ['#b58a5e', 0.7, 0, 1, 'tabuas'], 'piso-porcelanato': ['#a7a299', 0.35, 0, 1, 'placas'],
+    'piso-deck': ['#a89a84', 0.8, 0, 1, 'placas'], madeira: ['#9a6f49', 0.7, 0, 1, 'veios'], branco: ['#f3f1ec', 0.6], cinza: ['#6f747a', 0.7],
+    pedra: ['#3d4044', 0.35], preto: ['#202226', 0.4, 0.2], inox: ['#c3c7cb', 0.35, 0.4], tecido: ['#c8c0b3', 0.98], almofada: ['#8f7f6c', 0.98],
+    tapete: ['#a99f90', 1], planta: ['#55764a', 0.95], 'vidro-guarda': ['#a9cdd6', 0.1, 0, 0.3], ceu: ['#bcd8ef', 1], rasgo: ['#2b2d31', 0.8], trilho: ['#5f6670', 0.5, 0.35]
+  };
   const ROTULO_CENARIO = { armario: 'Armário', divisoria: 'Divisória de ambientes', vao: 'Vão na parede' };
   const DURACAO_MS = 1200, FOV = 35;
 
@@ -24,8 +34,8 @@
   function lerCores() {
     try {
       const c = JSON.parse(raiz.localStorage.getItem(CHAVE_CORES));
-      return { parede: limitar(c.parede | 0, 0, PAREDES.length - 1), movel: limitar(c.movel | 0, 0, MOVEIS.length - 1) };
-    } catch (_) { return { parede: 0, movel: 0 }; }
+      return { parede: limitar(c.parede | 0, 0, PAREDES.length - 1), movel: limitar(c.movel | 0, 0, MOVEIS.length - 1), portal: limitar(c.portal | 0, 0, PORTAIS.length - 1) };
+    } catch (_) { return { parede: 0, movel: 0, portal: 0 }; }
   }
   function guardarCores(c) {
     try { raiz.localStorage.setItem(CHAVE_CORES, JSON.stringify(c)); } catch (_) { /* navegador sem armazenamento */ }
@@ -101,7 +111,7 @@
   function montarTela(s, T, raizEl, corpo) {
     const escolhas = { cenario: null, abertura: null, folha: 0, invertido: false };
     const cores = lerCores();
-    const v = { cena: null, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [] };
+    const v = { cena: null, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [] };
 
     // ----- área do desenho e controles -----
     const palco = el('div', { classe: 'ap3d-palco' });
@@ -109,6 +119,11 @@
     const linhaCenarios = el('div', { classe: 'ap3d-linha' });
     const selAbertura = el('select', { attrs: { 'aria-label': 'Abertura' } });
     const grupoAbertura = el('label', { classe: 'ap3d-campo', texto: '' }, [el('span', { texto: 'Abertura' }), selAbertura]);
+    const selPar = el('select', { attrs: { 'aria-label': 'Ambientes' } });
+    const selInst = el('select', { attrs: { 'aria-label': 'Instalação' } });
+    const grupoPar = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Ambientes' }), selPar]);
+    const grupoInst = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Instalação' }), selInst]);
+    let ultimaDivisoria = Ambientes.IDS[0];
     const selFolha = el('select', { attrs: { 'aria-label': 'Folha representada' } });
     const grupoFolha = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Folha' }), selFolha]);
     const bAbrir = botao('Abrir', () => animar(estaAberta() ? fechado() : aberto()), 'btn-mini ap3d-abrir');
@@ -134,6 +149,8 @@
       return el('div', { classe: 'ap3d-cores' }, [el('span', { texto: rotulo })].concat(botoes));
     };
 
+    const coresPortal = bolinhas('Portal', PORTAIS.map(p => p[1]), 'portal');
+
     const controles = el('div', { classe: 'ap3d-controles' }, [
       el('div', { classe: 'ap3d-linha' }, [bAbrir, bInverter, dica]),
       el('div', { classe: 'ap3d-linha' }, [
@@ -145,7 +162,7 @@
         })
       ])
     ]);
-    corpo.append(el('div', { classe: 'ap3d-linha' }, [linhaCenarios, grupoAbertura, grupoFolha]), avisos, palco, controles);
+    corpo.append(el('div', { classe: 'ap3d-linha' }, [linhaCenarios, grupoPar, grupoInst, coresPortal, grupoAbertura, grupoFolha]), avisos, palco, controles);
 
     // ----- Three.js -----
     const renderer = new T.WebGLRenderer({ antialias: true });
@@ -173,11 +190,12 @@
       if (!v.grupo) return;
       v.grupo.traverse(o => {
         if (o.geometry) o.geometry.dispose();
-        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose());
+        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
       });
       mundo.remove(v.grupo);
       v.grupo = null;
       v.folhas = [];
+      v.guardas = [];
     }
     s.limpar.push(() => {
       if (v.raf) cancelAnimationFrame(v.raf);
@@ -207,10 +225,64 @@
       return g;
     }
 
+    // texturas desenhadas na hora (sem imagem externa); medidas em mm viram repetições
+    function textura(tipo, cor, largura, altura) {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 256;
+      const g = cv.getContext('2d');
+      g.fillStyle = cor; g.fillRect(0, 0, 256, 256);
+      const risco = (x, y, w, h, alfa) => { g.fillStyle = `rgba(40,25,10,${alfa})`; g.fillRect(x, y, w, h); };
+      let lado = 1200; // mm cobertos por um desenho
+      if (tipo === 'placas') { risco(0, 0, 256, 2, 0.22); risco(0, 0, 2, 256, 0.22); }
+      else if (tipo === 'tabuas') {
+        for (let i = 0; i < 8; i++) { risco(0, i * 32, 256, 1, 0.35); risco((i * 97) % 256, i * 32, 2, 32, 0.35); risco(0, i * 32 + 1, 256, 31, (i * 37 % 5) * 0.025); }
+      } else { lado = 700; for (let i = 0; i < 46; i++) risco((i * 53) % 256, 0, 1 + (i % 3), 256, 0.03 + (i % 4) * 0.025); }
+      const t = new T.CanvasTexture(cv);
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      t.repeat.set(Math.max(0.2, largura / lado), Math.max(0.2, altura / lado));
+      t.anisotropy = 4;
+      return t;
+    }
+    function pecaDoAmbiente(c) {
+      const portal = c.material === 'portal';
+      const base = portal ? [PORTAIS[cores.portal][1], 0.6, 0, 1, PORTAIS[cores.portal][2] ? 'veios' : null] : MATERIAIS[c.material] || MATERIAIS.cinza;
+      const [cor, rugosidade, metal, opacidade, desenho] = [base[0] || PAREDES[cores.parede], base[1], base[2] || 0, base[3] === undefined ? 1 : base[3], base[4]];
+      const mat = c.material === 'ceu'
+        ? new T.MeshBasicMaterial({ color: new T.Color(cor) })
+        : new T.MeshStandardMaterial({ color: new T.Color(desenho ? '#ffffff' : cor), roughness: rugosidade, metalness: metal, transparent: opacidade < 1, opacity: opacidade, depthWrite: opacidade >= 1 });
+      if (desenho) {
+        const piso = c.h === 0;
+        mat.map = textura(desenho, cor, piso ? c.w : Math.max(c.w, c.d), piso ? c.d : c.h);
+      }
+      // o forro e as paredes do cômodo têm uma face só: vistos por fora, somem e não tapam a vista
+      if (c.material === 'gesso') { mat.emissive = new T.Color('#6e6b65'); }
+      let geom;
+      if (c.forma === 'plano') {
+        const eixo = c.normal[1], sinal = c.normal[0] === '+' ? 1 : -1;
+        geom = new T.PlaneGeometry(eixo === 'x' ? c.d : c.w, eixo === 'y' ? c.d : c.h);
+        if (eixo === 'x') geom.rotateY(sinal * Math.PI / 2);
+        else if (eixo === 'y') geom.rotateX(-sinal * Math.PI / 2);
+        else if (sinal < 0) geom.rotateY(Math.PI);
+      } else if (c.forma === 'cilindro') {
+        const noZ = c.eixo === 'z';
+        geom = new T.CylinderGeometry(c.w / 2, c.w / 2, noZ ? c.d : c.h, 28);
+        if (noZ) geom.rotateX(Math.PI / 2);
+      } else geom = new T.BoxGeometry(c.w, c.h, c.d);
+      const m = new T.Mesh(geom, mat);
+      m.position.set(c.x, c.y, c.z);
+      m.receiveShadow = c.material !== 'ceu';
+      m.castShadow = c.forma !== 'plano' && c.papel !== 'parede' && opacidade >= 1;
+      return m;
+    }
+
     function construir() {
       soltarGrupo();
       v.grupo = new T.Group();
-      v.cena.ambiente.filter(c => v.pessoa || c.papel !== 'pessoa').forEach(c => v.grupo.add(caixaDoAmbiente(c)));
+      v.cena.ambiente.filter(c => v.pessoa || c.papel !== 'pessoa').forEach(c => {
+        const m = c.material ? pecaDoAmbiente(c) : caixaDoAmbiente(c);
+        if (c.papel === 'guarda') v.guardas.push({ m, z: c.z });
+        v.grupo.add(m);
+      });
       v.cena.folhas.forEach((f, i) => {
         const pivo = new T.Group();
         const dentro = D3.criarMalhas(T, f.caixas.map(c => (c.papel === 'movel' ? { ...c, cor: MOVEIS[cores.movel] } : c)));
@@ -260,11 +332,21 @@
       v.anim = null;
       if (v.estado.length !== n) v.estado = fechado();
       escolhas.cenario = c.cenario;
-      linhaCenarios.replaceChildren(...c.cenarios.map(id => {
-        const b = botao(ROTULO_CENARIO[id], () => { escolhas.cenario = id; reconstruir(); v.az = v.cena.vista.az; v.el = v.cena.vista.el; enquadrar(); });
-        marcar(b, id === c.cenario);
+      // no correr os seis ambientes viram um botão só, com as listas "Ambientes" e "Instalação"
+      if (c.divisoria) ultimaDivisoria = c.cenario;
+      const botoes = c.cenarios.filter(id => !Ambientes.ler(id)).map(id => [id, ROTULO_CENARIO[id], id === c.cenario]);
+      if (c.cenarios.some(id => Ambientes.ler(id))) botoes.splice(1, 0, [ultimaDivisoria, ROTULO_CENARIO.divisoria, !!c.divisoria]);
+      linhaCenarios.replaceChildren(...botoes.map(([id, rotulo, ligado]) => {
+        const b = botao(rotulo, () => trocarCenario(id));
+        marcar(b, ligado);
         return b;
       }));
+      grupoPar.hidden = grupoInst.hidden = !c.divisoria;
+      coresPortal.hidden = !c.divisoria || c.divisoria.instalacao !== 'portal';
+      if (c.divisoria) {
+        opcoesDe(selPar, Ambientes.PARES.map(p => [p.id, p.rotulo]), c.divisoria.par);
+        opcoesDe(selInst, Ambientes.INSTALACOES.map(i => [i.id, i.rotulo]), c.divisoria.instalacao);
+      }
       grupoAbertura.hidden = !c.aberturas.length;
       opcoesDe(selAbertura, c.aberturas.map(a => [a.id, a.rotulo]), c.abertura || '');
       grupoFolha.hidden = c.folhasEscolhiveis < 2;
@@ -272,13 +354,23 @@
       const giroSimples = s.dados.frente === 'Porta de giro' && n === 1;
       const correrSimples = s.dados.frente === 'Porta de Correr' && n === 1;
       bInverter.hidden = !(giroSimples || correrSimples);
-      bOutro.hidden = c.cenario !== 'divisoria';
+      bOutro.hidden = !(c.cenario === 'divisoria' || c.divisoria);
       const semMovimento = s.dados.frente === 'Porta de Correr' && !c.aberturas.length;
       bAbrir.disabled = semMovimento;
       construir();
       atualizarControles();
       pedirQuadro();
     }
+
+    function trocarCenario(id) {
+      escolhas.cenario = id;
+      reconstruir();
+      if (v.cena.ok) { v.az = v.cena.vista.az; v.el = v.cena.vista.el; }
+      enquadrar();
+    }
+    const trocarDivisoria = () => trocarCenario(Ambientes.idCenario(selPar['value'], selInst['value']));
+    selPar.addEventListener('change', trocarDivisoria);
+    selInst.addEventListener('change', trocarDivisoria);
 
     function atualizarControles() {
       bAbrir.textContent = v.cena && v.cena.ok && estaAberta() ? 'Fechar' : 'Abrir';
@@ -305,7 +397,7 @@
     function enquadrar() {
       if (!v.cena || !v.cena.ok) return;
       const t = tamanho();
-      v.distBase = D3.distanciaEnquadrar(v.cena.limites, FOV, t.w / t.h) * 1.08;
+      v.distBase = D3.distanciaEnquadrar(v.cena.limites, v.cena.vista.fov, t.w / t.h) * (v.cena.divisoria ? 1 : 1.08);
       v.dist = v.distBase;
       pedirQuadro();
     }
@@ -332,10 +424,12 @@
       }
       if (v.cena && v.cena.ok) {
         // armário e vão são vistos de um lado só da parede; a divisória, de qualquer lado
-        if (v.cena.cenario !== 'divisoria') v.az = limitar(v.az, -78, 78);
+        if (v.cena.cenario !== 'divisoria' && !v.cena.divisoria) v.az = limitar(v.az, -78, 78);
         const alvo = v.cena.limites.centro, p = D3.posicaoCamera(alvo, v.az, v.el, v.dist);
         camera.position.set(p.x, Math.max(p.y, 150), p.z);
         camera.lookAt(alvo.x, alvo.y, alvo.z);
+        v.guardas.forEach(g => { g.m.visible = camera.position.z < g.z; }); // visto de fora da varanda, o guarda-corpo some
+        if (camera.fov !== v.cena.vista.fov) { camera.fov = v.cena.vista.fov; camera.updateProjectionMatrix(); }
       }
       renderer.render(mundo, camera);
       if (v.anim) pedirQuadro();
