@@ -532,6 +532,16 @@
         html body #quadro-medidas .grid-form > .form-group { flex: 0 0 160px; min-width: 0; }
         html body #quadro-medidas .grid-form > #wrap-pares { flex-basis: auto; }
         html body #quadro-medidas .grid-form > .form-group input[type="text"] { width: 100%; }
+        /* kits de porta de correr: quadro no topo do sistema e janelas (kit_correr_tela.js) */
+        .kit-correr { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 12px; }
+        html body .kit-correr > .form-group { flex: 1 1 240px; min-width: 0; margin: 0; }
+        .kit-correr .btn-mini { min-height: 40px; }
+        .kit-aviso { flex: 1 0 100%; white-space: pre-line; color: var(--warning-fg); }
+        .kit-aviso[hidden] { display: none; }
+        .kit-caixa { max-width: 520px; max-height: calc(100vh - 32px); overflow-y: auto; }
+        .kit-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border-color); }
+        .kit-nome { flex: 1 1 180px; overflow-wrap: anywhere; }
+        .kit-inativo .kit-nome { color: var(--text-mid); }
         .nota-pct { font-size: 12px; font-weight: 600; color: var(--warning-fg); margin-top: 6px; }
         .nota-pct:empty { display: none; }
         /* linhas com porcentagem (ColorirLinhasComPorcentagem: âmbar do tema, tom translúcido) */
@@ -684,6 +694,14 @@
                     <!-- CORRER (antes das medidas: o sistema define se a medida é do vão ou da porta) -->
                     <div class="secao-item secao-correr" style="display:none">
                         <h4>↔️ Sistema de correr</h4>
+                        <!-- KITS (kit_correr_tela.js): montagem salva que preenche a porta; tudo continua editável -->
+                        <div class="kit-correr">
+                            <div class="form-group"><label for="kit-select">Kit</label><select id="kit-select"><option value="">Carregando...</option></select></div>
+                            <button type="button" class="btn-mini" id="kit-aplicar">Aplicar</button>
+                            <button type="button" class="btn-mini" id="kit-salvar" data-perm="kits_correr.gerir" title="Guarda a porta montada na tela como kit (sem o vão e sem valores)">Salvar como kit</button>
+                            <button type="button" class="btn-mini" id="kit-gerenciar" data-perm="kits_correr.gerir">Gerenciar</button>
+                            <div class="viz-status kit-aviso" id="kit-aviso" role="status" hidden></div>
+                        </div>
                         <div id="correr-modo" class="correr-modo" role="status"></div>
                         <div class="grid-form linha-sistema-correr">
                             <div class="form-group"><label for="f-sistema">Sistema (trilhos)</label><select id="f-sistema"><option value="">Carregando...</option></select></div>
@@ -1082,6 +1100,7 @@
     <script src="leitura_pdf.js?v=202610262000"></script>
     <script src="auditoria_calculo.js?v=202611191400"></script>
     <script src="produto_pronto_tela.js?v=202612071200"></script>
+    <script src="kit_correr_tela.js?v=202612021500"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';
@@ -1128,6 +1147,27 @@
             raiz: document,
             verValores: () => !!(window.Acesso && Acesso.pode('valores.ver')),
             aoMudar: () => calcularPrecoAutomatico()
+        }) : null;
+        // Kits de porta de correr (kit_correr_tela.js): salva a montagem e preenche o formulário; o preço é o de sempre
+        let faltasKit = null;      // enquanto um kit é aplicado: os combos não ganham opção ausente, anotam a falta
+        let aplicandoKit = false;
+        const kitTela = window.KitCorrerTela ? KitCorrerTela.ligar({
+            api: {
+                obter: caminho => fetchAutenticado(API_BASE + caminho),
+                enviar: async (metodo, caminho, corpo) => {
+                    const r = await fetch(API_BASE + caminho, { method: metodo,
+                        headers: { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+                    if (r.status === 401) { localStorage.removeItem('auth'); window.location.href = LOGIN_URL; }
+                    return { status: r.status, json: await r.json().catch(() => ({})) };
+                }
+            },
+            raiz: document,
+            deps: {
+                coletar: () => ({ item: coletarForm(),
+                    editadas: acessoriosItem.filter(a => a.origem === ORIGEM_SIS && a.qtdMax != null && a.qtd !== a.qtdMax).map(a => a.nome) }),
+                aplicar: item => aplicarKitCorrer(item),
+                contexto: () => frenteAtual + '|' + val('sel-cliente')
+            }
         }) : null;
         // Estado do frmPortasAbrir.vb (memória do projeto na RAM)
         const FRASE_REF_FUROS = '(Furos medidos de BAIXO para CIMA)';
@@ -1267,6 +1307,7 @@
             const ehCorrer = frenteAtual === 'Porta de Correr';
             document.querySelectorAll('.secao-porta').forEach(el => el.style.display = ehPorta ? '' : 'none');
             document.querySelectorAll('.secao-correr').forEach(el => el.style.display = ehCorrer ? '' : 'none');
+            if (ehCorrer && kitTela) kitTela.mostrar();
             document.querySelectorAll('.secao-serr').forEach(el => el.style.display = ehSerr ? '' : 'none');
             document.querySelectorAll('.f-porta').forEach(el => el.style.display = ehPorta ? '' : 'none');
             document.querySelectorAll('.f-serr').forEach(el => el.style.display = ehSerr ? '' : 'none');
@@ -1452,6 +1493,7 @@
             const sel = document.getElementById(id);
             if (!sel || !texto) return false;
             if (![...sel.options].some(o => o.value === texto)) {
+                if (faltasKit) { faltasKit.push({ campo: id, texto }); return false; }
                 const op = document.createElement('option');
                 op.value = op.textContent = texto;
                 sel.appendChild(op);
@@ -1744,10 +1786,11 @@
         // O recálculo volta quando o usuário mexe no item (evento real de digitação/escolha/clique no formulário ou no desenho)
         // ou clica em "Recalcular valor".
         function liberarRecalculoEdicao() { if (edicaoPreco && edicaoPreco.manter) edicaoPreco.manter = false; }
-        const BOTOES_SEM_RECALCULO = new Set(['btn-adicionar', 'btn-limpar-form', 'btn-modo-pux', 'btn-recalcular']);
+        const BOTOES_SEM_RECALCULO = new Set(['btn-adicionar', 'btn-limpar-form', 'btn-modo-pux', 'btn-recalcular', 'kit-aplicar', 'kit-salvar', 'kit-gerenciar']);
         ['input', 'change'].forEach(tipo => document.addEventListener(tipo, e => {
             const el = e.target;
             if (!e.isTrusted || !el || !el.closest || el.id === 'f-obs') return; // observação não muda preço
+            if (el.id === 'kit-select') return; // escolher o kit também não (só "Aplicar" muda o item)
             if (el.closest('#form-item') || el.id === 'sel-cliente') liberarRecalculoEdicao();
         }, true));
         document.addEventListener('click', e => {
@@ -2868,6 +2911,51 @@
             desenharVisualizacao();
             if (ehCorrer()) atualizarSistemaCorrer(); else calcularPrecoAutomatico();
         }
+        // Preenche a porta de correr com um kit (kit_correr_tela.js). Reaproveita o preenchimento da edição, em modo estrito:
+        // o que não existe mais ou não é permitido fica vazio e volta na lista de faltas. Devolve [{ campo, texto }].
+        async function aplicarKitCorrer(item) {
+            const travados = [...document.querySelectorAll('.frente-btn, #sel-cliente, #btn-limpar-form')].map(e => [e, e.disabled]);
+            aplicandoKit = true;
+            travados.forEach(([e]) => { e.disabled = true; });
+            clearTimeout(timerPreco); seqPreco++; definirPrecoPendente(true);
+            try {
+                const faltas = [];
+                const permitidos = await fetchAutenticado(`${API_BASE}/ped_orc/acessorios_permitidos?tipo=${encodeURIComponent(frenteAtual)}&clienteCodigo=${encodeURIComponent(val('sel-cliente'))}`);
+                const sep = KitCorrerTela.separarAcessorios(item.acessorios, permitidos.map(a => a.nome));
+                sep.faltas.forEach(texto => faltas.push({ campo: 'acessorio', texto }));
+                const d = item.detalhes;
+                const sis = document.getElementById('f-sistema');
+                const temSis = v => [...sis.options].some(o => o.value === v);
+                if (!temSis('Sem sistema')) sis.add(new Option('Sem sistema', 'Sem sistema'), sis.options[1] || null);
+                if (d.sistema && !temSis(d.sistema)) faltas.push({ campo: 'f-sistema', texto: d.sistema });
+                if (!d.sistema || !temSis(d.sistema)) d.sistema = 'Sem sistema';
+                // item aberto para edição: o kit troca a montagem, então o valor salvo sai e o preço é recalculado
+                if (edicaoPreco) edicaoPreco.manter = false;
+                const faltasCombo = [];
+                faltasKit = faltasCombo;
+                try { await preencherForm({ ...item, frente: frenteAtual, acessorios: sep.validos }); } finally { faltasKit = null; }
+                if (edicaoPreco) edicaoPreco.campoTemSalvo = false;
+                // o acabamento do puxador é forçado pelo do perfil: só é falta o campo que terminou diferente do kit
+                faltas.push(...faltasCombo.filter(f => val(f.campo) !== f.texto));
+                if (!val('f-puxador')) {
+                    tipoPuxadorAtual = ''; posicoesFolhas = posicoesFolhas.map(() => '');
+                    document.getElementById('chk-toda-ext').checked = false;
+                    document.getElementById('f-tamanho-pux').value = '';
+                    alternarCamposPuxador('');
+                    aplicarRegrasPuxador();
+                }
+                await atualizarSistemaCorrer();
+                if (sistemaCorrer) sep.validos.filter(a => a.origem === ORIGEM_SIS && !acessoriosItem.some(x => x.nome === a.nome))
+                    .forEach(a => faltas.push({ campo: 'acessorio', texto: a.nome }));
+                return faltas;
+            } catch (err) {
+                limparForm(); // nunca fica meio kit no formulário
+                throw err;
+            } finally {
+                aplicandoKit = false;
+                travados.forEach(([e, antes]) => { e.disabled = antes; });
+            }
+        }
         // Porta de correr começa em "Sem sistema" (o vendedor troca se for usar trilhos)
         function sistemaPadraoCorrer() {
             const sel = document.getElementById('f-sistema');
@@ -2885,6 +2973,7 @@
             complementosSerr = []; renderComplementos();
             pecasSerr = []; pecaEditando = -1; renderPecas();
             if (ppTela) ppTela.limpar();
+            if (kitTela) kitTela.limparAviso();
             document.querySelectorAll('#form-item input, #form-item select, #form-item textarea').forEach(el => {
                 if (el.id !== 'f-qtd' && el.type !== 'checkbox') el.value = '';
             });
@@ -3135,6 +3224,7 @@
         }
         function editarItem(i) {
             if (consultandoRegras) return; // conferindo outro item no servidor: a lista fica parada até a resposta
+            if (aplicandoKit) return; // aplicando um kit: idem
             const it = itens[i];
             clearTimeout(timerPreco); seqPreco++; definirPrecoPendente(false); // nada de resposta antiga caindo no item aberto
             // manter: o valor do banco fica no campo e nada recalcula sozinho; campoTemSalvo: o campo ainda tem o valor salvo
