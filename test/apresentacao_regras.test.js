@@ -1,0 +1,97 @@
+// Apresentação 3D: regras puras (cenários, raias, aberturas, movimento do correr, aparência do revestimento).
+const test = require('node:test');
+const assert = require('node:assert');
+const R = require('../apresentacao_regras.js');
+
+const ids = (n, r) => R.aberturas(n, r).map(a => a.id);
+
+test('cenários por frente', () => {
+  assert.deepEqual(R.cenarios('Porta de giro', true), ['armario']);
+  assert.deepEqual(R.cenarios('Porta de giro', false), ['armario', 'divisoria', 'vao']);
+  assert.deepEqual(R.cenarios('Porta de Correr', false), ['armario', 'divisoria', 'vao']);
+  assert.deepEqual(R.cenarios('Porta basculante', false), ['armario']);
+  assert.deepEqual(R.cenarios('Frente de gaveta', false), ['armario']);
+});
+
+test('raias saem dos trilhos dos acessórios', () => {
+  assert.equal(R.raias(false, []), 2);
+  assert.equal(R.raias(true, []), 2);
+  assert.equal(R.raias(true, [{ nome: 'Trilho Duplo 1050', qtd: 1, classe: 'Trilho inferior' }, { nome: 'Trilho Duplo 1055', qtd: 1, classe: 'Trilho superior' }]), 2);
+  assert.equal(R.raias(true, [{ nome: 'Trilho Superior 3086', qtd: 1, classe: 'Trilho superior' }]), 1);
+  assert.equal(R.raias(true, [{ nome: 'Trilho Simples 2051', qtd: 3, classe: 'Trilho superior' }]), 3);
+});
+
+test('aberturas oferecem só o que é possível', () => {
+  assert.deepEqual(ids(1, 1), ['fora-esq', 'fora-dir']);
+  assert.deepEqual(ids(1, 2), ['fora-esq', 'fora-dir']);
+  assert.deepEqual(ids(2, 1), ['afastar']);
+  assert.deepEqual(ids(2, 2), ['recolher-esq', 'recolher-dir']);
+  assert.deepEqual(ids(4, 2), ['recolher-esq', 'recolher-dir', 'centro']);
+  assert.deepEqual(ids(5, 2), ['recolher-esq', 'recolher-dir']);
+  assert.deepEqual(ids(3, 1), []);
+});
+
+test('2 folhas com transpasse: a da direita vai para junto da esquerda', () => {
+  const p = R.planoCorrer([1020, 1020], 2000, 2, 'recolher-esq');
+  assert.deepEqual(p.map(f => [f.raia, f.xFechada, f.xAberta]), [[0, 0, 0], [1, 980, 0]]);
+  const d = R.planoCorrer([1020, 1020], 2000, 2, 'recolher-dir');
+  assert.deepEqual(d.map(f => [f.xFechada, f.xAberta]), [[0, 980], [980, 980]]);
+});
+
+test('3 folhas em 2 raias: abertura parcial e a 3ª não atravessa a 1ª', () => {
+  const q = R.planoCorrer([700, 700, 700], 2000, 2, 'recolher-esq');
+  assert.deepEqual(q.map(f => f.xAberta), [0, 0, 700]);
+  assert.deepEqual(R.posicoesCorrer(q, [0, 0, 1]), [0, 650, 700]);
+});
+
+test('1 folha corre para fora do vão; 2 em 1 raia ficam lado a lado e se afastam', () => {
+  assert.equal(R.planoCorrer([900], 900, 1, 'fora-esq')[0].xAberta, -900);
+  assert.equal(R.planoCorrer([900], 900, 1, 'fora-dir')[0].xAberta, 900);
+  const a = R.planoCorrer([1000, 1000], 2000, 1, 'afastar');
+  assert.deepEqual(a.map(f => [f.xFechada, f.xAberta]), [[0, -1000], [1000, 2000]]);
+});
+
+test('nenhuma abertura faz folhas da mesma raia se atravessarem (1 a 12 folhas)', () => {
+  const passos = [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1];
+  for (let n = 1; n <= 12; n++) {
+    for (let r = 1; r <= n; r++) {
+      const larguras = Array(n).fill((2000 + 30 * (n - 1)) / n);
+      for (const ab of R.aberturas(n, r)) {
+        const plano = R.planoCorrer(larguras, 2000, r, ab.id);
+        const casos = passos.map(t => Array(n).fill(t)).concat(larguras.map((_, i) => larguras.map((__, j) => (i === j ? 1 : 0))));
+        for (const prog of casos) {
+          const xs = R.posicoesCorrer(plano, prog);
+          assert.ok(xs.every(Number.isFinite));
+          for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+            if (plano[i].raia !== plano[j].raia) continue;
+            const sobre = Math.min(xs[i] + larguras[i], xs[j] + larguras[j]) - Math.max(xs[i], xs[j]);
+            assert.ok(sobre <= 0.5, `n=${n} r=${r} ${ab.id} folhas ${i}/${j} sobrepõem ${sobre} (${prog})`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('larguras que somam menos que o vão: sem sobreposição negativa', () => {
+  const p = R.planoCorrer([500, 500], 2000, 2, 'recolher-esq');
+  assert.deepEqual(p.map(f => f.xFechada), [0, 500]);
+});
+
+test('sem abertura as folhas não saem do lugar', () => {
+  const p = R.planoCorrer([700, 700, 700], 2000, 1, null);
+  assert.ok(p.every(f => f.xAberta === f.xFechada));
+});
+
+test('aparência pelo nome do revestimento e cor escolhida', () => {
+  assert.equal(R.aparencia('Espelho Prata', '').tipo, 'espelho');
+  assert.equal(R.aparencia('Espelho Bronze', '').cor, '#b79c80');
+  assert.equal(R.aparencia('Vidro Fumê', '').tipo, 'fume');
+  assert.equal(R.aparencia('Vidro Bronze', '').tipo, 'bronze');
+  assert.equal(R.aparencia('Vidro Pintado', 'Preto').cor, '#1d1f21');
+  assert.equal(R.aparencia('Vidro Pintado', 'Off White').cor, '#ece8dd');
+  assert.equal(R.aparencia('Vidro Leitoso', '').cor, '#f2f2ef');
+  assert.equal(R.aparencia('MDF', 'cor inexistente').cor, '#d8dbde');
+  assert.equal(R.aparencia('', '').tipo, 'incolor');
+  assert.equal(R.aparencia('Vidro Incolor', '').opacidade, .5);
+});
