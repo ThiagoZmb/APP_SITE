@@ -58,6 +58,13 @@
         parada[f.raia] = paraEsquerda ? f.xAberta + f.largura : f.xAberta;
       });
     };
+    // porta única menor que o vão: corre dentro do trilho, partindo do lado oposto ao escolhido
+    const sobra = n === 1 ? vao - larguras[0] : 0;
+    if (sobra > 1 && (abertura === 'fora-esq' || abertura === 'fora-dir')) {
+      plano[0].xFechada = abertura === 'fora-dir' ? 0 : sobra;
+      plano[0].xAberta = abertura === 'fora-dir' ? sobra : 0;
+      return plano;
+    }
     const todos = plano.map((_, i) => i);
     if (abertura === 'recolher-esq') recolher(todos, true);
     else if (abertura === 'recolher-dir') recolher(todos, false);
@@ -104,9 +111,9 @@
     if (n.includes('espelho')) return ap('espelho', n.includes('bronze') ? '#b79c80' : n.includes('fume') ? '#8b9096' : '#c9d1d8', 1, 0.3, 0.15); // sem mapa de ambiente, metal alto fica preto
     if (n.includes('fume')) return ap('fume', '#3b3f44', 0.65, 0, 0.1);
     if (n.includes('bronze')) return ap('bronze', '#7a5634', 0.6, 0, 0.1);
+    if (n.includes('mdf')) return ap('mdf', tom(cor) || tom(revestimento) || '#d8dbde', 1, 0, 0.8);
     const leitoso = n.includes('leitoso');
     if (leitoso || n.includes('branco') || n.includes('pintado')) return ap('pintado', tom(cor) || tom(revestimento) || (leitoso ? '#f2f2ef' : '#d8dbde'), 0.95, 0, 0.2);
-    if (n.includes('mdf')) return ap('mdf', tom(cor) || tom(revestimento) || '#d8dbde', 1, 0, 0.8);
     return ap('incolor', '#5fc9e8', 0.5, 0, 0.1);
   }
 

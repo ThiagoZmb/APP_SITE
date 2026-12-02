@@ -69,7 +69,7 @@
     const H = num(dados.geo.altura);
     const base = !armario ? 0 : basc ? BASE_AEREO : gaveta ? BASE_GAVETA : BASE_ARMARIO;
     const avisos = [];
-    let folhas = [], V, A, aberturas = [], abertura = null, plano = null, nRaias = 0, folhasEscolhiveis = 1;
+    let folhas = [], V, A, aberturas = [], abertura = null, plano = null, nRaias = 0, folhasEscolhiveis = 1, passo = PASSO_RAIA;
 
     if (correr) {
       const n = dados.geo.folhas.length;
@@ -86,12 +86,17 @@
       if (!aberturas.length) avisos.push('Com estas portas num único trilho não há movimento possível.');
       plano = Regras.planoCorrer(larguras, V, r, abertura);
       nRaias = Math.min(r, n);
-      const porFora = abertura === 'afastar' || String(abertura).startsWith('fora');
+      // porta única menor que o vão fica dentro do trilho
+      const porFora = abertura === 'afastar' || (String(abertura).startsWith('fora') && !(n === 1 && V - larguras[0] > 1));
+      const montadas = lista.map(f => montarFolha(dados, f, H, visual));
+      // no correr o puxador não passa da espessura da folha (senão atravessaria a folha da raia vizinha)
+      montadas.forEach(m => { m.caixas = m.caixas.map(c => (c.tipo === 'puxador' ? { ...c, d: Math.min(c.d, m.espessura + 2) } : c)); });
+      passo = Math.max(PASSO_RAIA, Math.max(...montadas.map(m => m.espessura)) + 8);
       folhas = lista.map((f, i) => {
-        const m = montarFolha(dados, f, H, visual);
+        const m = montadas[i];
         const raia = plano[i].raia;
-        const z = porFora ? (armario ? 0 : PROF_PAREDE / 2) + 22 + raia * PASSO_RAIA
-          : armario ? (raia - (nRaias - 1)) * PASSO_RAIA - 22 : (raia - (nRaias - 1) / 2) * PASSO_RAIA;
+        const z = porFora ? (armario ? 0 : PROF_PAREDE / 2) + passo / 2 + raia * passo
+          : armario ? (raia - (nRaias - 1)) * passo - passo / 2 : (raia - (nRaias - 1) / 2) * passo;
         m.origem = [-V / 2 + plano[i].xFechada + f.largura / 2, base + (A - H) / 2, z];
         m.mov = { tipo: 'correr' };
         return m;
@@ -129,16 +134,16 @@
       });
     }
 
-    const ambiente = montarAmbiente({ cenario, frente, V, A, base, raias: nRaias, dados, zs: folhas.map(f => f.origem[2]) });
+    const ambiente = montarAmbiente({ cenario, frente, V, A, base, raias: nRaias, passo, dados, zs: folhas.map(f => f.origem[2]) });
     const topo = base + A;
-    const prof = armario ? (basc ? PROF_AEREO : PROF_ARMARIO) : PROF_PAREDE;
+    const prof = armario ? (basc ? PROF_AEREO : Math.max(PROF_ARMARIO, nRaias * passo + 150)) : PROF_PAREDE;
     const min = { x: -V / 2 - 800, y: 0, z: -prof }, max = { x: V / 2 + 800, y: Math.max(topo + 200, 2000), z: 500 };
     const limites = { min, max, centro: { x: 0, y: max.y / 2, z: (min.z + max.z) / 2 }, tamanho: { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z } };
     const vista = { az: 28, el: basc ? -4 : 12 }; // o aéreo abre acima dos olhos: visto de baixo
     return { ok: true, motivo: '', vista, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
   }
 
-  function montarAmbiente({ cenario, frente, V, A, base, raias, dados, zs }) {
+  function montarAmbiente({ cenario, frente, V, A, base, raias, passo, dados, zs }) {
     const lista = [];
     const add = (id, papel, x, y, z, w, h, d) => lista.push({ id, papel, x, y, z, w, h, d });
     const basc = frente === 'Porta basculante', gaveta = frente === 'Frente de gaveta', correr = frente === 'Porta de Correr';
@@ -149,7 +154,7 @@
     const larguraParede = V + 2 * Math.max(1200, V);
 
     if (armario) {
-      const P = basc ? PROF_AEREO : PROF_ARMARIO;
+      const P = basc ? PROF_AEREO : Math.max(PROF_ARMARIO, raias * passo + 150); // muitos trilhos: móvel mais fundo
       add('piso', 'piso', 0, -10, -P / 2 + 1500, larguraParede, 20, P + 3000);
       add('parede-fundo', 'parede', 0, alturaParede / 2, -P - PROF_PAREDE / 2, larguraParede, alturaParede, PROF_PAREDE);
       const baixo = gaveta ? BASE_ARMARIO : base;
@@ -160,7 +165,7 @@
       add('movel-base', 'movel', 0, baixo - PAINEL / 2, -P / 2, V, PAINEL, P);
       add('movel-fundo', 'movel', 0, baixo - PAINEL + alt / 2, -P + PAINEL / 2, V, alt, PAINEL);
       if (!basc) add('movel-rodape', 'movel', 0, (BASE_ARMARIO - PAINEL) / 2, -P / 2 - 20, V + 2 * PAINEL, BASE_ARMARIO - PAINEL, P - 40);
-      const frenteInt = correr ? -raias * PASSO_RAIA - 30 : -20, fundoInt = -P + PAINEL;
+      const frenteInt = correr ? -raias * passo - 8 : -20, fundoInt = -P + PAINEL;
       const dInt = Math.max(100, frenteInt - fundoInt), zInt = fundoInt + dInt / 2;
       if (gaveta) {
         // frentes fixas abaixo e acima da gaveta que abre
@@ -182,8 +187,8 @@
       add('parede-verga', 'parede', 0, (topo + alturaParede) / 2, 0, V, alturaParede - topo, PROF_PAREDE);
       if (cenario === 'divisoria') {
         const xe = -V / 2 - 700, xd = V / 2 + 800;
-        add('sofa-assento', 'objeto', xe, 220, 1500, 700, 440, 1600);
-        add('sofa-encosto', 'objeto', xe - 270, 620, 1500, 160, 400, 1600);
+        add('sofa-assento', 'objeto', xe, 220, 1750, 700, 440, 1600);
+        add('sofa-encosto', 'objeto', xe - 270, 620, 1750, 160, 400, 1600);
         add('mesa-tampo', 'objeto', xd, 450, 1600, 900, 40, 600);
         add('mesa-pe', 'objeto', xd, 215, 1600, 120, 430, 120);
         add('cama', 'objeto', V / 2 + 400, 230, -1600, 1500, 460, 1900);
@@ -194,7 +199,7 @@
     // trilhos do correr com sistema: sempre do tamanho do vão
     const trilhos = (correr && dados.correr && dados.correr.comSistema && dados.correr.trilhos) || [];
     if (trilhos.length) {
-      const z = (Math.min(...zs) + Math.max(...zs)) / 2, d = raias * PASSO_RAIA + 20; // sobre as raias em uso
+      const z = (Math.min(...zs) + Math.max(...zs)) / 2, d = raias * passo + 20; // sobre as raias em uso
       add('trilho-sup', 'trilho', 0, topo - 8, z, V, 16, d);
       if (trilhos.some(t => /inf/.test(Regras.semAcento(`${t.classe || ''} ${t.nome || ''}`)))) add('trilho-inf', 'trilho', 0, base + 5, z, V, 10, d);
     }

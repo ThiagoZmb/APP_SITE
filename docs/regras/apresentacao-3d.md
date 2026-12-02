@@ -16,6 +16,8 @@ Projeto: `docs/superpowers/specs/2026-12-02-apresentacao-3d-design.md`.
 - Giro sem par: uma porta (seletor "Folha" quando as configurações diferem); em par: duas, dobradiças para fora, só no armário. Basculante e frente de gaveta: uma, só no armário.
 - Correr: raias = quantidade do trilho superior dos acessórios do sistema, ×2 quando o nome diz "Duplo"; sem sistema, 2. Os nomes de configuração do banco (`config_sistema_correr.CONFIG`) não são usados (decisão do dono).
 - Aberturas: recolher à esquerda/direita (2+ portas, 2+ raias; parcial quando faltam raias); do centro para os lados (4+, par); afastar para fora do vão (2 portas num trilho); 1 porta corre para um dos lados; 3+ portas num trilho: sem movimento, com aviso. Folhas da mesma raia nunca se atravessam (teste de 1 a 12 folhas).
+- No correr o puxador é desenhado rente à folha e as raias se afastam o bastante para as folhas não se atravessarem; com muitos trilhos o armário fica mais fundo. Porta única menor que o vão corre dentro do trilho.
+- Porta única do tamanho do vão (ou 2 num trilho) sai do vão; o trilho continua do tamanho do vão.
 - Ambiente: armário 600 mm (aéreo 350 mm a 1450 do piso; gaveteiro com gaveta a 400), divisória com móveis simples, vão na parede; pessoa de 1700 mm.
 
 ## Limitações conhecidas

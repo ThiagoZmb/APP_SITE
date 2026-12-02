@@ -156,3 +156,57 @@ test('espelho não fica preto: sem mapa de ambiente o metal precisa ser baixo', 
   const v = C.montar(dados({ revestimento: 'Espelho Prata' }), {}).folhas[0].caixas.find(x => x.tipo === 'vidro');
   assert.ok(v.metal <= 0.35, String(v.metal));
 });
+
+const zDe = f => [Math.min(...f.caixas.map(c => f.origem[2] + c.z - c.d / 2)), Math.max(...f.caixas.map(c => f.origem[2] + c.z + c.d / 2))];
+const comPuxador = d => {
+  d.geo.puxador = { tem: true, tipo: 'sobreposto', tamanho: 200 };
+  d.geo.folhas = d.geo.folhas.map(() => folha({ posicoes: ['LATERAL ESQUERDA CENTRO', 'LATERAL DIREITA CENTRO'] }));
+  return d;
+};
+
+test('correr: folhas de raias diferentes não se atravessam nem pelo puxador, e por fora não entram na parede nem no móvel', () => {
+  const duplo = [{ nome: 'Trilho Duplo 1055', qtd: 1, classe: 'Trilho superior' }];
+  const um = [{ nome: 'Trilho Superior 3086', qtd: 1, classe: 'Trilho superior' }];
+  for (const cenario of ['armario', 'divisoria', 'vao']) {
+    const c = C.montar(comPuxador(correr(2, duplo)), { cenario });
+    const [tras, frente] = c.folhas.map(zDe);
+    assert.ok(tras[1] < frente[0], `${cenario}: ${tras} / ${frente}`);
+    if (cenario === 'armario') assert.ok(frente[1] <= 0);
+    const face = cenario === 'armario' ? 0 : 60;
+    for (const r of [C.montar(comPuxador(correr(2, um)), { cenario }), C.montar(comPuxador(correr(1, um)), { cenario })]) {
+      r.folhas.forEach(f => assert.ok(zDe(f)[0] >= face, `${cenario} por fora: ${zDe(f)[0]} < ${face}`));
+    }
+  }
+});
+
+test('correr com 12 trilhos no armário: o móvel fica fundo o bastante para as folhas', () => {
+  const c = C.montar(comPuxador(correr(12, [{ nome: 'Trilho superior Perfect', qtd: 12, classe: 'Trilho superior' }])), {});
+  const fundo = c.ambiente.find(x => x.id === 'movel-fundo');
+  const maisAtras = Math.min(...c.folhas.map(f => zDe(f)[0]));
+  c.ambiente.filter(x => x.id.startsWith('movel-prateleira') || x.id === 'cabideiro').forEach(x => assert.ok(x.z + x.d / 2 <= maisAtras, x.id));
+  assert.ok(fundo.z + fundo.d / 2 < maisAtras);
+});
+
+test('porta única menor que o vão corre dentro do trilho, para os dois lados', () => {
+  const d = correr(1, [{ nome: 'Trilho Superior 3086', qtd: 1, classe: 'Trilho superior' }]);
+  d.vao.largura = 2000; d.geo.folhas = [folha({ largura: 1000 })];
+  for (const abertura of ['fora-dir', 'fora-esq']) {
+    const c = C.montar(d, { abertura });
+    const xs = [0, 1].map(t => c.folhas[0].origem[0] + C.poses(c, [t])[0].dx);
+    xs.forEach(x => assert.ok(x - 500 >= -1000.5 && x + 500 <= 1000.5, `${abertura} ${xs}`));
+    assert.equal(Math.round(Math.abs(xs[1] - xs[0])), 1000);
+    assert.equal(Math.sign(xs[1] - xs[0]), abertura === 'fora-dir' ? 1 : -1);
+  }
+});
+
+test('MDF branco é opaco', () => {
+  const v = C.montar(dados({ revestimento: 'MDF Branco' }), {}).folhas[0].caixas.find(x => x.tipo === 'vidro');
+  assert.equal(v.opacidade, 1);
+});
+
+test('divisória: a pessoa não fica dentro dos móveis', () => {
+  const c = C.montar(dados(), { cenario: 'divisoria' });
+  const cruza = (a, b) => ['x', 'y', 'z'].every((k, i) => Math.abs(a[k] - b[k]) * 2 < a[['w', 'h', 'd'][i]] + b[['w', 'h', 'd'][i]]);
+  const objetos = c.ambiente.filter(x => x.papel === 'objeto');
+  c.ambiente.filter(x => x.papel === 'pessoa').forEach(p => objetos.forEach(o => assert.ok(!cruza(p, o), `${p.id} x ${o.id}`)));
+});
