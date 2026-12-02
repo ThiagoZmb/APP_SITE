@@ -54,7 +54,8 @@
 
   function formTemMontagem(item) {
     const d = (item && item.detalhes) || {};
-    return ['perfil', 'puxador', 'revestimento', 'divisor'].some(k => !!texto(d[k]))
+    return ['perfil', 'puxador', 'revestimento', 'divisor', 'transpasse'].some(k => !!texto(d[k]))
+      || (!!texto(d.sistema) && d.sistema !== 'Sem sistema') || !!texto(item && item.obs) || numero(item && item.qtd) > 1
       || ((item && item.acessorios) || []).some(a => a.origem !== ORIGEM_SIS);
   }
 
@@ -74,7 +75,8 @@
 
   // ---------------- tela ----------------
   // api.obter(caminho) -> json; api.enviar(metodo, caminho, corpo) -> { status, json }
-  // deps.coletar() -> { item, editadas }; deps.aplicar(item) -> Promise<faltas>; deps.contexto() -> texto que muda ao trocar de frente ou cliente
+  // deps.coletar() -> { item, editadas }; deps.aplicar(item) -> Promise<faltas>; deps.contexto() -> texto que muda ao trocar de frente,
+  // cliente ou item aberto; deps.reservar() -> false se o formulário está sendo preenchido ou conferido; senão trava até deps.liberar()
   function ligar({ api, deps, raiz }) {
     const doc = raiz || document;
     const $ = id => doc.getElementById(id);
@@ -133,14 +135,17 @@
     const aplicar = () => comTrava(async () => {
       const id = Number(select.value);
       if (!id) { alert('Escolha um kit na lista.'); return; }
-      const antes = deps.contexto();
-      const { kit } = await api.obter('/kits_correr/' + id);
-      if (deps.contexto() !== antes) return; // trocou de frente ou de cliente enquanto o kit vinha
-      const { item } = deps.coletar();
-      if (formTemMontagem(item) && !confirm(`Aplicar o kit "${kit.nome}" substitui o que está preenchido nesta porta (o vão é mantido). Continuar?`)) return;
-      avisar('');
-      const faltas = await deps.aplicar(itemDoKit(kit.conteudo, { altura: item.altura, largura: item.largura }));
-      avisar(textoFaltas(faltas));
+      if (!deps.reservar()) { alert('Aguarde a tela terminar de carregar o item e clique em "Aplicar" de novo.'); return; }
+      try {
+        const antes = deps.contexto();
+        const { kit } = await api.obter('/kits_correr/' + id);
+        if (deps.contexto() !== antes) return; // trocou de frente, cliente ou item enquanto o kit vinha
+        const { item } = deps.coletar();
+        if (formTemMontagem(item) && !confirm(`Aplicar o kit "${kit.nome}" substitui o que está preenchido nesta porta (o vão é mantido). Continuar?`)) return;
+        avisar('');
+        const faltas = await deps.aplicar(itemDoKit(kit.conteudo, { altura: item.altura, largura: item.largura }));
+        avisar(textoFaltas(faltas));
+      } finally { deps.liberar(); }
     });
 
     const salvar = () => comTrava(async () => {

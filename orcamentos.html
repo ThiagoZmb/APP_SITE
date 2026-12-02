@@ -1100,7 +1100,7 @@
     <script src="leitura_pdf.js?v=202610262000"></script>
     <script src="auditoria_calculo.js?v=202611191400"></script>
     <script src="produto_pronto_tela.js?v=202612071200"></script>
-    <script src="kit_correr_tela.js?v=202612021500"></script>
+    <script src="kit_correr_tela.js?v=202612021700"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';
@@ -1151,6 +1151,8 @@
         // Kits de porta de correr (kit_correr_tela.js): salva a montagem e preenche o formulário; o preço é o de sempre
         let faltasKit = null;      // enquanto um kit é aplicado: os combos não ganham opção ausente, anotam a falta
         let aplicandoKit = false;
+        let travadosKit = [];
+        let kitSemSistema = false; // o sistema do kit não existe mais: "Adicionar" exige que o vendedor escolha
         const kitTela = window.KitCorrerTela ? KitCorrerTela.ligar({
             api: {
                 obter: caminho => fetchAutenticado(API_BASE + caminho),
@@ -1166,7 +1168,9 @@
                 coletar: () => ({ item: coletarForm(),
                     editadas: acessoriosItem.filter(a => a.origem === ORIGEM_SIS && a.qtdMax != null && a.qtd !== a.qtdMax).map(a => a.nome) }),
                 aplicar: item => aplicarKitCorrer(item),
-                contexto: () => frenteAtual + '|' + val('sel-cliente')
+                reservar: () => reservarFormParaKit(),
+                liberar: () => liberarFormDoKit(),
+                contexto: () => frenteAtual + '|' + val('sel-cliente') + '|' + editandoIndex
             }
         }) : null;
         // Estado do frmPortasAbrir.vb (memória do projeto na RAM)
@@ -1370,7 +1374,7 @@
             if (!chave) return [];
             try {
                 return await fetchAutenticado(`${API_BASE}/catalogos_filtro?campo=${encodeURIComponent(campo)}&chave=${encodeURIComponent(chave)}`);
-            } catch (err) { console.error(`Erro catálogo ${campo}:`, err); return []; }
+            } catch (err) { console.error(`Erro catálogo ${campo}:`, err); if (faltasKit) throw err; return []; }
         }
         async function carregarCatalogosIniciais() {
             try {
@@ -1454,7 +1458,7 @@
             try {
                 const d = await fetchAutenticado(`${API_BASE}/dados_produto?nome=${encodeURIComponent(nome)}`);
                 return d.tipoPuxador || '';
-            } catch { return ''; }
+            } catch (err) { if (faltasKit) throw err; return ''; }
         }
         // ============ CORES POR ACABAMENTO (filtro "metálic" / "sólid" do VB) ============
         const semAcento = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -2795,6 +2799,7 @@
         }
         // Fluxo de edição do VB: captura antecipada → cadeias de combos → escudo final
         async function preencherForm(item) {
+            kitSemSistema = false;
             const d = item.detalhes || {};
             const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
             const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
@@ -2914,9 +2919,8 @@
         // Preenche a porta de correr com um kit (kit_correr_tela.js). Reaproveita o preenchimento da edição, em modo estrito:
         // o que não existe mais ou não é permitido fica vazio e volta na lista de faltas. Devolve [{ campo, texto }].
         async function aplicarKitCorrer(item) {
-            const travados = [...document.querySelectorAll('.frente-btn, #sel-cliente, #btn-limpar-form')].map(e => [e, e.disabled]);
-            aplicandoKit = true;
-            travados.forEach(([e]) => { e.disabled = true; });
+            let mexeu = false;
+            kitSemSistema = false;
             clearTimeout(timerPreco); seqPreco++; definirPrecoPendente(true);
             try {
                 const faltas = [];
@@ -2927,11 +2931,14 @@
                 const sis = document.getElementById('f-sistema');
                 const temSis = v => [...sis.options].some(o => o.value === v);
                 if (!temSis('Sem sistema')) sis.add(new Option('Sem sistema', 'Sem sistema'), sis.options[1] || null);
-                if (d.sistema && !temSis(d.sistema)) faltas.push({ campo: 'f-sistema', texto: d.sistema });
-                if (!d.sistema || !temSis(d.sistema)) d.sistema = 'Sem sistema';
+                if (!d.sistema) d.sistema = 'Sem sistema';
+                const sistemaAusente = !temSis(d.sistema);
+                // fica vazio: "Sem sistema" mudaria o sentido das medidas (cada porta no lugar do vão)
+                if (sistemaAusente) { faltas.push({ campo: 'f-sistema', texto: d.sistema }); d.sistema = ''; }
                 // item aberto para edição: o kit troca a montagem, então o valor salvo sai e o preço é recalculado
                 if (edicaoPreco) edicaoPreco.manter = false;
                 const faltasCombo = [];
+                mexeu = true;
                 faltasKit = faltasCombo;
                 try { await preencherForm({ ...item, frente: frenteAtual, acessorios: sep.validos }); } finally { faltasKit = null; }
                 if (edicaoPreco) edicaoPreco.campoTemSalvo = false;
@@ -2945,16 +2952,31 @@
                     aplicarRegrasPuxador();
                 }
                 await atualizarSistemaCorrer();
+                if (temSistemaCorrer() && !sistemaCorrer) throw new Error('sistema de correr não carregado');
+                kitSemSistema = sistemaAusente;
                 if (sistemaCorrer) sep.validos.filter(a => a.origem === ORIGEM_SIS && !acessoriosItem.some(x => x.nome === a.nome))
                     .forEach(a => faltas.push({ campo: 'acessorio', texto: a.nome }));
                 return faltas;
             } catch (err) {
-                limparForm(); // nunca fica meio kit no formulário
+                if (mexeu) limparForm(); // nunca fica meio kit no formulário
+                else { definirPrecoPendente(false); calcularPrecoAutomatico(); }
                 throw err;
-            } finally {
-                aplicandoKit = false;
-                travados.forEach(([e, antes]) => { e.disabled = antes; });
             }
+        }
+        // do clique em "Aplicar" até o fim: ninguém mais preenche, confere ou troca o item (false = já há alguém preenchendo)
+        function reservarFormParaKit() {
+            if (aplicandoKit || consultandoRegras || isCarregandoEdicao) return false;
+            aplicandoKit = true;
+            travadosKit = [...document.querySelectorAll('.frente-btn, #sel-cliente, #btn-limpar-form')].map(e => [e, e.disabled]);
+            travadosKit.forEach(([e]) => { e.disabled = true; });
+            document.getElementById('form-item').inert = true;
+            return true;
+        }
+        function liberarFormDoKit() {
+            aplicandoKit = false;
+            document.getElementById('form-item').inert = false;
+            travadosKit.forEach(([e, antes]) => { e.disabled = antes; });
+            travadosKit = [];
         }
         // Porta de correr começa em "Sem sistema" (o vendedor troca se for usar trilhos)
         function sistemaPadraoCorrer() {
@@ -2974,6 +2996,7 @@
             pecasSerr = []; pecaEditando = -1; renderPecas();
             if (ppTela) ppTela.limpar();
             if (kitTela) kitTela.limparAviso();
+            kitSemSistema = false;
             document.querySelectorAll('#form-item input, #form-item select, #form-item textarea').forEach(el => {
                 if (el.id !== 'f-qtd' && el.type !== 'checkbox') el.value = '';
             });
@@ -3111,6 +3134,8 @@
         let consultandoRegras = false;
         async function adicionarItem() {
             if (consultandoRegras) return;
+            if (aplicandoKit) return;
+            if (kitSemSistema && ehCorrer() && !val('f-sistema')) { alert('O sistema de correr do kit não existe mais: escolha o sistema (ou "Sem sistema") antes de adicionar.'); return; }
             if (!temClienteSelecionado()) { alert('Selecione o cliente antes de adicionar itens.'); return; }
             if (frenteAtual === 'Serralheria') {
                 if (medidasSerrPreenchidas()) { alert('Há uma peça nas medidas que ainda não está na lista. Clique em "Inserir peça na lista" (ou limpe as medidas) antes de adicionar o conjunto.'); return; }

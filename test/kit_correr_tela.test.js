@@ -68,3 +68,45 @@ test('texto das faltas usa o rótulo do campo', () => {
   assert.equal(K.textoFaltas([{ campo: 'f-perfil', texto: 'Perfil X' }, { campo: 'acessorio', texto: 'Velho' }]),
     'Ficou de fora do kit:\n• Perfil: Perfil X\n• Acessório: Velho');
 });
+
+test('pergunta antes de substituir também com observação, sistema, transpasse ou mais de uma folha', () => {
+  const base = () => ({ qtd: 1, obs: '', detalhes: { sistema: 'Sem sistema', transpasse: '' }, acessorios: [] });
+  assert.equal(K.formTemMontagem(base()), false);
+  assert.equal(K.formTemMontagem({ ...base(), obs: 'texto do vendedor' }), true);
+  assert.equal(K.formTemMontagem({ ...base(), qtd: 2 }), true);
+  assert.equal(K.formTemMontagem({ ...base(), detalhes: { sistema: 'Sistema Z' } }), true);
+  assert.equal(K.formTemMontagem({ ...base(), detalhes: { transpasse: '25' } }), true);
+});
+
+// tela mínima só com o que aplicar() toca
+function telaFalsa({ reservar = true } = {}) {
+  const ouvintes = {}, ordem = [];
+  const no = id => ({ id, value: id === 'kit-select' ? '1' : '', disabled: false, hidden: true, textContent: '',
+    addEventListener: (tipo, fn) => { ouvintes[id] = fn; } });
+  const nos = {};
+  for (const id of ['kit-select', 'kit-aplicar', 'kit-salvar', 'kit-gerenciar', 'kit-aviso']) nos[id] = no(id);
+  const avisos = [];
+  global.alert = t => avisos.push(t);
+  global.confirm = () => true;
+  K.ligar({
+    raiz: { getElementById: id => nos[id] },
+    api: { obter: async () => { ordem.push('buscar'); return { kit: { nome: 'K', conteudo: { qtd: 1, detalhes: {}, acessorios: [] } } }; } },
+    deps: { coletar: () => ({ item: { detalhes: {}, acessorios: [] }, editadas: [] }), contexto: () => 'c',
+      reservar: () => { ordem.push('reservar'); return reservar; }, liberar: () => ordem.push('liberar'),
+      aplicar: async () => { ordem.push('aplicar'); return []; } }
+  });
+  return { clicar: () => ouvintes['kit-aplicar'](), ordem, avisos };
+}
+
+test('aplicar reserva o formulário antes de buscar o kit e libera no fim', async () => {
+  const t = telaFalsa();
+  await t.clicar();
+  assert.deepEqual(t.ordem, ['reservar', 'buscar', 'aplicar', 'liberar']);
+});
+
+test('formulário ocupado: não busca nem aplica, e avisa', async () => {
+  const t = telaFalsa({ reservar: false });
+  await t.clicar();
+  assert.deepEqual(t.ordem, ['reservar']);
+  assert.match(t.avisos[0], /Aguarde/);
+});

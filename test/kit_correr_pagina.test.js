@@ -25,3 +25,29 @@ test('mexer no quadro do kit não libera sozinho o recálculo do item aberto', (
   assert.match(html, /BOTOES_SEM_RECALCULO = new Set\(\[[^\]]*'kit-aplicar', 'kit-salvar', 'kit-gerenciar'/);
   assert.match(html, /el\.id === 'kit-select'/);
 });
+
+const corpo = nome => { const i = html.indexOf(nome); assert.ok(i > 0, nome); return html.slice(i, html.indexOf('\n        }\n', i)); };
+
+test('enquanto o kit é aplicado ninguém mais preenche o formulário', () => {
+  assert.match(corpo('function reservarFormParaKit'), /if \(aplicandoKit \|\| consultandoRegras \|\| isCarregandoEdicao\) return false;[\s\S]*\.inert = true/);
+  assert.match(corpo('function liberarFormDoKit'), /\.inert = false/);
+  assert.ok(corpo('async function adicionarItem').includes('if (aplicandoKit) return;'));
+  assert.ok(corpo('function editarItem').includes('if (aplicandoKit) return;'));
+  assert.match(html, /contexto: \(\) => frenteAtual \+ '\|' \+ val\('sel-cliente'\) \+ '\|' \+ editandoIndex/);
+});
+
+test('falha de rede durante o kit não vira "ficou de fora"; o formulário só é limpo se já tinha sido mexido', () => {
+  assert.match(corpo('async function catalogoFiltro'), /if \(faltasKit\) throw err;/);
+  assert.match(corpo('async function buscarTipoPuxador'), /if \(faltasKit\) throw err;/);
+  const a = corpo('async function aplicarKitCorrer');
+  assert.match(a, /if \(mexeu\) limparForm\(\);/);
+  assert.match(a, /!sistemaCorrer\) throw new Error/);
+});
+
+test('sistema ausente fica vazio e "Adicionar" exige escolher', () => {
+  assert.match(corpo('async function aplicarKitCorrer'), /kitSemSistema = sistemaAusente;/);
+  assert.match(corpo('async function preencherForm'), /^async function preencherForm\(item\) \{\s+kitSemSistema = false;/);
+  assert.ok(!corpo('async function aplicarKitCorrer').includes("d.sistema = 'Sem sistema';\n                // item"));
+  assert.match(corpo('async function adicionarItem'), /if \(kitSemSistema && ehCorrer\(\) && !val\('f-sistema'\)\)/);
+  assert.match(corpo('function limparForm'), /kitSemSistema = false/);
+});
