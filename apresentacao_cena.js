@@ -269,6 +269,14 @@
   const conjunto = (cena, xs) => Regras.conjunto(cena.plano, xs, cena.funcionamento);
   const moverConjunto = (cena, xs, d) => Regras.moverConjunto(cena.plano, xs, d, cena.vao.largura);
 
+  // quanto o ponto olhado deve andar (mm) para a imagem acompanhar o ponteiro que andou (dx, dy) px; az/el em graus
+  function deslocarVista(az, el, dist, fov, alturaTela, dx, dy) {
+    const k = 2 * dist * Math.tan(fov * Math.PI / 360) / Math.max(1, alturaTela);
+    const a = az * Math.PI / 180, e = el * Math.PI / 180;
+    const direita = [Math.cos(a), 0, -Math.sin(a)], cima = [-Math.sin(a) * Math.sin(e), Math.cos(e), -Math.cos(a) * Math.sin(e)];
+    return direita.map((d, i) => (-d * dx + cima[i] * dy) * k);
+  }
+
   // mão no giro/basculante/gaveta: caminho = posições na tela do ponto segurado, de fechada (início) a aberta (fim);
   // d = quanto o ponteiro andou desde que segurou; t0 = abertura naquele momento
   function arrastarArco(caminho, d, t0) {
@@ -318,5 +326,5 @@
     return [r[0] + pose.pivo[0], r[1] + pose.pivo[1], r[2] + pose.pivo[2]];
   }
 
-  return { FUNCIONAMENTOS: Regras.FUNCIONAMENTOS, montar, poses, aplicarPose, puxar, fracaoAberta, conjunto, moverConjunto, posicoesFechadas, posicoesAbertas, arrastarCorrer, arrastarArco };
+  return { FUNCIONAMENTOS: Regras.FUNCIONAMENTOS, deslocarVista, montar, poses, aplicarPose, puxar, fracaoAberta, conjunto, moverConjunto, posicoesFechadas, posicoesAbertas, arrastarCorrer, arrastarArco };
 });

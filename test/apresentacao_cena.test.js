@@ -386,3 +386,14 @@ test('cena Perfect Slim: o conjunto alinhado corre pelo vão', () => {
   const x = C.moverConjunto(c, aberta, 99999);
   assert.ok(x[2] + c.folhas[2].largura <= c.vao.largura + 0.5 && x[0] > aberta[0] + 500, String(x));
 });
+
+test('deslocar a vista (Shift + botão do meio): a imagem acompanha o ponteiro, para os lados e para cima', () => {
+  const alt = 2 * 1000 * Math.tan(55 * Math.PI / 360); // tela em que 1 px = 1 mm
+  const frente = C.deslocarVista(0, 0, 1000, 55, alt, 100, 0);
+  perto(frente[0], -100); perto(frente[1], 0); perto(frente[2], 0);
+  perto(C.deslocarVista(0, 0, 1000, 55, alt, 0, 100)[1], 100);
+  const lado = C.deslocarVista(90, 0, 1000, 55, alt, 100, 0); // olhando de lado, "direita" é o eixo z
+  perto(lado[0], 0); perto(lado[2], 100);
+  const cima = C.deslocarVista(0, 90, 1000, 55, alt, 0, 100); // olhando de cima, "para cima" na tela é para o fundo
+  perto(cima[1], 0); perto(cima[2], -100);
+});

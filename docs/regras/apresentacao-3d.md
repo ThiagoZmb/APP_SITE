@@ -54,6 +54,10 @@ Projeto: `docs/superpowers/specs/2026-12-02-cozinha-medidas-design.md`.
 
 Configurações no painel lateral (Cenário, Portas, Medidas, Aparência, Vista), que o botão "Painel" esconde; embaixo ficam só Abrir, a guia e a dica. Abaixo de 860 px o painel vai para baixo. O Abrir da mão amiga dura 3 s, para se ver uma porta puxar a outra.
 
+## Mouse
+
+Botão esquerdo: segura a porta (fora dela, gira). Botão do meio: só câmera (gira); **Shift + botão do meio** desloca a vista para os lados e para cima/baixo; roda aproxima. "Frente", "Perspectiva" e trocar de cenário voltam ao centro.
+
 ## Limitações conhecidas
 
 - O orçamento conta os trilhos pela primeira configuração cadastrada do sistema. Em kits em que ela tem 1 trilho com 2 portas (AL31 embutido, AL86), a cena só oferece afastar as portas.

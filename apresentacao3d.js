@@ -116,7 +116,7 @@
     escolhas.lado = cores.lado;
     // largura vazia = automática (parede a parede ou com sobra); as demais medidas são lembradas no navegador
     escolhas.medidas = { peDireito: cores.medidas.peDireito, compFrente: cores.medidas.compFrente, compFundo: cores.medidas.compFundo };
-    const v = { cena: null, conjunto: false, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [] };
+    const v = { cena: null, pan: [0, 0, 0], conjunto: false, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [] };
 
     // ----- área do desenho e controles -----
     const palco = el('div', { classe: 'ap3d-palco' });
@@ -165,7 +165,7 @@
     selFunc.addEventListener('change', () => { escolhas.funcionamento = selFunc['value']; escolhas.abertura = null; v.estado = []; reconstruir(); });
     // Perfect Slim alinhado: com este botão ligado, a mão leva o conjunto inteiro de um lado para o outro
     const bConj = botao('Mover conjunto', () => { v.conjunto = !v.conjunto; atualizarControles(); });
-    const dica = el('span', { classe: 'ap3d-dica', texto: 'Segure uma porta e arraste. Arraste fora dela para girar a vista.' });
+    const dica = el('span', { classe: 'ap3d-dica', texto: 'Segure uma porta e arraste. Botão do meio gira a vista; Shift + botão do meio desloca.' });
     const bInverter = botao('Inverter lado', () => {
       escolhas.invertido = !escolhas.invertido; escolhas.abertura = null;
       if (s.dados.frente === 'Porta de Correr') v.estado = []; // outro lado: começa fechada
@@ -448,6 +448,7 @@
 
     function trocarCenario(id) {
       escolhas.cenario = id;
+      v.pan = [0, 0, 0];
       reconstruir();
       if (v.cena.ok) { v.az = v.cena.vista.az; v.el = v.cena.vista.el; }
       enquadrar();
@@ -513,7 +514,7 @@
       v.dist = v.distBase;
       pedirQuadro();
     }
-    function vista(az, elevacao) { v.az = az; v.el = elevacao; v.dist = v.distBase; pedirQuadro(); }
+    function vista(az, elevacao) { v.az = az; v.el = elevacao; v.dist = v.distBase; v.pan = [0, 0, 0]; pedirQuadro(); }
     function ajustar() {
       const t = tamanho();
       renderer.setPixelRatio(Math.min(raiz.devicePixelRatio || 1, 2));
@@ -539,7 +540,8 @@
       if (v.cena && v.cena.ok) {
         // armário e vão são vistos de um lado só da parede; a divisória, de qualquer lado
         if (v.cena.cenario !== 'divisoria' && !v.cena.divisoria) v.az = limitar(v.az, -78, 78);
-        const olho = v.cena.vista.alvo, alvo = olho ? { x: olho[0], y: olho[1], z: olho[2] } : v.cena.limites.centro, p = D3.posicaoCamera(alvo, v.az, v.el, v.dist);
+        const olho = v.cena.vista.alvo, c = olho ? { x: olho[0], y: olho[1], z: olho[2] } : v.cena.limites.centro;
+        const alvo = { x: c.x + v.pan[0], y: c.y + v.pan[1], z: c.z + v.pan[2] }, p = D3.posicaoCamera(alvo, v.az, v.el, v.dist);
         camera.position.set(p.x, Math.max(p.y, 150), p.z);
         camera.lookAt(alvo.x, alvo.y, alvo.z);
         v.guardas.forEach(g => { g.m.visible = camera.position.z < g.z; }); // visto de fora da varanda, o guarda-corpo some
@@ -552,7 +554,7 @@
 
     // ----- ponteiro: segurar uma folha e arrastar move a folha (como com a mão); fora dela gira a vista; pinça/roda aproxima -----
     const dedos = new Map();
-    let toque = null, mao = null;
+    let toque = null, mao = null, doMeio = false;
     tela.style.touchAction = 'none';
 
     function sobPonteiro(e) {
@@ -618,8 +620,11 @@
 
     tela.addEventListener('pointerdown', e => {
       dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      mao = dedos.size === 1 ? segurar(e) : null;
-      toque = dedos.size === 1 ? { x: e.clientX, y: e.clientY, andou: 0 } : null;
+      const soCamera = e.button === 1; // o botão do meio é só da câmera: nunca pega uma porta
+      if (soCamera) e.preventDefault();
+      mao = dedos.size !== 1 || soCamera ? null : segurar(e);
+      toque = dedos.size === 1 && !soCamera ? { x: e.clientX, y: e.clientY, andou: 0 } : null;
+      doMeio = soCamera;
       if (mao) tela.style.cursor = 'grabbing';
       try { tela.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
     });
@@ -636,7 +641,10 @@
       } else {
         dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (mao) { if (toque && toque.andou >= 6) arrastarFolha(e); }
-        else {
+        else if (doMeio && e.shiftKey) { // como no 3ds Max e no SketchUp: desloca a vista sem girar
+          const d = Cena.deslocarVista(v.az, v.el, v.dist, camera.fov, tamanho().h, e.clientX - ant.x, e.clientY - ant.y);
+          v.pan = v.pan.map((x, i) => limitar(x + d[i], -8000, 8000));
+        } else {
           v.az -= (e.clientX - ant.x) * 0.4;
           v.el = limitar(v.el + (e.clientY - ant.y) * 0.3, -5, 75);
         }
@@ -646,11 +654,12 @@
     const soltar = e => {
       dedos.delete(e.pointerId);
       if (e.type === 'pointerup' && mao && toque && toque.andou < 6) tocarFolha(mao.i);
-      mao = null; toque = null;
+      mao = null; toque = null; doMeio = false;
       tela.style.cursor = 'grab';
     };
     tela.addEventListener('pointerup', soltar);
     tela.addEventListener('pointercancel', soltar);
+    tela.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
     tela.addEventListener('wheel', e => {
       e.preventDefault();
       v.dist = limitar(v.dist * (e.deltaY > 0 ? 1.1 : 0.9), v.distBase * 0.3, v.distBase * 2.5);

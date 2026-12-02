@@ -128,3 +128,12 @@ test('configurações agrupadas num painel lateral, que pode ser escondido', () 
   assert.match(js, /ap3d-painel/); assert.match(js, /'Painel'/);
   assert.match(css, /\.ap3d-painel \{[^}]*overflow: auto/); assert.match(css, /@media \(max-width: 860px\)/);
 });
+
+test('botão do meio é só da câmera: gira, e com Shift desloca; nunca segura uma porta', () => {
+  const js = ler('apresentacao3d.js');
+  assert.match(js, /e\.button === 1/);
+  assert.match(js, /mao = [^;]*soCamera \? null : segurar\(e\)/);
+  assert.match(js, /e\.shiftKey/); assert.match(js, /deslocarVista/);
+  assert.match(js, /Shift \+ botão do meio/);
+  assert.match(js, /addEventListener\('mousedown'[^\n]*button === 1[^\n]*preventDefault/); // sem a rolagem automática do navegador
+});
