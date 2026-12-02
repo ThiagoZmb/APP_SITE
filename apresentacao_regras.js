@@ -32,7 +32,7 @@
   const ab = (id, rotulo) => ({ id, rotulo });
 
   // ----- funcionamento: portas soltas, sincronizadas (Perfect Slim) ou mão amiga (arrasto em sequência) -----
-  const DEGRAU = 57; // quanto uma porta fica à frente da outra quando empilhadas (catálogo Mão Amiga)
+  const DEGRAU = 57; // Sottile (mão amiga): quanto uma porta fica à frente da outra quando abertas; no Perfect Slim alinham (0)
   const FUNCIONAMENTOS = [{ id: 'independente', rotulo: 'Independentes' }, { id: 'sincronizado', rotulo: 'Sincronizado (Perfect Slim)' }, { id: 'mao-amiga', rotulo: 'Mão amiga' }];
   function funcionamentoDe(sistema, acessorios) {
     const nomes = [sistema].concat(acessorios || []).map(semAcento);
@@ -93,10 +93,11 @@
       // cadeias: da porta A (parada, na borda) até a que a mão puxa; abertas ficam empilhadas com degrau
       const cadeias = abertura === 'centro' ? [[todos.slice(0, n / 2), 1], [todos.slice(n / 2).reverse(), -1]]
         : abertura === 'recolher-esq' ? [[todos, 1]] : [[todos.slice().reverse(), -1]];
+      const degrau = funcionamento === 'mao-amiga' ? DEGRAU : 0;
       cadeias.forEach(([indices, sentido], c) => indices.forEach((i, k) => {
         const f = plano[i], a = plano[indices[0]];
         f.cadeia = c; f.ordem = k; f.sentido = sentido;
-        f.xAberta = k === 0 ? f.xFechada : sentido > 0 ? a.xFechada + k * DEGRAU : a.xFechada + a.largura - f.largura - k * DEGRAU;
+        f.xAberta = k === 0 ? f.xFechada : sentido > 0 ? a.xFechada + k * degrau : a.xFechada + a.largura - f.largura - k * degrau;
       }));
       return plano;
     }
