@@ -144,3 +144,10 @@ test('a tela azul da varanda mostra o mar, desenhado na hora, com o horizonte na
   assert.match(js, /1 - 1500 \/ altura/);
   assert.match(js, /c\.material === 'ceu'\) \{?\s*mat\.map = vistaDoMar\(c\.w, c\.h\)/);
 });
+
+test('cotas na tela: botão, carregadas antes da apresentação, e o Esc do campo não fecha tudo', () => {
+  const js = ler('apresentacao3d.js'), h = ler('orcamentos.html');
+  assert.ok(h.indexOf('<script src="apresentacao_cotas.js') > 0 && h.indexOf('<script src="apresentacao_cotas.js') < h.indexOf('<script src="apresentacao3d.js'));
+  assert.match(js, /'Cotas'/); assert.match(js, /createElementNS/); assert.match(js, /ap3d-cota-campo/);
+  assert.doesNotMatch(ler('apresentacao_cotas.js'), /fetch\(|innerHTML|R\$|valor|preco|preço|desconto/i);
+});

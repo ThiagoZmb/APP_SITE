@@ -7,10 +7,11 @@
   const noNode = typeof module === 'object' && module.exports;
   const lib = fabrica(raiz, noNode ? require('./apresentacao_cena.js') : raiz.ApresentacaoCena,
     noNode ? require('./desenho3d.js') : raiz.Desenho3D,
-    noNode ? require('./apresentacao_ambientes.js') : raiz.ApresentacaoAmbientes);
+    noNode ? require('./apresentacao_ambientes.js') : raiz.ApresentacaoAmbientes,
+    noNode ? require('./apresentacao_cotas.js') : raiz.ApresentacaoCotas);
   if (noNode) module.exports = lib;
   else raiz.Apresentacao3D = lib;
-})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes) {
+})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas) {
   'use strict';
 
   const CHAVE_CORES = 'apresentacao3d_cores';
@@ -75,7 +76,10 @@
     const outros = Array.from(document.body.children).map(f => [f, f.inert]);
     outros.forEach(([f]) => { f.inert = true; });
     document.body.appendChild(raizEl);
-    const tecla = e => { if (e.key === 'Escape') { e.stopPropagation(); fechar(); } };
+    const tecla = e => {
+      if (e.key !== 'Escape' || (e.target && e.target.className === 'ap3d-cota-campo')) return; // no campo da cota, o Esc só cancela a digitação
+      e.stopPropagation(); fechar();
+    };
     document.addEventListener('keydown', tecla, true);
     s.limpar.push(() => {
       document.removeEventListener('keydown', tecla, true);
@@ -116,7 +120,7 @@
     escolhas.lado = cores.lado;
     // largura vazia = automática (parede a parede ou com sobra); as demais medidas são lembradas no navegador
     escolhas.medidas = { peDireito: cores.medidas.peDireito, compFrente: cores.medidas.compFrente, compFundo: cores.medidas.compFundo };
-    const v = { cena: null, pan: [0, 0, 0], conjunto: false, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [] };
+    const v = { cena: null, cotas: true, pan: [0, 0, 0], conjunto: false, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [] };
 
     // ----- área do desenho e controles -----
     const palco = el('div', { classe: 'ap3d-palco' });
@@ -141,15 +145,16 @@
       pedirQuadro();
     });
     const campos = {};
+    const definirMedida = (chave, texto) => {
+      const n = Math.round(Number(texto));
+      escolhas.medidas = { ...escolhas.medidas, [chave]: n > 0 ? n : undefined };
+      if (chave === 'largura') escolhas.paredeAParede = !(n > 0);
+      else { cores.medidas = { ...cores.medidas, [chave]: escolhas.medidas[chave] }; guardarCores(cores); }
+      reconstruir();
+    };
     const campoMedida = (chave, rotulo) => {
       const i = el('input', { attrs: { type: 'number', step: '50', min: '0', inputmode: 'numeric', 'aria-label': `${rotulo} (mm)` } });
-      i.addEventListener('change', () => {
-        const n = Math.round(Number(i['value']));
-        escolhas.medidas = { ...escolhas.medidas, [chave]: n > 0 ? n : undefined };
-        if (chave === 'largura') escolhas.paredeAParede = !(n > 0);
-        else { cores.medidas = { ...cores.medidas, [chave]: escolhas.medidas[chave] }; guardarCores(cores); }
-        reconstruir();
-      });
+      i.addEventListener('change', () => definirMedida(chave, i['value']));
       campos[chave] = i;
       return el('label', { classe: 'ap3d-campo ap3d-medida' }, [el('span', { texto: rotulo }), i]);
     };
@@ -195,12 +200,15 @@
     ]);
     const secao = (titulo, filhos) => el('section', { classe: 'ap3d-secao' }, [el('h3', { texto: titulo })].concat(filhos));
     const secaoMedidas = secao('Medidas (mm)', [linhaMedidas]);
+    const bCotas = botao('Cotas', () => { v.cotas = !v.cotas; marcar(bCotas, v.cotas); pedirQuadro(); });
+    marcar(bCotas, true);
     const painel = el('aside', { classe: 'ap3d-painel', attrs: { 'aria-label': 'Configurações da apresentação' } }, [
       secao('Cenário', [linhaCenarios, grupoPar, grupoInst, grupoLado, bParede, coresPortal]),
       secao('Portas', [grupoFunc, grupoAbertura, grupoFolha, bInverter]),
       secaoMedidas,
       secao('Aparência', [bolinhas('Parede', PAREDES, 'parede'), bolinhas('Móvel', MOVEIS, 'movel')]),
       secao('Vista', [el('div', { classe: 'ap3d-linha' }, [
+        bCotas,
         botao('Frente', () => vista(0, 4)), botao('Perspectiva', () => { if (v.cena.ok) vista(v.cena.vista.az, v.cena.vista.el); }), bOutro, bPessoa,
         botao('Tela cheia', () => {
           if (document.fullscreenElement) document.exitFullscreen();
@@ -234,6 +242,73 @@
     mundo.add(lado);
     const tela = renderer.domElement;
     palco.appendChild(tela);
+
+    // ----- cotas: linhas e textos por cima do desenho, projetados a cada quadro -----
+    const SVG = 'http://www.w3.org/2000/svg';
+    const camadaCotas = el('div', { classe: 'ap3d-cotas' });
+    const riscos = document.createElementNS(SVG, 'svg');
+    camadaCotas.appendChild(riscos);
+    palco.appendChild(camadaCotas);
+    const marcas = new Map(); // id -> { linha, rotulo, editando }
+
+    function criarMarca() {
+      const linha = document.createElementNS(SVG, 'path');
+      riscos.appendChild(linha);
+      const marca = { linha, rotulo: el('button', { classe: 'ap3d-cota', attrs: { type: 'button' } }), editando: false, cota: null };
+      marca.rotulo.addEventListener('click', () => digitar(marca));
+      camadaCotas.appendChild(marca.rotulo);
+      return marca;
+    }
+    function digitar(marca) { // clicar numa cota do ambiente troca o texto por um campo
+      const c = marca.cota;
+      if (!c || !c.chave || marca.editando) return;
+      marca.editando = true;
+      const campo = el('input', { classe: 'ap3d-cota-campo', attrs: { type: 'number', step: '50', min: '0', inputmode: 'numeric', 'aria-label': 'Nova medida (mm)' } });
+      campo['value'] = String(c.medida);
+      campo.style.left = marca.rotulo.style.left; campo.style.top = marca.rotulo.style.top;
+      camadaCotas.appendChild(campo);
+      let fim = false;
+      const sair = gravar => {
+        if (fim) return;
+        fim = true; marca.editando = false;
+        const texto = campo['value'];
+        campo.remove();
+        if (gravar && Number(texto) !== c.medida) definirMedida(c.chave, texto);
+        pedirQuadro();
+      };
+      campo.addEventListener('keydown', e => { if (e.key === 'Enter') sair(true); if (e.key === 'Escape') sair(false); });
+      campo.addEventListener('blur', () => sair(true));
+      campo.focus(); campo.select();
+    }
+    function desenharCotas() {
+      const lista = v.cotas && v.cena && v.cena.ok ? Cotas.cotas(v.cena, v.cena.plano ? v.estado : null) : [];
+      const t = palco.getBoundingClientRect();
+      const naTelaCota = p => {
+        const q = new T.Vector3(p[0], p[1], p[2]).applyMatrix4(camera.matrixWorldInverse);
+        if (q.z > -camera.near) return null; // atrás da câmera
+        q.applyMatrix4(camera.projectionMatrix);
+        return [(q.x + 1) / 2 * t.width, (1 - q.y) / 2 * t.height];
+      };
+      const vivos = new Set();
+      lista.forEach(c => {
+        const a = naTelaCota(c.de), b = naTelaCota(c.ate);
+        if (!a || !b) return;
+        vivos.add(c.id);
+        let m = marcas.get(c.id);
+        if (!m) { m = criarMarca(); marcas.set(c.id, m); }
+        m.cota = c;
+        const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1, nx = -dy / len * 6, ny = dx / len * 6; // tracinhos nas pontas
+        m.linha.setAttribute('d', `M${a[0]} ${a[1]}L${b[0]} ${b[1]}M${a[0] - nx} ${a[1] - ny}L${a[0] + nx} ${a[1] + ny}M${b[0] - nx} ${b[1] - ny}L${b[0] + nx} ${b[1] + ny}`);
+        m.linha.setAttribute('class', c.id.startsWith('amb-') ? 'ambiente' : 'porta');
+        m.rotulo.textContent = c.texto;
+        m.rotulo.className = `ap3d-cota ${c.id.startsWith('amb-') ? 'ambiente' : 'porta'}${c.chave ? ' editavel' : ''}`;
+        m.rotulo.disabled = !c.chave;
+        m.rotulo.title = c.chave ? 'Clique para digitar outra medida' : '';
+        m.rotulo.style.left = `${limitar((a[0] + b[0]) / 2, 66, t.width - 66)}px`;
+        m.rotulo.style.top = `${limitar((a[1] + b[1]) / 2, 14, t.height - 14)}px`;
+      });
+      marcas.forEach((m, id) => { if (!vivos.has(id) && !m.editando) { m.linha.remove(); m.rotulo.remove(); marcas.delete(id); } });
+    }
 
     function soltarGrupo() {
       if (!v.grupo) return;
@@ -612,6 +687,7 @@
         if (camera.fov !== v.cena.vista.fov) { camera.fov = v.cena.vista.fov; camera.updateProjectionMatrix(); }
       }
       renderer.render(mundo, camera);
+      desenharCotas();
       if (v.anim) pedirQuadro();
     }
     function pedirQuadro() { if (!v.raf && !s.fechado) v.raf = requestAnimationFrame(desenhar); }

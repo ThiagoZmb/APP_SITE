@@ -59,6 +59,12 @@ Configurações no painel lateral (Cenário, Portas, Medidas, Aparência, Vista)
 
 Botão esquerdo: segura a porta (fora dela, gira). Botão do meio: só câmera (gira); **Shift + botão do meio** desloca a vista para os lados e para cima/baixo; roda aproxima. "Frente", "Perspectiva" e trocar de cenário voltam ao centro.
 
+## Cotas (apresentacao_cotas.js)
+
+Portas: altura e largura das folhas, vão (A × L), transpasse (fechadas) e passagem livre (muda com a porta). Ambiente: teto, largura e os dois comprimentos, **clicáveis** para digitar (teto só no portal); as portas não se editam (a apresentação não altera o item). Móveis sem cota. Botão "Cotas" liga e desliga.
+
+- Com transpasse, as folhas ficam em pelo menos 2 raias mesmo que o orçamento conte 1 trilho, para a sobreposição desenhada ser a digitada.
+
 ## Limitações conhecidas
 
 - O orçamento conta os trilhos pela primeira configuração cadastrada do sistema. Em kits em que ela tem 1 trilho com 2 portas (AL31 embutido, AL86), a cena só oferece afastar as portas.

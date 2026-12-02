@@ -24,6 +24,14 @@
 .ap3d-palco canvas { display: block; position: absolute; inset: 0; }
 .ap3d-controles { display: flex; flex-direction: column; gap: 8px; }
 .ap3d-medida input { width: 100%; min-height: 36px; margin: 0; }
+.ap3d-cotas { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ap3d-cotas svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ap3d-cotas path { fill: none; stroke-width: 1.5; stroke: #14161a; }
+.ap3d-cotas path.ambiente { stroke: #a8501f; }
+.ap3d .ap3d-cota { position: absolute; transform: translate(-50%, -50%); padding: 2px 7px; font: 600 12px/1.3 inherit; white-space: nowrap; color: #14161a; background: rgba(255, 255, 255, .92); border: 1px solid #14161a; border-radius: 6px; }
+.ap3d .ap3d-cota.ambiente { color: #7a3510; border-color: #a8501f; }
+.ap3d .ap3d-cota.editavel { pointer-events: auto; cursor: text; background: #fff3ea; text-decoration: underline dotted; }
+.ap3d-cota-campo { position: absolute; transform: translate(-50%, -50%); width: 96px; min-height: 32px; pointer-events: auto; z-index: 2; }
 .ap3d-guia { width: 33vw; min-width: 160px; min-height: 32px; accent-color: var(--primary-color, #e8895a); }
 .ap3d-dica { color: var(--text-mid, #adb5c0); font-size: .95rem; }
 .ap3d .ap3d-abrir { min-width: 110px; font-weight: 700; }

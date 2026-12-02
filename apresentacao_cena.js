@@ -84,7 +84,9 @@
       funcionamento = n < 2 ? 'independente' : Regras.FUNCIONAMENTOS.some(f => f.id === e.funcionamento) ? e.funcionamento : doItem;
       // mão amiga e sincronizado: cada porta no seu trilho
       const trilhos = Regras.raias(!!(dados.correr && dados.correr.comSistema), dados.correr && dados.correr.trilhos);
-      const r = funcionamento === 'independente' ? trilhos : Math.max(trilhos, n);
+      // o transpasse digitado só existe com as folhas em raias diferentes, mesmo que o orçamento conte um trilho
+      const comTranspasse = n > 1 && soma - V > 0.5;
+      const r = funcionamento === 'independente' ? (comTranspasse ? Math.max(trilhos, 2) : trilhos) : Math.max(trilhos, n);
       aberturas = Regras.aberturas(n, r, funcionamento);
       let escolhida = aberturas.find(a => a.id === e.abertura) || aberturas[0] || null;
       if (e.invertido && n === 1) escolhida = aberturas.find(a => a.id !== escolhida.id);

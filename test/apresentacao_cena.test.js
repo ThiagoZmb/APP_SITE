@@ -22,6 +22,7 @@ const correr = (n, trilhos, extra = {}) => {
   d.correr = { comSistema: true, trilhos };
   return d;
 };
+const semTranspasse = d => { d.vao.largura = d.geo.folhas.reduce((a, f) => a + f.largura, 0); return d; };
 const perto = (a, b, tol = 1) => assert.ok(Math.abs(a - b) <= tol, `${a} != ${b}`);
 // ponto da folha em coordenadas do mundo: dx a partir do centro, dy a partir da base
 const ponto = (f, dx, dy) => [f.origem[0] + dx, f.origem[1] + dy, f.origem[2]];
@@ -103,7 +104,7 @@ test('correr com 1 folha: inverter troca o lado', () => {
 });
 
 test('correr com 3 folhas num trilho: sem movimento e com aviso', () => {
-  const c = C.montar(correr(3, [{ nome: 'Trilho Superior 3086', qtd: 1, classe: 'Trilho superior' }]), {});
+  const c = C.montar(semTranspasse(correr(3, [{ nome: 'Trilho Superior 3086', qtd: 1, classe: 'Trilho superior' }])), {});
   assert.deepEqual(c.aberturas, []);
   assert.deepEqual(c.avisos, ['Com estas portas num único trilho não há movimento possível.']);
   assert.ok(C.poses(c, [1, 1, 1]).every(p => p.dx === 0));
@@ -173,7 +174,7 @@ test('correr: folhas de raias diferentes não se atravessam nem pelo puxador, e 
     assert.ok(tras[1] < frente[0], `${cenario}: ${tras} / ${frente}`);
     if (cenario === 'armario') assert.ok(frente[1] <= 0);
     const face = cenario === 'armario' ? 0 : 60;
-    for (const r of [C.montar(comPuxador(correr(2, um)), { cenario }), C.montar(comPuxador(correr(1, um)), { cenario })]) {
+    for (const r of [C.montar(comPuxador(semTranspasse(correr(2, um))), { cenario }), C.montar(comPuxador(correr(1, um)), { cenario })]) {
       r.folhas.forEach(f => assert.ok(zDe(f)[0] >= face, `${cenario} por fora: ${zDe(f)[0]} < ${face}`));
     }
   }
@@ -260,7 +261,7 @@ const volFolha = (f, dx) => { const m = k => ({ x: 'w', y: 'h', z: 'd' }[k]); co
 test('correr nos ambientes: porta instalada, sem atravessar pórtico, parede nem pessoa nos móveis', () => {
   const duplo = sup('Trilho Duplo 1055', 1), um = sup('Trilho Superior 3086', 1);
   for (const id of Amb.IDS) {
-    const casos = [C.montar(comPuxador(correr(2, duplo)), { cenario: id }), C.montar(comPuxador(correr(1, um)), { cenario: id, abertura: 'fora-esq' }), C.montar(comPuxador(correr(2, um)), { cenario: id })];
+    const casos = [C.montar(comPuxador(correr(2, duplo)), { cenario: id }), C.montar(comPuxador(correr(1, um)), { cenario: id, abertura: 'fora-esq' }), C.montar(comPuxador(semTranspasse(correr(2, um))), { cenario: id })];
     for (const c of casos) {
       assert.equal(c.cenario, id); assert.equal(c.divisoria.instalacao, id.split(':')[1]);
       assert.equal(c.folhas[0].origem[1] - (c.vao.altura - c.folhas[0].altura) / 2, 0);
