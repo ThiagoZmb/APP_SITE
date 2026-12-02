@@ -35,8 +35,9 @@ const MAX_QTD_ITEM = 500; // folhas/peças por item (cada folha vira um objeto n
 const corta = (v, n) => String(v ?? '').trim().slice(0, n);
 const nulo = v => (String(v ?? '').trim() === '' ? null : v);
 // tabelas apagadas por NUMERO + TIPO antes de regravar (Gravar_Pedido_Com_DNA_Transacional, passo 2)
-// web_pp_itens (fotografia do produto pronto) é da web, mas pertence ao documento como as outras: sai e volta junto
-const TABELAS_ITENS = ['ped_orc_lista_itens', 'ped_orc_itens_v4', 'ped_orc_complementos', 'furacao_pedidos_orcamentos', 'ped_orc_serralheria', 'ped_orc_serralheria_complementos', 'web_pp_itens'];
+// web_pp_itens (fotografia do produto pronto) fica FORA: o salvar só a apaga quando precisa (ver `apagarPP` em gravarDocumento) e o excluir a
+// apaga à parte. Assim um documento sem produto pronto não paga mais uma ida ao banco (~190 ms, em fila na transação) a cada gravação.
+const TABELAS_ITENS = ['ped_orc_lista_itens', 'ped_orc_itens_v4', 'ped_orc_complementos', 'furacao_pedidos_orcamentos', 'ped_orc_serralheria', 'ped_orc_serralheria_complementos'];
 
 const SEM_CLIENTE = { isFixo: false, desconto: 0 };
 const arred2 = v => Math.round(v * 100) / 100;
@@ -62,17 +63,22 @@ const foraDosEstados = (req, estado) => {
 // Todas as linhas de um documento (Carregar_Pedido_Com_DNA). travar: FOR UPDATE no cabeçalho (dentro de transação).
 // comPP: false pula web_pp_itens (linhas.pp = []) para quem não calcula a impressão digital, não copia nem traduz itens
 // (ações do botão direito, carimbo dos desenhos): dentro de uma transação cada leitura é mais uma ida ao banco em fila (~190 ms).
+// comPP: 'se_houver' (leitura dentro da transação do salvar) só lê web_pp_itens DEPOIS, e só se a lista tem algum item 'Produto pronto'.
+// O resultado é o mesmo da leitura completa para a impressão digital, a tradução e a cópia, que já ignoram a fotografia sem item
+// 'Produto pronto' na lista (linha órfã); só que documento sem produto pronto não paga a ida ao banco a mais.
 async function lerDocumento(db, tipo, numero, { travar = false, comPP = true } = {}) {
   const [cab] = await db.execute(`SELECT * FROM ped_orc WHERE NUMERO = ? AND TIPO = ?${travar ? ' FOR UPDATE' : ''}`, [numero, tipo]);
   if (!cab.length) return null;
   const linhas = { cab: cab[0], vidros: [], perfis: [], pp: [] };
   // As leituras das tabelas do documento são independentes: saem JUNTAS (cada ida ao banco custa ~190 ms no Render). Dentro de uma transação
   // (`db` = uma conexão) o mysql2 as enfileira na mesma conexão, então nada muda ali; no pool elas usam conexões diferentes.
-  const pedidos = Object.entries(TABELAS_DOC).filter(([tabela]) => comPP || tabela !== 'web_pp_itens').map(([tabela, chave]) => [chave, db.execute(`SELECT * FROM ${tabela} WHERE NUMERO = ? AND TIPO = ? ORDER BY id`, [numero, tipo])]);
+  const pedidos = Object.entries(TABELAS_DOC).filter(([tabela]) => comPP === true || tabela !== 'web_pp_itens').map(([tabela, chave]) => [chave, db.execute(`SELECT * FROM ${tabela} WHERE NUMERO = ? AND TIPO = ? ORDER BY id`, [numero, tipo])]);
   // vidros/perfis não têm TIPO: só pertencem ao pedido (spec da parte 1, §5.5)
   if (tipo === 'Pedido') for (const t of ['vidros', 'perfis']) pedidos.push([t, db.execute(`SELECT * FROM ${t} WHERE NUMERO = ? ORDER BY id`, [numero])]);
   const resultados = await Promise.all(pedidos.map(([, p]) => p));
   pedidos.forEach(([chave], i) => { [linhas[chave]] = resultados[i]; });
+  if (comPP === 'se_houver' && linhas.lista.some(l => l.TIPO_PRODUTO === FRENTE_PP))
+    [linhas.pp] = await db.execute('SELECT * FROM web_pp_itens WHERE NUMERO = ? AND TIPO = ? ORDER BY id', [numero, tipo]);
   return linhas;
 }
 
@@ -767,7 +773,7 @@ function registrarPedOrc({ rota, pool }) {
       const src = b.modo === 'atualizar' ? { tipo, numero: b.numero } : b.origemDocumento;
       let linhasSrc = null;
       if (src) {
-        linhasSrc = await lerDocumento(conn, src.tipo, src.numero, { travar: true });
+        linhasSrc = await lerDocumento(conn, src.tipo, src.numero, { travar: true, comPP: 'se_houver' });
         if (!linhasSrc && b.modo === 'atualizar') throw new ErroUsuario(404, `${tipo} nº ${b.numero} não encontrado. Salve com novo número.`);
         if (!linhasSrc || (b.impressao && impressaoDigital(linhasSrc, src.tipo) !== b.impressao)) throw new ErroUsuario(409, MSG_ALTERADO, { erro: 'alterado' });
         // o documento de origem também precisa ser de um cliente dos estados do usuário (cópia ou atualização forjada)
@@ -842,9 +848,15 @@ function registrarPedOrc({ rota, pool }) {
       }
       // desenhos: o número é regravado por inteiro (apaga também sobras de um número reaproveitado)
       await conn.execute('DELETE FROM web_item_desenhos WHERE tipo = ? AND numero = ?', [tipo, numero]);
-      // fotografias de produto pronto: no número NOVO também (o VB exclui documentos sem limpar web_pp_itens e o número é reaproveitado);
-      // ao atualizar, TABELAS_ITENS já as apagou
-      if (b.modo !== 'atualizar') await conn.execute('DELETE FROM web_pp_itens WHERE NUMERO = ? AND TIPO = ?', [numero, tipo]);
+      // Fotografias de produto pronto (web_pp_itens), apagadas SÓ quando precisa (cada DELETE é mais uma ida ao banco em fila na transação):
+      // - o documento gravado tinha fotografias lidas (atualizar com item 'Produto pronto' na lista): elas são regravadas abaixo ou deixam de valer;
+      // - alguma linha nova vai para web_pp_itens (item de produto pronto preparado ou copiado com a fotografia): o VB exclui documentos sem
+      //   limpar web_pp_itens e reaproveita o número (MAX + 1), então pode haver linha órfã do mesmo TIPO/NUMERO/ITEM, que colidiria com a
+      //   chave única uq_pp_item. Vale para número novo e para atualizar que ACRESCENTA produto pronto a um documento que não tinha.
+      // Fora isso uma órfã pode ficar: tradução, impressão digital, cópia, PDF e etapas só olham a fotografia de item 'Produto pronto' da lista.
+      const gravaPP = preparados.some(p => (p.copia ? p.linhas.pp.length > 0 : p.item.frente === FRENTE_PP));
+      const apagarPP = gravaPP || (b.modo === 'atualizar' && linhasSrc.pp.length > 0);
+      if (apagarPP) await conn.execute('DELETE FROM web_pp_itens WHERE NUMERO = ? AND TIPO = ?', [numero, tipo]);
       for (const p of preparados) {
         if (p.copia) await gravarCopia(conn, p.linhas, { tipo, numero, n: p.n, origemItem: p.origemItem });
         else await gravarItem(conn, { tipo, numero, medicao: cliente.medicao }, p);
@@ -1115,6 +1127,9 @@ function registrarPedOrc({ rota, pool }) {
       const resumo = { cliente: linhas.cab.RAZAO_SOCIAL, data: String(linhas.cab.DATA || '').slice(0, 10), total: linhas.cab.TOTAL, situacao: linhas.cab.SITUACAO, financeiro: linhas.cab.FINANCEIRO,
         itens: linhas.lista.length };
       for (const tabela of TABELAS_ITENS) await conn.execute(`DELETE FROM ${tabela} WHERE NUMERO = ? AND TIPO = ?`, [alvo.numero, alvo.tipo]);
+      // fotografias de produto pronto (fora de TABELAS_ITENS): o excluir sempre as leva junto, com ou sem item 'Produto pronto' na lista,
+      // para não deixar sobra para o número reaproveitado (ação rara; a ida ao banco a mais não pesa)
+      await conn.execute('DELETE FROM web_pp_itens WHERE NUMERO = ? AND TIPO = ?', [alvo.numero, alvo.tipo]);
       await conn.execute('DELETE FROM web_item_desenhos WHERE tipo = ? AND numero = ?', [alvo.tipo, alvo.numero]);
       if (alvo.tipo === 'Pedido') for (const tabela of ['vidros', 'perfis']) await conn.execute(`DELETE FROM ${tabela} WHERE NUMERO = ?`, [alvo.numero]);
       // Entregas: o NUMERO é reaproveitado (MAX+1), então a entrega do pedido excluído sai junto, na mesma transação

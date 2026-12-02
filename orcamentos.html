@@ -1073,7 +1073,7 @@
     <script src="regras_tela.js?v=202611231600"></script>
     <script src="leitura_pdf.js?v=202610262000"></script>
     <script src="auditoria_calculo.js?v=202611191400"></script>
-    <script src="produto_pronto_tela.js?v=202612011900"></script>
+    <script src="produto_pronto_tela.js?v=202612012300"></script>
     <script>
         const API_BASE = 'https://elegance-backend-hrho.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';
@@ -1865,9 +1865,10 @@
         // Produto pronto: o 400 do servidor diz o que falta (pergunta sem resposta, cor, medida fora do modelo, componente sem preço),
         // então a mensagem dele aparece no status (texto, nunca HTML); o resto do fluxo é o mesmo das outras frentes
         // (seqPreco descarta resposta antiga, "Adicionar" travado enquanto calcula, auditoria, aviso de recálculo na edição).
+        // debug: true (como nas outras frentes) traz o diag { isFixo, descontoCliente } para travar o desconto do cliente de desconto fixo
         async function pedirCalculoProdutoPronto(corpo) {
             const res = await fetch(`${API_BASE}/calcular_preco`, { method: 'POST',
-                headers: { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+                headers: { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ ...corpo, debug: true }) });
             if (res.status === 401) { localStorage.removeItem('auth'); window.location.href = LOGIN_URL; throw new Error('Sessão expirada'); }
             const j = await res.json().catch(() => ({}));
             if (!res.ok) {
@@ -1908,6 +1909,9 @@
                 try {
                     document.getElementById('f-valor').value = (d.unitario || 0).toFixed(2);
                     if (ppTela) ppTela.aplicar(d);
+                    // desconto do cliente já aplicado no item (tabela FIXO): o campo da tela vira desconto ADICIONAL (mesma nota das outras frentes)
+                    descontoJaAplicado = !!(d.diag && d.diag.isFixo && d.diag.descontoCliente > 0);
+                    atualizarTravaDesconto();
                     atualizarTotalItem();
                     conferirRecalculoEdicao(d.unitario);
                     status.textContent = '✅ Calculado pelo motor';
@@ -2673,7 +2677,8 @@
             const ehAv = frenteAtual === 'Avulso';
             const ehPP = frenteAtual === 'Produto pronto';
             // produto pronto: o item sai do produto_pronto_tela.js (componentes e frase da última resposta do servidor)
-            if (ehPP) return ppTela.coletar({ qtd: qtdEfetiva(), valor: parseFloat(g('f-valor').replace(',', '.')) || 0, obs: g('f-obs') });
+            if (ehPP) return ppTela ? ppTela.coletar({ qtd: qtdEfetiva(), valor: parseFloat(g('f-valor').replace(',', '.')) || 0, obs: g('f-obs') })
+                : { frente: 'Produto pronto', qtd: qtdEfetiva(), valor: 0, obs: g('f-obs') };   // sem o módulo: valor 0 = nada é gravado
             if (!ehSerr && !ehAv && !ehPP) sincronizarFurosComMemoria();
             const todaExt = document.getElementById('chk-toda-ext')?.checked || false;
             let desc = '';
@@ -3022,6 +3027,11 @@
             if (precoPendente) { alert('O preço ainda está sendo recalculado com a última mudança. Aguarde o valor aparecer e clique de novo.'); return; }
             const ruinsCru = textoCruNaoInteiro(false);
             if (ruinsCru.length) { alert(RegrasTela.textoNaoInteiro(ruinsCru)); return; }
+            // produto pronto reaberto sem o modelo (ou sem o produto_pronto_tela.js): nada deste estado é gravado, nem com o valor salvo no campo
+            if (frenteAtual === 'Produto pronto' && (!ppTela || ppTela.indisponivel())) {
+                alert('Modelo indisponível: não foi possível abrir o modelo deste produto pronto, então o item não pode ser adicionado nem alterado agora. Feche o item (nada muda nele) e abra de novo; se continuar, confira o modelo em Produtos prontos.');
+                return;
+            }
             const item = coletarForm();
             if (item.valor <= 0) { alert('Informe o valor do item (ele é calculado automaticamente ao escolher perfil/material e medidas).'); return; }
             // valor salvo intacto (edição sem recálculo) já tem a % da lista: grava igual; valor do motor é a BASE: a % entra uma vez
@@ -3075,7 +3085,7 @@
             }
             if (it.frente === 'Produto pronto') {
                 return linhaMedida(Number(it.profundidade) > 0 ? 'Largura × Altura × Profundidade' : 'Largura × Altura',
-                    larg > 0 && alt > 0 ? ProdutoProntoTela.medidasDoCard(it) : 'não informado');
+                    larg > 0 && alt > 0 ? (window.ProdutoProntoTela ? ProdutoProntoTela.medidasDoCard(it) : `${larg} × ${alt} mm`) : 'não informado');
             }
             return linhaMedida('Altura × Largura', alt > 0 && larg > 0 ? `${mmCard(alt)} × ${mmCard(larg)} mm` : 'não informado');
         }
@@ -3844,7 +3854,8 @@
                         qtdAltura: it.qtdAltura, qtdLargura: it.qtdLargura, qtdProfundidade: it.qtdProfundidade } : {}),
                     // produto pronto: só as escolhas (modelo, versão, respostas, cores, ajustes, acrescentados); componentes e preço o servidor refaz.
                     // Versão diferente da do modelo hoje = 409 'modelo_mudou' (a mensagem do servidor diz para abrir o item e "Recalcular valor")
-                    ...(it.frente === 'Produto pronto' ? { pp: ProdutoProntoTela.entradaParaGravar(it.pp) } : {}),
+                    // sem o produto_pronto_tela.js vai o pp do item como está (o servidor lê só modelo, versão e escolhas; a cópia intacta nem isso)
+                    ...(it.frente === 'Produto pronto' ? { pp: window.ProdutoProntoTela ? ProdutoProntoTela.entradaParaGravar(it.pp) : it.pp } : {}),
                     // origem (sem conversão) ou conversaoDe + desenhoDe (conversão, item do banco sem edição): regras em RegrasTela.origemNoCorpo
                     ...RegrasTela.origemNoCorpo(it, converte) }))
             };

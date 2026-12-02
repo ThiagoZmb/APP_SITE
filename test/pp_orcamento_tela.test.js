@@ -169,3 +169,64 @@ test('orcamentos.html: todo teste "é porta?" exclui também o produto pronto; o
   assert.match(h, /data-perm="valores.ver"[^>]*>Valor/);
   assert.match(h, /\['pp-l', 'Largura \(L\)'\]/);
 });
+
+// ---- revisão final (T12): DOM falso mínimo para ligar() ----
+function domFalso() {
+  const els = {};
+  const elem = () => {
+    const e = { value: '', hidden: false, disabled: false, options: [], children: [], ouvintes: {}, textContent: '', classList: { toggle() {} },
+      setAttribute() {}, append(...c) { e.children.push(...c); }, replaceChildren(...c) { e.children = c; },
+      addEventListener(t, f) { (e.ouvintes[t] = e.ouvintes[t] || []).push(f); } };
+    e.tBodies = [e];
+    return e;
+  };
+  const doc = { getElementById: id => (els[id] = els[id] || elem()), createElement: () => elem() };
+  const texto = id => (els[id] ? els[id].children.map(c => c.textContent).join(' ') : '');
+  return { doc, els, texto };
+}
+const apiFalsa = ({ modeloFalha = false } = {}) => ({ obter: async caminho => {
+  if (/modelos\?ativos=1/.test(caminho)) return { modelos: [{ id: 3, nome: 'Espelho iluminado' }] };
+  if (modeloFalha) throw new Error('rede');
+  return { modelo: { ...MODELO_ESPELHO, percentual: 20 } };
+} });
+
+test('tela: "＋ Item acrescentado" chama o recálculo (o valor antigo sai e "Adicionar" trava até recalcular)', async () => {
+  const d = domFalso();
+  let recalculos = 0;
+  const tela = T.ligar({ api: apiFalsa(), raiz: d.doc, verValores: true, aoMudar: () => { recalculos++; } });
+  await tela.abrirModelo('3');
+  const antes = recalculos;
+  d.els['btn-pp-extra'].ouvintes.click.forEach(f => f());
+  assert.equal(tela.estado().extras.length, 1);
+  assert.equal(recalculos, antes + 1);
+});
+
+test('tela: item reaberto com o modelo ilegível fica "indisponível", com mensagem clara; abrir outro modelo ou limpar tira a marca', async () => {
+  const d = domFalso();
+  const tela = T.ligar({ api: apiFalsa({ modeloFalha: true }), raiz: d.doc, verValores: true, aoMudar: () => {} });
+  assert.equal(tela.indisponivel(), false);
+  await tela.preencher({ frente: 'Produto pronto', largura: 800, altura: 600, pp: { modeloId: 3, versao: 2 } });
+  assert.equal(tela.indisponivel(), true);
+  assert.equal(tela.estado(), null);
+  assert.match(d.texto('pp-aviso-versao'), /Modelo indisponível/);
+  tela.limpar();
+  assert.equal(tela.indisponivel(), false);
+  const ok = T.ligar({ api: apiFalsa(), raiz: domFalso().doc, verValores: true, aoMudar: () => {} });
+  await ok.preencher({ frente: 'Produto pronto', largura: 800, altura: 600, pp: { modeloId: 3, versao: 2 } });
+  assert.equal(ok.indisponivel(), false);
+});
+
+test('orcamentos.html (T12): debug no cálculo do produto pronto, trava do desconto fixo, modelo indisponível e usos protegidos', () => {
+  const h = ler('orcamentos.html');
+  const corpoFn = h.slice(h.indexOf('async function pedirCalculoProdutoPronto'), h.indexOf('function calcularPrecoProdutoPronto'));
+  assert.match(corpoFn, /debug: true/);
+  const calc = h.slice(h.indexOf('function calcularPrecoProdutoPronto'), h.indexOf('function conferirRecalculoEdicao'));
+  assert.match(calc, /descontoJaAplicado = !!\(d\.diag && d\.diag\.isFixo && d\.diag\.descontoCliente > 0\);\s*atualizarTravaDesconto\(\);/);
+  // adicionar/atualizar item: modelo indisponível (ou módulo ausente) avisa antes do "Informe o valor" e não grava nada
+  const add = h.indexOf("const item = coletarForm();");
+  const guarda = h.lastIndexOf('ppTela.indisponivel()', add);
+  assert.ok(guarda > 0 && add - guarda < 800, 'guarda do modelo indisponível logo antes de coletar o item');
+  assert.match(h, /if \(ehPP\) return ppTela \? ppTela\.coletar\(/);
+  assert.match(h, /window\.ProdutoProntoTela \? ProdutoProntoTela\.medidasDoCard\(it\)/);
+  assert.match(h, /window\.ProdutoProntoTela \? ProdutoProntoTela\.entradaParaGravar\(it\.pp\)/);
+});

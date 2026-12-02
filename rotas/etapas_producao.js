@@ -27,8 +27,8 @@ const txt = v => String(v ?? '').trim();
 const inteiroPositivo = v => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : null; };
 const lista = numeros => numeros.map(() => '?').join(',');
 
-// Aplicabilidade dos grupos (perfil/vidro/montagem) de vários pedidos com 5 consultas no total: peças/pendências do plano de corte
-// (perfis, ped_orc_itens_v4, vidros) + tipo dos itens (ped_orc_lista_itens, ped_orc_serralheria). Map numero -> { perfil, vidro, montagem }
+// Aplicabilidade dos grupos (perfil/vidro/montagem) de vários pedidos com 6 consultas no total, todas juntas: peças/pendências do plano de corte
+// (perfis, ped_orc_itens_v4, vidros) + tipo dos itens (ped_orc_lista_itens, ped_orc_serralheria, web_pp_itens). Map numero -> { perfil, vidro, montagem }
 async function aplicabilidadeDos(db, numeros) {
   const mapa = new Map();
   if (!numeros.length) return mapa;

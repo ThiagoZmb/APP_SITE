@@ -12,6 +12,8 @@ test('instalação: web_pp_modelos (nome único) e web_pp_itens (um por item do 
   assert.match(de('web_pp_modelos'), /definicao MEDIUMTEXT NOT NULL/);
   assert.match(de('web_pp_itens'), /UNIQUE KEY uq_pp_item \(TIPO, NUMERO, ITEM\)/);
   assert.match(de('web_pp_itens'), /DADOS MEDIUMTEXT NOT NULL/);
+  // "o modelo já tem item gravado?" (SELECT 1 ... WHERE MODELO_ID = ? LIMIT 1, em rotas/produtos_prontos.js) usa o índice
+  assert.match(de('web_pp_itens'), /KEY ix_pp_modelo \(MODELO_ID\)/);
 });
 
 test('permissão: administrativa, só o Administrador começa com ela; migração roda uma vez', async () => {

@@ -745,7 +745,8 @@ const TABELAS = [
      TEM_VIDRO TINYINT(1) NOT NULL DEFAULT 0,
      DADOS MEDIUMTEXT NOT NULL,
      CRIADO_EM DATETIME NOT NULL,
-     UNIQUE KEY uq_pp_item (TIPO, NUMERO, ITEM)
+     UNIQUE KEY uq_pp_item (TIPO, NUMERO, ITEM),
+     KEY ix_pp_modelo (MODELO_ID)
    ) ${OPCOES}`
 ];
 

@@ -68,3 +68,44 @@ test('fila: pedido com produto pronto só elétrico mostra Perfil/Vidro N/A e Mo
   assert.deepEqual(por(100), ['na', 'na', 'na', 'na', 'pendente', 'pendente']);
   assert.deepEqual(por(101), ['pendente', 'pendente', 'pendente', 'pendente', 'pendente', 'pendente']);
 });
+
+// ---- gatilho do corte: custo em idas ao banco (revisão final) ----
+const { criarPoolFalso } = require('./apoio/poolFalso');
+const etapasBanco = require('../rotas/etapas_banco');
+const PLANO_OK = { qtdPecas: 2, qtdPendencias: 0, plano: { id: 9, situacao: 'conferido', impressaoConfere: true, qtdPecasPlano: 2, qtdCortadas: 2 } };
+const PLANO_INCOMPLETO = { ...PLANO_OK, plano: { ...PLANO_OK.plano, qtdCortadas: 1 } };
+function poolDoGatilho({ lista = [{ NUMERO: 100, TIPO: 'Pedido', ITEM: 1, TIPO_PRODUTO: 'Porta de giro' }] } = {}) {
+  const est = { etapas: [], eventos: [] };
+  const pool = criarPoolFalso([...regrasEtapas(est), ...regrasItens({ lista, serralheria: [], pp: [] }),
+    [/^SELECT NUMERO, RAZAO_SOCIAL, SITUACAO FROM ped_orc/, [{ NUMERO: 100, RAZAO_SOCIAL: 'X', SITUACAO: 'Em Produção' }]]]);
+  return { pool, est, itens: () => pool.chamadas.filter(c => /ped_orc_lista_itens|ped_orc_serralheria|web_pp_itens/.test(c.sql)).map(c => c.sql) };
+}
+
+test('gatilho do corte: vidro lê no máximo uma linha da lista (nunca web_pp_itens nem serralheria); perfil não lê web_pp_itens', async () => {
+  for (const [grupo, esperado] of [['vidro', 1], ['perfil', 2]]) {
+    const g = poolDoGatilho();
+    const r = await etapasBanco.reavaliarEtapaCorte(g.pool, { numero: 100, grupo, quem: 'x', estadoCorte: async () => PLANO_OK });
+    assert.equal(r.mudou, true, grupo);
+    assert.equal(g.itens().length, esperado, `${grupo}: ${g.itens().join(' | ')}`);
+    assert.ok(!g.itens().some(s => /web_pp_itens/.test(s)), grupo);
+    if (grupo === 'vidro') assert.ok(!g.itens().some(s => /ped_orc_serralheria/.test(s)));
+  }
+});
+
+test('gatilho do corte: corte incompleto não lê os itens do pedido', async () => {
+  for (const grupo of ['vidro', 'perfil']) {
+    const g = poolDoGatilho();
+    await etapasBanco.reavaliarEtapaCorte(g.pool, { numero: 100, grupo, quem: 'x', estadoCorte: async () => PLANO_INCOMPLETO });
+    assert.deepEqual(g.itens(), [], grupo);
+  }
+});
+
+test('gatilho do corte: com produto pronto na lista nem vidro nem perfil marcam', async () => {
+  const lista = [{ NUMERO: 100, TIPO: 'Pedido', ITEM: 1, TIPO_PRODUTO: 'Porta de giro' }, { NUMERO: 100, TIPO: 'Pedido', ITEM: 2, TIPO_PRODUTO: 'Produto pronto' }];
+  for (const grupo of ['vidro', 'perfil']) {
+    const g = poolDoGatilho({ lista });
+    const r = await etapasBanco.reavaliarEtapaCorte(g.pool, { numero: 100, grupo, quem: 'x', estadoCorte: async () => PLANO_OK });
+    assert.deepEqual([r.mudou, r.completo], [false, false], grupo);
+    assert.deepEqual(g.est.etapas, [], grupo);
+  }
+});

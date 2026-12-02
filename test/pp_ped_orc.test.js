@@ -93,16 +93,45 @@ test('número reaproveitado: documento NOVO apaga a fotografia órfã do mesmo t
   const { chamar } = await prepararPedOrc(t, { banco: b });
   assert.equal((await chamar('/ped_orc/salvar', 'POST', doc('Orçamento', [itemPP()]))).status, 200);
   assert.deepEqual(b.ppItens.map(x => [x.TIPO, x.NUMERO, x.ITEM, x.MODELO_NOME]), [['Pedido', 1, 1, 'Outro'], ['Orçamento', 1, 1, 'Espelho iluminado']]);
-  // documento novo SEM produto pronto também limpa as sobras do número
-  b.ppItens.push({ id: 9, TIPO: 'Orçamento', NUMERO: 2, ITEM: 1, MODELO_ID: 3, MODELO_VERSAO: 1, MODELO_NOME: 'Velho', TEM_PERFIL: 0, TEM_VIDRO: 0, DADOS: '{}' });
+  // documento novo SEM produto pronto não toca em web_pp_itens (nenhuma ida ao banco a mais): a sobra fica, ignorada
+  b.ppItens.push({ id: 9, TIPO: 'Orçamento', NUMERO: 2, ITEM: 1, MODELO_ID: 3, MODELO_VERSAO: 1, MODELO_NOME: 'Velho', TEM_PERFIL: 0, TEM_VIDRO: 0, DADOS: '{}' },
+    { id: 10, TIPO: 'Orçamento', NUMERO: 2, ITEM: 2, MODELO_ID: 3, MODELO_VERSAO: 1, MODELO_NOME: 'Velho', TEM_PERFIL: 0, TEM_VIDRO: 0, DADOS: '{}' });
+  b.f.chamadas.length = 0;
   assert.equal((await chamar('/ped_orc/salvar', 'POST', doc('Orçamento', [avulso()]))).status, 200);
-  assert.deepEqual(b.ppItens.map(x => [x.TIPO, x.NUMERO]), [['Pedido', 1], ['Orçamento', 1]]);
+  assert.deepEqual(b.f.chamadas.filter(c => /web_pp_itens/.test(c.sql)), []);
+  assert.deepEqual(b.ppItens.map(x => [x.TIPO, x.NUMERO, x.ITEM]), [['Pedido', 1, 1], ['Orçamento', 1, 1], ['Orçamento', 2, 1], ['Orçamento', 2, 2]]);
   // e a sobra não aparece na leitura do documento novo (a impressão digital não muda por causa dela)
   const aberto = await (await chamar('/ped_orc/Orçamento/2')).json();
   assert.equal(aberto.itens[0].frente, 'Avulso');
+  // ATUALIZAR acrescentando um produto pronto (na posição 2, a mesma da sobra): as sobras saem antes de gravar, sem colidir na chave única
+  const r = await chamar('/ped_orc/salvar', 'POST', doc('Orçamento', [{ ...aberto.itens[0] }, itemPP()], { modo: 'atualizar', numero: 2, impressao: aberto.impressao }));
+  assert.equal(r.status, 200);
+  assert.deepEqual(b.ppItens.filter(x => x.NUMERO === 2).map(x => [x.ITEM, x.MODELO_NOME]), [[2, 'Espelho iluminado']]);
 });
 
-test('documento do VB com fotografia órfã: copiar o item intacto não leva a órfã; regravar a apaga', async t => {
+test('documento SEM produto pronto: novo, atualizar, salvar como novo e transformar em pedido não consultam web_pp_itens', async t => {
+  const b = banco();
+  const { chamar } = await prepararPedOrc(t, { banco: b });
+  const pp = () => b.f.chamadas.filter(c => /web_pp_itens/.test(c.sql)).map(c => c.sql);
+  b.f.chamadas.length = 0;
+  assert.equal((await chamar('/ped_orc/salvar', 'POST', doc('Orçamento', [avulso()]))).status, 200);
+  assert.deepEqual(pp(), [], 'novo');
+  const aberto = await (await chamar('/ped_orc/Orçamento/1')).json();
+  const itens = aberto.itens.map(i => ({ ...i, valorTela: i.valor }));
+  b.f.chamadas.length = 0;
+  assert.equal((await chamar('/ped_orc/salvar', 'POST', doc('Orçamento', itens, { modo: 'atualizar', numero: 1, impressao: aberto.impressao }))).status, 200);
+  assert.deepEqual(pp(), [], 'atualizar');
+  const de = await (await chamar('/ped_orc/Orçamento/1')).json();
+  b.f.chamadas.length = 0;
+  assert.equal((await chamar('/ped_orc/salvar', 'POST', doc('Orçamento', de.itens, { origemDocumento: { tipo: 'Orçamento', numero: 1 }, impressao: de.impressao }))).status, 200);
+  assert.deepEqual(pp(), [], 'salvar como novo (cópia)');
+  b.f.chamadas.length = 0;
+  assert.equal((await chamar('/ped_orc/orcamentos/1/virar_pedido', 'POST', { dataPronto: '2026-12-20' })).status, 200);
+  // a leitura pelo pool fora da transação (como no GET) continua lendo a fotografia; nada dentro da transação
+  assert.deepEqual(pp().filter(s => !/^SELECT \* FROM web_pp_itens/.test(s)), [], 'transformar em pedido');
+});
+
+test('documento do VB com fotografia órfã: copiar o item intacto não leva a órfã; regravar sem produto pronto não a toca', async t => {
   const b = banco();
   const { chamar } = await prepararPedOrc(t, { banco: b });
   await chamar('/ped_orc/salvar', 'POST', doc('Orçamento', [avulso()]));
@@ -113,10 +142,18 @@ test('documento do VB com fotografia órfã: copiar o item intacto não leva a �
   const r = await chamar('/ped_orc/salvar', 'POST', doc('Orçamento', [aberto.itens[0]], { origemDocumento: { tipo: 'Orçamento', numero: 1 }, impressao: aberto.impressao }));
   assert.equal(r.status, 200);
   assert.deepEqual(b.ppItens.map(x => x.NUMERO), [1]);
-  // regravar o próprio documento apaga a órfã
+  // regravar o próprio documento sem produto pronto não consulta web_pp_itens: a órfã fica (ignorada em tudo) e o documento reabre igual
+  b.f.chamadas.length = 0;
   const r2 = await chamar('/ped_orc/salvar', 'POST', doc('Orçamento', [aberto.itens[0]], { modo: 'atualizar', numero: 1, impressao: aberto.impressao }));
   assert.equal(r2.status, 200);
-  assert.equal(b.ppItens.length, 0);
+  assert.deepEqual(b.f.chamadas.filter(c => /web_pp_itens/.test(c.sql)), []);
+  assert.deepEqual(b.ppItens.map(x => [x.NUMERO, x.ITEM]), [[1, 1]]);
+  const de = await (await chamar('/ped_orc/Orçamento/1')).json();
+  assert.equal(de.itens[0].frente, 'Avulso');
+  // e o mesmo documento ganhando um produto pronto no item 1 (onde está a órfã): a órfã sai antes de gravar
+  const r3 = await chamar('/ped_orc/salvar', 'POST', doc('Orçamento', [itemPP()], { modo: 'atualizar', numero: 1, impressao: de.impressao }));
+  assert.equal(r3.status, 200);
+  assert.deepEqual(b.ppItens.map(x => [x.NUMERO, x.ITEM, x.MODELO_NOME]), [[1, 1, 'Espelho iluminado']]);
 });
 
 test('item novo/editado com o modelo em outra versão: 409 pedindo recalcular, nada gravado', async t => {
@@ -275,8 +312,9 @@ for (const comPP of [true, false]) {
       const itens = aberto.itens.map(i => ({ ...i, valorTela: i.valor }));
       const r = await chamar('/ped_orc/salvar', 'POST', doc('Orçamento', itens, { modo: 'atualizar', numero: 1, impressao: aberto.impressao }));
       assert.equal(r.status, 200, `vez ${vez}`);
-      // só a leitura do documento de origem (impressão + cópia) lê a fotografia; a releitura do carimbo do desenho não
-      assert.equal(selectsPP(b).length, 1, `vez ${vez}`);
+      // só a leitura do documento de origem (impressão + cópia) lê a fotografia, e só se a lista tem produto pronto; a releitura do carimbo do desenho não
+      assert.equal(selectsPP(b).length, comPP ? 1 : 0, `vez ${vez}`);
+      if (!comPP) assert.deepEqual(consultasPP(b), [], `vez ${vez}: sem produto pronto, nenhuma consulta a web_pp_itens`);
       assert.equal(b.desenhos.length, 1, `vez ${vez}: desenho copiado`);
     }
     assert.equal(b.ppItens.length, comPP ? 1 : 0);

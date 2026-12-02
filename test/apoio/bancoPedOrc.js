@@ -137,6 +137,8 @@ function bancoPedOrc() {
         if (dupNoCabecalho.vezes > 0) { dupNoCabecalho.vezes--; estado.pedOrc.push({ TIPO: l.TIPO, NUMERO: l.NUMERO, RAZAO_SOCIAL: 'VB' }); throw duplicado(); }
         if (estado.pedOrc.some(p => p.NUMERO === l.NUMERO && p.TIPO === l.TIPO)) throw duplicado();
       }
+      // UNIQUE KEY uq_pp_item (TIPO, NUMERO, ITEM), como no MySQL
+      if (tabela === 'web_pp_itens' && estado.ppItens.some(p => p.TIPO === l.TIPO && Number(p.NUMERO) === Number(l.NUMERO) && Number(p.ITEM) === Number(l.ITEM))) throw duplicado();
       if (l.id === null || l.id === undefined) { delete l.id; l[tabela === 'ped_orc_itens_v4' ? 'ID' : 'id'] = ++ultimoId; }
       estado[TABELA[tabela]].push(l); return { affectedRows: 1, insertId: ultimoId }; }],
     // leitura do documento (lerDocumento)

@@ -86,4 +86,16 @@ unitário   = soma (× (100 − desconto)/100 só para cliente de desconto fixo)
 - `unitarioBase` da fotografia = unitário do motor (já com o desconto fixo, sem a % da linha).
 - Removido não é avaliado (nem a condição): continua riscado até "Restaurar".
 - Peso: "sem cálculo" (como o Avulso). Importar produto pronto por JSON/PDF: não existe.
-- Desconto do cliente: como no Avulso (fixo no item; os demais no fechamento). A resposta do produto pronto não traz o `diag`, então o aviso "o desconto do cliente já está nos itens" do orçamento só é ligado pelo cálculo de uma porta (limitação conhecida).
+- Desconto do cliente: como no Avulso (fixo no item; os demais no fechamento). A tela pede o cálculo com `debug: true` e a resposta traz `diag: { isFixo, descontoCliente }` (só com `debug`; sem dinheiro nem o % do modelo), que liga a trava e o aviso "o desconto do cliente já está nos itens" como nas outras frentes.
+- Item reaberto cujo modelo não pôde ser lido: a tela mostra "Modelo indisponível" e não deixa adicionar/atualizar o item (nada é gravado desse estado). "＋ Item acrescentado" recalcula na hora (o valor antigo sai e "Adicionar" trava até o novo chegar).
+- Custo no banco (revisão final): documento **sem** produto pronto não consulta `web_pp_itens` ao salvar (novo, atualizar, salvar como novo). Dentro da transação, a fotografia só é lida se a lista do documento de origem tem item `Produto pronto` e só é apagada quando há fotografia lida desse documento ou alguma linha nova vai para `web_pp_itens` (a linha órfã de número reaproveitado pelo VB só colide com a chave única nesse caso; fora dele fica, ignorada por tradução, impressão digital, cópia, PDF e etapas). O excluir sempre apaga. `web_pp_itens` tem índice em `MODELO_ID` (conferência "modelo já usado").
+
+## Antes do uso real (verificações do dono)
+
+1. No MySQL: `SHOW COLUMNS FROM ped_orc_lista_itens` (tamanho de `PRODUTO`, `DESCRICAO` e `TIPO_PRODUTO`: precisam caber 80, 500 e "Produto pronto") e `SELECT @@sql_mode` (em modo estrito texto maior que a coluna dá erro; fora dele corta calado).
+2. No log do Render, na subida: as linhas de criação de `web_pp_modelos` e `web_pp_itens` sem erro e a migração da permissão `produtos_prontos.gerir` (marcador `permissoes_produtos_prontos`).
+3. No VB: abrir, imprimir e listar um orçamento e um pedido que tenham um produto pronto (a linha da lista tem um `TIPO_PRODUTO` novo).
+4. No navegador, o caminho completo: criar o modelo do espelho, "Testar", ativar, orçar, salvar, reabrir, editar o modelo (reabrir mostra o aviso de versão; salvar o item editado sem recalcular dá 409), transformar em pedido, comparar o PDF do cliente com a Guia de Produção e conferir as etapas.
+5. Entrar como Vendedor e conferir que a resposta de `/calcular_preco` não traz `percentual` nem `soma`.
+6. Recarregar sem cache (Ctrl+F5) para aparecer a entrada nova do menu.
+7. Salvar um modelo bem grande para ver a mensagem do 413 (corpo maior que o limite).

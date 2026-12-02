@@ -77,3 +77,16 @@ test('verificar_item: medida fora do modelo bloqueia pelo Livro; modelo inexiste
   const copia = await chamar('/regras/verificar_item', 'POST', { ...comModelo(99), origem: { estado: 'intacto' } });
   assert.deepEqual([copia.status, (await copia.json()).regras], [200, []]);
 });
+
+test('debug: diag só com isFixo e descontoCliente (sem dinheiro nem percentual); sem debug não há diag', async t => {
+  const b = banco();
+  b.clientes.push({ CODIGO: 9, RAZAO_SOCIAL: 'LOJA FIXA', MEDICAO: '', TIPO_DESCONTO: 'Desconto FIXO', DESCONTO: 10, COMISSAO: '0', REPRESENTANTE: 'MARIA', ESTADO: 'RJ' });
+  const { chamar } = await prepararPedOrc(t, { perfil: 'Vendedor', banco: b });
+  const fixo = await (await chamar('/calcular_preco', 'POST', corpo({ clienteCodigo: 9, debug: true }))).json();
+  assert.deepEqual(fixo.diag, { isFixo: true, descontoCliente: 10 });
+  assert.equal(fixo.unitario, 489.76);   // 544,18 × 0,9: o desconto do cliente de desconto fixo já está no item
+  const comum = await (await chamar('/calcular_preco', 'POST', corpo({ debug: true }))).json();
+  assert.deepEqual(comum.diag, { isFixo: false, descontoCliente: 0 });
+  assert.ok(!('diag' in (await (await chamar('/calcular_preco', 'POST', corpo())).json())));
+  assert.ok(!('percentual' in fixo) && !('soma' in fixo));
+});

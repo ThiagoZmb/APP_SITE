@@ -256,6 +256,7 @@
     const podeVerValores = () => (typeof verValores === 'function' ? !!verValores() : !!verValores);
     const mudou = () => { if (typeof aoMudar === 'function') aoMudar(); };
     let estado = null;
+    let indisponivel = false;      // item reaberto cujo modelo não pôde ser lido (preencher): nada dele pode ser gravado
     let catalogos = { cores: [], acabamentos: [] };
     let modelosAtivos = null;      // [{ id, nome, versao }] ou null (ainda não carregado)
     let seqModelo = 0;
@@ -325,6 +326,7 @@
     async function abrirModelo(id) {
       const meu = ++seqModelo;
       estado = null;
+      indisponivel = false;
       desenharTudo();
       mudou(); // sem modelo: o valor do item sai do campo na hora (nada de "Adicionar" com o preço do modelo anterior)
       if (!id) return;
@@ -340,12 +342,17 @@
     async function preencher(item) {
       const meu = ++seqModelo;
       estado = null;
+      indisponivel = false;
       desenharTudo();
       const id = item && item.pp && item.pp.modeloId;
       await carregarModelos();
       let modelo;
       try { modelo = await lerModelo(id); } catch {
-        if (meu === seqModelo) avisar('Não foi possível abrir o modelo deste item. Feche e abra o item de novo.');
+        // sem o modelo o item não se reabre: a tela não deixa "Atualizar item" (indisponivel), nada é gravado deste estado
+        if (meu === seqModelo) {
+          indisponivel = true;
+          avisar('⚠️ Modelo indisponível: não foi possível abrir o modelo deste item, então ele não pode ser alterado agora. Feche o item (nada muda nele) e abra de novo; se continuar, confira o modelo em Produtos prontos.');
+        }
         return;
       }
       if (meu !== seqModelo) return;
@@ -358,6 +365,7 @@
     function limpar() {
       seqModelo++;
       estado = null;
+      indisponivel = false;
       clearTimeout(timerBusca);
       // só os ativos de novo (um modelo inativo só aparece ao reabrir item que já o usa)
       if (modelosAtivos) desenharSelectModelos('');
@@ -509,7 +517,8 @@
     // ----- eventos fixos -----
     $('pp-modelo').addEventListener('change', e => abrirModelo(e.target.value));
     ['pp-l', 'pp-a', 'pp-p'].forEach(i => $(i).addEventListener('input', () => { desenharMedidas(); if (estado) mudou(); }));
-    $('btn-pp-extra').addEventListener('click', () => { if (!estado) return; estado = acrescentar(estado, {}); desenharExtras(); });
+    // o item acrescentado muda o produto: recalcula (o valor antigo sai do campo e "Adicionar" trava até o valor novo chegar)
+    $('btn-pp-extra').addEventListener('click', () => { if (!estado) return; estado = acrescentar(estado, {}); desenharExtras(); mudou(); });
 
     return {
       carregarModelos,
@@ -517,6 +526,7 @@
       preencher,
       limpar,
       estado: () => estado,
+      indisponivel: () => indisponivel,
       definirCatalogos({ cores, acabamentos } = {}) {
         catalogos = { cores: Array.isArray(cores) ? cores.map(String) : [], acabamentos: Array.isArray(acabamentos) ? acabamentos.map(String) : [] };
         if (estado) { desenharCores(); desenharTabela(); desenharExtras(); }

@@ -1119,8 +1119,11 @@ registro.rota('post', '/calcular_preco', ['orcamentos.criar', 'valores.ver'], as
     if (ehProdutoPronto) {
       const mostrarPercentual = !!req.acesso?.permissoes.has('produtos_prontos.gerir');
       const r = await calcularProdutoPronto({ modelo, item: b }, cliente, leitorCadastro, { aud, mostrarPercentual });
+      // diag (com `debug`, como nas outras frentes): só o tipo de desconto do cliente, para a tela travar o desconto geral do cliente de desconto
+      // fixo (que já está no item); nunca dinheiro nem o % do modelo
+      const diag = { isFixo: !!(cliente && cliente.isFixo), descontoCliente: cliente ? Number(cliente.desconto) || 0 : 0 };
       return res.json({ unitario: r.unitario, total: r.total, componentes: r.componentes, frase: r.frase, versao: r.versao, modeloNome: r.modeloNome,
-        avisos: r.avisos, ...(mostrarPercentual ? { soma: r.soma, percentual: modelo.percentual } : {}), ...comAuditoria(cliente) });
+        avisos: r.avisos, ...(mostrarPercentual ? { soma: r.soma, percentual: modelo.percentual } : {}), ...(b.debug ? { diag } : {}), ...comAuditoria(cliente) });
     }
     // portas: acessórios somam ao item (frmPortasAbrir: base = portas + acessórios)
     const acessorios = Array.isArray(b.acessorios) && b.frente !== 'Serralheria' && b.frente !== 'Avulso'

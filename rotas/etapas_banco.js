@@ -27,9 +27,11 @@ async function lerLinhasDe(db, numeros) {
   return mapa;
 }
 
-// Tipo dos itens de vários pedidos (porta / serralheria / avulso / desconhecido), com 2 consultas no total: Map numero -> classificarItens(...)
+// Tipo dos itens de vários pedidos (porta / serralheria / avulso / produto pronto / desconhecido): Map numero -> classificarItens(...)
+// 3 consultas no total, que saem juntas (lista, serralheria e as fotografias de web_pp_itens); com comFotografia: false só as 2 primeiras
+// (qtdProntos vem da lista; só qtdProntosPerfil/qtdProntosVidro, usados pela aplicabilidade da fila, precisam da fotografia).
 // Serralheria = TIPO_PRODUTO 'Metalons' na lista OU item com linha em ped_orc_serralheria (os dois do VB e do salvar da web).
-async function itensDosPedidos(db, numeros) {
+async function itensDosPedidos(db, numeros, { comFotografia = true } = {}) {
   const mapa = new Map();
   if (!numeros.length) return mapa;
   const ph = numeros.map(() => '?').join(',');
@@ -37,7 +39,7 @@ async function itensDosPedidos(db, numeros) {
   const [[lista], [serr], [prontos]] = await Promise.all([
     db.execute(`SELECT NUMERO, ITEM, TIPO_PRODUTO FROM ped_orc_lista_itens WHERE TIPO = 'Pedido' AND NUMERO IN (${ph})`, numeros),
     db.execute(`SELECT NUMERO, ITEM_PEDIDO FROM ped_orc_serralheria WHERE TIPO = 'Pedido' AND NUMERO IN (${ph})`, numeros),
-    db.execute(`SELECT NUMERO, ITEM, TEM_PERFIL, TEM_VIDRO FROM web_pp_itens WHERE TIPO = 'Pedido' AND NUMERO IN (${ph})`, numeros)
+    comFotografia ? db.execute(`SELECT NUMERO, ITEM, TEM_PERFIL, TEM_VIDRO FROM web_pp_itens WHERE TIPO = 'Pedido' AND NUMERO IN (${ph})`, numeros) : Promise.resolve([[]])
   ]);
   const de = (linhas, n) => (linhas || []).filter(l => Number(l.NUMERO) === n);
   for (const n of numeros) {
@@ -82,6 +84,15 @@ async function apagarEtapasDoPedido(conn, numero, quem = '') {
   return qtd;
 }
 
+// O que o gatilho do corte precisa saber dos itens (corteAutomaticoAplica: qtdProntos e, no perfil, qtdSerralheria), com o mínimo de idas ao banco:
+// perfil = lista + serralheria (as 2 leituras de antes do produto pronto; qtdProntos sai da própria lista, sem web_pp_itens);
+// vidro = uma leitura só: há algum item 'Produto pronto' na lista? (a fotografia não importa aqui)
+async function itensDoCorte(conn, numero, grupo) {
+  if (grupo === 'perfil') return (await itensDosPedidos(conn, [numero], { comFotografia: false })).get(numero);
+  const [pronto] = await conn.execute("SELECT 1 FROM ped_orc_lista_itens WHERE TIPO = 'Pedido' AND NUMERO = ? AND TIPO_PRODUTO = 'Produto pronto' LIMIT 1", [numero]);
+  return { qtdSerralheria: 0, qtdProntos: (pronto || []).length };
+}
+
 // Reavalia a etapa de corte (perfil_cortado | vidro_cortado) pelo estado do corte do pedido, numa transação PRÓPRIA.
 // Chamada DEPOIS do commit da rota do corte (confirmar, cancelar plano, excluir dados): uma falha aqui nunca desfaz o corte,
 // e um corte que falhou nunca chega aqui. Nunca lança: erro vai para o log e a etapa fica como estava (o usuário marca à mão).
@@ -101,8 +112,8 @@ async function reavaliarEtapaCorte(pool, { numero, grupo, quem = '', estadoCorte
       const linha = (linhas || [])[0];
       const est = await estadoCorte(conn, numero);
       // pedido com serralheria (perfil) ou produto pronto (perfil e vidro): o plano de corte não calcula essas peças, então a etapa é só manual (o gatilho só desmarca o que ele mesmo marcou)
-      const itens = (await itensDosPedidos(conn, [numero])).get(numero);
-      const completo = E.corteAutomaticoAplica(grupo, itens) && E.corteCompleto(est);
+      // Os itens só são lidos com o corte completo (senão a resposta já é "não completo"): cada leitura é uma ida ao banco em fila na transação.
+      const completo = E.corteCompleto(est) && E.corteAutomaticoAplica(grupo, await itensDoCorte(conn, numero, grupo));
       const novo = E.decidirAutomatico(linha, completo);
       if (novo) {
         await gravarEtapa(conn, { numero, etapa, estado: novo, origem: 'corte', usuario: quem, linha, antes: linha ? linha.estado : null,
