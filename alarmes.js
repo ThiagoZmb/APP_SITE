@@ -11,7 +11,7 @@
   else if (!raiz.Alarmes) { raiz.Alarmes = lib; lib.iniciar(raiz); }
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const API = 'https://elegance-backend-hrho.onrender.com';
+  const API = 'https://elegance-server-backend.onrender.com';
   const MINUTO = 60000;
   const dois = n => String(n).padStart(2, '0');
 

@@ -77,7 +77,7 @@ test('orcamentos.html: elementos do peso (item em montagem, lista, total), scrip
   // a falha da consulta só esconde o peso
   assert.match(h, /catch \{ \/\* sem peso agora/);
   // CSP continua cobrindo o backend
-  assert.match(h, /connect-src 'self' https:\/\/elegance-backend-hrho\.onrender\.com/);
+  assert.match(h, /connect-src 'self' https:\/\/elegance-server-backend.onrender\.com/);
 });
 
 test('o salvar não envia peso; a consulta de peso é a única chamada /peso/', () => {

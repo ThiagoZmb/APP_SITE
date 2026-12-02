@@ -171,7 +171,7 @@ npm test         # node --test "test/**/*.test.js" + testes da skill (.claude/sk
 
 - Testes: pasta `test/`, framework **`node:test` nativo do Node** (sem Jest/Mocha), asserts com `node:assert`. Usam banco simulado (`test/apoio/poolFalso.js`, `bancoCustos.js`, `bancoEstoque.js`, `bancoPedOrc.js`); **não precisam de MySQL**. Cada teste define `process.env.JWT_SECRET='teste'` e `NODE_ENV='test'`.
 - Para `npm start` localmente é preciso um MySQL acessível com o esquema do VB e as variáveis da seção 4 (não há `.env.example`; `.env` está no `.gitignore`, mas o código não carrega `dotenv` — defina as variáveis no ambiente do shell).
-- O front-end tem a URL da API fixa (`API_BASE = 'https://elegance-backend-hrho.onrender.com'` em `login.js` e nos HTML); para testar localmente contra o backend local é preciso alterar isso. O CORS aceita `localhost`/`127.0.0.1` e `https://thiagozmb.github.io`.
+- O front-end tem a URL da API fixa (`API_BASE = 'https://elegance-server-backend.onrender.com'` em `login.js` e nos HTML); para testar localmente contra o backend local é preciso alterar isso. O CORS aceita `localhost`/`127.0.0.1` e `https://thiagozmb.github.io`.
 
 ## 4. Deploy e infraestrutura
 

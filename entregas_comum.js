@@ -10,7 +10,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const API_BASE = 'https://elegance-backend-hrho.onrender.com';
+  const API_BASE = 'https://elegance-server-backend.onrender.com';
   const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';
   const LIMITE_IMAGEM = 1000 * 1000; // o servidor aceita até 1 MiB; ficamos abaixo
   const SEM_CONEXAO = 'Sem conexão. Tente de novo.';

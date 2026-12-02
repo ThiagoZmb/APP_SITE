@@ -177,7 +177,7 @@ test('minhas_entregas.html: viewport, CSP, permissão, scripts e sem handlers in
   assert.ok(csp, 'CSP presente');
   assert.match(csp, /default-src 'self'/);
   assert.match(csp, /img-src [^;]*blob:/);
-  assert.match(csp, /connect-src [^;]*https:\/\/elegance-backend-hrho\.onrender\.com/);
+  assert.match(csp, /connect-src [^;]*https:\/\/elegance-server-backend.onrender\.com/);
   assert.match(h, /<script src="entregas_comum\.js[^"]*" defer>/);
   assert.match(h, /<script src="minhas_entregas\.js[^"]*" defer>/);
   assert.match(h, /<script src="layout\.js[^"]*" defer>/);

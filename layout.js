@@ -13,7 +13,7 @@
     // Alarmes das semanas (janela com som em qualquer tela): alarmes.js, com a mesma versão ?v= do layout.js.
     if (ALARMES_ATIVOS) try { const base = (document.currentScript && document.currentScript.src) || location.href; const u = new URL("alarmes.js", base); u.search = new URL(base).search; const s = document.createElement("script"); s.src = u.href; document.head.appendChild(s); } catch (e) { /* sem os alarmes o sistema funciona igual */ }
     const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';
-    const API = 'https://elegance-backend-hrho.onrender.com';
+    const API = 'https://elegance-server-backend.onrender.com';
     const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
     const ICONES = {
         inicio: ic('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>'),

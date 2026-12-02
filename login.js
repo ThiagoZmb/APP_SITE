@@ -1,4 +1,4 @@
-const API_BASE = 'https://elegance-backend-hrho.onrender.com';
+const API_BASE = 'https://elegance-server-backend.onrender.com';
 
 // Mensagens de links secundários ("Esqueceu sua senha?", botões sociais)
 function showMessage(msg, tipo) {

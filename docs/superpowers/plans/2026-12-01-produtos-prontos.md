@@ -1199,7 +1199,7 @@ git commit -m "feat(produtos prontos): etapas de producao e corte automatico"
 test('produtos_prontos.html: CSP, tema.css por último, sem script nem estilo inline, scripts na ordem', () => {
   const h = ler('produtos_prontos.html');
   assert.match(h, /Content-Security-Policy/);
-  assert.match(h, /connect-src 'self' https:\/\/elegance-backend-hrho\.onrender\.com/);
+  assert.match(h, /connect-src 'self' https:\/\/elegance-server-backend.onrender\.com/);
   const folhas = [...h.matchAll(/<link rel="stylesheet" href="([^"?]+)/g)].map(m => m[1]);
   assert.equal(folhas[folhas.length - 1], 'tema.css');
   assert.ok(folhas.includes('produtos_prontos.css'));

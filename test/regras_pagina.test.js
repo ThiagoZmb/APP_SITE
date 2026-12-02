@@ -14,7 +14,7 @@ const semComentarios = js => js.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/
 test('regras.html: CSP, viewport, tema.css por último, sem script nem estilo inline', () => {
   const h = ler('regras.html');
   assert.match(h, /Content-Security-Policy/);
-  assert.match(h, /connect-src 'self' https:\/\/elegance-backend-hrho\.onrender\.com/);
+  assert.match(h, /connect-src 'self' https:\/\/elegance-server-backend.onrender\.com/);
   assert.match(h, /name="viewport"/);
   assert.ok(h.includes('<script src="layout.js'));
   assert.ok(h.includes('<script src="entregas_comum.js'));

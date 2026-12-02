@@ -16,7 +16,7 @@ const semComentarios = js => js.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/
 test('página: CSP de tela interna, layout.js, portal_admin.js e sem handlers inline', () => {
   const h = ler('portal_admin.html');
   assert.match(h, /Content-Security-Policy/);
-  assert.match(h, /connect-src 'self' https:\/\/elegance-backend-hrho\.onrender\.com/);
+  assert.match(h, /connect-src 'self' https:\/\/elegance-server-backend.onrender\.com/);
   assert.match(h, /name="viewport"/);
   assert.ok(h.includes('<script src="layout.js'));
   assert.ok(h.includes('<script src="entregas_comum.js'));
