@@ -275,7 +275,7 @@ test('orcamentos.html: carrega GET /perfil_secoes uma vez, antes do 3D, com rese
   const h = fs.readFileSync(path.join(__dirname, '..', 'orcamentos.html'), 'utf8');
   assert.ok(h.includes('/perfil_secoes'));
   assert.ok(h.includes('function carregarSecoesPerfis'));
-  assert.ok(h.indexOf('await carregarSecoesPerfis()') > 0 && h.indexOf('await carregarSecoesPerfis()') < h.indexOf('await viz3d.ctl.mostrar()'));
+  assert.ok(h.indexOf('await carregarSecoesPerfis()') > 0 && h.indexOf('await carregarSecoesPerfis()') < h.indexOf('await Apresentacao3D.abrir('));
   assert.ok(h.includes('PerfilSecoes.substituirTodas'));
   assert.ok(h.includes("acabamento: val('f-acab')"));
   assert.ok(/function aoMudarAcabPerfil\(\) \{[^}]*agendar3D\(\)/.test(h));

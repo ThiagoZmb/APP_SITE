@@ -345,6 +345,57 @@
     } catch (_) { return false; }
   }
 
+  // malhas Three.js de uma lista de caixas de montarCaixas (também usadas pela apresentação no ambiente)
+  function criarMalhas(T, caixas) {
+    const grupo = new T.Group();
+    caixas.forEach(cx => {
+      let geom, mat;
+      const cor = new T.Color(cx.cor);
+      if (cx.secao) {
+        // extrusão da seção real ao longo do comprimento, depois orientada pelos eixos calculados em montarCaixas
+        // malha própria (pontas em 45° quando a junta é meia_esquadria; tampas trianguladas, nada de oco aberto)
+        const pt = q => new T.Vector2(q[0], q[1]);
+        const triangular = (cont, bur) => T.ShapeUtils.triangulateShape(cont.map(pt), bur.map(b => b.map(pt)));
+        const malhaPeca = montarMalhaPeca(cx.secao, cx.comprimento, triangular);
+        geom = new T.BufferGeometry();
+        geom.setAttribute('position', new T.Float32BufferAttribute(malhaPeca.posicoes, 3));
+        geom.computeVertexNormals();
+        const e = cx.eixos;
+        const m = new T.Matrix4().makeBasis(new T.Vector3(...e.sx), new T.Vector3(...e.sy), new T.Vector3(...e.sz));
+        m.setPosition(cx.origem[0], cx.origem[1], cx.origem[2]);
+        geom.applyMatrix4(m);
+        mat = new T.MeshStandardMaterial({ color: cor, roughness: 0.55, metalness: 0.45 });
+      } else if (cx.tipo === 'furo') {
+        geom = new T.CylinderGeometry(cx.raio, cx.raio, cx.d, 20);
+        geom.rotateX(Math.PI / 2); // eixo do furo ao longo de z
+        mat = new T.MeshStandardMaterial({ color: cor, roughness: 0.9, metalness: 0 });
+      } else {
+        geom = new T.BoxGeometry(Math.max(cx.w, 0.1), Math.max(cx.h, 0.1), Math.max(cx.d, 0.1));
+        mat = cx.tipo === 'vidro'
+          ? new T.MeshStandardMaterial({ color: cor, roughness: num(cx.rugosidade, 0.1), metalness: num(cx.metal, 0), transparent: cx.opacidade < 1, opacity: cx.opacidade, depthWrite: !(cx.opacidade < 1) })
+          : new T.MeshStandardMaterial({ color: cor, roughness: cx.tipo === 'puxador' ? 0.5 : 0.55, metalness: cx.tipo === 'puxador' ? 0.3 : 0.45 });
+      }
+      const malha = new T.Mesh(geom, mat);
+      if (cx.secao) malha.position.set(0, 0, 0); // a geometria já está na posição final
+      else malha.position.set(cx.x, cx.y, cx.z);
+      if (cx.tipo === 'vidro') malha.renderOrder = 2;
+      grupo.add(malha);
+      if (cx.tipo === 'vidro') {
+        // borda realçada do vidro: linhas mais escuras, desenhadas depois (renderOrder 3), sem escrever profundidade
+        const borda = new T.LineSegments(new T.EdgesGeometry(geom), new T.LineBasicMaterial({ color: new T.Color(CORES.vidroBorda), transparent: true, opacity: 0.9, depthWrite: false }));
+        borda.position.copy(malha.position);
+        borda.renderOrder = 3;
+        grupo.add(borda);
+      }
+      if (cx.tipo === 'perfil' || cx.tipo === 'divisor' || cx.tipo === 'trilho' || cx.tipo === 'puxador') {
+        const linhas = new T.LineSegments(new T.EdgesGeometry(geom), new T.LineBasicMaterial({ color: new T.Color(CORES.contorno) }));
+        linhas.position.copy(malha.position);
+        grupo.add(linhas);
+      }
+    });
+    return grupo;
+  }
+
   // criar(container, { aoErro }) -> controlador. O container é um <div>; o canvas é criado dentro dele.
   function criar(container, opcoes) {
     const aoErro = (opcoes && opcoes.aoErro) || (() => {});
@@ -382,52 +433,7 @@
       const res = c.geo ? montarCaixas(c.geo) : { ok: false };
       if (!res.ok) { c.limites = null; return false; }
       c.limites = res.limites;
-      const grupo = new T.Group();
-      res.caixas.forEach(cx => {
-        let geom, mat;
-        const cor = new T.Color(cx.cor);
-        if (cx.secao) {
-          // extrusão da seção real ao longo do comprimento, depois orientada pelos eixos calculados em montarCaixas
-          // malha própria (pontas em 45° quando a junta é meia_esquadria; tampas trianguladas, nada de oco aberto)
-          const pt = q => new T.Vector2(q[0], q[1]);
-          const triangular = (cont, bur) => T.ShapeUtils.triangulateShape(cont.map(pt), bur.map(b => b.map(pt)));
-          const malhaPeca = montarMalhaPeca(cx.secao, cx.comprimento, triangular);
-          geom = new T.BufferGeometry();
-          geom.setAttribute('position', new T.Float32BufferAttribute(malhaPeca.posicoes, 3));
-          geom.computeVertexNormals();
-          const e = cx.eixos;
-          const m = new T.Matrix4().makeBasis(new T.Vector3(...e.sx), new T.Vector3(...e.sy), new T.Vector3(...e.sz));
-          m.setPosition(cx.origem[0], cx.origem[1], cx.origem[2]);
-          geom.applyMatrix4(m);
-          mat = new T.MeshStandardMaterial({ color: cor, roughness: 0.55, metalness: 0.45 });
-        } else if (cx.tipo === 'furo') {
-          geom = new T.CylinderGeometry(cx.raio, cx.raio, cx.d, 20);
-          geom.rotateX(Math.PI / 2); // eixo do furo ao longo de z
-          mat = new T.MeshStandardMaterial({ color: cor, roughness: 0.9, metalness: 0 });
-        } else {
-          geom = new T.BoxGeometry(Math.max(cx.w, 0.1), Math.max(cx.h, 0.1), Math.max(cx.d, 0.1));
-          mat = cx.tipo === 'vidro'
-            ? new T.MeshStandardMaterial({ color: cor, roughness: 0.1, metalness: 0, transparent: true, opacity: cx.opacidade, depthWrite: false })
-            : new T.MeshStandardMaterial({ color: cor, roughness: cx.tipo === 'puxador' ? 0.5 : 0.55, metalness: cx.tipo === 'puxador' ? 0.3 : 0.45 });
-        }
-        const malha = new T.Mesh(geom, mat);
-        if (cx.secao) malha.position.set(0, 0, 0); // a geometria já está na posição final
-        else malha.position.set(cx.x, cx.y, cx.z);
-        if (cx.tipo === 'vidro') malha.renderOrder = 2;
-        grupo.add(malha);
-        if (cx.tipo === 'vidro') {
-          // borda realçada do vidro: linhas mais escuras, desenhadas depois (renderOrder 3), sem escrever profundidade
-          const borda = new T.LineSegments(new T.EdgesGeometry(geom), new T.LineBasicMaterial({ color: new T.Color(CORES.vidroBorda), transparent: true, opacity: 0.9, depthWrite: false }));
-          borda.position.copy(malha.position);
-          borda.renderOrder = 3;
-          grupo.add(borda);
-        }
-        if (cx.tipo === 'perfil' || cx.tipo === 'divisor' || cx.tipo === 'trilho' || cx.tipo === 'puxador') {
-          const linhas = new T.LineSegments(new T.EdgesGeometry(geom), new T.LineBasicMaterial({ color: new T.Color(CORES.contorno) }));
-          linhas.position.copy(malha.position);
-          grupo.add(linhas);
-        }
-      });
+      const grupo = criarMalhas(T, res.caixas);
       c.cena.add(grupo);
       c.grupo = grupo;
       return true;
@@ -586,6 +592,6 @@
   return {
     CORES, VISTAS, BIBLIOTECAS, PERFIL_MM, DIVISOR_MM, FURO_DIAM_MM, TRILHO_MM, FOLGA_MM, ESP_PORTA_MM,
     comprimentoPuxador, espessuraPuxador, retanguloPuxador, normalizarGeometria, montarCaixas, montarMalhaPeca, calcularLimites,
-    distanciaEnquadrar, posicaoCamera, criar, webglDisponivel
+    distanciaEnquadrar, posicaoCamera, criar, webglDisponivel, carregarThree, criarMalhas
   };
 });

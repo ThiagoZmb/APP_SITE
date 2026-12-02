@@ -1,0 +1,104 @@
+// Apresentação 3D: ligações no HTML, o que os arquivos novos não podem fazer e o ciclo abrir/fechar.
+// O desenho WebGL em si não é testável no Node.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ler = nome => fs.readFileSync(path.join(__dirname, '..', nome), 'utf8');
+const NOVOS = ['apresentacao_regras.js', 'apresentacao_cena.js', 'apresentacao3d.js'];
+
+test('orcamentos.html: a aba 3D abre a apresentação; o 3D pequeno saiu', () => {
+  const h = ler('orcamentos.html');
+  const pos = ['desenho3d.js', 'apresentacao_regras.js', 'apresentacao_cena.js', 'apresentacao3d.js'].map(n => h.indexOf(`<script src="${n}`));
+  assert.ok(pos.every(p => p > 0) && pos.every((p, i) => !i || p > pos[i - 1]), String(pos));
+  assert.ok(h.includes('href="apresentacao3d.css'));
+  assert.ok(h.includes('id="aba-3d"') && h.includes('function dadosApresentacao'));
+  const a = h.indexOf('async function abrirApresentacao');
+  const secoes = h.indexOf('await carregarSecoesPerfis()', a), abrir = h.indexOf('Apresentacao3D.abrir(', a);
+  assert.ok(a > 0 && secoes > a && abrir > secoes);
+  assert.ok(!h.includes('id="viz3d"') && !h.includes('viz3d.ctl'));
+});
+
+test('os arquivos da apresentação não enviam nada, não usam innerHTML e não falam em dinheiro', () => {
+  for (const n of NOVOS) {
+    const js = ler(n);
+    assert.doesNotMatch(js, /fetch\(|XMLHttpRequest|innerHTML|R\$|valor|preco|preço|desconto/i, n);
+    if (n !== 'apresentacao3d.js') assert.doesNotMatch(js, /localStorage/, n);
+  }
+  const usos = ler('apresentacao3d.js').match(/localStorage\.\w+\([^,)]*/g) || [];
+  assert.ok(usos.length && usos.every(u => u.endsWith('(CHAVE_CORES')), usos.join(' '));
+  assert.match(ler('apresentacao3d.js'), /CHAVE_CORES = 'apresentacao3d_cores'/);
+});
+
+test('desenho3d.js exporta o que a apresentação reaproveita', () => {
+  const D3 = require('../desenho3d.js');
+  assert.equal(typeof D3.criarMalhas, 'function');
+  assert.equal(typeof D3.carregarThree, 'function');
+});
+
+// DOM mínimo para o ciclo abrir/fechar
+function elemento(tag) {
+  const el = {
+    tagName: tag.toUpperCase(), children: [], parentNode: null, style: {}, attrs: {}, textContent: '', value: '', hidden: false, inert: false,
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k]; },
+    addEventListener() {}, removeEventListener() {}, focus() {},
+    appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+    append(...cs) { cs.forEach(c => this.appendChild(c)); },
+    replaceChildren(...cs) { this.children = []; this.append(...cs); },
+    removeChild(c) { this.children = this.children.filter(x => x !== c); c.parentNode = null; },
+    remove() { if (this.parentNode) this.parentNode.removeChild(this); },
+    getBoundingClientRect: () => ({ width: 800, height: 600 })
+  };
+  return el;
+}
+const todos = el => [el, ...el.children.flatMap(todos)];
+function montarDom() {
+  const body = elemento('body'), fundo = elemento('div');
+  body.appendChild(fundo);
+  globalThis.document = { body, activeElement: null, createElement: elemento, addEventListener() {}, removeEventListener() {} };
+  return { body, fundo };
+}
+const camadas = body => body.children.filter(c => c.className === 'ap3d');
+
+test('abrir duas vezes deixa uma camada; fechar antes de o Three.js chegar não monta nada', async () => {
+  const D3 = require('../desenho3d.js');
+  const A = require('../apresentacao3d.js');
+  const { body, fundo } = montarDom();
+  const original = { w: D3.webglDisponivel, t: D3.carregarThree };
+  let entregar, criados = 0;
+  D3.webglDisponivel = () => true;
+  D3.carregarThree = () => new Promise(ok => { entregar = ok; });
+  try {
+    const dados = { frente: 'Porta de giro', geo: null };
+    const p1 = A.abrir(dados, { titulo: 'x' }), p2 = A.abrir(dados, { titulo: 'x' });
+    assert.equal(camadas(body).length, 1);
+    assert.equal(fundo.inert, true);
+    A.fechar();
+    assert.equal(camadas(body).length, 0);
+    assert.equal(fundo.inert, false);
+    entregar({ WebGLRenderer: function () { criados++; } });
+    assert.equal(await p1, false); assert.equal(await p2, false);
+    assert.equal(criados, 0);
+    assert.ok(!todos(body).some(e => e.tagName === 'CANVAS'));
+    A.fechar(); // sem nada aberto: não faz nada
+  } finally { D3.webglDisponivel = original.w; D3.carregarThree = original.t; delete globalThis.document; }
+});
+
+test('sem altura e largura abre só o aviso; sem WebGL avisa e não deixa camada', async () => {
+  const D3 = require('../desenho3d.js');
+  const A = require('../apresentacao3d.js');
+  const { body } = montarDom();
+  const original = D3.webglDisponivel;
+  try {
+    assert.equal(await A.abrir({ falta: 'Informe a altura e a largura para ver o 3D.' }, { titulo: 'Porta de giro' }), true);
+    assert.ok(todos(body).some(e => e.textContent === 'Informe a altura e a largura para ver o 3D.'));
+    A.fechar();
+    D3.webglDisponivel = () => false;
+    let erro = '';
+    assert.equal(await A.abrir({ frente: 'Porta de giro' }, { titulo: 'x', aoErro: m => { erro = m; } }), false);
+    assert.match(erro, /WebGL/);
+    assert.equal(camadas(body).length, 0);
+  } finally { D3.webglDisponivel = original; delete globalThis.document; }
+});

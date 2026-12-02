@@ -172,7 +172,7 @@ test('câmera: frontal olha de +z; enquadramento cresce com a cena e diminui com
 test('orcamentos.html: 3D só leitura, carregado sob demanda com versão fixa e SRI; 2D e captura intactos', () => {
   const h = fs.readFileSync(path.join(__dirname, '..', 'orcamentos.html'), 'utf8');
   assert.ok(h.includes('<script src="desenho3d.js'));
-  assert.ok(h.includes('id="cv-visualizacao"') && h.includes('id="aba-3d"') && h.includes('id="btn-3d-reset"'));
+  assert.ok(h.includes('id="cv-visualizacao"') && h.includes('id="aba-3d"'));
   assert.match(h, /desenharVisualizacao\(opcoes = \{\}\)/);
   assert.ok(h.includes("agendar3D()"));
   // o hook do 3D não roda na captura limpa do PDF

@@ -1,0 +1,24 @@
+/* Apresentação 3D no ambiente: camada em tela inteira (apresentacao3d.js). Cores do tema.css. */
+.ap3d { position: fixed; inset: 0; z-index: 2147483000; display: flex; flex-direction: column; background: var(--bg, #12151a); color: var(--text-dark, #e7eaef); }
+.ap3d [hidden] { display: none !important; }
+.ap3d-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--border-color, #2a303a); }
+.ap3d-topo strong { font-size: 1.05rem; }
+.ap3d .ap3d-fechar { min-width: 44px; min-height: 44px; font-size: 1.1rem; }
+.ap3d-corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 16px 14px; }
+.ap3d-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ap3d-linha > .ap3d-linha { gap: 6px; }
+.ap3d .btn-mini { min-height: 40px; }
+.ap3d-campo { display: flex; align-items: center; gap: 6px; margin: 0; }
+.ap3d-campo select { min-height: 40px; width: auto; }
+.ap3d-avisos { color: var(--warning-fg, #edc26b); }
+.ap3d-avisos:empty { display: none; }
+.ap3d-palco { flex: 1; min-height: 220px; position: relative; overflow: hidden; border: 1px solid var(--border-color, #2a303a); border-radius: 12px; cursor: grab; }
+.ap3d-palco:active { cursor: grabbing; }
+.ap3d-palco canvas { display: block; position: absolute; inset: 0; }
+.ap3d-controles { display: flex; flex-direction: column; gap: 8px; }
+.ap3d-controles input[type="range"] { flex: 1; min-width: 160px; min-height: 32px; accent-color: var(--primary-color, #e8895a); }
+.ap3d .ap3d-abrir { min-width: 110px; font-weight: 700; }
+.ap3d-cores { display: flex; align-items: center; gap: 6px; }
+.ap3d .ap3d-cor { width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 2px solid var(--border-control, #667180); cursor: pointer; }
+.ap3d .ap3d-cor.ativo { outline: 3px solid var(--primary-color, #e8895a); outline-offset: 1px; }
+.ap3d-falta { margin: auto; font-size: 1.05rem; text-align: center; }
