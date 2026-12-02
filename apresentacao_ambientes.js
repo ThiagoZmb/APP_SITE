@@ -37,6 +37,9 @@
   // medida digitada, dentro de limites razoáveis; vazia ou inválida = padrão
   const medida = (v, padrao, min, max) => (Number(v) > 0 ? Math.min(max, Math.max(min, Math.round(Number(v)))) : padrao);
 
+  // tamanhos de móvel que existem de verdade: o maior que cabe (0 = nenhum); o móvel nunca estica com o cômodo
+  const caber = (tamanhos, livre) => tamanhos.find(v => v <= livre) || 0;
+
   // ripas verticais encostadas na parede direita, de z0 a z1 e de y0 até y1
   function ripado(m, id, material, z0, z1, y0, y1) {
     for (let k = 0, z = z0 + 20; z + 20 <= z1; k++, z += 90) m.pe(`${id}${k}`, material, m.meia - 15, y0, z, 30, y1 - y0, 40);
@@ -45,7 +48,7 @@
   // ----- móveis de cada ambiente, em tamanho REAL. m = { meia, comp, forro, z0, add, pe, grupo, lado }; s = lado em z (+1 frente, -1 fundo) -----
   const MOVEIS = {
     cozinha(m) {
-      const z0 = m.z0, L = Math.min(2600, m.comp - z0 - 50), x = -m.meia, forro = m.forro;
+      const z0 = m.z0, L = caber([2400, 1500], m.comp - z0 - 50), x = -m.meia, forro = m.forro, alto = Math.min(forro, 2400);
       m.add('luz', 'luz', 0, forro - 6, m.comp / 2, 90, 8, m.comp * 0.7, { papel: 'luz' });
       m.grupo('a bancada com cooktop', L >= 1500 && 2 * m.meia >= 600 + PASSAGEM, () => {
         m.pe('bancada-rodape', 'preto', x + 270, 0, z0 + L / 2, 540, 100, L);
@@ -73,12 +76,12 @@
         const cx = m.meia - prof / 2, face = m.meia - prof;
         if (m.lado === 'torres') {
           const meio = L - 1200;
-          m.pe('torre-fundo', 'branco', cx, 0, z0 + 300, prof, forro, 600);
-          m.pe('torre-frente', 'branco', cx, 0, z0 + L - 300, prof, forro, 600);
+          m.pe('torre-fundo', 'branco', cx, 0, z0 + 300, prof, alto, 600);
+          m.pe('torre-frente', 'branco', cx, 0, z0 + L - 300, prof, alto, 600);
           m.pe('nicho-base', 'branco', cx, 0, z0 + 600 + meio / 2, prof, 720, meio);
           m.pe('nicho-tampo', 'cinza', cx, 720, z0 + 600 + meio / 2, prof, 40, meio);
           m.pe('nicho-fundo', 'cinza', m.meia - 10, 760, z0 + 600 + meio / 2, 20, 940, meio);
-          m.pe('nicho-superior', 'branco', cx, 1700, z0 + 600 + meio / 2, prof, forro - 1700, meio);
+          m.pe('nicho-superior', 'branco', cx, 1700, z0 + 600 + meio / 2, prof, alto - 1700, meio);
         } else if (m.lado === 'balcao') {
           const c = L - 400, zc = z0 + 400 + c / 2;
           m.pe('balcao-base', 'branco', cx, 0, zc, prof, 880, c);
@@ -101,8 +104,8 @@
       });
     },
     sala(m) {
-      const c = m.comp, sw = Math.min(2200, 2 * m.meia - 100), zs = -c + 500;
-      m.grupo('o sofá', sw >= 1400 && c >= 1200, () => {
+      const c = m.comp, sw = caber([2200, 1600], 2 * m.meia - 100), zs = -c + 500;
+      m.grupo('o sofá', sw > 0 && c >= 1200, () => {
         m.pe('sofa-assento', 'tecido', 0, 80, zs, sw, 340, 900);
         m.pe('sofa-encosto', 'tecido', 0, 420, zs - 340, sw, 420, 220);
         m.pe('sofa-braco-esq', 'tecido', -sw / 2 + 90, 420, zs + 110, 180, 200, 680);
@@ -111,12 +114,12 @@
         m.add('quadro', 'almofada', 0, 1500, -c + 30, 900, 600, 30);
       });
       if (c >= 2200) {
-        m.pe('tapete', 'tapete', 0, 0, zs + 450, Math.min(2600, 2 * m.meia - 200), 12, 1500, { papel: 'objeto' });
+        m.pe('tapete', 'tapete', 0, 0, zs + 450, caber([2000, 1200, 800], 2 * m.meia - 100) || 600, 12, 1500, { papel: 'objeto' });
         m.pe('mesa-centro', 'madeira', 0, 300, zs + 950, 900, 50, 500);
         m.pe('mesa-centro-pe', 'preto', 0, 0, zs + 950, 600, 300, 300);
       }
       if (2 * m.meia >= 3000 && c >= 1600) {
-        const comp = Math.min(2200, c - 500), zc = -c + comp / 2 + 100, x = m.meia - 220;
+        const comp = caber([1800, 1100], c - 500), zc = -c + comp / 2 + 100, x = m.meia - 220;
         m.pe('estante-fundo', 'madeira', m.meia - 20, 0, zc, 40, 2100, comp);
         [-0.5, -0.17, 0.17, 0.5].forEach((f, i) => m.pe(`estante-lado${i}`, 'madeira', x, 0, zc + f * (comp - 36), 360, 2100, 36));
         [0, 700, 1400, 2064].forEach((y, i) => m.pe(`estante-prateleira${i}`, 'madeira', x, y, zc, 360, 36, comp));
@@ -124,7 +127,7 @@
       }
     },
     servico(m) {
-      const c = m.comp, z = -c + 340, jan = Math.min(1400, 2 * m.meia - 200);
+      const c = m.comp, z = -c + 340, jan = caber([1400, 900], 2 * m.meia - 100) || 600;
       m.add('janela', 'luz', 0, 1600, -c + 12, jan, 900, 20);
       [-0.5, 0, 0.5].forEach((f, i) => m.add(`janela-montante${i}`, 'branco', f * (jan - 40), 1600, -c + 28, 40, 940, 14));
       m.grupo('a máquina de lavar', 2 * m.meia >= 720 && c >= 700 + m.z0 - 250, () => {
@@ -139,7 +142,7 @@
         m.pe('tanque-cuba', 'inox', x, 800, z - 40, 540, 110, 480);
         m.pe('tanque-torneira', 'inox', x, 910, z - 240, 35, 220, 35, { forma: 'cilindro' });
       });
-      if (c >= 800) [-120, 80].forEach((d, i) => m.pe(`varal${i}`, 'inox', 0, m.forro - 330, -c / 2 + d, Math.min(1500, 2 * m.meia - 100), 22, 22));
+      if (c >= 800) [-120, 80].forEach((d, i) => m.pe(`varal${i}`, 'inox', 0, m.forro - 330, -c / 2 + d, caber([1400, 800], 2 * m.meia - 60) || 600, 22, 22));
     },
     varanda(m) {
       const c = m.comp, z = c - 80, g = { papel: 'guarda' };
@@ -147,7 +150,7 @@
       m.pe('guarda-corpo-corrimao', 'inox', 0, 1040, z, m.meia * 2, 50, 70, g);
       m.pe('guarda-corpo-base', 'cinza', 0, 0, z, m.meia * 2, 80, 90, g);
       m.grupo('a mesa da varanda', 2 * m.meia >= 2000 && c >= 1900, () => {
-        const x = m.meia - 450, zc = Math.max(m.z0 + 750, c / 2);
+        const x = m.meia - 450, zc = m.z0 + 750;
         m.pe('mesa-tampo', 'branco', x, 720, zc, 600, 30, 600, { forma: 'cilindro' });
         m.pe('mesa-pe', 'preto', x, 0, zc, 70, 720, 70, { forma: 'cilindro' });
         [-1, 1].forEach((l, i) => {

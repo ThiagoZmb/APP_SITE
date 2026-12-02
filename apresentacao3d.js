@@ -136,7 +136,9 @@
     const bParede = botao('Parede a parede', () => {
       escolhas.paredeAParede = !escolhas.paredeAParede;
       escolhas.medidas = { ...escolhas.medidas, largura: undefined };
-      reconstruir(); enquadrar();
+      reconstruir();
+      if (v.cena.ok) v.az = v.cena.vista.az;
+      pedirQuadro();
     });
     const campos = {};
     const campoMedida = (chave, rotulo) => {
@@ -146,7 +148,7 @@
         escolhas.medidas = { ...escolhas.medidas, [chave]: n > 0 ? n : undefined };
         if (chave === 'largura') escolhas.paredeAParede = !(n > 0);
         else { cores.medidas = { ...cores.medidas, [chave]: escolhas.medidas[chave] }; guardarCores(cores); }
-        reconstruir(); enquadrar();
+        reconstruir();
       });
       campos[chave] = i;
       return el('label', { classe: 'ap3d-campo ap3d-medida' }, [el('span', { texto: rotulo }), i]);

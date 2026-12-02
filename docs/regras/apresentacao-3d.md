@@ -37,7 +37,7 @@ Projeto: `docs/superpowers/specs/2026-12-02-cenarios-correr-design.md`.
 
 Projeto: `docs/superpowers/specs/2026-12-02-cozinha-medidas-design.md`.
 
-- Medidas editáveis: altura do teto (no gesso = altura da porta), largura (vazia/parede a parede = vão), comprimento dos dois ambientes. Móveis em **tamanho real**; o que não cabe sai com aviso "Não coube: ...". Câmera dentro do cômodo, olhos a 1500 mm.
+- Medidas editáveis: altura do teto (no gesso = altura da porta), largura (vazia/parede a parede = vão), comprimento dos dois ambientes. Móveis em **tamanho real**; o que não cabe sai com aviso "Não coube: ...". Câmera com olhos a 1500 mm e distância FIXA (3500) da porta: mudar medidas muda só paredes, piso e teto (e a posição do que está encostado neles); móvel não estica (tamanhos fixos, o maior que cabe) e a vista escolhida não é reiniciada.
 - Cozinha: bancada com cooktop, coifa, forno, aéreos e micro-ondas à esquerda; lado direito: armários altos, balcão com ripado claro, ou gaveteiro com ripado escuro.
 - Vidro "canelado" pelo nome do revestimento. Medidas guardadas no navegador junto das cores.
 

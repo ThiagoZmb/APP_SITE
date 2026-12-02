@@ -340,7 +340,7 @@ test('cozinha: três opções para o lado direito, em tamanho real, dentro do c�
 
 test('a câmera dos ambientes fica à altura dos olhos', () => {
   const c = C.montar(correr(3, sup('Trilho Duplo 1055', 1)), { cenario: 'cozinha-servico:gesso', medidas: { compFrente: 5000 } });
-  const v = c.vista; assert.equal(v.fov, 55); assert.equal(v.az, 0); assert.equal(v.dist, 4850);
+  const v = c.vista; assert.equal(v.fov, 55); assert.equal(v.az, 0); assert.equal(v.dist, 3500);
   perto(v.alvo[1] + v.dist * Math.sin(v.el * Math.PI / 180), 1500);
 });
 
@@ -359,4 +359,22 @@ test('cena: o funcionamento vem do item, dá uma raia por porta e pode ser troca
   const xs = C.arrastarCorrer(c, C.posicoesFechadas(c), 2, -9999);
   assert.deepEqual(xs, C.posicoesAbertas(c));
   assert.deepEqual(C.puxar(c, C.posicoesFechadas(c), 1), C.posicoesAbertas(c));
+});
+
+test('mudar as medidas muda paredes, piso e teto; os móveis e a câmera ficam iguais', () => {
+  const d = correr(3, sup('Trilho Duplo 1055', 1));
+  const arquitetura = /^(luz|coifa-duto|ripa\d+|luminaria\d-fio)$/;
+  const a = { peDireito: 2700, largura: 3300, compFrente: 3300, compFundo: 3000 }, b = { peDireito: 3400, largura: 6000, compFrente: 6000, compFundo: 5000 };
+  for (const id of Amb.IDS.filter(i => i.endsWith('portal'))) for (const lado of ['torres', 'balcao', 'gaveteiro']) {
+    const x = C.montar(d, { cenario: id, lado, medidas: a }), y = C.montar(d, { cenario: id, lado, medidas: b });
+    assert.deepEqual(y.vista, { ...x.vista, az: y.vista.az }, id);
+    const moveis = c => c.ambiente.filter(p => (p.papel === 'movel' || p.papel === 'objeto' || p.papel === 'pessoa') && !arquitetura.test(p.id));
+    const porId = new Map(moveis(y).map(p => [p.id, p]));
+    moveis(x).forEach(p => {
+      const q = porId.get(p.id);
+      assert.ok(q, `${id} ${lado} ${p.id} sumiu no maior`);
+      assert.deepEqual([q.w, q.h, q.d], [p.w, p.h, p.d], `${id} ${lado} ${p.id}`);
+    });
+    assert.notEqual(x.ambiente.find(p => p.id === 'piso-frente').w, y.ambiente.find(p => p.id === 'piso-frente').w);
+  }
 });

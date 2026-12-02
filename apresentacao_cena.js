@@ -165,8 +165,9 @@
     const limites = { min, max, centro: { x: 0, y: max.y / 2, z: (min.z + max.z) / 2 }, tamanho: { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z } };
     let vista = { az: 28, el: basc ? -4 : 12, fov: 35 }; // o aéreo abre acima dos olhos: visto de baixo
     if (dentro) {
-      // câmera de quem está na obra: dentro do cômodo, à altura dos olhos (1500), olhando a porta
-      const dist = Math.max(2600, dentro.medidas.compFrente - 150), mira = 1200;
+      // câmera de quem está na obra, à altura dos olhos (1500), SEMPRE à mesma distância da porta:
+      // se ela acompanhasse o tamanho do cômodo, 3000 e 5000 pareceriam iguais
+      const dist = 3500, mira = 1200;
       vista = { az: dentro.paredeAParede ? 0 : 18, el: Math.asin((1500 - mira) / dist) * 180 / Math.PI, fov: 55, alvo: [0, mira, 0], dist };
     }
     return { ok: true, motivo: '', funcionamento, vista, divisoria: dentro ? { ...divisoria, forro: dentro.forro, paredeAParede: dentro.paredeAParede, podeParedeAParede: !porFora, medidas: dentro.medidas, lado: dentro.lado, cozinha: divisoria.par.startsWith('cozinha') } : null, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
