@@ -20,7 +20,7 @@ const { bcryptLimitado, ErroOcupado, responderOcupado } = require('./seguranca/l
 const { chaveAdminConfere, limitadorAdmin } = require('./seguranca/chave_admin');
 const { redeDeValores, semValores, preservarValores, podeVerValores } = require('./seguranca/valores');
 const { filtroEstados } = require('./seguranca/acesso');
-const { acrescentarPermissoesCompras, acrescentarPermissoesAdministrativo, acrescentarPermissoesIndicadores, acrescentarPermissoesEtapas, acrescentarPermissoesPerfisDesenho, acrescentarPermissoesProdutosDependencias, semearPerfilSecoes, acrescentarPermissoesChecklist, acrescentarPermissoesPortal, acrescentarPermissoesOrcSituacao, instalarTabelas, migrarAcessos, garantirAdministrador, acrescentarPermissoesEstoque, acrescentarPermissoesEntregas, acrescentarPermissoesPedOrc, acrescentarPermissoesPrecos, acrescentarPermissoesPrecosGravar, acrescentarPermissoesCancelarExcluir, acrescentarPermissoesSituacao, acrescentarPermissoesCadastros, acrescentarPermissoesTintas, acrescentarPermissoesNotas, acrescentarPermissoesComprasNfe, acrescentarPermissoesPesos, acrescentarPermissoesDanfe, acrescentarPermissoesGestao, acrescentarPermissoesCorte, acrescentarPermissoesAtendimento, acrescentarPermissoesChecklistEntregas, acrescentarPermissoesEntregasAcoes, acrescentarPermissoesPedidosAcoes, acrescentarPermissoesTarefasAdmin, acrescentarPermissoesEpi, acrescentarPermissoesProdutosProntos } = require('./seguranca/instalacao');
+const { acrescentarPermissoesCompras, acrescentarPermissoesAdministrativo, acrescentarPermissoesIndicadores, acrescentarPermissoesEtapas, acrescentarPermissoesPerfisDesenho, acrescentarPermissoesProdutosDependencias, semearPerfilSecoes, acrescentarPermissoesChecklist, acrescentarPermissoesPortal, acrescentarPermissoesOrcSituacao, instalarTabelas, migrarAcessos, garantirAdministrador, acrescentarPermissoesEstoque, acrescentarPermissoesEntregas, acrescentarPermissoesPedOrc, acrescentarPermissoesPrecos, acrescentarPermissoesPrecosGravar, acrescentarPermissoesCancelarExcluir, acrescentarPermissoesSituacao, acrescentarPermissoesCadastros, acrescentarPermissoesTintas, acrescentarPermissoesNotas, acrescentarPermissoesComprasNfe, acrescentarPermissoesPesos, acrescentarPermissoesDanfe, acrescentarPermissoesGestao, acrescentarPermissoesCorte, acrescentarPermissoesAtendimento, acrescentarPermissoesChecklistEntregas, acrescentarPermissoesEntregasAcoes, acrescentarPermissoesPedidosAcoes, acrescentarPermissoesTarefasAdmin, acrescentarPermissoesEpi, acrescentarPermissoesProdutosProntos, acrescentarPermissoesKitsCorrer } = require('./seguranca/instalacao');
 const { limparPortal } = require('./portal/limpeza');
 const { criarMedidor } = require('./desempenho/medidor');
 const { lerConfigPortal, avisarPortalDesativado } = require('./portal/config');
@@ -59,6 +59,7 @@ const { registrarEtapasProducao } = require('./rotas/etapas_producao');
 const { registrarFornecedores } = require('./rotas/fornecedores');
 const { registrarTintas } = require('./rotas/tintas');
 const { registrarProdutosProntos, lerModelo } = require('./rotas/produtos_prontos');
+const { registrarKitsCorrer } = require('./rotas/kits_correr');
 const { calcularProdutoPronto, FRENTE_PP } = require('./calculo/pp_motor');
 const { registrarPesos } = require('./rotas/pesos');
 const { registrarDanfe } = require('./rotas/danfe');
@@ -1906,6 +1907,7 @@ registrarFuncionarios({ rota: registro.rota, pool });
 registrarEpis({ rota: registro.rota, pool });
 registrarTintas({ rota: registro.rota, pool });
 registrarProdutosProntos({ rota: registro.rota, pool });
+registrarKitsCorrer({ rota: registro.rota, pool });
 registrarPesos({ rota: registro.rota, pool });
 registrarDanfe({ rota: registro.rota, pool, foraDosEstados });
 registrarChecklist({ rota: registro.rota, pool });
@@ -1982,6 +1984,7 @@ async function prepararBanco() {
   if ((await acrescentarPermissoesTarefasAdmin(pool)).feito) console.log('[permissões] tarefas_admin.usar acrescentada ao Administrador');
   if ((await acrescentarPermissoesEpi(pool)).feito) console.log('[permissões] epi.ver, epi.registrar e epi.gerir acrescentadas ao Administrador');
   if ((await acrescentarPermissoesProdutosProntos(pool)).feito) console.log('[permissões] produtos_prontos.gerir acrescentada ao Administrador');
+  if ((await acrescentarPermissoesKitsCorrer(pool)).feito) console.log('[permissões] kits_correr.gerir acrescentada ao Administrador');
   await garantirAdministrador(pool, { adminInicial: process.env.WEB_ADMIN_INICIAL || '' });
 }
 

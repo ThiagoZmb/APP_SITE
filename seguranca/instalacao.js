@@ -732,6 +732,19 @@ const TABELAS = [
      alterado_por VARCHAR(190) NULL,
      UNIQUE KEY uq_pp_modelo_nome (nome)
    ) ${OPCOES}`,
+  // kits de porta de correr: montagem salva (JSON de calculo/kit_correr.js), sem preço nem medidas
+  `CREATE TABLE IF NOT EXISTS \`web_correr_kits\` (
+     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+     nome VARCHAR(80) NOT NULL,
+     ativo TINYINT(1) NOT NULL DEFAULT 1,
+     versao INT NOT NULL DEFAULT 1,
+     dados MEDIUMTEXT NOT NULL,
+     criado_em DATETIME NOT NULL,
+     criado_por VARCHAR(190) NOT NULL,
+     alterado_em DATETIME NULL,
+     alterado_por VARCHAR(190) NULL,
+     UNIQUE KEY uq_kit_correr_nome (nome)
+   ) ${OPCOES}`,
   // TIPO, NUMERO e ITEM em maiúsculas de propósito: mesmos nomes das tabelas de itens, para a cópia e a exclusão do documento
   `CREATE TABLE IF NOT EXISTS \`web_pp_itens\` (
      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -1104,6 +1117,9 @@ const acrescentarPermissoesEpi = pool => darAoAdministrador(pool, 'permissoes_ep
 
 // Produtos prontos: o cadastro de modelos começa só no perfil Administrador
 const acrescentarPermissoesProdutosProntos = pool => darAoAdministrador(pool, 'permissoes_produtos_prontos', ['produtos_prontos.gerir']);
+
+// Kits de porta de correr: salvar e gerenciar começa só no perfil Administrador
+const acrescentarPermissoesKitsCorrer = pool => darAoAdministrador(pool, 'permissoes_kits_correr', ['kits_correr.gerir']);
 
 const acrescentarPermissoesPrecos = pool => darAoAdministrador(pool, 'permissoes_precos', ['precos.ver', 'precos.editar']);
 const acrescentarPermissoesPrecosGravar = pool => darAoAdministrador(pool, 'permissoes_precos_gravar', ['precos.gravar']);
@@ -1631,4 +1647,4 @@ const acrescentarPermissoesPedidosAcoes = pool => desdobrarPermissoes(pool, 'per
 const REGRAS_COMPRAS = [{ de: 'estoque.editar', para: ['compras.ver', 'compras.criar'] }];
 const acrescentarPermissoesCompras = pool => desdobrarPermissoes(pool, 'permissoes_compras', REGRAS_COMPRAS);
 
-module.exports = { acrescentarPermissoesProdutosProntos, acrescentarPermissoesEpi, acrescentarPermissoesCompras, acrescentarPermissoesTarefasAdmin, unificarCategoriasAgendas, MARCADOR_CATEGORIAS, desdobrarPermissoes, REGRAS_ENTREGAS_ACOES, REGRAS_PEDIDOS_ACOES, acrescentarPermissoesEntregasAcoes, acrescentarPermissoesPedidosAcoes, acrescentarPermissoesProdutosDependencias, acrescentarPermissoesChecklistEntregas, acrescentarPermissoesAdministrativo, acrescentarPermissoesIndicadores, acrescentarPermissoesEtapas, acrescentarPermissoesPerfisDesenho, semearPerfilSecoes, acrescentarPermissoesChecklist, acrescentarPermissoesPortal, acrescentarPermissoesOrcSituacao, instalarTabelas, acrescentarPermissoesNotas, acrescentarPermissoesComprasNfe,acrescentarPermissoesPesos, acrescentarPermissoesDanfe, acrescentarPermissoesAtendimento, acrescentarPermissoesCorte, acrescentarPermissoesGestao, acrescentarPermissoesTintas, acrescentarPermissoesSituacao, acrescentarPermissoesCadastros, migrarAcessos, garantirAdministrador, acrescentarPermissoesEstoque, acrescentarPermissoesEntregas, acrescentarPermissoesPedOrc, acrescentarPermissoesPrecos, acrescentarPermissoesPrecosGravar, acrescentarPermissoesCancelarExcluir };
+module.exports = { acrescentarPermissoesKitsCorrer, acrescentarPermissoesProdutosProntos, acrescentarPermissoesEpi, acrescentarPermissoesCompras, acrescentarPermissoesTarefasAdmin, unificarCategoriasAgendas, MARCADOR_CATEGORIAS, desdobrarPermissoes, REGRAS_ENTREGAS_ACOES, REGRAS_PEDIDOS_ACOES, acrescentarPermissoesEntregasAcoes, acrescentarPermissoesPedidosAcoes, acrescentarPermissoesProdutosDependencias, acrescentarPermissoesChecklistEntregas, acrescentarPermissoesAdministrativo, acrescentarPermissoesIndicadores, acrescentarPermissoesEtapas, acrescentarPermissoesPerfisDesenho, semearPerfilSecoes, acrescentarPermissoesChecklist, acrescentarPermissoesPortal, acrescentarPermissoesOrcSituacao, instalarTabelas, acrescentarPermissoesNotas, acrescentarPermissoesComprasNfe,acrescentarPermissoesPesos, acrescentarPermissoesDanfe, acrescentarPermissoesAtendimento, acrescentarPermissoesCorte, acrescentarPermissoesGestao, acrescentarPermissoesTintas, acrescentarPermissoesSituacao, acrescentarPermissoesCadastros, migrarAcessos, garantirAdministrador, acrescentarPermissoesEstoque, acrescentarPermissoesEntregas, acrescentarPermissoesPedOrc, acrescentarPermissoesPrecos, acrescentarPermissoesPrecosGravar, acrescentarPermissoesCancelarExcluir };
