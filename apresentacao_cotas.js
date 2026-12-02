@@ -54,8 +54,8 @@
       const m = d.medidas, meia = m.largura / 2, z = Math.min(900, m.compFrente * 0.5);
       add('amb-teto', `teto ${n(d.forro)}`, [meia - 60, 0, z], [meia - 60, d.forro, z], d.instalacao === 'portal' ? 'peDireito' : null, n(d.forro));
       add('amb-largura', `largura ${n(m.largura)}`, [-meia, 20, z + 300], [meia, 20, z + 300], 'largura', n(m.largura));
-      add('amb-compFrente', `comp. 1º ${n(m.compFrente)}`, [-meia + 90, 20, 0], [-meia + 90, 20, m.compFrente], 'compFrente', n(m.compFrente));
-      add('amb-compFundo', `comp. 2º ${n(m.compFundo)}`, [meia - 90, 20, -m.compFundo], [meia - 90, 20, 0], 'compFundo', n(m.compFundo));
+      add('amb-compFrente', `comp. ${d.nomes.frente} ${n(m.compFrente)}`, [-meia + 90, 20, 0], [-meia + 90, 20, m.compFrente], 'compFrente', n(m.compFrente));
+      add('amb-compFundo', `comp. ${d.nomes.fundo} ${n(m.compFundo)}`, [meia - 90, 20, -m.compFundo], [meia - 90, 20, 0], 'compFundo', n(m.compFundo));
     }
     return lista;
   }

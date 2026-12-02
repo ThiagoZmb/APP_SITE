@@ -37,7 +37,8 @@
 
   // caixas de uma folha, centrada em x = 0, base em y = 0, z = 0 no meio da espessura
   function montarFolha(dados, f, altura, visual) {
-    const r = D3.montarCaixas({ ...dados.geo, correr: false, altura, largura: f.largura,
+    // porta de armário (giro, basculante, gaveta): vidro por fora e a face larga por dentro, onde vai o caneco da dobradiça
+    const r = D3.montarCaixas({ ...dados.geo, correr: false, vidroNaFrente: dados.frente !== 'Porta de Correr', altura, largura: f.largura,
       folhas: [{ largura: f.largura, posicoes: f.posicoes, puxadorTotal: f.puxadorTotal, ladoFuro: '' }],
       gap: 0, sobraVao: 0, furos: { lista: [] }, trilhoSup: null, trilhoInf: null });
     const caixas = r.caixas.map(c => (c.tipo === 'vidro' ? { ...c, cor: visual.cor, opacidade: visual.opacidade, metal: visual.metal, rugosidade: visual.rugosidade, listras: !!visual.listras } : c));
@@ -172,7 +173,7 @@
       const dist = 3500, mira = 1200;
       vista = { az: dentro.paredeAParede ? 0 : 18, el: Math.asin((1500 - mira) / dist) * 180 / Math.PI, fov: 55, alvo: [0, mira, 0], dist };
     }
-    return { ok: true, motivo: '', funcionamento, vista, divisoria: dentro ? { ...divisoria, forro: dentro.forro, paredeAParede: dentro.paredeAParede, podeParedeAParede: !porFora, medidas: dentro.medidas, lado: dentro.lado, cozinha: divisoria.par.startsWith('cozinha') } : null, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
+    return { ok: true, motivo: '', funcionamento, vista, divisoria: dentro ? { ...divisoria, forro: dentro.forro, paredeAParede: dentro.paredeAParede, podeParedeAParede: !porFora, medidas: dentro.medidas, nomes: dentro.nomes, lado: dentro.lado, cozinha: divisoria.par.startsWith('cozinha') } : null, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
   }
 
   // figura humana de 1700 mm feita de elipsoides e troncos de cone; (px, pz) = centro. w/h/d = caixa de cada parte;

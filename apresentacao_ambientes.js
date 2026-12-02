@@ -20,6 +20,8 @@
   ];
   const PISOS = { varanda: 'piso-deck', sala: 'piso-madeira', cozinha: 'piso-porcelanato', servico: 'piso-porcelanato' };
 
+  const NOMES = { varanda: 'Varanda', sala: 'Sala', cozinha: 'Cozinha', servico: 'Área de serviço' };
+
   const idCenario = (par, instalacao) => `${par}:${instalacao}`;
   const IDS = PARES.flatMap(p => INSTALACOES.map(i => idCenario(p.id, i.id)));
   function ler(id) {
@@ -234,7 +236,7 @@
       MOVEIS[amb]({ meia, comp: comp[nome], forro, z0, add, pe, grupo, lado: direito });
     });
     return {
-      pecas, forro, face: face(c.instalacao), paredeAParede: !porFora && meia - borda < 0.5, lado: direito, avisos,
+      pecas, forro, nomes: { frente: NOMES[par.frente], fundo: NOMES[par.fundo] }, face: face(c.instalacao), paredeAParede: !porFora && meia - borda < 0.5, lado: direito, avisos,
       medidas: { peDireito: forro, largura: Math.round(2 * meia), compFrente: comp.frente, compFundo: comp.fundo }
     };
   }

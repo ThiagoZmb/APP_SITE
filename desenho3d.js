@@ -110,6 +110,7 @@
         acabamento: String(geo.acabamento || ''), // acabamento do perfil: define a cor (cores.porAcabamento da seção)
         secao: geo.secao && typeof geo.secao === 'object' ? geo.secao : null, // injeção direta (teste/futuro traçador); senão busca pelo perfil
         correr: !!geo.correr,
+        vidroNaFrente: !!geo.vidroNaFrente, // seção virada: vidro na face +z, alumínio largo atrás
         altura, largura,
         folhas,
         gap: Math.max(0, num(geo.gap)),
@@ -131,6 +132,13 @@
     };
   }
 
+  // a mesma seção espelhada na espessura (x -> largura - x): troca a face da frente com a de trás
+  function virarSecao(s) {
+    const x = v => s.largura - v;
+    const anel = a => a.map(p => [x(p[0]), p[1]]);
+    return { ...s, contorno: anel(s.contorno), vazados: (s.vazados || []).map(anel), canalVidro: { ...s.canalVidro, x0: x(s.canalVidro.x1), x1: x(s.canalVidro.x0) } };
+  }
+
   // Monta as caixas da cena. Cada caixa: { id, tipo, x, y, z, w, h, d, cor, opacidade? } (centro e dimensões, mm);
   // furo: { tipo:'furo', x, y, z, raio, d }. Também devolve os limites e o rótulo das folhas.
   function montarCaixas(entrada) {
@@ -139,7 +147,8 @@
     const g = nrm.geo;
     const n = g.folhas.length;
     // seção transversal real do perfil escolhido (se cadastrada); sem ela, o bloco liso de antes
-    const sec = g.secao || (SECOES && g.perfil ? SECOES.porModelo(g.perfil) : null);
+    const cadastrada = g.secao || (SECOES && g.perfil ? SECOES.porModelo(g.perfil) : null);
+    const sec = cadastrada && g.vidroNaFrente ? virarSecao(cadastrada) : cadastrada;
     const H = g.altura, P = sec ? sec.altura : PERFIL_MM, T = sec ? sec.largura : ESP_PORTA_MM;
     const miter = !!(sec && sec.junta === 'meia_esquadria');
     // cor do perfil: cores.porAcabamento[acabamento] -> cores.padrao -> cinza de sempre
