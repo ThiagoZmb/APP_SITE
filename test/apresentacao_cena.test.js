@@ -378,3 +378,11 @@ test('mudar as medidas muda paredes, piso e teto; os móveis e a câmera ficam i
     assert.notEqual(x.ambiente.find(p => p.id === 'piso-frente').w, y.ambiente.find(p => p.id === 'piso-frente').w);
   }
 });
+
+test('cena Perfect Slim: o conjunto alinhado corre pelo vão', () => {
+  const d = correr(3, sup('Trilho superior Perfect', 3)); d.correr.sistema = 'Sistema Perfect Slim (Abertura bilateral)';
+  const c = C.montar(d, {}), aberta = C.posicoesAbertas(c);
+  assert.equal(C.conjunto(c, aberta), 0);
+  const x = C.moverConjunto(c, aberta, 99999);
+  assert.ok(x[2] + c.folhas[2].largura <= c.vao.largura + 0.5 && x[0] > aberta[0] + 500, String(x));
+});

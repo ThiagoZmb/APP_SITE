@@ -46,6 +46,8 @@ Projeto: `docs/superpowers/specs/2026-12-02-cozinha-medidas-design.md`.
 - Do item: acessório com "Mão amiga" = **mão amiga**; sistema/acessório "Perfect" = **sincronizado**; senão **independentes** (decisão do dono). Lista "Funcionamento" troca só na cena.
 - Ligadas (mão amiga ou sincronizado): uma raia por porta; porta A (guia fixo) no trilho do fundo, do lado da sequência, parada; abertas empilham com degrau de 57 mm.
 - Mão amiga: entre vizinhas a distância vai do degrau ao passo fechado (a da frente anda sozinha, depois arrasta a seguinte; ao fechar sai primeiro e puxa quando o engate estica). Sincronizado: todas na mesma proporção.
+- Mão amiga (Sottile): a porta A, primeira da sequência, abre e fecha sozinha até a própria largura, sem mexer nas outras; botão e guia a devolvem ao lugar.
+- Perfect Slim: com todas alinhadas, o botão "Mover conjunto" faz a mão levar o conjunto de um lado ao outro do vão (não vale na bilateral, de duas pilhas).
 - No lado direito os trilhos são espelhados (também nas portas soltas).
 
 ## Tela

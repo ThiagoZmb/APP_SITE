@@ -116,7 +116,7 @@
     escolhas.lado = cores.lado;
     // largura vazia = automática (parede a parede ou com sobra); as demais medidas são lembradas no navegador
     escolhas.medidas = { peDireito: cores.medidas.peDireito, compFrente: cores.medidas.compFrente, compFundo: cores.medidas.compFundo };
-    const v = { cena: null, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [] };
+    const v = { cena: null, conjunto: false, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [] };
 
     // ----- área do desenho e controles -----
     const palco = el('div', { classe: 'ap3d-palco' });
@@ -131,7 +131,7 @@
     let ultimaDivisoria = Ambientes.IDS[0];
     const selFolha = el('select', { attrs: { 'aria-label': 'Folha representada' } });
     const grupoFolha = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Folha' }), selFolha]);
-    const bAbrir = botao('Abrir', () => { if (ligadas()) puxarAte(estaAberta() ? 0 : 1); else animar(estaAberta() ? fechado() : aberto()); }, 'btn-mini ap3d-abrir');
+    const bAbrir = botao('Abrir', () => { if (ehCorrer() && v.cena.funcionamento === 'mao-amiga') puxarAte(estaAberta() ? 0 : 1); else animar(estaAberta() ? fechado() : aberto()); }, 'btn-mini ap3d-abrir');
     const guia = el('input', { classe: 'ap3d-guia', attrs: { type: 'range', min: '0', max: '100', value: '0', 'aria-label': 'Mover todas as portas, de fechadas a abertas' } });
     const bParede = botao('Parede a parede', () => {
       escolhas.paredeAParede = !escolhas.paredeAParede;
@@ -163,6 +163,8 @@
     const selFunc = el('select', { attrs: { 'aria-label': 'Funcionamento' } });
     const grupoFunc = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Funcionamento' }), selFunc]);
     selFunc.addEventListener('change', () => { escolhas.funcionamento = selFunc['value']; escolhas.abertura = null; v.estado = []; reconstruir(); });
+    // Perfect Slim alinhado: com este botão ligado, a mão leva o conjunto inteiro de um lado para o outro
+    const bConj = botao('Mover conjunto', () => { v.conjunto = !v.conjunto; atualizarControles(); });
     const dica = el('span', { classe: 'ap3d-dica', texto: 'Segure uma porta e arraste. Arraste fora dela para girar a vista.' });
     const bInverter = botao('Inverter lado', () => {
       escolhas.invertido = !escolhas.invertido; escolhas.abertura = null;
@@ -208,7 +210,7 @@
     ]);
     const bPainel = botao('Painel', () => { painel.hidden = !painel.hidden; marcar(bPainel, !painel.hidden); }, 'btn-mini ap3d-bpainel');
     marcar(bPainel, true);
-    controles.children[0].appendChild(bPainel);
+    controles.children[0].append(bConj, bPainel);
     corpo.append(el('div', { classe: 'ap3d-principal' }, [avisos, palco, controles]), painel);
 
     // ----- Three.js -----
@@ -366,7 +368,10 @@
     const posesAtuais = estado => (ehCorrer() ? Cena.poses(v.cena, null, estado) : Cena.poses(v.cena, estado));
     const igual = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 0.5 / (ehCorrer() ? 1 : 1000));
     const ligadas = () => ehCorrer() && v.cena.funcionamento !== 'independente'; // sincronizado ou mão amiga
-    const estaAberta = () => (v.anim && v.anim.t1 !== undefined ? v.anim.t1 === 1 : igual(v.anim ? v.anim.para : v.estado, aberto()));
+    const alinhado = () => (ehCorrer() ? Cena.conjunto(v.cena, v.estado) : null); // deslocamento do conjunto (Perfect Slim) ou null
+    const emBloco = () => { const d = alinhado(); return d !== null && (v.conjunto || Math.abs(d) > 0.5); };
+    const estaAberta = () => (v.anim && v.anim.t1 !== undefined ? v.anim.t1 === 1
+      : v.anim ? igual(v.anim.para, aberto()) : alinhado() !== null || igual(v.estado, aberto()));
 
     function aplicarPoses() {
       if (!v.cena || !v.cena.ok) return;
@@ -460,6 +465,12 @@
     }
     function atualizarControles() {
       const pronta = v.cena && v.cena.ok;
+      bConj.hidden = !(pronta && ehCorrer() && v.cena.funcionamento === 'sincronizado' && v.cena.abertura !== 'centro');
+      if (!bConj.hidden) {
+        bConj.disabled = !v.anim && alinhado() === null;
+        if (!v.anim && alinhado() === null) v.conjunto = false;
+        marcar(bConj, emBloco());
+      }
       bAbrir.textContent = pronta && estaAberta() ? 'Fechar' : 'Abrir';
       if (pronta) guia['value'] = String(Math.round(abertura() * 100));
     }
@@ -562,7 +573,7 @@
       const h = sobPonteiro(e);
       if (!h) return null;
       v.anim = null;
-      const base = { i: h.i, x: e.clientX, y: e.clientY, de: v.estado[h.i] };
+      const base = { i: h.i, x: e.clientX, y: e.clientY, de: v.estado[h.i], bloco: emBloco() ? alinhado() : null };
       if (ehCorrer()) { // quantos pixels valem 100 mm de trilho, no ponto segurado
         const a = naTela(h.ponto), b = naTela([h.ponto[0] + 100, h.ponto[1], h.ponto[2]]);
         return { ...base, eixo: [b[0] - a[0], b[1] - a[1]] };
@@ -577,7 +588,9 @@
       const d = [e.clientX - mao.x, e.clientY - mao.y];
       if (ehCorrer()) {
         const q = mao.eixo[0] * mao.eixo[0] + mao.eixo[1] * mao.eixo[1];
-        if (q > 0) v.estado = Cena.arrastarCorrer(v.cena, v.estado, mao.i, mao.de + (d[0] * mao.eixo[0] + d[1] * mao.eixo[1]) / q * 100);
+        const andou = q > 0 ? (d[0] * mao.eixo[0] + d[1] * mao.eixo[1]) / q * 100 : 0;
+        if (mao.bloco !== null) v.estado = Cena.moverConjunto(v.cena, v.estado, mao.bloco + andou);
+        else if (q > 0) v.estado = Cena.arrastarCorrer(v.cena, v.estado, mao.i, mao.de + andou);
       } else {
         v.estado = v.estado.slice();
         v.estado[mao.i] = Cena.arrastarArco(mao.caminho, d, mao.de);
@@ -586,7 +599,17 @@
       atualizarControles();
     }
     function tocarFolha(i) { // toque curto: abre ou fecha só aquela folha (conjunto ligado: abre ou fecha tudo)
-      if (ligadas()) { puxarAte(Cena.fracaoAberta(v.cena, v.estado) > 0.5 ? 0 : 1); return; }
+      if (emBloco()) { // toque no modo conjunto: leva todas à outra ponta
+        animar(Cena.moverConjunto(v.cena, v.estado, Math.abs(alinhado()) > 0.5 ? 0 : (v.cena.plano[0].sentido > 0 ? 1 : -1) * v.cena.vao.largura));
+        return;
+      }
+      const primeira = ligadas() && v.cena.funcionamento === 'mao-amiga' && v.cena.plano[i].ordem === 0; // a A abre sozinha
+      if (primeira) {
+        const f = v.cena.plano[i], casa = Math.abs(v.estado[i] - f.xFechada) < 1;
+        animar(Cena.arrastarCorrer(v.cena, v.estado, i, casa ? f.xFechada + f.sentido * f.largura : f.xFechada));
+        return;
+      }
+      if (ligadas()) { const t = Cena.fracaoAberta(v.cena, v.estado) > 0.5 ? 0 : 1; if (v.cena.funcionamento === 'mao-amiga') puxarAte(t); else animar(t ? aberto() : fechado()); return; }
       const para = v.estado.slice(), f = fechado()[i];
       const destino = Math.abs(v.estado[i] - f) < (ehCorrer() ? 1 : 0.01) ? aberto()[i] : f;
       para[i] = ehCorrer() ? Cena.arrastarCorrer(v.cena, v.estado, i, destino)[i] : destino;

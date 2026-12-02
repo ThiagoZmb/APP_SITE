@@ -142,18 +142,23 @@
       const t = fracaoDe(eu, x);
       return t === null ? xs.slice() : todasEm(plano, t);
     }
-    if (Math.abs(eu.xAberta - eu.xFechada) < 1e-6) return xs.slice(); // porta A: guia fixo no piso
+    if (eu.ordem === 0) { // porta A (primeira da sequência): abre e fecha sozinha, só até a própria largura
+      const sozinha = xs.slice();
+      sozinha[i] = entre(x, eu.xFechada, eu.xFechada + (eu.sentido || 1) * eu.largura);
+      return sozinha;
+    }
     const cadeia = plano.map((f, k) => k).filter(k => plano[k].cadeia === eu.cadeia).sort((a, b) => plano[a].ordem - plano[b].ordem);
     const s = eu.sentido || 1, u = v => v * s, novo = xs.slice(), p = cadeia.indexOf(i);
     novo[i] = entre(x, eu.xAberta, eu.xFechada);
     // entre duas vizinhas a distância vai do degrau (empilhadas) ao passo fechado (engate esticado)
     const ajustar = (k, vizinha, lado) => {
       const a = plano[cadeia[Math.min(k, vizinha)]], b = plano[cadeia[Math.max(k, vizinha)]], f = plano[cadeia[k]];
-      const passo = u(b.xFechada) - u(a.xFechada), degrau = u(b.xAberta) - u(a.xAberta), ref = u(novo[cadeia[vizinha]]);
+      const passo = u(b.xFechada) - u(a.xFechada), degrau = u(b.xAberta) - u(a.xAberta);
+      const outra = plano[cadeia[vizinha]], ref = u(outra.ordem === 0 ? outra.xFechada : novo[cadeia[vizinha]]); // a A conta pelo lugar dela
       const v = entre(u(novo[cadeia[k]]), ref + lado * degrau, ref + lado * passo);
       novo[cadeia[k]] = entre(v * s, f.xAberta, f.xFechada);
     };
-    for (let k = p - 1; k >= 0; k--) ajustar(k, k + 1, -1);
+    for (let k = p - 1; k >= 1; k--) ajustar(k, k + 1, -1); // a A (índice 0) só se mexe com a mão nela
     for (let k = p + 1; k < cadeia.length; k++) ajustar(k, k - 1, 1);
     return novo;
   }
@@ -162,9 +167,24 @@
   const lideres = plano => [...new Set(plano.map(f => f.cadeia))].map(c => plano.map((f, i) => i).filter(i => plano[i].cadeia === c).sort((a, b) => plano[b].ordem - plano[a].ordem)[0]);
   function puxar(plano, xs, t, funcionamento) {
     if (funcionamento !== 'mao-amiga') return todasEm(plano, t);
-    return lideres(plano).reduce((atual, i) => moverFolha(plano, atual, i, plano[i].xFechada + (plano[i].xAberta - plano[i].xFechada) * t, funcionamento), xs);
+    const casa = xs.map((x, i) => (plano[i].ordem === 0 ? plano[i].xFechada : x)); // botão e guia devolvem a A ao lugar
+    return lideres(plano).reduce((atual, i) => moverFolha(plano, atual, i, plano[i].xFechada + (plano[i].xAberta - plano[i].xFechada) * t, funcionamento), casa);
+  }
+  // Perfect Slim: quanto o conjunto alinhado está deslocado do lado da sequência (null = não está alinhado, ou há duas pilhas)
+  function conjunto(plano, xs, funcionamento) {
+    if (funcionamento !== 'sincronizado' || plano.some(f => f.cadeia !== 0 || !f.sentido)) return null;
+    const d = xs[0] - plano[0].xAberta;
+    return plano.every((f, i) => Math.abs(xs[i] - f.xAberta - d) < 0.5) ? d : null;
+  }
+  // corre o conjunto alinhado: do lado da sequência até a outra borda do vão
+  function moverConjunto(plano, xs, deslocamento, vao) {
+    const ini = Math.min(...plano.map(f => f.xAberta)), fim = Math.max(...plano.map(f => f.xAberta + f.largura));
+    const limite = plano[0].sentido > 0 ? Math.max(0, vao - fim) : Math.min(0, -ini);
+    const d = entre(deslocamento, 0, limite);
+    return plano.map(f => f.xAberta + d);
   }
   function fracaoAberta(plano, xs, funcionamento) {
+    if (conjunto(plano, xs, funcionamento) !== null) return 1;
     const quais = funcionamento === 'mao-amiga' ? lideres(plano) : plano.map((_, i) => i);
     const partes = quais.map(i => fracaoDe(plano[i], xs[i])).filter(v => v !== null);
     return partes.length ? partes.reduce((a, v) => a + v, 0) / partes.length : 0;
@@ -191,5 +211,5 @@
     return ap('incolor', '#5fc9e8', 0.5, 0, 0.1);
   }
 
-  return { FUNCIONAMENTOS, funcionamentoDe, cenarios, raias, aberturas, planoCorrer, posicoesCorrer, moverFolha, puxar, fracaoAberta, aparencia, semAcento };
+  return { FUNCIONAMENTOS, funcionamentoDe, cenarios, raias, aberturas, planoCorrer, posicoesCorrer, moverFolha, conjunto, moverConjunto, puxar, fracaoAberta, aparencia, semAcento };
 });

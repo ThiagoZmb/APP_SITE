@@ -266,6 +266,8 @@
 
   const puxar = (cena, xs, t) => Regras.puxar(cena.plano, xs, t, cena.funcionamento);
   const fracaoAberta = (cena, xs) => Regras.fracaoAberta(cena.plano, xs, cena.funcionamento);
+  const conjunto = (cena, xs) => Regras.conjunto(cena.plano, xs, cena.funcionamento);
+  const moverConjunto = (cena, xs, d) => Regras.moverConjunto(cena.plano, xs, d, cena.vao.largura);
 
   // mão no giro/basculante/gaveta: caminho = posições na tela do ponto segurado, de fechada (início) a aberta (fim);
   // d = quanto o ponteiro andou desde que segurou; t0 = abertura naquele momento
@@ -316,5 +318,5 @@
     return [r[0] + pose.pivo[0], r[1] + pose.pivo[1], r[2] + pose.pivo[2]];
   }
 
-  return { FUNCIONAMENTOS: Regras.FUNCIONAMENTOS, montar, poses, aplicarPose, puxar, fracaoAberta, posicoesFechadas, posicoesAbertas, arrastarCorrer, arrastarArco };
+  return { FUNCIONAMENTOS: Regras.FUNCIONAMENTOS, montar, poses, aplicarPose, puxar, fracaoAberta, conjunto, moverConjunto, posicoesFechadas, posicoesAbertas, arrastarCorrer, arrastarArco };
 });

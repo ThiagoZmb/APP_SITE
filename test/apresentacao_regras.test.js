@@ -113,7 +113,7 @@ test('montagem: a porta A fica no trilho do fundo, do lado da sequência', () =>
   assert.deepEqual(plano('centro', 'sincronizado', 4).map(f => f.raia), [0, 1, 1, 0]);
 });
 
-test('empilhadas com degrau de 57 mm; a porta A não se move', () => {
+test('empilhadas com degrau de 57 mm, a porta A encostada na borda', () => {
   assert.deepEqual(plano('recolher-esq', 'mao-amiga').map(f => f.xAberta), [0, 57, 114]);
   assert.deepEqual(plano('recolher-dir', 'sincronizado').map(f => f.xAberta), [1186, 1243, 1300]);
 });
@@ -123,7 +123,6 @@ test('mão amiga: a da frente anda sozinha até quase alinhar; depois leva a seg
   assert.deepEqual(R.moverFolha(p, f, 2, 900, 'mao-amiga'), [0, 650, 900]);
   assert.deepEqual(R.moverFolha(p, f, 2, 400, 'mao-amiga'), [0, 343, 400]);
   assert.deepEqual(R.moverFolha(p, f, 2, -999, 'mao-amiga'), [0, 57, 114]);
-  assert.deepEqual(R.moverFolha(p, f, 0, 900, 'mao-amiga'), f); // A: guia fixo
 });
 
 test('mão amiga ao fechar: a da frente sai primeiro e puxa a seguinte quando o engate alcança', () => {
@@ -149,4 +148,32 @@ test('puxar (botão e guia): mão amiga puxa a porta da frente; abrir e fechar c
   assert.deepEqual(toda, p.map(x => x.xAberta));
   assert.deepEqual(R.puxar(p, toda, 0, 'mao-amiga'), f);
   assert.equal(R.fracaoAberta(p, toda, 'mao-amiga'), 1); assert.equal(R.fracaoAberta(p, f, 'mao-amiga'), 0);
+});
+
+test('mão amiga: a primeira porta da sequência (A) abre e fecha sozinha, só até a própria largura', () => {
+  const p = plano('recolher-esq', 'mao-amiga'), f = p.map(x => x.xFechada);
+  assert.deepEqual(R.moverFolha(p, f, 0, 5000, 'mao-amiga'), [700, 650, 1300]);
+  assert.deepEqual(R.moverFolha(p, f, 0, -999, 'mao-amiga'), f);
+  const d = plano('recolher-dir', 'mao-amiga'), fd = d.map(x => x.xFechada);
+  assert.deepEqual(R.moverFolha(d, fd, 2, -5000, 'mao-amiga'), [0, 650, 600]);
+  // com a A aberta, a sequência continua medida pelo lugar dela; botão e guia devolvem a A ao lugar
+  const comA = R.moverFolha(p, f, 0, 400, 'mao-amiga');
+  assert.deepEqual(R.moverFolha(p, comA, 2, -999, 'mao-amiga'), [400, 57, 114]);
+  assert.deepEqual(R.puxar(p, comA, 0, 'mao-amiga'), f);
+});
+
+test('Perfect Slim: alinhadas, todas correm juntas para um lado e para o outro', () => {
+  const p = plano('recolher-esq', 'sincronizado'), aberta = p.map(x => x.xAberta), f = p.map(x => x.xFechada);
+  assert.equal(R.conjunto(p, aberta, 'sincronizado'), 0);
+  assert.equal(R.conjunto(p, f, 'sincronizado'), null);
+  assert.equal(R.conjunto(p, aberta, 'mao-amiga'), null);
+  const ate = R.moverConjunto(p, aberta, 5000, 2000);
+  assert.deepEqual(ate, [1186, 1243, 1300]);
+  assert.equal(R.conjunto(p, ate, 'sincronizado'), 1186);
+  assert.equal(R.fracaoAberta(p, ate, 'sincronizado'), 1);
+  assert.deepEqual(R.moverConjunto(p, ate, -5000, 2000), aberta);
+  const d = plano('recolher-dir', 'sincronizado');
+  assert.deepEqual(R.moverConjunto(d, d.map(x => x.xAberta), -5000, 2000), [0, 57, 114]);
+  const c = plano('centro', 'sincronizado', 4);
+  assert.equal(R.conjunto(c, c.map(x => x.xAberta), 'sincronizado'), null); // bilateral: duas pilhas
 });
