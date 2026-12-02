@@ -14,6 +14,7 @@ const { criarSessoes } = require('./seguranca/sessoes');
 const { opcoesSsl } = require('./seguranca/mysql_ssl');
 const { criarRegistro } = require('./seguranca/rotas');
 const { tratadorDeErros } = require('./seguranca/erros');
+const { comRepeticao, criarPortao } = require('./seguranca/subida');
 const { criarLimiteLogin, HASH_FALSO, CUSTO_BCRYPT } = require('./seguranca/login_limite');
 const { bcryptLimitado, ErroOcupado, responderOcupado } = require('./seguranca/limite_bcrypt');
 const { chaveAdminConfere, limitadorAdmin } = require('./seguranca/chave_admin');
@@ -143,6 +144,9 @@ app.use(cors(criarOpcoesCors(configPortal)));
 app.use(cabecalhosPortal);
 app.use(express.json({ limit: '100kb' }));
 if (medidor) app.use(medidor.middleware); // depois do express.json: a leitura do corpo perde o contexto da requisição
+// Portão da subida (seguranca/subida.js): só fecha quando o servidor sobe de verdade (iniciar); nos testes fica sempre aberto.
+const portaoBanco = criarPortao();
+app.use(portaoBanco.middleware);
 // Páginas do portal (login, convite, termo, início) na mesma origem da API. Só GET/HEAD; arquivo inexistente segue para as
 // rotas (/portal/api/*) e depois 404. cacheControl desligado: vale o no-store de cabecalhosPortal (o static poria max-age=0).
 app.use('/portal', express.static(path.join(__dirname, 'portal', 'public'), {
@@ -1931,9 +1935,10 @@ registrarLeituraImagemPerfil({ rota: registro.rota, pool });
 app.use(tratadorDeErros);
 
 // ================= SUBIDA =================
-// Ordem: tabelas web_ → migração única dos usuários → todas as rotas precisam
-// estar no registro (senão o servidor não sobe) → escutar a porta.
-async function iniciar() {
+// Ordem: todas as rotas precisam estar no registro (senão o servidor não sobe) → escutar a porta (com o portão fechado: 503) →
+// preparar o banco (tabelas web_, migrações), repetindo com espera crescente se o banco não responder → abrir o portão.
+// Não encerrar por falha de conexão: o Render reiniciaria em loop e o firewall do HostGator bloquearia o IP (seguranca/subida.js).
+async function prepararBanco() {
   await instalarTabelas(pool);
   const m = await migrarAcessos(pool, { adminInicial: process.env.WEB_ADMIN_INICIAL || '' });
   if (!m.jaFeita) console.log(`[permissões] migração inicial: ${m.criados} usuário(s) receberam perfil`);
@@ -1978,6 +1983,18 @@ async function iniciar() {
   if ((await acrescentarPermissoesEpi(pool)).feito) console.log('[permissões] epi.ver, epi.registrar e epi.gerir acrescentadas ao Administrador');
   if ((await acrescentarPermissoesProdutosProntos(pool)).feito) console.log('[permissões] produtos_prontos.gerir acrescentada ao Administrador');
   await garantirAdministrador(pool, { adminInicial: process.env.WEB_ADMIN_INICIAL || '' });
+}
+
+async function iniciar() {
+  registro.verificar();
+  portaoBanco.fechar();
+  app.listen(PORT, () => console.log(`Servidor rodando na porta ${PORT} (aguardando o banco)`));
+  await comRepeticao(prepararBanco, {
+    // só o código do erro vai para o log, nunca a mensagem (pode ter endereço do banco)
+    aoFalhar: (err, n, ms) => console.error(`[subida] banco indisponível (${err.code}); tentativa ${n} falhou, nova em ${Math.round(ms / 1000)} s`)
+  });
+  portaoBanco.abrir();
+  console.log('[subida] banco preparado; sistema liberado');
   // retenção do portal do cliente: na subida e a cada 24 h (nunca nos testes); falha só é registrada, sem detalhe do banco
   if (process.env.NODE_ENV !== 'test') {
     const limpar = () => limparPortal(pool).catch(err => console.error('[portal] limpeza falhou:', err.code || 'sem código'));
@@ -1986,8 +2003,6 @@ async function iniciar() {
     marcarAtrasados(); // na subida (sem await); o login repete no máximo 1x por hora
     medidor.iniciarRelatorio(pool); // ida e volta ao banco na subida e a cada hora, com o resumo das rotas (log do Render)
   }
-  registro.verificar();
-  app.listen(PORT, () => console.log(`Servidor rodando na porta ${PORT}`));
 }
 
 if (require.main === module) {
