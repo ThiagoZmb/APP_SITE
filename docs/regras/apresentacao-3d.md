@@ -41,6 +41,13 @@ Projeto: `docs/superpowers/specs/2026-12-02-cozinha-medidas-design.md`.
 - Cozinha: bancada com cooktop, coifa, forno, aéreos e micro-ondas à esquerda; lado direito: armários altos, balcão com ripado claro, ou gaveteiro com ripado escuro.
 - Vidro "canelado" pelo nome do revestimento. Medidas guardadas no navegador junto das cores.
 
+## Funcionamento e montagem das portas de correr (catálogo Mão Amiga)
+
+- Do item: acessório com "Mão amiga" = **mão amiga**; sistema/acessório "Perfect" = **sincronizado**; senão **independentes** (decisão do dono). Lista "Funcionamento" troca só na cena.
+- Ligadas (mão amiga ou sincronizado): uma raia por porta; porta A (guia fixo) no trilho do fundo, do lado da sequência, parada; abertas empilham com degrau de 57 mm.
+- Mão amiga: entre vizinhas a distância vai do degrau ao passo fechado (a da frente anda sozinha, depois arrasta a seguinte; ao fechar sai primeiro e puxa quando o engate estica). Sincronizado: todas na mesma proporção.
+- No lado direito os trilhos são espelhados (também nas portas soltas).
+
 ## Limitações conhecidas
 
 - O orçamento conta os trilhos pela primeira configuração cadastrada do sistema. Em kits em que ela tem 1 trilho com 2 portas (AL31 embutido, AL86), a cena só oferece afastar as portas.

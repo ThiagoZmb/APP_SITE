@@ -1091,10 +1091,10 @@
     <script src="calculo/perfil_secoes.js?v=202612071200"></script>
     <script src="desenho3d.js?v=202612022300"></script>
     <link rel="stylesheet" href="apresentacao3d.css?v=202612022300">
-    <script src="apresentacao_regras.js?v=202612022300"></script>
+    <script src="apresentacao_regras.js?v=202612030000"></script>
     <script src="apresentacao_ambientes.js?v=202612022300"></script>
-    <script src="apresentacao_cena.js?v=202612022300"></script>
-    <script src="apresentacao3d.js?v=202612022300"></script>
+    <script src="apresentacao_cena.js?v=202612030000"></script>
+    <script src="apresentacao3d.js?v=202612030000"></script>
     <script src="alteracao_valor.js?v=202611041200"></script>
     <script src="virar_pedido.js?v=202611231000"></script>
     <script src="impressao_pdf.js?v=202611231000"></script>
@@ -2656,7 +2656,8 @@
             return {
                 frente: frenteAtual, qtd: qtdEfetiva(), pares: paresAtivo(), geo, vao,
                 lados: geo.folhas.map((_, i) => ladoFuroDaFolha(i)),
-                correr: { comSistema, trilhos: [trilhoSup, trilhoInf].filter(Boolean).map(t => ({ nome: t.nome, qtd: t.qtd, classe: t.classe || '' })) },
+                correr: { comSistema, trilhos: [trilhoSup, trilhoInf].filter(Boolean).map(t => ({ nome: t.nome, qtd: t.qtd, classe: t.classe || '' })),
+                    sistema: ehCorrer() ? val('f-sistema') : '', acessorios: ehCorrer() ? acessoriosItem.map(a => a.nome) : [] }, // só nomes: dizem se é mão amiga ou Perfect Slim
                 revestimento: val('f-revest'), corRevestimento: val('f-cor-revest')
             };
         }

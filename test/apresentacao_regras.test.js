@@ -95,3 +95,58 @@ test('aparência pelo nome do revestimento e cor escolhida', () => {
   assert.equal(R.aparencia('', '').tipo, 'incolor');
   assert.equal(R.aparencia('Vidro Incolor', '').opacidade, .5);
 });
+
+const KIT = 'Kit Inferior (Mão amiga) Sottile 3 Portas D/E';
+const plano = (abertura, funcionamento, n = 3) => R.planoCorrer(Array(n).fill(700), 2000, n, abertura, funcionamento);
+
+test('funcionamento vem do item: Mão Amiga, Perfect Slim ou portas soltas', () => {
+  assert.equal(R.funcionamentoDe('AL31 trilho sobreposto', [KIT]), 'mao-amiga');
+  assert.equal(R.funcionamentoDe('Sistema Perfect Slim (Abertura bilateral)', []), 'sincronizado');
+  assert.equal(R.funcionamentoDe('AL53', ['Amortecedor']), 'independente');
+  assert.equal(R.funcionamentoDe(undefined, undefined), 'independente');
+});
+
+test('montagem: a porta A fica no trilho do fundo, do lado da sequência', () => {
+  assert.deepEqual(plano('recolher-esq', 'mao-amiga').map(f => f.raia), [0, 1, 2]);
+  assert.deepEqual(plano('recolher-dir', 'mao-amiga').map(f => f.raia), [2, 1, 0]);
+  assert.deepEqual(plano('recolher-dir', 'independente').map(f => f.raia), [2, 1, 0]);
+  assert.deepEqual(plano('centro', 'sincronizado', 4).map(f => f.raia), [0, 1, 1, 0]);
+});
+
+test('empilhadas com degrau de 57 mm; a porta A não se move', () => {
+  assert.deepEqual(plano('recolher-esq', 'mao-amiga').map(f => f.xAberta), [0, 57, 114]);
+  assert.deepEqual(plano('recolher-dir', 'sincronizado').map(f => f.xAberta), [1186, 1243, 1300]);
+});
+
+test('mão amiga: a da frente anda sozinha até quase alinhar; depois leva a seguinte', () => {
+  const p = plano('recolher-esq', 'mao-amiga'), f = p.map(x => x.xFechada); // 0, 650, 1300
+  assert.deepEqual(R.moverFolha(p, f, 2, 900, 'mao-amiga'), [0, 650, 900]);
+  assert.deepEqual(R.moverFolha(p, f, 2, 400, 'mao-amiga'), [0, 343, 400]);
+  assert.deepEqual(R.moverFolha(p, f, 2, -999, 'mao-amiga'), [0, 57, 114]);
+  assert.deepEqual(R.moverFolha(p, f, 0, 900, 'mao-amiga'), f); // A: guia fixo
+});
+
+test('mão amiga ao fechar: a da frente sai primeiro e puxa a seguinte quando o engate alcança', () => {
+  const p = plano('recolher-esq', 'mao-amiga'), aberta = p.map(x => x.xAberta);
+  assert.deepEqual(R.moverFolha(p, aberta, 2, 600, 'mao-amiga'), [0, 57, 600]);
+  assert.deepEqual(R.moverFolha(p, aberta, 2, 1000, 'mao-amiga'), [0, 350, 1000]);
+  assert.deepEqual(R.moverFolha(p, aberta, 2, 5000, 'mao-amiga'), [0, 650, 1300]);
+});
+
+test('sincronizado: puxar uma leva todas na mesma proporção, nos dois sentidos da bilateral', () => {
+  const p = plano('recolher-esq', 'sincronizado'), f = p.map(x => x.xFechada);
+  assert.deepEqual(R.moverFolha(p, f, 2, (1300 + 114) / 2, 'sincronizado'), [0, 353.5, 707]);
+  const c = plano('centro', 'sincronizado', 4), cf = c.map(x => x.xFechada);
+  const meio = R.moverFolha(c, cf, 1, c[1].xAberta, 'sincronizado');
+  assert.deepEqual(meio, c.map(x => x.xAberta));
+});
+
+test('puxar (botão e guia): mão amiga puxa a porta da frente; abrir e fechar chegam nas pontas', () => {
+  const p = plano('recolher-dir', 'mao-amiga'), f = p.map(x => x.xFechada);
+  const parte = R.puxar(p, f, 0.2, 'mao-amiga');
+  assert.ok(parte[0] > f[0] && parte[1] === f[1] && parte[2] === f[2], String(parte));
+  const toda = R.puxar(p, parte, 1, 'mao-amiga');
+  assert.deepEqual(toda, p.map(x => x.xAberta));
+  assert.deepEqual(R.puxar(p, toda, 0, 'mao-amiga'), f);
+  assert.equal(R.fracaoAberta(p, toda, 'mao-amiga'), 1); assert.equal(R.fracaoAberta(p, f, 'mao-amiga'), 0);
+});

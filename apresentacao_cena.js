@@ -71,7 +71,7 @@
     const H = num(dados.geo.altura);
     const base = !armario ? 0 : basc ? BASE_AEREO : gaveta ? BASE_GAVETA : BASE_ARMARIO;
     const avisos = [];
-    let folhas = [], V, A, aberturas = [], abertura = null, plano = null, nRaias = 0, folhasEscolhiveis = 1, passo = PASSO_RAIA, porFora = false;
+    let folhas = [], V, A, aberturas = [], abertura = null, plano = null, nRaias = 0, folhasEscolhiveis = 1, passo = PASSO_RAIA, porFora = false, funcionamento = null;
 
     if (correr) {
       const n = dados.geo.folhas.length;
@@ -80,13 +80,17 @@
       const soma = larguras.reduce((a, w) => a + w, 0);
       V = num(dados.vao && dados.vao.largura) > 0 ? num(dados.vao.largura) : soma;
       A = Math.max(H, num(dados.vao && dados.vao.altura));
-      const r = Regras.raias(!!(dados.correr && dados.correr.comSistema), dados.correr && dados.correr.trilhos);
-      aberturas = Regras.aberturas(n, r);
+      const doItem = Regras.funcionamentoDe(dados.correr && dados.correr.sistema, dados.correr && dados.correr.acessorios);
+      funcionamento = n < 2 ? 'independente' : Regras.FUNCIONAMENTOS.some(f => f.id === e.funcionamento) ? e.funcionamento : doItem;
+      // mão amiga e sincronizado: cada porta no seu trilho
+      const trilhos = Regras.raias(!!(dados.correr && dados.correr.comSistema), dados.correr && dados.correr.trilhos);
+      const r = funcionamento === 'independente' ? trilhos : Math.max(trilhos, n);
+      aberturas = Regras.aberturas(n, r, funcionamento);
       let escolhida = aberturas.find(a => a.id === e.abertura) || aberturas[0] || null;
       if (e.invertido && n === 1) escolhida = aberturas.find(a => a.id !== escolhida.id);
       abertura = escolhida ? escolhida.id : null;
       if (!aberturas.length) avisos.push('Com estas portas num único trilho não há movimento possível.');
-      plano = Regras.planoCorrer(larguras, V, r, abertura);
+      plano = Regras.planoCorrer(larguras, V, r, abertura, funcionamento);
       nRaias = Math.min(r, n);
       // porta única menor que o vão fica dentro do trilho
       porFora = abertura === 'afastar' || (String(abertura).startsWith('fora') && !(n === 1 && V - larguras[0] > 1));
@@ -165,7 +169,7 @@
       const dist = Math.max(2600, dentro.medidas.compFrente - 150), mira = 1200;
       vista = { az: dentro.paredeAParede ? 0 : 18, el: Math.asin((1500 - mira) / dist) * 180 / Math.PI, fov: 55, alvo: [0, mira, 0], dist };
     }
-    return { ok: true, motivo: '', vista, divisoria: dentro ? { ...divisoria, forro: dentro.forro, paredeAParede: dentro.paredeAParede, podeParedeAParede: !porFora, medidas: dentro.medidas, lado: dentro.lado, cozinha: divisoria.par.startsWith('cozinha') } : null, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
+    return { ok: true, motivo: '', funcionamento, vista, divisoria: dentro ? { ...divisoria, forro: dentro.forro, paredeAParede: dentro.paredeAParede, podeParedeAParede: !porFora, medidas: dentro.medidas, lado: dentro.lado, cozinha: divisoria.par.startsWith('cozinha') } : null, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
   }
 
   function montarAmbiente({ cenario, frente, V, A, base, raias, passo, dados, zs }) {
@@ -244,6 +248,7 @@
   // mão no correr: leva a folha i até x, como no trilho de verdade (dentro do vão, ou do fechado ao aberto quando corre por fora),
   // sem atravessar a vizinha do mesmo trilho
   function arrastarCorrer(cena, xs, i, x) {
+    if (cena.funcionamento !== 'independente') return Regras.moverFolha(cena.plano, xs, i, x, cena.funcionamento);
     const f = cena.plano[i], V = cena.vao.largura;
     const porFora = f.xAberta < -0.5 || f.xAberta + f.largura > V + 0.5;
     let min = porFora ? Math.min(f.xFechada, f.xAberta) : Math.min(0, f.xFechada);
@@ -257,6 +262,9 @@
     novo[i] = min > max ? xs[i] : entre(x, min, max);
     return novo;
   }
+
+  const puxar = (cena, xs, t) => Regras.puxar(cena.plano, xs, t, cena.funcionamento);
+  const fracaoAberta = (cena, xs) => Regras.fracaoAberta(cena.plano, xs, cena.funcionamento);
 
   // mão no giro/basculante/gaveta: caminho = posições na tela do ponto segurado, de fechada (início) a aberta (fim);
   // d = quanto o ponteiro andou desde que segurou; t0 = abertura naquele momento
@@ -307,5 +315,5 @@
     return [r[0] + pose.pivo[0], r[1] + pose.pivo[1], r[2] + pose.pivo[2]];
   }
 
-  return { montar, poses, aplicarPose, posicoesFechadas, posicoesAbertas, arrastarCorrer, arrastarArco };
+  return { FUNCIONAMENTOS: Regras.FUNCIONAMENTOS, montar, poses, aplicarPose, puxar, fracaoAberta, posicoesFechadas, posicoesAbertas, arrastarCorrer, arrastarArco };
 });

@@ -348,3 +348,15 @@ test('vidro canelado aparece canelado', () => {
   const v = C.montar(dados({ revestimento: 'Vidro Canelado' }), {}).folhas[0].caixas.find(x => x.tipo === 'vidro');
   assert.equal(v.listras, true);
 });
+
+test('cena: o funcionamento vem do item, dá uma raia por porta e pode ser trocado', () => {
+  const d = correr(3, sup('Trilho Superior 3086', 1));
+  d.correr.acessorios = ['Kit Inferior (Mão amiga) Sottile 3 Portas D/E'];
+  const c = C.montar(d, {});
+  assert.equal(c.funcionamento, 'mao-amiga'); assert.equal(new Set(c.folhas.map(f => f.origem[2])).size, 3);
+  assert.equal(c.aberturas[0].rotulo, 'Sequência lado esquerdo');
+  assert.equal(C.montar(d, { funcionamento: 'independente' }).funcionamento, 'independente');
+  const xs = C.arrastarCorrer(c, C.posicoesFechadas(c), 2, -9999);
+  assert.deepEqual(xs, C.posicoesAbertas(c));
+  assert.deepEqual(C.puxar(c, C.posicoesFechadas(c), 1), C.posicoesAbertas(c));
+});

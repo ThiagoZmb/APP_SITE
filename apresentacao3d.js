@@ -111,7 +111,7 @@
   }
 
   function montarTela(s, T, raizEl, corpo) {
-    const escolhas = { cenario: null, abertura: null, folha: 0, invertido: false, paredeAParede: true, medidas: {}, lado: '' };
+    const escolhas = { cenario: null, abertura: null, folha: 0, invertido: false, paredeAParede: true, medidas: {}, lado: '', funcionamento: '' };
     const cores = lerCores();
     escolhas.lado = cores.lado;
     // largura vazia = automática (parede a parede ou com sobra); as demais medidas são lembradas no navegador
@@ -131,7 +131,7 @@
     let ultimaDivisoria = Ambientes.IDS[0];
     const selFolha = el('select', { attrs: { 'aria-label': 'Folha representada' } });
     const grupoFolha = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Folha' }), selFolha]);
-    const bAbrir = botao('Abrir', () => animar(estaAberta() ? fechado() : aberto()), 'btn-mini ap3d-abrir');
+    const bAbrir = botao('Abrir', () => { if (ligadas()) puxarAte(estaAberta() ? 0 : 1); else animar(estaAberta() ? fechado() : aberto()); }, 'btn-mini ap3d-abrir');
     const guia = el('input', { classe: 'ap3d-guia', attrs: { type: 'range', min: '0', max: '100', value: '0', 'aria-label': 'Mover todas as portas, de fechadas a abertas' } });
     const bParede = botao('Parede a parede', () => {
       escolhas.paredeAParede = !escolhas.paredeAParede;
@@ -158,6 +158,9 @@
     const selLado = el('select', { attrs: { 'aria-label': 'Lado direito' } });
     const grupoLado = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Lado direito' }), selLado]);
     selLado.addEventListener('change', () => { escolhas.lado = cores.lado = selLado['value']; guardarCores(cores); reconstruir(); });
+    const selFunc = el('select', { attrs: { 'aria-label': 'Funcionamento' } });
+    const grupoFunc = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Funcionamento' }), selFunc]);
+    selFunc.addEventListener('change', () => { escolhas.funcionamento = selFunc['value']; escolhas.abertura = null; v.estado = []; reconstruir(); });
     const dica = el('span', { classe: 'ap3d-dica', texto: 'Segure uma porta e arraste. Arraste fora dela para girar a vista.' });
     const bInverter = botao('Inverter lado', () => {
       escolhas.invertido = !escolhas.invertido; escolhas.abertura = null;
@@ -193,7 +196,7 @@
         })
       ])
     ]);
-    corpo.append(el('div', { classe: 'ap3d-linha' }, [linhaCenarios, grupoPar, grupoInst, grupoLado, bParede, coresPortal, grupoAbertura, grupoFolha]), linhaMedidas, avisos, palco, controles);
+    corpo.append(el('div', { classe: 'ap3d-linha' }, [linhaCenarios, grupoPar, grupoInst, grupoLado, bParede, coresPortal, grupoFunc, grupoAbertura, grupoFolha]), linhaMedidas, avisos, palco, controles);
 
     // ----- Three.js -----
     const renderer = new T.WebGLRenderer({ antialias: true });
@@ -349,7 +352,8 @@
     const aberto = () => (ehCorrer() ? Cena.posicoesAbertas(v.cena) : v.cena.folhas.map(() => 1));
     const posesAtuais = estado => (ehCorrer() ? Cena.poses(v.cena, null, estado) : Cena.poses(v.cena, estado));
     const igual = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 0.5 / (ehCorrer() ? 1 : 1000));
-    const estaAberta = () => igual(v.anim ? v.anim.para : v.estado, aberto());
+    const ligadas = () => ehCorrer() && v.cena.funcionamento !== 'independente'; // sincronizado ou mão amiga
+    const estaAberta = () => (v.anim && v.anim.t1 !== undefined ? v.anim.t1 === 1 : igual(v.anim ? v.anim.para : v.estado, aberto()));
 
     function aplicarPoses() {
       if (!v.cena || !v.cena.ok) return;
@@ -407,6 +411,8 @@
         opcoesDe(selPar, Ambientes.PARES.map(p => [p.id, p.rotulo]), c.divisoria.par);
         opcoesDe(selInst, Ambientes.INSTALACOES.map(i => [i.id, i.rotulo]), c.divisoria.instalacao);
       }
+      grupoFunc.hidden = !c.plano || n < 2;
+      if (c.plano) opcoesDe(selFunc, Cena.FUNCIONAMENTOS.map(f => [f.id, f.rotulo]), c.funcionamento);
       grupoAbertura.hidden = !c.aberturas.length;
       opcoesDe(selAbertura, c.aberturas.map(a => [a.id, a.rotulo]), c.abertura || '');
       grupoFolha.hidden = c.folhasEscolhiveis < 2;
@@ -434,6 +440,7 @@
 
     // quanto as portas estão abertas, em média (0 fechadas .. 1 abertas), para a guia acompanhar a mão e o botão
     function abertura() {
+      if (ligadas()) return Cena.fracaoAberta(v.cena, v.estado);
       const f = fechado(), a = aberto();
       const partes = v.estado.map((x, i) => (Math.abs(a[i] - f[i]) > 1e-6 ? limitar((x - f[i]) / (a[i] - f[i]), 0, 1) : null)).filter(x => x !== null);
       return partes.length ? partes.reduce((s, x) => s + x, 0) / partes.length : 0;
@@ -446,12 +453,17 @@
     guia.addEventListener('input', () => { // todas as portas juntas, pela abertura escolhida
       const t = Number(guia['value']) / 100, f = fechado(), a = aberto();
       v.anim = null;
-      v.estado = f.map((x, i) => x + (a[i] - x) * t);
+      v.estado = ligadas() ? Cena.puxar(v.cena, v.estado, t) : f.map((x, i) => x + (a[i] - x) * t);
       aplicarPoses();
       bAbrir.textContent = t === 1 ? 'Fechar' : 'Abrir';
       pedirQuadro();
     });
 
+    function puxarAte(t1) { // conjunto ligado: anima a mão puxando, quadro a quadro
+      v.anim = { t0: Cena.fracaoAberta(v.cena, v.estado), t1, inicio: null };
+      atualizarControles();
+      pedirQuadro();
+    }
     function animar(para) {
       v.anim = { de: v.estado.slice(), para, inicio: null };
       atualizarControles();
@@ -493,7 +505,8 @@
       if (v.anim) {
         if (v.anim.inicio === null) v.anim.inicio = agora;
         const k = limitar((agora - v.anim.inicio) / DURACAO_MS, 0, 1), suave = k * k * (3 - 2 * k);
-        v.estado = v.anim.de.map((de, i) => de + (v.anim.para[i] - de) * suave);
+        v.estado = v.anim.t1 !== undefined ? Cena.puxar(v.cena, v.estado, v.anim.t0 + (v.anim.t1 - v.anim.t0) * suave)
+          : v.anim.de.map((de, i) => de + (v.anim.para[i] - de) * suave);
         if (k >= 1) v.anim = null;
         aplicarPoses();
         atualizarControles();
@@ -558,7 +571,8 @@
       aplicarPoses();
       atualizarControles();
     }
-    function tocarFolha(i) { // toque curto: abre ou fecha só aquela folha
+    function tocarFolha(i) { // toque curto: abre ou fecha só aquela folha (conjunto ligado: abre ou fecha tudo)
+      if (ligadas()) { puxarAte(Cena.fracaoAberta(v.cena, v.estado) > 0.5 ? 0 : 1); return; }
       const para = v.estado.slice(), f = fechado()[i];
       const destino = Math.abs(v.estado[i] - f) < (ehCorrer() ? 1 : 0.01) ? aberto()[i] : f;
       para[i] = ehCorrer() ? Cena.arrastarCorrer(v.cena, v.estado, i, destino)[i] : destino;
