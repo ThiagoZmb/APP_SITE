@@ -8,7 +8,7 @@ const ids = (n, r) => R.aberturas(n, r).map(a => a.id);
 test('cenários por frente', () => {
   assert.deepEqual(R.cenarios('Porta de giro', true), ['armario']);
   assert.deepEqual(R.cenarios('Porta de giro', false), ['armario', 'divisoria', 'vao']);
-  assert.deepEqual(R.cenarios('Porta de Correr', false), ['armario', 'divisoria', 'vao']);
+  assert.equal(R.cenarios('Porta de Correr', false).length, 8);
   assert.deepEqual(R.cenarios('Porta basculante', false), ['armario']);
   assert.deepEqual(R.cenarios('Frente de gaveta', false), ['armario']);
 });

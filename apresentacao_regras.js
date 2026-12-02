@@ -12,8 +12,11 @@
 
   const semAcento = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+  // ids dos ambientes de apresentacao_ambientes.js
+  const DIVISORIAS_CORRER = ['varanda-sala', 'cozinha-servico', 'cozinha-sala'].flatMap(p => [`${p}:gesso`, `${p}:portal`]);
   function cenarios(frente, pares) {
-    if (frente === 'Porta de Correr' || (frente === 'Porta de giro' && !pares)) return ['armario', 'divisoria', 'vao'];
+    if (frente === 'Porta de Correr') return ['armario', ...DIVISORIAS_CORRER, 'vao'];
+    if (frente === 'Porta de giro' && !pares) return ['armario', 'divisoria', 'vao'];
     return ['armario'];
   }
 

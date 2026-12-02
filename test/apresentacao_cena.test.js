@@ -167,7 +167,7 @@ const comPuxador = d => {
 test('correr: folhas de raias diferentes não se atravessam nem pelo puxador, e por fora não entram na parede nem no móvel', () => {
   const duplo = [{ nome: 'Trilho Duplo 1055', qtd: 1, classe: 'Trilho superior' }];
   const um = [{ nome: 'Trilho Superior 3086', qtd: 1, classe: 'Trilho superior' }];
-  for (const cenario of ['armario', 'divisoria', 'vao']) {
+  for (const cenario of ['armario', 'vao', 'varanda-sala:gesso']) {
     const c = C.montar(comPuxador(correr(2, duplo)), { cenario });
     const [tras, frente] = c.folhas.map(zDe);
     assert.ok(tras[1] < frente[0], `${cenario}: ${tras} / ${frente}`);
@@ -249,4 +249,31 @@ test('mão em caminho quase parado na tela (gaveta vista de frente): arrastar pa
   const parado = Array.from({ length: 41 }, () => [100, 100]);
   perto(C.arrastarArco(parado, [0, 100], 0), 0.5, 0.01);
   assert.equal(C.arrastarArco(parado, [0, -100], 0), 0);
+});
+
+const Amb = require('../apresentacao_ambientes.js');
+const cruzam = (a, b) => ['x', 'y', 'z'].every(k => a[k][0] < b[k][1] - 0.5 && b[k][0] < a[k][1] - 0.5);
+const volPeca = p => ({ x: [p.x - p.w / 2, p.x + p.w / 2], y: [p.y - p.h / 2, p.y + p.h / 2], z: [p.z - p.d / 2, p.z + p.d / 2] });
+const volFolha = (f, dx) => { const m = k => ({ x: 'w', y: 'h', z: 'd' }[k]); const o = { x: f.origem[0] + dx, y: f.origem[1], z: f.origem[2] };
+  return Object.fromEntries(['x', 'y', 'z'].map(k => [k, [Math.min(...f.caixas.map(c => o[k] + c[k] - c[m(k)] / 2)), Math.max(...f.caixas.map(c => o[k] + c[k] + c[m(k)] / 2))]])); };
+
+test('correr nos ambientes: porta instalada, sem atravessar pórtico, parede nem pessoa nos móveis', () => {
+  const duplo = sup('Trilho Duplo 1055', 1), um = sup('Trilho Superior 3086', 1);
+  for (const id of Amb.IDS) {
+    const casos = [C.montar(comPuxador(correr(2, duplo)), { cenario: id }), C.montar(comPuxador(correr(1, um)), { cenario: id, abertura: 'fora-esq' }), C.montar(comPuxador(correr(2, um)), { cenario: id })];
+    for (const c of casos) {
+      assert.equal(c.cenario, id); assert.equal(c.divisoria.instalacao, id.split(':')[1]);
+      assert.equal(c.folhas[0].origem[1] - (c.vao.altura - c.folhas[0].altura) / 2, 0);
+      const solidos = c.ambiente.filter(p => p.papel === 'portal' || p.papel === 'parede' && p.forma !== 'plano');
+      for (const t of [0, 0.5, 1]) c.folhas.forEach((f, i) => {
+        const v = volFolha(f, C.poses(c, c.folhas.map(() => t))[i].dx);
+        solidos.forEach(p => assert.ok(!cruzam(v, volPeca(p)), `${id} ${c.abertura} folha ${i} x ${p.id}`));
+      });
+      const moveis = c.ambiente.filter(p => p.papel === 'movel');
+      c.ambiente.filter(p => p.papel === 'pessoa').forEach(a => moveis.forEach(m => assert.ok(!cruzam(volPeca(a), volPeca(m)), `${id} ${a.id} x ${m.id}`)));
+    }
+  }
+  for (const V of [1]) { const estreito = correr(1, um); estreito.vao.largura = 900; estreito.geo.folhas = [folha({ largura: 900 })];
+    for (const id of Amb.IDS) { const c = C.montar(estreito, { cenario: id }); const moveis = c.ambiente.filter(p => p.papel === 'movel');
+      c.ambiente.filter(p => p.papel === 'pessoa').forEach(a => moveis.forEach(m => assert.ok(!cruzam(volPeca(a), volPeca(m)), `${id} estreito ${m.id}`))); } }
 });

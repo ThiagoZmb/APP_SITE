@@ -6,10 +6,11 @@
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
   const lib = fabrica(noNode ? require('./apresentacao_regras.js') : raiz.ApresentacaoRegras,
-    noNode ? require('./desenho3d.js') : raiz.Desenho3D);
+    noNode ? require('./desenho3d.js') : raiz.Desenho3D,
+    noNode ? require('./apresentacao_ambientes.js') : raiz.ApresentacaoAmbientes);
   if (noNode) module.exports = lib;
   else raiz.ApresentacaoCena = lib;
-})(typeof self !== 'undefined' ? self : this, function (Regras, D3) {
+})(typeof self !== 'undefined' ? self : this, function (Regras, D3, Ambientes) {
   'use strict';
 
   const PAINEL = 18;            // chapa do móvel
@@ -65,11 +66,12 @@
     const cenarios = Regras.cenarios(frente, par);
     const cenario = cenarios.includes(e.cenario) ? e.cenario : cenarios[0];
     const armario = cenario === 'armario';
+    const divisoria = Ambientes.ler(cenario); // ambientes das divisórias de correr
     const visual = Regras.aparencia(dados.revestimento, dados.corRevestimento);
     const H = num(dados.geo.altura);
     const base = !armario ? 0 : basc ? BASE_AEREO : gaveta ? BASE_GAVETA : BASE_ARMARIO;
     const avisos = [];
-    let folhas = [], V, A, aberturas = [], abertura = null, plano = null, nRaias = 0, folhasEscolhiveis = 1, passo = PASSO_RAIA;
+    let folhas = [], V, A, aberturas = [], abertura = null, plano = null, nRaias = 0, folhasEscolhiveis = 1, passo = PASSO_RAIA, porFora = false;
 
     if (correr) {
       const n = dados.geo.folhas.length;
@@ -87,15 +89,16 @@
       plano = Regras.planoCorrer(larguras, V, r, abertura);
       nRaias = Math.min(r, n);
       // porta única menor que o vão fica dentro do trilho
-      const porFora = abertura === 'afastar' || (String(abertura).startsWith('fora') && !(n === 1 && V - larguras[0] > 1));
+      porFora = abertura === 'afastar' || (String(abertura).startsWith('fora') && !(n === 1 && V - larguras[0] > 1));
       const montadas = lista.map(f => montarFolha(dados, f, H, visual));
       // no correr o puxador não passa da espessura da folha (senão atravessaria a folha da raia vizinha)
-      montadas.forEach(m => { m.caixas = m.caixas.map(c => (c.tipo === 'puxador' ? { ...c, d: Math.min(c.d, m.espessura + 2) } : c)); });
+      // nem passa da lateral da folha (entraria no batente)
+      montadas.forEach(m => { m.caixas = m.caixas.map(c => (c.tipo === 'puxador' ? { ...c, d: Math.min(c.d, m.espessura + 2), x: Math.max(-(m.largura - c.w) / 2, Math.min((m.largura - c.w) / 2, c.x)) } : c)); });
       passo = Math.max(PASSO_RAIA, Math.max(...montadas.map(m => m.espessura)) + 8);
       folhas = lista.map((f, i) => {
         const m = montadas[i];
         const raia = plano[i].raia;
-        const z = porFora ? (armario ? 0 : PROF_PAREDE / 2) + passo / 2 + raia * passo
+        const z = porFora ? (armario ? 0 : divisoria ? Ambientes.face(divisoria.instalacao) : PROF_PAREDE / 2) + passo / 2 + raia * passo
           : armario ? (raia - (nRaias - 1)) * passo - passo / 2 : (raia - (nRaias - 1) / 2) * passo;
         m.origem = [-V / 2 + plano[i].xFechada + f.largura / 2, base + (A - H) / 2, z];
         m.mov = { tipo: 'correr' };
@@ -134,13 +137,20 @@
       });
     }
 
-    const ambiente = montarAmbiente({ cenario, frente, V, A, base, raias: nRaias, passo, dados, zs: folhas.map(f => f.origem[2]) });
+    const zs = folhas.map(f => f.origem[2]);
+    let ambiente = montarAmbiente({ cenario: divisoria ? 'vao' : cenario, frente, V, A, base, raias: nRaias, passo, dados, zs });
+    let forro = 0;
+    if (divisoria) { // do 'vao' aproveita só a pessoa e o trilho inferior
+      const m = Ambientes.montar({ id: cenario, vao: { altura: A, largura: V }, raias: Math.max(1, nRaias), passo, zs, porFora });
+      forro = m.forro;
+      ambiente = m.pecas.concat(ambiente.filter(p => p.papel === 'pessoa' || p.id === 'trilho-inf'));
+    }
     const topo = base + A;
     const prof = armario ? (basc ? PROF_AEREO : Math.max(PROF_ARMARIO, nRaias * passo + 150)) : PROF_PAREDE;
     const min = { x: -V / 2 - 800, y: 0, z: -prof }, max = { x: V / 2 + 800, y: Math.max(topo + 200, 2000), z: 500 };
     const limites = { min, max, centro: { x: 0, y: max.y / 2, z: (min.z + max.z) / 2 }, tamanho: { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z } };
-    const vista = { az: 28, el: basc ? -4 : 12 }; // o aéreo abre acima dos olhos: visto de baixo
-    return { ok: true, motivo: '', vista, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
+    const vista = divisoria ? { az: 18, el: 4 } : { az: 28, el: basc ? -4 : 12 }; // o aéreo abre acima dos olhos: visto de baixo
+    return { ok: true, motivo: '', vista, divisoria: divisoria ? { ...divisoria, forro } : null, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
   }
 
   function montarAmbiente({ cenario, frente, V, A, base, raias, passo, dados, zs }) {
