@@ -18,6 +18,8 @@
     { id: 'cozinha-servico', rotulo: 'Cozinha ↔ Área de serviço', frente: 'cozinha', fundo: 'servico' },
     { id: 'cozinha-sala', rotulo: 'Cozinha ↔ Sala', frente: 'cozinha', fundo: 'sala' }
   ];
+  const NOMES = { varanda: 'varanda', sala: 'sala', cozinha: 'cozinha', servico: 'área de serviço' };
+  const nomes = id => { const p = PARES.find(x => x.id === id); return { frente: NOMES[p.frente], fundo: NOMES[p.fundo] }; };
   const PISOS = { varanda: 'piso-deck', sala: 'piso-madeira', cozinha: 'piso-porcelanato', servico: 'piso-porcelanato' };
 
   const idCenario = (par, instalacao) => `${par}:${instalacao}`;
@@ -239,5 +241,5 @@
     };
   }
 
-  return { PARES, INSTALACOES, LADOS, PADRAO, IDS, idCenario, ler, face, montar };
+  return { nomes, PARES, INSTALACOES, LADOS, PADRAO, IDS, idCenario, ler, face, montar };
 });

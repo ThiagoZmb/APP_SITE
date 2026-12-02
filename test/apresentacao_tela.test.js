@@ -116,7 +116,7 @@ test('sem altura e largura abre só o aviso; sem WebGL avisa e não deixa camada
 
 test('medidas do ambiente: campos na ordem altura, largura, comprimentos; lado direito e canelado', () => {
   const js = ler('apresentacao3d.js');
-  const pos = ["'Altura do teto'", "'Largura'", "'Comprimento 1º'", "'Comprimento 2º'"].map(t => js.indexOf(t));
+  const pos = ["'Altura do teto'", "'Largura'", "'compFrente'", "'compFundo'"].map(t => js.indexOf(t));
   assert.ok(pos.every((p, i) => p > 0 && (!i || p > pos[i - 1])), String(pos));
   assert.match(js, /'Lado direito'/); assert.match(js, /listras/);
   assert.match(ler('desenho3d.js'), /userData\.listras/);
@@ -150,4 +150,13 @@ test('cotas na tela: botão, carregadas antes da apresentação, e o Esc do camp
   assert.ok(h.indexOf('<script src="apresentacao_cotas.js') > 0 && h.indexOf('<script src="apresentacao_cotas.js') < h.indexOf('<script src="apresentacao3d.js'));
   assert.match(js, /'Cotas'/); assert.match(js, /createElementNS/); assert.match(js, /ap3d-cota-campo/);
   assert.doesNotMatch(ler('apresentacao_cotas.js'), /fetch\(|innerHTML|R\$|valor|preco|preço|desconto/i);
+});
+
+test('as medidas dizem de que ambiente são: teto e largura dos dois; um comprimento com o nome de cada um', () => {
+  const js = ler('apresentacao3d.js');
+  assert.match(js, /Valem para os dois ambientes/);
+  assert.match(js, /`Comprimento da \$\{[^}]*nomes\.frente\}`/); assert.match(js, /`Comprimento da \$\{[^}]*nomes\.fundo\}`/);
+  const C = require('../apresentacao_cena.js'), A = require('../apresentacao_ambientes.js');
+  assert.deepEqual(A.nomes('cozinha-servico'), { frente: 'cozinha', fundo: 'área de serviço' });
+  assert.deepEqual(A.nomes('varanda-sala'), { frente: 'varanda', fundo: 'sala' });
 });

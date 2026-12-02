@@ -65,6 +65,10 @@ Portas: altura e largura das folhas, vão (A × L), transpasse (fechadas) e pass
 
 - Com transpasse, as folhas ficam em pelo menos 2 raias mesmo que o orçamento conte 1 trilho, para a sobreposição desenhada ser a digitada.
 
+## Medidas no painel
+
+"Valem para os dois ambientes": altura do teto e largura. "Comprimento de cada ambiente": um campo com o nome de cada um ("Comprimento da cozinha", "Comprimento da área de serviço"), o mesmo nome nas cotas.
+
 ## Limitações conhecidas
 
 - O orçamento conta os trilhos pela primeira configuração cadastrada do sistema. Em kits em que ela tem 1 trilho com 2 portas (AL31 embutido, AL86), a cena só oferece afastar as portas.

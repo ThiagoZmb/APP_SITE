@@ -144,7 +144,8 @@
       if (v.cena.ok) v.az = v.cena.vista.az;
       pedirQuadro();
     });
-    const campos = {};
+    const campos = {}, nomesDosCampos = {};
+    const renomear = (chave, texto) => { nomesDosCampos[chave].nome.textContent = texto; nomesDosCampos[chave].campo.setAttribute('aria-label', `${texto} (mm)`); };
     const definirMedida = (chave, texto) => {
       const n = Math.round(Number(texto));
       escolhas.medidas = { ...escolhas.medidas, [chave]: n > 0 ? n : undefined };
@@ -156,11 +157,15 @@
       const i = el('input', { attrs: { type: 'number', step: '50', min: '0', inputmode: 'numeric', 'aria-label': `${rotulo} (mm)` } });
       i.addEventListener('change', () => definirMedida(chave, i['value']));
       campos[chave] = i;
-      return el('label', { classe: 'ap3d-campo ap3d-medida' }, [el('span', { texto: rotulo }), i]);
+      const nome = el('span', { texto: rotulo });
+      nomesDosCampos[chave] = { nome, campo: i };
+      return el('label', { classe: `ap3d-campo ap3d-medida ap3d-${chave}` }, [nome, i]);
     };
     const linhaMedidas = el('div', { classe: 'ap3d-medidas' }, [
+      el('p', { classe: 'ap3d-grupo-medida', texto: 'Valem para os dois ambientes' }),
       campoMedida('peDireito', 'Altura do teto'), campoMedida('largura', 'Largura'),
-      campoMedida('compFrente', 'Comprimento 1º'), campoMedida('compFundo', 'Comprimento 2º')
+      el('p', { classe: 'ap3d-grupo-medida', texto: 'Comprimento de cada ambiente' }),
+      campoMedida('compFrente', 'Comprimento do 1º ambiente'), campoMedida('compFundo', 'Comprimento do 2º ambiente')
     ]);
     const selLado = el('select', { attrs: { 'aria-label': 'Lado direito' } });
     const grupoLado = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Lado direito' }), selLado]);
@@ -556,6 +561,8 @@
       if (c.divisoria) {
         if (c.divisoria.cozinha) opcoesDe(selLado, Ambientes.LADOS.map(l => [l.id, l.rotulo]), c.divisoria.lado);
         Object.keys(campos).forEach(k => { campos[k]['value'] = String(c.divisoria.medidas[k]); });
+        renomear('compFrente', `Comprimento da ${c.divisoria.nomes.frente}`);
+        renomear('compFundo', `Comprimento da ${c.divisoria.nomes.fundo}`);
         campos.peDireito.disabled = c.divisoria.instalacao === 'gesso'; // no gesso o teto é a altura da porta
       }
       if (c.divisoria) {

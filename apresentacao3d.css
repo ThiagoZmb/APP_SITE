@@ -23,6 +23,8 @@
 .ap3d-palco { flex: 1; min-height: 220px; position: relative; overflow: hidden; border: 1px solid var(--border-color, #2a303a); border-radius: 12px; }
 .ap3d-palco canvas { display: block; position: absolute; inset: 0; }
 .ap3d-controles { display: flex; flex-direction: column; gap: 8px; }
+.ap3d-grupo-medida { grid-column: 1 / -1; margin: 2px 0 0; font-size: .8rem; color: var(--text-mid, #adb5c0); }
+.ap3d-compFrente, .ap3d-compFundo { grid-column: 1 / -1; }
 .ap3d-medida input { width: 100%; min-height: 36px; margin: 0; }
 .ap3d-cotas { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .ap3d-cotas svg { position: absolute; inset: 0; width: 100%; height: 100%; }
