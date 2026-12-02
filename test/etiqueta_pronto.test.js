@@ -54,7 +54,7 @@ function carregar({ confirmar = () => true, servico = true, pode, manual = false
 test('um pedido: pergunta com o número; Sim abre o fluxo de etiquetas dele', async () => {
   const t = carregar();
   await t.perguntar('123');
-  assert.deepEqual(t.perguntas, ['Pedido 123 marcado como Pronto. Imprimir as etiquetas agora?']);
+  assert.deepEqual(t.perguntas, ['🏷️ Pedido 123 marcado como Pronto. Imprimir as etiquetas agora?']);
   assert.deepEqual(t.abertas, ['123']);
 });
 
@@ -80,7 +80,7 @@ test('sem pedidos.pdf (ou sem pedido) não pergunta; sem cfg.pode usa window.Ace
 test('lote: UMA pergunta com os números; depois um pedido por vez, confirmando antes do próximo', async () => {
   const t = carregar();
   await t.perguntar(['10', '11', '12']);
-  assert.equal(t.perguntas[0], 'Pedidos 10, 11, 12 marcados como Pronto. Imprimir as etiquetas agora?');
+  assert.equal(t.perguntas[0], '🏷️ Pedidos 10, 11, 12 marcados como Pronto. Imprimir as etiquetas agora?');
   assert.match(t.perguntas[1], /pedido 11 \(2 de 3\)/);
   assert.match(t.perguntas[2], /pedido 12 \(3 de 3\)/);
   assert.equal(t.perguntas.length, 3);
@@ -124,7 +124,7 @@ test('janela própria (não é window.confirm): diálogo modal, texto por textCo
   assert.equal(caixa.attrs.role, 'dialog');
   assert.equal(caixa.attrs['aria-modal'], 'true');
   assert.equal(caixa.attrs['aria-labelledby'], 'pg-texto');
-  assert.equal(caixa.children[0].textContent, 'Pedido 123 marcado como Pronto. Imprimir as etiquetas agora?');
+  assert.equal(caixa.children[0].textContent, '🏷️ Pedido 123 marcado como Pronto. Imprimir as etiquetas agora?');
   const botoes = caixa.children[1].children;
   assert.deepEqual(botoes.map(b => [b.textContent, b.className, b.type]), [['Não', 'dp-btn', 'button'], ['OK', 'dp-btn dp-btn-ok', 'button']]);
   assert.equal(t.document.activeElement, t.botao(fundo, 'OK'));
@@ -198,7 +198,7 @@ test('duas perguntas quase juntas nunca ficam sobrepostas', async () => {
   await turnos();
   assert.equal(t.janelas.length, 2);
   assert.equal(t.janelas[0].removido, true);
-  assert.match(t.perguntas[1], /^Pedido 2 /);
+  assert.match(t.perguntas[1], /^🏷️ Pedido 2 /);
   t.tecla('Escape');
   await dois;
 });
@@ -272,7 +272,7 @@ test('lote do calendário, lote da lista, etapas e baixa com marcarPronto chamam
 test('todas as páginas que marcam Pronto carregam etiqueta_zebra.js (?v= novo) e a CSP libera o serviço local', () => {
   for (const f of ['inicio.html', 'painel_inicial.html', 'calendario.html', 'calendario_dia.html', 'etapas_producao.html', 'entregas.html']) {
     const h = ler(f);
-    assert.match(h, /etiqueta_zebra\.js\?v=202612061400/, f);
+    assert.match(h, /etiqueta_zebra\.js\?v=202612061500/, f);
     const csp = /Content-Security-Policy" content="([^"]+)"/.exec(h)[1];
     assert.match(csp, /connect-src[^;]*http:\/\/127\.0\.0\.1:3917/, f);
     assert.doesNotMatch(csp, /upgrade-insecure-requests/, f);

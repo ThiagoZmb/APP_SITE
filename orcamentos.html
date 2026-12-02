@@ -304,7 +304,10 @@
         #pp-componentes .pp-acoes .btn-mini + .btn-mini { margin-left: 6px; }
         #pp-componentes tr.pp-removido td:not(.pp-acoes) { text-decoration: line-through; color: var(--text-light); }
         .pp-selo { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--selo-neutro-bg); color: var(--selo-neutro-fg); }
-        .pp-frase { margin: 10px 0 6px; font-size: 13px; color: var(--text-light); }
+        /* item acrescentado pelo vendedor: selo cheio em cobre, para saltar aos olhos entre os componentes do modelo */
+        .pp-selo.pp-selo-novo { margin-left: 8px; padding: 2px 10px; background: var(--primary-color); color: var(--on-primary); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+        .pp-selo.pp-selo-novo::before { content: '＋ '; }
+        .pp-frase{ margin: 10px 0 6px; font-size: 13px; color: var(--text-light); }
         .pp-frase:empty { display: none; }
         .pp-aviso p { margin: 0 0 10px; padding: 8px 12px; border-radius: 6px; font-size: 13px; font-weight: 600; background: var(--selo-aviso-bg); color: var(--selo-aviso-fg); }
         .pp-extra { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border-color); }
@@ -524,6 +527,11 @@
         html body .form-group .viz-check { white-space: nowrap; }
         html body .obs-item { grid-column: span 2; }
         @media (max-width: 700px) { html body .obs-item { grid-column: 1 / -1; } }
+        /* Medidas e quantidade: campos curtos, um ao lado do outro, a partir da esquerda do card (não esticam) */
+        html body #quadro-medidas .grid-form { display: flex !important; flex-wrap: wrap; justify-content: flex-start; align-items: flex-start; }
+        html body #quadro-medidas .grid-form > .form-group { flex: 0 0 160px; min-width: 0; }
+        html body #quadro-medidas .grid-form > #wrap-pares { flex-basis: auto; }
+        html body #quadro-medidas .grid-form > .form-group input[type="text"] { width: 100%; }
         .nota-pct { font-size: 12px; font-weight: 600; color: var(--warning-fg); margin-top: 6px; }
         .nota-pct:empty { display: none; }
         /* linhas com porcentagem (ColorirLinhasComPorcentagem: âmbar do tema, tom translúcido) */
@@ -1073,7 +1081,7 @@
     <script src="regras_tela.js?v=202611231600"></script>
     <script src="leitura_pdf.js?v=202610262000"></script>
     <script src="auditoria_calculo.js?v=202611191400"></script>
-    <script src="produto_pronto_tela.js?v=202612012300"></script>
+    <script src="produto_pronto_tela.js?v=202612061500"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';

@@ -440,7 +440,7 @@
       if (!estado) return;
       const ver = podeVerValores();
       for (const l of linhasDaTabela(estado, { verValores: ver })) {
-        const nome = el('td', {}, [l.nome, l.acrescentado ? el('span', { classe: 'pp-selo', texto: 'acrescentado' }) : null,
+        const nome = el('td', {}, [l.nome, l.acrescentado ? el('span', { classe: 'pp-selo pp-selo-novo', texto: 'acrescentado' }) : null,
           l.ajustado ? el('span', { classe: 'pp-selo', texto: 'ajustado' }) : null, l.removido ? el('span', { classe: 'pp-selo', texto: 'removido' }) : null]);
         let acab = el('td', { texto: l.acabamento || '—' });
         let qtd = el('td', { texto: l.qtdTexto });
