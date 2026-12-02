@@ -80,8 +80,8 @@
   function ligar({ api, deps, raiz }) {
     const doc = raiz || document;
     const $ = id => doc.getElementById(id);
-    const select = $('kit-select'), btAplicar = $('kit-aplicar'), btSalvar = $('kit-salvar'), btGerenciar = $('kit-gerenciar'), aviso = $('kit-aviso');
-    if (!select || !btAplicar) return null;
+    const select = $('kit-select'), btSalvar = $('kit-salvar'), btGerenciar = $('kit-gerenciar'), aviso = $('kit-aviso');
+    if (!select) return null;
     let ocupado = false, carregado = false;
 
     const el = (tag, classe, t) => { const e = doc.createElement(tag); if (classe) e.className = classe; if (t !== undefined) e.textContent = t; return e; };
@@ -126,16 +126,19 @@
 
     async function comTrava(fn) {
       if (ocupado) return;
-      ocupado = true; [btAplicar, btSalvar, btGerenciar].forEach(b => { if (b) b.disabled = true; });
+      ocupado = true; [select, btSalvar, btGerenciar].forEach(b => { if (b) b.disabled = true; });
       try { await fn(); }
       catch { alert('Não foi possível concluir agora. Confira a conexão e tente de novo.'); }
-      finally { ocupado = false; [btAplicar, btSalvar, btGerenciar].forEach(b => { if (b) b.disabled = false; }); }
+      finally { ocupado = false; [select, btSalvar, btGerenciar].forEach(b => { if (b) b.disabled = false; }); }
     }
 
     const aplicar = () => comTrava(async () => {
       const id = Number(select.value);
-      if (!id) { alert('Escolha um kit na lista.'); return; }
-      if (!deps.reservar()) { alert('Aguarde a tela terminar de carregar o item e clique em "Aplicar" de novo.'); return; }
+      if (!id) return;
+      // não aplicou: a lista volta ao início, para o mesmo kit poder ser escolhido de novo
+      let aplicado = false;
+      const desfazer = () => { if (!aplicado) select.value = ''; };
+      if (!deps.reservar()) { desfazer(); alert('Aguarde a tela terminar de carregar o item e escolha o kit de novo.'); return; }
       try {
         const antes = deps.contexto();
         const { kit } = await api.obter('/kits_correr/' + id);
@@ -144,8 +147,9 @@
         if (formTemMontagem(item) && !confirm(`Aplicar o kit "${kit.nome}" substitui o que está preenchido nesta porta (o vão é mantido). Continuar?`)) return;
         avisar('');
         const faltas = await deps.aplicar(itemDoKit(kit.conteudo, { altura: item.altura, largura: item.largura }));
+        aplicado = true;
         avisar(textoFaltas(faltas));
-      } finally { deps.liberar(); }
+      } finally { desfazer(); deps.liberar(); }
     });
 
     const salvar = () => comTrava(async () => {
@@ -194,7 +198,7 @@
       await desenhar();
     });
 
-    btAplicar.addEventListener('click', aplicar);
+    select.addEventListener('change', aplicar); // escolher o kit já preenche o formulário
     if (btSalvar) btSalvar.addEventListener('click', salvar);
     if (btGerenciar) btGerenciar.addEventListener('click', gerenciar);
     // a lista é lida na primeira vez que a frente Portas de correr é aberta

@@ -79,34 +79,48 @@ test('pergunta antes de substituir também com observação, sistema, transpasse
 });
 
 // tela mínima só com o que aplicar() toca
-function telaFalsa({ reservar = true } = {}) {
+function telaFalsa({ reservar = true, confirmar = true, montagem = false } = {}) {
   const ouvintes = {}, ordem = [];
   const no = id => ({ id, value: id === 'kit-select' ? '1' : '', disabled: false, hidden: true, textContent: '',
-    addEventListener: (tipo, fn) => { ouvintes[id] = fn; } });
+    addEventListener: (tipo, fn) => { ouvintes[`${id}:${tipo}`] = fn; } });
   const nos = {};
-  for (const id of ['kit-select', 'kit-aplicar', 'kit-salvar', 'kit-gerenciar', 'kit-aviso']) nos[id] = no(id);
+  for (const id of ['kit-select', 'kit-salvar', 'kit-gerenciar', 'kit-aviso']) nos[id] = no(id);
   const avisos = [];
   global.alert = t => avisos.push(t);
-  global.confirm = () => true;
+  global.confirm = () => confirmar;
   K.ligar({
     raiz: { getElementById: id => nos[id] },
     api: { obter: async () => { ordem.push('buscar'); return { kit: { nome: 'K', conteudo: { qtd: 1, detalhes: {}, acessorios: [] } } }; } },
-    deps: { coletar: () => ({ item: { detalhes: {}, acessorios: [] }, editadas: [] }), contexto: () => 'c',
+    deps: { coletar: () => ({ item: { qtd: 1, obs: montagem ? 'algo' : '', detalhes: {}, acessorios: [] }, editadas: [] }), contexto: () => 'c',
       reservar: () => { ordem.push('reservar'); return reservar; }, liberar: () => ordem.push('liberar'),
       aplicar: async () => { ordem.push('aplicar'); return []; } }
   });
-  return { clicar: () => ouvintes['kit-aplicar'](), ordem, avisos };
+  return { escolher: () => ouvintes['kit-select:change'](), select: nos['kit-select'], ordem, avisos };
 }
 
-test('aplicar reserva o formulário antes de buscar o kit e libera no fim', async () => {
+test('escolher o kit já aplica: reserva o formulário antes de buscar o kit e libera no fim', async () => {
   const t = telaFalsa();
-  await t.clicar();
+  await t.escolher();
   assert.deepEqual(t.ordem, ['reservar', 'buscar', 'aplicar', 'liberar']);
 });
 
 test('formulário ocupado: não busca nem aplica, e avisa', async () => {
   const t = telaFalsa({ reservar: false });
-  await t.clicar();
+  await t.escolher();
   assert.deepEqual(t.ordem, ['reservar']);
   assert.match(t.avisos[0], /Aguarde/);
+});
+
+test('recusar a substituição: nada muda e a lista volta ao "escolha um kit", para poder escolher de novo', async () => {
+  const t = telaFalsa({ confirmar: false, montagem: true });
+  await t.escolher();
+  assert.deepEqual(t.ordem, ['reservar', 'buscar', 'liberar']);
+  assert.equal(t.select.value, '');
+});
+
+test('voltar ao item vazio da lista não faz nada', async () => {
+  const t = telaFalsa();
+  t.select.value = '';
+  await t.escolher();
+  assert.deepEqual(t.ordem, []); assert.deepEqual(t.avisos, []);
 });

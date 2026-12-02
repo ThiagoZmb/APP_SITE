@@ -540,10 +540,9 @@
         .kit-correr { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 12px; }
         html body .kit-correr > .form-group { flex: 1 1 240px; min-width: 0; margin: 0; }
         .kit-correr .btn-mini { min-height: 40px; }
-        /* destaque discreto da linha do kit: fundo e borda em cobre bem leve, rótulo e "Aplicar" na cor do tema */
+        /* destaque discreto da linha do kit: fundo e borda em cobre bem leve, rótulo na cor do tema */
         html body .kit-correr { padding: 8px 10px 10px; border: 1px solid rgba(232, 137, 90, .28); border-left: 3px solid var(--primary-color); border-radius: 8px; background: rgba(232, 137, 90, .06); }
         html body .kit-correr label { color: var(--primary-color) !important; }
-        html body .kit-correr #kit-aplicar { border-color: var(--primary-color) !important; color: var(--primary-color) !important; }
         .kit-aviso { flex: 1 0 100%; white-space: pre-line; color: var(--warning-fg); }
         .kit-aviso[hidden] { display: none; }
         .kit-caixa { max-width: 520px; max-height: calc(100vh - 32px); overflow-y: auto; }
@@ -705,8 +704,7 @@
                         <!-- KITS (kit_correr_tela.js): montagem salva que preenche a porta; tudo continua editável -->
                         <div class="kit-correr">
                             <div class="form-group"><label for="kit-select">Kit</label><select id="kit-select"><option value="">Carregando...</option></select></div>
-                            <button type="button" class="btn-mini" id="kit-aplicar">Aplicar</button>
-                            <button type="button" class="btn-mini" id="kit-salvar" data-perm="kits_correr.gerir" title="Guarda a porta montada na tela como kit (sem o vão e sem valores)">Salvar como kit</button>
+                                                        <button type="button" class="btn-mini" id="kit-salvar" data-perm="kits_correr.gerir" title="Guarda a porta montada na tela como kit (sem o vão e sem valores)">Salvar como kit</button>
                             <button type="button" class="btn-mini" id="kit-gerenciar" data-perm="kits_correr.gerir">Gerenciar</button>
                             <div class="viz-status kit-aviso" id="kit-aviso" role="status" hidden></div>
                         </div>
@@ -1103,7 +1101,7 @@
     <script src="leitura_pdf.js?v=202610262000"></script>
     <script src="auditoria_calculo.js?v=202611191400"></script>
     <script src="produto_pronto_tela.js?v=202612071200"></script>
-    <script src="kit_correr_tela.js?v=202612021700"></script>
+    <script src="kit_correr_tela.js?v=202612030200"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';
@@ -1797,11 +1795,11 @@
         // O recálculo volta quando o usuário mexe no item (evento real de digitação/escolha/clique no formulário ou no desenho)
         // ou clica em "Recalcular valor".
         function liberarRecalculoEdicao() { if (edicaoPreco && edicaoPreco.manter) edicaoPreco.manter = false; }
-        const BOTOES_SEM_RECALCULO = new Set(['btn-adicionar', 'btn-limpar-form', 'btn-modo-pux', 'btn-recalcular', 'kit-aplicar', 'kit-salvar', 'kit-gerenciar']);
+        const BOTOES_SEM_RECALCULO = new Set(['btn-adicionar', 'btn-limpar-form', 'btn-modo-pux', 'btn-recalcular', 'kit-salvar', 'kit-gerenciar']);
         ['input', 'change'].forEach(tipo => document.addEventListener(tipo, e => {
             const el = e.target;
             if (!e.isTrusted || !el || !el.closest || el.id === 'f-obs') return; // observação não muda preço
-            if (el.id === 'kit-select') return; // escolher o kit também não (só "Aplicar" muda o item)
+            if (el.id === 'kit-select') return; // a lista do kit não libera sozinha: quem muda o item é a aplicação do kit
             if (el.closest('#form-item') || el.id === 'sel-cliente') liberarRecalculoEdicao();
         }, true));
         document.addEventListener('click', e => {

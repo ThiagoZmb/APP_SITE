@@ -7,13 +7,13 @@ const botao = id => (new RegExp(`<button[^>]*id="${id}"[^>]*>`).exec(html) || ['
 
 test('quadro do kit fica na seção da porta de correr e o módulo é carregado', () => {
   const secao = html.slice(html.indexOf('class="secao-item secao-correr"'), html.indexOf('<!-- SERRALHERIA: produto'));
-  for (const id of ['kit-select', 'kit-aplicar', 'kit-salvar', 'kit-gerenciar', 'kit-aviso']) assert.ok(secao.includes(`id="${id}"`), id);
+  for (const id of ['kit-select', 'kit-salvar', 'kit-gerenciar', 'kit-aviso']) assert.ok(secao.includes(`id="${id}"`), id);
   assert.match(html, /<script src="kit_correr_tela\.js\?v=\d+"><\/script>/);
 });
 
-test('salvar e gerenciar só com a permissão; aplicar e escolher, não', () => {
+test('salvar e gerenciar só com a permissão; escolher (já aplica), não; sem botão Aplicar', () => {
   for (const id of ['kit-salvar', 'kit-gerenciar']) assert.ok(botao(id).includes('data-perm="kits_correr.gerir"'), id);
-  assert.ok(!botao('kit-aplicar').includes('data-perm'));
+  assert.ok(!html.includes('kit-aplicar'));
 });
 
 test('modo estrito dos combos é desligado em finally e não insere opção ausente', () => {
@@ -22,7 +22,7 @@ test('modo estrito dos combos é desligado em finally e não insere opção ause
 });
 
 test('mexer no quadro do kit não libera sozinho o recálculo do item aberto', () => {
-  assert.match(html, /BOTOES_SEM_RECALCULO = new Set\(\[[^\]]*'kit-aplicar', 'kit-salvar', 'kit-gerenciar'/);
+  assert.match(html, /BOTOES_SEM_RECALCULO = new Set\(\[[^\]]*'kit-salvar', 'kit-gerenciar'/);
   assert.match(html, /el\.id === 'kit-select'/);
 });
 
