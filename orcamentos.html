@@ -74,6 +74,13 @@
             font-size: 14px; background: var(--white); font-family: inherit; transition: border-color .15s ease;
         }
         .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--primary-color); }
+        /* realça o campo ativo com o tom suave de destaque do sistema */
+        html body input:focus, html body select:focus, html body textarea:focus {
+            background-color: var(--primary-tint) !important;
+            border: 2px solid var(--primary-color) !important;
+            box-shadow: 0 0 0 3px var(--primary-ring) !important;
+            outline: none;
+        }
         .form-group input[readonly] { background: var(--info-bg); font-weight: 700; color: var(--primary-color); }
         .form-group.full { grid-column: 1 / -1; }
         #bloqueio-msg {
@@ -1403,7 +1410,11 @@
         async function carregarPerfis() {
             if (frenteAtual === 'Serralheria' || frenteAtual === 'Avulso' || frenteAtual === 'Produto pronto') return;
             const lista = await catalogoFiltro('perfis', frenteAtual);
-            popularLista('f-perfil', lista);
+            // Alguns divisores estão cadastrados com TIPO_PRODUTO = Perfil. Eles
+            // continuam disponíveis na combo específica de divisores, mas não
+            // devem aparecer como perfil estrutural da porta.
+            const listaSemDivisores = (lista || []).filter(nome => !/^divisor(?:\s|$)/i.test(String(nome).trim()));
+            popularLista('f-perfil', listaSemDivisores);
             popularLista('f-acab', [], '— escolha o perfil —');
             popularLista('f-puxador', [], '— escolha o perfil —');
             popularLista('f-revest', [], '— escolha o perfil —');
