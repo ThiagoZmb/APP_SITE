@@ -1,0 +1,235 @@
+// ==========================================================================
+// Apresentação 3D: MONTAGEM PURA da cena (sem DOM): folhas (Desenho3D.montarCaixas, uma por vez), movimento
+// de cada uma e caixas do ambiente. Unidade mm; x = direita, y = para cima (piso em 0), z = para o observador.
+// O vão fica centralizado em x = 0. "Esquerda" = olhando a porta de frente.
+// ==========================================================================
+(function (raiz, fabrica) {
+  const noNode = typeof module === 'object' && module.exports;
+  const lib = fabrica(noNode ? require('./apresentacao_regras.js') : raiz.ApresentacaoRegras,
+    noNode ? require('./desenho3d.js') : raiz.Desenho3D);
+  if (noNode) module.exports = lib;
+  else raiz.ApresentacaoCena = lib;
+})(typeof self !== 'undefined' ? self : this, function (Regras, D3) {
+  'use strict';
+
+  const PAINEL = 18;            // chapa do móvel
+  const PROF_ARMARIO = 600, PROF_AEREO = 350, PROF_PAREDE = 120;
+  const BASE_ARMARIO = 60, BASE_AEREO = 1450, BASE_GAVETA = 400;
+  const PASSO_RAIA = 44, FOLGA_PAR = 3, CURSO_GAVETA = 400, PROF_GAVETA = 450;
+  const ANG_GIRO = 100, ANG_BASC = 90;
+
+  const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const falha = motivo => ({ ok: false, motivo, cenario: null, cenarios: [], aberturas: [], abertura: null, folhasEscolhiveis: 0, folhas: [], ambiente: [], avisos: [], limites: null });
+  const espelhar = p => String(p).toUpperCase().replace(/DIREITA/g, '#').replace(/ESQUERDA/g, 'DIREITA').replace(/#/g, 'ESQUERDA');
+  const outroLado = l => ({ Esquerda: 'Direita', Direita: 'Esquerda' }[l] || l);
+
+  function ladoDe(dados, i) {
+    const l = dados.lados && dados.lados[i];
+    if (dados.frente === 'Porta basculante') return l === 'Base' ? 'Base' : 'Topo';
+    return l === 'Direita' ? 'Direita' : 'Esquerda';
+  }
+  const folhaDe = (dados, i) => {
+    const f = dados.geo.folhas[i] || dados.geo.folhas[0] || {};
+    return { largura: num(f.largura) > 0 ? num(f.largura) : num(dados.geo.largura), posicoes: (f.posicoes || []).slice(), puxadorTotal: !!f.puxadorTotal, lado: ladoDe(dados, i) };
+  };
+  const virar = f => ({ ...f, lado: outroLado(f.lado), posicoes: f.posicoes.map(espelhar) });
+
+  // caixas de uma folha, centrada em x = 0, base em y = 0, z = 0 no meio da espessura
+  function montarFolha(dados, f, altura, visual) {
+    const r = D3.montarCaixas({ ...dados.geo, correr: false, altura, largura: f.largura,
+      folhas: [{ largura: f.largura, posicoes: f.posicoes, puxadorTotal: f.puxadorTotal, ladoFuro: '' }],
+      gap: 0, sobraVao: 0, furos: { lista: [] }, trilhoSup: null, trilhoInf: null });
+    const caixas = r.caixas.map(c => (c.tipo === 'vidro' ? { ...c, cor: visual.cor, opacidade: visual.opacidade, metal: visual.metal, rugosidade: visual.rugosidade } : c));
+    return { caixas, largura: f.largura, altura, espessura: r.espessuraPorta, origem: [0, 0, 0], mov: null };
+  }
+
+  function caixaGaveta(L, H, esp) {
+    const z = -esp / 2 - PROF_GAVETA / 2, hl = Math.max(60, H - 40), larg = Math.max(60, L - 80);
+    const c = (id, x, y, zc, w, h, d) => ({ id: `gaveta-${id}`, tipo: 'gaveta', papel: 'movel', x, y, z: zc, w, h, d, cor: '#c9b79c' });
+    return [
+      c('lado-esq', -larg / 2, H / 2, z, 15, hl, PROF_GAVETA),
+      c('lado-dir', larg / 2, H / 2, z, 15, hl, PROF_GAVETA),
+      c('fundo', 0, (H - hl) / 2 + 6, z, larg, 12, PROF_GAVETA),
+      c('traseira', 0, H / 2, -esp / 2 - PROF_GAVETA + 8, larg, hl, 15)
+    ];
+  }
+
+  function montar(dados, escolhas) {
+    const e = escolhas || {};
+    if (!dados || !dados.geo || !(num(dados.geo.altura) > 0) || !(num(dados.geo.largura) > 0) || !(dados.geo.folhas || []).length) {
+      return falha('Informe a altura e a largura para ver o 3D.');
+    }
+    const frente = dados.frente, correr = frente === 'Porta de Correr', giro = frente === 'Porta de giro';
+    const basc = frente === 'Porta basculante', gaveta = frente === 'Frente de gaveta';
+    const par = giro && !!dados.pares;
+    const cenarios = Regras.cenarios(frente, par);
+    const cenario = cenarios.includes(e.cenario) ? e.cenario : cenarios[0];
+    const armario = cenario === 'armario';
+    const visual = Regras.aparencia(dados.revestimento, dados.corRevestimento);
+    const H = num(dados.geo.altura);
+    const base = !armario ? 0 : basc ? BASE_AEREO : gaveta ? BASE_GAVETA : BASE_ARMARIO;
+    const avisos = [];
+    let folhas = [], V, A, aberturas = [], abertura = null, plano = null, nRaias = 0, folhasEscolhiveis = 1;
+
+    if (correr) {
+      const n = dados.geo.folhas.length;
+      const lista = Array.from({ length: n }, (_, i) => folhaDe(dados, i));
+      const larguras = lista.map(f => f.largura);
+      const soma = larguras.reduce((a, w) => a + w, 0);
+      V = num(dados.vao && dados.vao.largura) > 0 ? num(dados.vao.largura) : soma;
+      A = Math.max(H, num(dados.vao && dados.vao.altura));
+      const r = Regras.raias(!!(dados.correr && dados.correr.comSistema), dados.correr && dados.correr.trilhos);
+      aberturas = Regras.aberturas(n, r);
+      let escolhida = aberturas.find(a => a.id === e.abertura) || aberturas[0] || null;
+      if (e.invertido && n === 1) escolhida = aberturas.find(a => a.id !== escolhida.id);
+      abertura = escolhida ? escolhida.id : null;
+      if (!aberturas.length) avisos.push('Com estas portas num único trilho não há movimento possível.');
+      plano = Regras.planoCorrer(larguras, V, r, abertura);
+      nRaias = Math.min(r, n);
+      const porFora = abertura === 'afastar' || String(abertura).startsWith('fora');
+      folhas = lista.map((f, i) => {
+        const m = montarFolha(dados, f, H, visual);
+        const raia = plano[i].raia;
+        const z = porFora ? (armario ? 0 : PROF_PAREDE / 2) + 22 + raia * PASSO_RAIA
+          : armario ? (raia - (nRaias - 1)) * PASSO_RAIA - 22 : (raia - (nRaias - 1) / 2) * PASSO_RAIA;
+        m.origem = [-V / 2 + plano[i].xFechada + f.largura / 2, base + (A - H) / 2, z];
+        m.mov = { tipo: 'correr' };
+        return m;
+      });
+    } else {
+      let lista;
+      if (par) {
+        let a = folhaDe(dados, 0), b = folhaDe(dados, dados.geo.folhas.length > 1 ? 1 : 0);
+        if (a.lado === 'Direita' && b.lado === 'Esquerda') [a, b] = [b, a];
+        if (a.lado !== 'Esquerda') a = virar(a);
+        if (b.lado !== 'Direita') b = virar(b);
+        lista = [a, b];
+      } else {
+        let i = 0;
+        if (giro) {
+          const todas = dados.geo.folhas.map((_, k) => folhaDe(dados, k));
+          const diferentes = new Set(todas.map(f => `${f.lado}|${f.largura}|${f.posicoes.join(',')}`)).size > 1;
+          folhasEscolhiveis = diferentes ? todas.length : 1;
+          if (diferentes) i = Math.min(todas.length - 1, Math.max(0, Math.floor(num(e.folha))));
+        }
+        let f = folhaDe(dados, i);
+        if (giro && e.invertido) f = virar(f);
+        lista = [f];
+      }
+      V = lista.reduce((a, f) => a + f.largura, 0) + FOLGA_PAR * (lista.length - 1);
+      A = H;
+      let x = -V / 2;
+      folhas = lista.map(f => {
+        const m = montarFolha(dados, f, H, visual);
+        m.origem = [x + f.largura / 2, base, m.espessura / 2];
+        x += f.largura + FOLGA_PAR;
+        if (gaveta) { m.caixas = m.caixas.concat(caixaGaveta(f.largura, H, m.espessura)); m.mov = { tipo: 'gaveta' }; }
+        else m.mov = { tipo: basc ? 'basculante' : 'giro', lado: f.lado };
+        return m;
+      });
+    }
+
+    const ambiente = montarAmbiente({ cenario, frente, V, A, base, raias: nRaias, dados, zs: folhas.map(f => f.origem[2]) });
+    const topo = base + A;
+    const prof = armario ? (basc ? PROF_AEREO : PROF_ARMARIO) : PROF_PAREDE;
+    const min = { x: -V / 2 - 800, y: 0, z: -prof }, max = { x: V / 2 + 800, y: Math.max(topo + 200, 2000), z: 500 };
+    const limites = { min, max, centro: { x: 0, y: max.y / 2, z: (min.z + max.z) / 2 }, tamanho: { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z } };
+    return { ok: true, motivo: '', cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
+  }
+
+  function montarAmbiente({ cenario, frente, V, A, base, raias, dados, zs }) {
+    const lista = [];
+    const add = (id, papel, x, y, z, w, h, d) => lista.push({ id, papel, x, y, z, w, h, d });
+    const basc = frente === 'Porta basculante', gaveta = frente === 'Frente de gaveta', correr = frente === 'Porta de Correr';
+    const armario = cenario === 'armario';
+    const topo = base + A;
+    const altoMovel = gaveta ? Math.max(900, topo + 200) : topo + PAINEL;
+    const alturaParede = Math.max(2700, Math.max(topo, altoMovel) + 300);
+    const larguraParede = V + 2 * Math.max(1200, V);
+
+    if (armario) {
+      const P = basc ? PROF_AEREO : PROF_ARMARIO;
+      add('piso', 'piso', 0, -10, -P / 2 + 1500, larguraParede, 20, P + 3000);
+      add('parede-fundo', 'parede', 0, alturaParede / 2, -P - PROF_PAREDE / 2, larguraParede, alturaParede, PROF_PAREDE);
+      const baixo = gaveta ? BASE_ARMARIO : base;
+      const alt = altoMovel - (baixo - PAINEL);
+      add('movel-lado-esq', 'movel', -V / 2 - PAINEL / 2, baixo - PAINEL + alt / 2, -P / 2, PAINEL, alt, P);
+      add('movel-lado-dir', 'movel', V / 2 + PAINEL / 2, baixo - PAINEL + alt / 2, -P / 2, PAINEL, alt, P);
+      add('movel-topo', 'movel', 0, altoMovel - PAINEL / 2, -P / 2, V, PAINEL, P);
+      add('movel-base', 'movel', 0, baixo - PAINEL / 2, -P / 2, V, PAINEL, P);
+      add('movel-fundo', 'movel', 0, baixo - PAINEL + alt / 2, -P + PAINEL / 2, V, alt, PAINEL);
+      if (!basc) add('movel-rodape', 'movel', 0, (BASE_ARMARIO - PAINEL) / 2, -P / 2 - 20, V + 2 * PAINEL, BASE_ARMARIO - PAINEL, P - 40);
+      const frenteInt = correr ? -raias * PASSO_RAIA - 30 : -20, fundoInt = -P + PAINEL;
+      const dInt = Math.max(100, frenteInt - fundoInt), zInt = fundoInt + dInt / 2;
+      if (gaveta) {
+        // frentes fixas abaixo e acima da gaveta que abre
+        const fixa = (id, y0, y1) => { if (y1 - y0 > 20) add(id, 'movel', 0, (y0 + y1) / 2, PAINEL / 2, V, y1 - y0, PAINEL); };
+        fixa('movel-frente-baixo', BASE_ARMARIO, base - 3);
+        fixa('movel-frente-cima', topo + 3, altoMovel - PAINEL);
+      } else if (basc) {
+        add('movel-prateleira', 'movel', 0, base + A / 2, zInt, V, PAINEL, dInt);
+      } else {
+        add('movel-prateleira-alta', 'movel', 0, base + A * 0.75, zInt, V, PAINEL, dInt);
+        add('movel-prateleira-baixa', 'movel', 0, base + A * 0.3, zInt, V, PAINEL, dInt);
+        if (A >= 1600) add('cabideiro', 'objeto', 0, base + A * 0.75 - 70, zInt, V, 25, 25);
+      }
+    } else {
+      add('piso', 'piso', 0, -10, 0, larguraParede, 20, 6000);
+      const lado = (larguraParede - V) / 2;
+      add('parede-esq', 'parede', -V / 2 - lado / 2, alturaParede / 2, 0, lado, alturaParede, PROF_PAREDE);
+      add('parede-dir', 'parede', V / 2 + lado / 2, alturaParede / 2, 0, lado, alturaParede, PROF_PAREDE);
+      add('parede-verga', 'parede', 0, (topo + alturaParede) / 2, 0, V, alturaParede - topo, PROF_PAREDE);
+      if (cenario === 'divisoria') {
+        const xe = -V / 2 - 700, xd = V / 2 + 800;
+        add('sofa-assento', 'objeto', xe, 220, 1500, 700, 440, 1600);
+        add('sofa-encosto', 'objeto', xe - 270, 620, 1500, 160, 400, 1600);
+        add('mesa-tampo', 'objeto', xd, 450, 1600, 900, 40, 600);
+        add('mesa-pe', 'objeto', xd, 215, 1600, 120, 430, 120);
+        add('cama', 'objeto', V / 2 + 400, 230, -1600, 1500, 460, 1900);
+        add('cama-travesseiro', 'objeto', V / 2 + 400, 520, -2350, 1100, 120, 350);
+      }
+    }
+
+    // trilhos do correr com sistema: sempre do tamanho do vão
+    const trilhos = (correr && dados.correr && dados.correr.comSistema && dados.correr.trilhos) || [];
+    if (trilhos.length) {
+      const z = (Math.min(...zs) + Math.max(...zs)) / 2, d = raias * PASSO_RAIA + 20; // sobre as raias em uso
+      add('trilho-sup', 'trilho', 0, topo - 8, z, V, 16, d);
+      if (trilhos.some(t => /inf/.test(Regras.semAcento(`${t.classe || ''} ${t.nome || ''}`)))) add('trilho-inf', 'trilho', 0, base + 5, z, V, 10, d);
+    }
+
+    // silhueta de pessoa (1700 mm), à frente e à esquerda
+    const px = -V / 2 - 650, pz = armario ? 350 : 650;
+    add('pessoa-pernas', 'pessoa', px, 425, pz, 260, 850, 160);
+    add('pessoa-tronco', 'pessoa', px, 1155, pz, 420, 610, 220);
+    add('pessoa-cabeca', 'pessoa', px, 1590, pz, 200, 220, 200);
+    return lista;
+  }
+
+  // movimento de cada folha para um progresso (0 fechada .. 1 aberta) por folha
+  function poses(cena, progressos) {
+    const t = i => Math.min(1, Math.max(0, num(progressos && progressos[i])));
+    const xs = cena.plano ? Regras.posicoesCorrer(cena.plano, cena.folhas.map((_, i) => t(i))) : null;
+    return cena.folhas.map((f, i) => {
+      const [x, y, z] = f.origem, m = f.mov, frente = z + f.espessura / 2;
+      if (m.tipo === 'correr') return { tipo: 'deslizar', dx: xs[i] - cena.plano[i].xFechada, dy: 0, dz: 0 };
+      if (m.tipo === 'gaveta') return { tipo: 'deslizar', dx: 0, dy: 0, dz: CURSO_GAVETA * t(i) };
+      if (m.tipo === 'giro') {
+        const esq = m.lado === 'Esquerda';
+        return { tipo: 'girar', eixo: 'y', pivo: [x + (esq ? -1 : 1) * f.largura / 2, y, frente], angulo: (esq ? -1 : 1) * ANG_GIRO * t(i) };
+      }
+      const cima = m.lado === 'Topo';
+      return { tipo: 'girar', eixo: 'x', pivo: [x, cima ? y + f.altura : y, frente], angulo: (cima ? -1 : 1) * ANG_BASC * t(i) };
+    });
+  }
+
+  function aplicarPose(p, pose) {
+    if (pose.tipo === 'deslizar') return [p[0] + pose.dx, p[1] + pose.dy, p[2] + pose.dz];
+    const a = pose.angulo * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    const x = p[0] - pose.pivo[0], y = p[1] - pose.pivo[1], z = p[2] - pose.pivo[2];
+    const r = pose.eixo === 'y' ? [x * c + z * s, y, -x * s + z * c] : [x, y * c - z * s, y * s + z * c];
+    return [r[0] + pose.pivo[0], r[1] + pose.pivo[1], r[2] + pose.pivo[2]];
+  }
+
+  return { montar, poses, aplicarPose };
+});
