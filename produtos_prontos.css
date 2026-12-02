@@ -145,3 +145,9 @@ code { font-family: var(--font-mono), Consolas, monospace; font-size: 12.5px; }
     .pp-rodape { flex-direction: column-reverse; }
     .pp-rodape .btn { width: 100%; }
 }
+
+/* Erros de conferência: o item e o campo que a mensagem aponta ficam no mesmo vermelho da caixa de erros */
+.pp-erro-item { outline: 1px solid var(--danger-color); outline-offset: -1px; background: var(--danger-bg) !important; border-radius: 6px; }
+.pp-erro-campo { border-color: var(--danger-color) !important; box-shadow: 0 0 0 2px var(--danger-borda) !important; background: var(--danger-bg) !important; }
+.pp-erros .pp-erro-ir { background: none; border: 0; padding: 0; color: var(--danger-fg); font: inherit; text-align: left; text-decoration: underline; text-decoration-style: dotted; cursor: pointer; }
+.pp-erros .pp-erro-ir:hover { text-decoration-style: solid; }

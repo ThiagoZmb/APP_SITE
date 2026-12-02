@@ -185,3 +185,29 @@ test('códigos gravados: travadosDe marca perguntas, opções e cores (não cál
   const js = semComentarios(ler('produtos_prontos.js'));
   assert.match(js, /forcar: true/, 'Recarregar só limpa o "sujo" depois de reabrir');
 });
+
+test('alvoDoErro: acha a seção, o item (por nome ou número) e o campo que a mensagem aponta', () => {
+  const { alvoDoErro } = require('../produtos_prontos');
+  assert.deepEqual(alvoDoErro('Frase: o campo "led" não é uma medida nem uma pergunta do modelo.'), { secao: 'frase' });
+  assert.deepEqual(alvoDoErro('Informe o nome do modelo.'), { secao: 'nome' });
+  assert.deepEqual(alvoDoErro('Percentual do modelo: use de 0 a 100, com até 2 casas.'), { secao: 'percentual' });
+  assert.deepEqual(alvoDoErro('Largura (L): o padrão precisa ficar entre o mínimo e o máximo.'), { secao: 'medida', chave: 'L', rotulo: 'Largura (L)' });
+  assert.deepEqual(alvoDoErro('O modelo precisa de pelo menos um componente.'), { secao: 'componentes' });
+  assert.deepEqual(alvoDoErro('Componente "Fita": comprimento usa a variável "x", que não existe ou vem depois.'), { secao: 'componente', nome: 'Fita', campo: 'comprimento' });
+  assert.deepEqual(alvoDoErro('Componente 3: informe a fórmula de quantidade.'), { secao: 'componente', indice: 2, campo: 'quantidade' });
+  assert.equal(alvoDoErro('Componente "Touch": a cor "azul" não está nas cores do modelo.').campo, 'cor');
+  assert.equal(alvoDoErro('Componente "Fonte": informe de onde vem o produto (cadastro ou pergunta).').campo, 'produto');
+  assert.equal(alvoDoErro('Componente "Fita": a condição usa "P", mas o modelo não usa profundidade.').campo, 'condicao');
+  assert.deepEqual(alvoDoErro('Pergunta "LED": código "Led" inválido (comece com letra minúscula).'), { secao: 'pergunta', nome: 'LED', campo: 'codigo' });
+  assert.deepEqual(alvoDoErro('Cor 2: código repetido.'), { secao: 'cor', indice: 1 });
+  assert.deepEqual(alvoDoErro('Cálculo "metros": a fórmula compila mal.'), { secao: 'calculo', nome: 'metros', campo: 'formula' });
+  assert.equal(alvoDoErro('A lista de perguntas é inválida.'), null);
+  assert.equal(alvoDoErro(''), null);
+});
+
+test('erros em vermelho: o CSS pinta o item e o campo no tom da caixa de erros e o script liga as mensagens aos campos', () => {
+  const css = ler('produtos_prontos.css'), js = ler('produtos_prontos.js');
+  assert.match(css, /\.pp-erro-campo\s*\{[^}]*var\(--danger-color\)/);
+  assert.match(css, /\.pp-erro-item\s*\{[^}]*var\(--danger-color\)/);
+  for (const trecho of ['desmarcarErros', 'alvosDoErro', 'revalidarAoVivo', 'mostrarErrosLocais', "classList.add(x.campo ? 'pp-erro-campo' : 'pp-erro-item')"]) assert.ok(js.includes(trecho), trecho);
+});

@@ -87,6 +87,36 @@
     return [...(cab.ok ? [] : [cab.erro]), ...(def.ok ? [] : def.erros)];
   }
 
+  // Onde mora um erro: lê o começo da mensagem (os mesmos textos que o servidor e o validador dão) e devolve a seção, o nome ou o
+  // número do item e, nos componentes, o campo. A tela usa isto para pintar de vermelho o que a mensagem aponta.
+  const MEDIDA_DO_ERRO = { 'Largura (L)': 'L', 'Altura (A)': 'A', 'Profundidade (P)': 'P' };
+  const CAMPOS_DO_COMPONENTE = [['quantidade', 'quantidade'], ['comprimento', 'comprimento'], ['largura', 'largura'], ['espessura', 'espessura'],
+    ['vidro é sempre', 'espessura'], ['condição', 'condicao'], ['condicao', 'condicao'], ['cobrança', 'cobranca'], ['papel', 'papel'],
+    ['cores do modelo', 'cor'], ['produto', 'produto'], ['pergunta', 'produto'], ['tipo de componente', 'papel']];
+  const CAMPOS_DA_PERGUNTA = [['código', 'codigo'], ['padrão', 'padrao'], ['opç', 'opcoes'], ['mínimo', 'minmax'], ['tipo', 'tipo']];
+  function alvoDoErro(texto) {
+    const t = String(texto || '');
+    if (/^Frase:/.test(t)) return { secao: 'frase' };
+    if (/^Percentual do modelo/.test(t)) return { secao: 'percentual' };
+    if (/^(Informe o nome do modelo|Nome do modelo)/.test(t)) return { secao: 'nome' };
+    for (const rotulo of Object.keys(MEDIDA_DO_ERRO)) if (t.startsWith(rotulo)) return { secao: 'medida', chave: MEDIDA_DO_ERRO[rotulo], rotulo };
+    if (/^O modelo precisa de pelo menos um componente/.test(t)) return { secao: 'componentes' };
+    const m = /^(Pergunta|Cor|Cálculo|Componente) (?:"([^"]+)"|(\d+))(?::|\s|$)/.exec(t);
+    if (!m) return null;
+    const secao = { Pergunta: 'pergunta', Cor: 'cor', 'Cálculo': 'calculo', Componente: 'componente' }[m[1]];
+    const alvo = { secao };
+    if (m[2]) alvo.nome = m[2]; else alvo.indice = Number(m[3]) - 1;
+    const resto = t.slice(m[0].length).toLowerCase();
+    const tabela = secao === 'componente' ? CAMPOS_DO_COMPONENTE : secao === 'pergunta' ? CAMPOS_DA_PERGUNTA : [];
+    let melhor = -1;
+    for (const [chave, campo] of tabela) {
+      const pos = resto.indexOf(chave);
+      if (pos >= 0 && (melhor < 0 || pos < melhor)) { melhor = pos; alvo.campo = campo; }
+    }
+    if (secao === 'calculo' && /fórmula|usa a variável|compar/.test(resto)) alvo.campo = 'formula';
+    return alvo;
+  }
+
   // o que pode entrar na frase do PDF, para a ajuda ao lado do campo
   function camposDaFrase(def) {
     const d = def || {};
@@ -556,15 +586,94 @@
     }
 
     // ---------- erros ----------
-    function limparErros() { $('pp-erros').hidden = true; $('pp-erros').replaceChildren(); }
-    function mostrarErros(texto, lista, recarregar) {
+    // Pinta de vermelho (o mesmo tom da caixa de erros) o item e o campo que cada mensagem aponta; clicar na mensagem leva até lá.
+    let validacaoViva = null;   // título da última validação local: enquanto houver, a caixa e as marcas se atualizam sozinhas ao digitar
+    let timerViva = null;
+    const texto1 = v => String(v === undefined || v === null ? '' : v).trim();
+    const doItem = (linha) => [...Array.from(linha.querySelectorAll('input')).filter(i => !i.closest('.pp-opcoes')).map(i => texto1(i.value)),
+      ...Array.from(linha.querySelectorAll('.pp-id')).map(i => texto1(i.textContent))];
+    function acharItem(itens, a) {
+      if (a.nome) { const f = itens.find(x => doItem(x).some(v => v.slice(0, PPDefinicao.LIMITES.nome) === a.nome)); if (f) return f; }
+      return a.indice !== undefined ? itens[a.indice] || null : null;
+    }
+    const porRotulo = (raiz, inicio) => Array.from(raiz.querySelectorAll('[aria-label]')).filter(x => x.getAttribute('aria-label').startsWith(inicio));
+    const ROTULO_CAMPO_COMPONENTE = { quantidade: 'Fórmula da quantidade', comprimento: 'Fórmula do comprimento', largura: 'Fórmula da largura',
+      espessura: 'Espessura', condicao: 'Condição', cor: 'Cor do componente', cobranca: 'Cobrança', papel: 'Papel' };
+    function alvosDoErro(texto) {
+      const a = alvoDoErro(texto);
+      if (!a) return [];
+      const item = x => (x ? [{ el: x, campo: false }] : []);
+      const campo = xs => xs.filter(Boolean).map(x => ({ el: x, campo: true }));
+      if (a.secao === 'frase') return campo([$('pp-frase')]);
+      if (a.secao === 'nome') return campo([$('pp-nome')]);
+      if (a.secao === 'percentual') return campo([$('pp-percentual')]);
+      if (a.secao === 'componentes') return item($('pp-componentes'));
+      if (a.secao === 'medida') return campo(porRotulo($('pp-medidas'), a.rotulo));
+      const lista = { pergunta: '#pp-perguntas .pp-pergunta', cor: '#pp-cores tbody tr', calculo: '#pp-calculos tbody tr', componente: '#pp-componentes-corpo tr' }[a.secao];
+      const linha = acharItem(Array.from(doc.querySelectorAll(lista)), a);
+      if (!linha) return [];
+      let dentro = [];
+      if (a.secao === 'componente') {
+        if (a.campo === 'produto') dentro = Array.from(linha.querySelectorAll('.pp-origem select, .pp-origem input'));
+        else if (ROTULO_CAMPO_COMPONENTE[a.campo]) dentro = porRotulo(linha, ROTULO_CAMPO_COMPONENTE[a.campo]);
+      } else if (a.secao === 'pergunta') {
+        if (a.campo === 'codigo') dentro = Array.from(linha.querySelectorAll('input.pp-cod')).slice(0, 1);
+        else if (a.campo === 'opcoes') dentro = Array.from(linha.querySelectorAll('.pp-opcoes input, .pp-opcoes select'));
+      } else if (a.secao === 'calculo' && a.campo === 'formula') dentro = Array.from(linha.querySelectorAll('input.pp-formula'));
+      return [...item(linha), ...campo(dentro)];
+    }
+    function desmarcarErros() {
+      for (const x of $('pp-editor').querySelectorAll('.pp-erro-item, .pp-erro-campo')) x.classList.remove('pp-erro-item', 'pp-erro-campo');
+    }
+    function irPara(alvos) {
+      const alvo = alvos.find(x => x.campo) || alvos[0];
+      if (!alvo) return;
+      alvo.el.scrollIntoView({ block: 'center' });
+      const foco = /^(INPUT|SELECT|TEXTAREA)$/.test(alvo.el.tagName) ? alvo.el : alvo.el.querySelector('input, select, textarea');
+      if (foco) foco.focus({ preventScroll: true });
+    }
+    function limparErros() {
+      validacaoViva = null;
+      clearTimeout(timerViva);
+      desmarcarErros();
+      $('pp-erros').hidden = true;
+      $('pp-erros').replaceChildren();
+    }
+    function mostrarErros(texto, lista, recarregar, { rolar = true } = {}) {
       const caixa = $('pp-erros');
+      desmarcarErros();
       const filhos = [el('p', { classe: 'pp-erros-titulo', texto })];
-      if (lista && lista.length) filhos.push(el('ul', {}, lista.map(e => el('li', { texto: e }))));
+      if (lista && lista.length) {
+        filhos.push(el('ul', {}, lista.map(e => {
+          const alvos = alvosDoErro(e);
+          for (const x of alvos) x.el.classList.add(x.campo ? 'pp-erro-campo' : 'pp-erro-item');
+          return alvos.length
+            ? el('li', {}, [el('button', { type: 'button', classe: 'pp-link pp-erro-ir', texto: e, title: 'Mostrar o que a mensagem aponta', onclick: () => irPara(alvos) })])
+            : el('li', { texto: e });
+        })));
+      }
       if (recarregar) filhos.push(el('button', { type: 'button', classe: 'btn btn-secondary', texto: 'Recarregar', onclick: () => abrir(atual.id, { forcar: true }) }));
       caixa.replaceChildren(...filhos);
       caixa.hidden = false;
-      caixa.scrollIntoView({ block: 'nearest' });
+      if (rolar) caixa.scrollIntoView({ block: 'nearest' });
+    }
+    // erro da conferência local: fica vivo, e a caixa e as marcas se refazem enquanto a pessoa corrige
+    function mostrarErrosLocais(titulo, erros) {
+      mostrarErros(titulo, erros);
+      validacaoViva = titulo;
+    }
+    function revalidarAoVivo() {
+      if (!validacaoViva || !atual) return;
+      clearTimeout(timerViva);
+      timerViva = setTimeout(() => {
+        if (!validacaoViva || !atual) return;
+        const titulo = validacaoViva;
+        lerCabecalho();
+        const erros = errosDoModelo({ nome: atual.nome || 'Teste', percentual: atual.percentual, definicao: def() });
+        if (!erros.length) { limparErros(); return; }
+        mostrarErros(titulo, erros, false, { rolar: false });
+        validacaoViva = titulo;
+      }, 350);
     }
 
     // ---------- salvar ----------
@@ -577,7 +686,7 @@
       if (!atual || salvando) return;
       lerCabecalho();
       const erros = errosDoModelo({ nome: atual.nome, percentual: atual.percentual, definicao: def() });
-      if (erros.length) { mostrarErros('Corrija antes de salvar:', erros); return; }
+      if (erros.length) { mostrarErrosLocais('Corrija antes de salvar:', erros); return; }
       limparErros();
       salvando = true;
       $('btn-pp-salvar').disabled = true;
@@ -654,7 +763,7 @@
       if (!atual) return;
       lerCabecalho();
       const erros = errosDoModelo({ nome: atual.nome || 'Teste', percentual: atual.percentual, definicao: def() });
-      if (erros.length) { mostrarErros('Corrija o modelo antes de testar:', erros); return; }
+      if (erros.length) { mostrarErrosLocais('Corrija o modelo antes de testar:', erros); return; }
       limparErros();
       const coresDoTeste = {};
       for (const c of def().cores) if (c.codigo) coresDoTeste[c.codigo] = testeEntradas.cores[c.codigo] || '';
@@ -726,9 +835,12 @@
     $('pp-dup-nome').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); confirmarDuplicar(); } });
     win.addEventListener('beforeunload', ev => { if (sujo) { ev.preventDefault(); ev.returnValue = ''; } });
 
+    $('pp-editor').addEventListener('input', revalidarAoVivo);
+    $('pp-editor').addEventListener('change', revalidarAoVivo);
+
     carregarLista();
   }
 
-  return { idDoNome, componenteNovo, aplicarAtalho, linhasDoTeste, definicaoNova, lerNumero, errosDoModelo, camposDaFrase, corpoDoTeste, mensagemDeErro,
+  return { idDoNome, componenteNovo, aplicarAtalho, linhasDoTeste, definicaoNova, lerNumero, errosDoModelo, alvoDoErro, camposDaFrase, corpoDoTeste, mensagemDeErro,
     travadosDe, AVISO_TRAVADO, iniciar };
 });
