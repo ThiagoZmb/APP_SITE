@@ -1098,7 +1098,7 @@
     <script src="virar_pedido.js?v=202611231000"></script>
     <script src="impressao_pdf.js?v=202611231000"></script>
     <script src="peso_tela.js?v=202610290900"></script>
-    <script src="regras_tela.js?v=202611231600"></script>
+    <script src="regras_tela.js?v=202612021900"></script>
     <script src="leitura_pdf.js?v=202610262000"></script>
     <script src="auditoria_calculo.js?v=202611191400"></script>
     <script src="produto_pronto_tela.js?v=202612071200"></script>
@@ -3077,6 +3077,11 @@
             const r = RegrasTela.filtrarInteiro(el.value);
             if (r.removeu) el.value = r.valor;
             if (r.removeu || r.decimal) avisoRapido(RegrasTela.textoFiltroInteiro(r));
+        }, true);
+        document.addEventListener('beforeinput', e => { // campo number (Qtd): vírgula, ponto, sinal e letra nem entram
+            const el = e.target;
+            if (!el || !el.matches || !el.matches('[data-inteiro]') || el.type !== 'number') return;
+            if (RegrasTela.recusaNoNumerico(e.data)) { e.preventDefault(); avisoRapido('Só números inteiros nesse campo.'); }
         }, true);
         // campos estáticos (id, rótulo); só os visíveis entram, os escondidos pertencem a outra frente
         const CAMPOS_TEXTO_INTEIRO = [['f-qtd', 'Quantidade'], ['f-altura', 'Altura'], ['f-largura', 'Largura'], ['f-transpasse', 'Transpasse'],

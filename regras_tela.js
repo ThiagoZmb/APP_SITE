@@ -21,6 +21,10 @@
     const valor = corte >= 0 ? digitos + t.charAt(corte) : digitos;
     return { valor, removeu: valor !== t, decimal: corte >= 0 };
   }
+  // Campo type=number com data-inteiro (Qtd): o navegador não deixa filtrar o texto depois, então o que não é dígito é recusado antes de entrar
+  function recusaNoNumerico(dados) {
+    return /\D/.test(String(dados == null ? '' : dados));
+  }
   function soDigitos(texto) {
     return filtrarInteiro(texto).valor.replace(/\D/g, '');
   }
@@ -111,5 +115,5 @@
     return Object.assign({}, item, { confirmacoes: Array.isArray(aceitas) ? aceitas.slice() : [] });
   }
 
-  return { filtrarInteiro, soDigitos, textoFiltroInteiro, origemNoCorpo, camposComNaoDigito, textoNaoInteiro, textoConfirmacao, avaliar, decidirConsulta, colocarNaLista, comConfirmacoes };
+  return { recusaNoNumerico, filtrarInteiro, soDigitos, textoFiltroInteiro, origemNoCorpo, camposComNaoDigito, textoNaoInteiro, textoConfirmacao, avaliar, decidirConsulta, colocarNaLista, comConfirmacoes };
 });

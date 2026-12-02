@@ -155,7 +155,7 @@ test('salvar: confirmacoes de cada item viajam no corpo do POST /ped_orc/salvar'
 });
 
 test('campos de tamanho e quantidade: texto numérico com data-inteiro; dinheiro e % de desconto continuam number', () => {
-  const inteiros = ['f-transpasse', 'f-qtd', 'f-altura', 'f-largura', 'f-altura-serr', 'f-qtd-a', 'f-largura-serr', 'f-qtd-l', 'f-profundidade', 'f-qtd-p',
+  const inteiros = ['f-transpasse', 'f-altura', 'f-largura', 'f-altura-serr', 'f-qtd-a', 'f-largura-serr', 'f-qtd-l', 'f-profundidade', 'f-qtd-p',
     'f-soldas', 'f-tamanho-pux', 'f-div-h', 'f-div-v', 'f-av-alt', 'f-av-larg'];
   for (const id of inteiros) {
     const m = html.match(new RegExp('<input[^>]*id="' + id + '"[^>]*>'));
@@ -274,4 +274,13 @@ test('adicionarItem (I1): índice em edição e desenho capturados ANTES do awai
   assert.ok(!depois.includes('capturarDesenho()') && !depois.includes('itens[editandoIndex]'), 'nada lido do estado da tela depois do await');
   assert.ok(depois.includes('RegrasTela.colocarNaLista(itens, item, antigo)'));
   for (const f of ['function editarItem', 'function copiarItem', 'function removerItem']) assert.ok(corpoDe(f).includes('if (consultandoRegras) return;'), f);
+});
+
+test('Qtd é campo number com setinhas (decisão do dono) e continua só aceitando inteiro', () => {
+  const m = html.match(/<input[^>]*id="f-qtd"[^>]*>/)[0];
+  assert.ok(/type="number"/.test(m) && /min="1"/.test(m) && /step="1"/.test(m) && /data-inteiro/.test(m), m);
+  const R = require('../regras_tela.js');
+  for (const t of [',', '.', 'e', '-', '+', '2,5']) assert.equal(R.recusaNoNumerico(t), true, t);
+  for (const t of ['2', '15', '', null]) assert.equal(R.recusaNoNumerico(t), false, String(t));
+  assert.match(html, /document\.addEventListener\('beforeinput', [^]*?el.type !== 'number'[^]*?RegrasTela\.recusaNoNumerico[^]*?preventDefault/);
 });
