@@ -12,8 +12,6 @@
   'use strict';
 
   const FUNDO = 3500, PAREDE = 120, PORTAL = 150, PROF_PORTAL = 200;
-  const MEIA_MOVEIS = 1500; // meia-largura para a qual os móveis são desenhados; cômodo mais estreito os aperta
-  const RECUO = 800;        // de parede a parede, os móveis da frente ficam mais longe do vão (fora da passagem)
   const INSTALACOES = [{ id: 'gesso', rotulo: 'No gesso' }, { id: 'portal', rotulo: 'Em portal' }];
   const PARES = [
     { id: 'varanda-sala', rotulo: 'Varanda ↔ Sala', frente: 'varanda', fundo: 'sala' },
@@ -32,139 +30,211 @@
   // distância da divisória até a frente do vão, para folhas que correm por fora
   const face = instalacao => (instalacao === 'portal' ? PROF_PORTAL / 2 : PAREDE / 2);
 
-  // ----- móveis de cada ambiente. m = { V, meia, forro, add(id, material, x, y, z, w, h, d, extra), pe(...) } -----
-  // pe = apoiado: x, z no centro e y0 = altura da base
+  const LADOS = [{ id: 'torres', rotulo: 'Armários altos' }, { id: 'balcao', rotulo: 'Balcão e ripado claro' }, { id: 'gaveteiro', rotulo: 'Gaveteiro e ripado escuro' }];
+  const PADRAO = { peDireito: 2600, compFrente: 3000, compFundo: { servico: 1500, sala: 3000 } };
+  const PASSAGEM = 500; // largura livre mínima entre os móveis dos dois lados
+
+  // medida digitada, dentro de limites razoáveis; vazia ou inválida = padrão
+  const medida = (v, padrao, min, max) => (Number(v) > 0 ? Math.min(max, Math.max(min, Math.round(Number(v)))) : padrao);
+
+  // ripas verticais encostadas na parede direita, de z0 a z1 e de y0 até y1
+  function ripado(m, id, material, z0, z1, y0, y1) {
+    for (let k = 0, z = z0 + 20; z + 20 <= z1; k++, z += 90) m.pe(`${id}${k}`, material, m.meia - 15, y0, z, 30, y1 - y0, 40);
+  }
+
+  // ----- móveis de cada ambiente, em tamanho REAL. m = { meia, comp, forro, z0, add, pe, grupo, lado }; s = lado em z (+1 frente, -1 fundo) -----
   const MOVEIS = {
-    sala(m) {
-      const z = -2550, larg = 2200;
-      m.pe('tapete', 'tapete', 0, 0, -2100, 2600, 12, 1900, { papel: 'objeto' });
-      m.pe('sofa-assento', 'tecido', 0, 80, z, larg, 340, 900);
-      m.pe('sofa-encosto', 'tecido', 0, 420, z - 340, larg, 420, 220);
-      m.pe('sofa-braco-esq', 'tecido', -larg / 2 + 90, 420, z + 110, 180, 200, 680);
-      m.pe('sofa-braco-dir', 'tecido', larg / 2 - 90, 420, z + 110, 180, 200, 680);
-      m.pe('sofa-almofada-esq', 'almofada', -520, 420, z - 170, 420, 320, 140);
-      m.pe('sofa-almofada-dir', 'almofada', 520, 420, z - 170, 420, 320, 140);
-      m.pe('mesa-centro', 'madeira', 0, 300, -1500, 1000, 50, 550);
-      m.pe('mesa-centro-pe', 'preto', 0, 0, -1500, 700, 300, 350);
-      // estante com nichos na parede direita
-      const x = m.meia - 220, ze = -2000;
-      m.pe('estante-fundo', 'madeira', m.meia - 20, 0, ze, 40, 2100, 2200);
-      [-1100, -370, 370, 1100].forEach((d, i) => m.pe(`estante-lado${i}`, 'madeira', x, 0, ze + d * 0.98, 360, 2100, 36));
-      [0, 700, 1400, 2064].forEach((y, i) => m.pe(`estante-prateleira${i}`, 'madeira', x, y, ze, 360, 36, 2192));
-      m.pe('estante-tv', 'preto', x, 800, ze, 60, 520, 660);
-      m.pe('estante-vaso', 'branco', x, 1436, ze - 720, 160, 260, 160, { forma: 'cilindro' });
-      m.pe('estante-livros', 'almofada', x, 1436, ze + 720, 220, 240, 420);
-      m.add('quadro', 'almofada', -m.meia * 0.45, 1500, -FUNDO + 30, 900, 650, 30, { papel: 'movel' });
-    },
     cozinha(m) {
-      const x = m.meia - 300, z = 1300, comp = 2000;
-      m.pe('gabinete', 'cinza', x, 100, z, 600, 760, comp);
-      m.pe('gabinete-rodape', 'preto', x + 30, 0, z, 540, 100, comp);
-      m.pe('tampo', 'pedra', x - 10, 860, z, 620, 40, comp + 20);
-      m.pe('cooktop', 'preto', x - 20, 900, z + 500, 480, 14, 600);
-      m.pe('cuba', 'inox', x - 20, 900, z - 480, 400, 20, 520);
-      m.pe('torneira', 'inox', x + 220, 900, z - 480, 40, 320, 40, { forma: 'cilindro' });
-      m.pe('forno', 'preto', x - 305, 250, z + 500, 20, 520, 580);
-      m.pe('aereo', 'branco', m.meia - 180, 1450, z, 360, Math.min(700, m.forro - 1500), comp);
-      // geladeira na parede esquerda
-      m.pe('geladeira', 'inox', -m.meia + 360, 0, 1500, 700, 1850, 720);
-      m.pe('geladeira-puxador', 'preto', -m.meia + 725, 900, 1250, 30, 700, 30);
-      m.pe('despensa', 'branco', -m.meia + 330, 0, 2300, 640, Math.min(2100, m.forro - 50), 800);
+      const z0 = m.z0, L = Math.min(2600, m.comp - z0 - 50), x = -m.meia, forro = m.forro;
+      m.add('luz', 'luz', 0, forro - 6, m.comp / 2, 90, 8, m.comp * 0.7, { papel: 'luz' });
+      m.grupo('a bancada com cooktop', L >= 1500 && 2 * m.meia >= 600 + PASSAGEM, () => {
+        m.pe('bancada-rodape', 'preto', x + 270, 0, z0 + L / 2, 540, 100, L);
+        m.pe('bancada-gabinete', 'cinza', x + 290, 100, z0 + L / 2, 580, 760, L);
+        m.pe('bancada-tampo', 'pedra', x + 300, 860, z0 + L / 2, 600, 40, L);
+        m.pe('bancada-frontao', 'pedra', x + 10, 900, z0 + L / 2, 20, 600, L);
+        m.pe('cooktop', 'preto', x + 310, 900, z0 + 450, 480, 10, 620);
+        [[-110, -150], [110, -150], [-110, 150], [110, 150]].forEach(([dx, dz], i) => m.pe(`cooktop-boca${i}`, 'inox', x + 310 + dx, 910, z0 + 450 + dz, 130, 22, 130, { forma: 'cilindro' }));
+        m.pe('forno', 'inox', x + 585, 180, z0 + 450, 20, 600, 590);
+        m.pe('forno-vidro', 'preto', x + 598, 240, z0 + 450, 8, 400, 480);
+        m.pe('coifa', 'inox', x + 260, 1600, z0 + 450, 520, 90, 700);
+        m.pe('coifa-duto', 'inox', x + 140, 1690, z0 + 450, 280, forro - 1690, 280);
+        m.pe('cuba', 'inox', x + 310, 900, z0 + L - 420, 420, 14, 480);
+        m.pe('torneira', 'inox', x + 90, 900, z0 + L - 420, 35, 320, 35, { forma: 'cilindro' });
+        const topo = Math.min(forro, 2300), ini = z0 + 830, comp = z0 + L - ini;
+        m.pe('aereo', 'branco', x + 175, 1850, ini + comp / 2, 350, topo - 1850, comp);
+        // micro-ondas no meio do aéreo de baixo, para aparecer na vista
+        const zm = ini + 780, depois = z0 + L - zm - 280;
+        m.pe('aereo-baixo-a', 'branco', x + 175, 1500, ini + 250, 350, 350, 500);
+        m.pe('microondas', 'preto', x + 190, 1500, zm, 380, 340, 560);
+        if (depois > 50) m.pe('aereo-baixo-b', 'branco', x + 175, 1500, zm + 280 + depois / 2, 350, 350, depois);
+      });
+      const prof = { torres: 550, balcao: 400, gaveteiro: 600 }[m.lado];
+      m.grupo('os móveis do lado direito', L >= 1500 && 2 * m.meia >= 600 + prof + PASSAGEM, () => {
+        const cx = m.meia - prof / 2, face = m.meia - prof;
+        if (m.lado === 'torres') {
+          const meio = L - 1200;
+          m.pe('torre-fundo', 'branco', cx, 0, z0 + 300, prof, forro, 600);
+          m.pe('torre-frente', 'branco', cx, 0, z0 + L - 300, prof, forro, 600);
+          m.pe('nicho-base', 'branco', cx, 0, z0 + 600 + meio / 2, prof, 720, meio);
+          m.pe('nicho-tampo', 'cinza', cx, 720, z0 + 600 + meio / 2, prof, 40, meio);
+          m.pe('nicho-fundo', 'cinza', m.meia - 10, 760, z0 + 600 + meio / 2, 20, 940, meio);
+          m.pe('nicho-superior', 'branco', cx, 1700, z0 + 600 + meio / 2, prof, forro - 1700, meio);
+        } else if (m.lado === 'balcao') {
+          const c = L - 400, zc = z0 + 400 + c / 2;
+          m.pe('balcao-base', 'branco', cx, 0, zc, prof, 880, c);
+          m.pe('balcao-tampo', 'madeira-clara', cx - 40, 880, zc, prof + 80 > m.meia ? prof : prof + 80, 45, c);
+          m.pe('balcao-vaso', 'branco', cx, 925, zc - c / 3, 140, 130, 140, { forma: 'cilindro' });
+          m.pe('balcao-planta', 'planta', cx, 1055, zc - c / 3, 220, 200, 220, { forma: 'esfera' });
+          ripado(m, 'ripa', 'madeira-clara', z0 - 80, z0 + L, 925, forro);
+          [-250, 300].forEach((d, i) => {
+            m.pe(`luminaria${i}`, 'luz', cx, 1750, zc + d, 220, 220, 220, { forma: 'esfera' });
+            m.pe(`luminaria${i}-fio`, 'preto', cx, 1970, zc + d, 8, forro - 1970, 8);
+          });
+        } else {
+          const ini = z0 + 500, c = L - 500;
+          m.pe('gaveteiro-rodape', 'preto', cx + 30, 0, ini + c / 2, prof - 60, 100, c);
+          m.pe('gaveteiro', 'cinza', cx, 100, ini + c / 2, prof, 760, c);
+          [290, 480, 670].forEach((y, i) => m.pe(`gaveta-friso${i}`, 'inox', face - 8, y, ini + c / 2, 16, 16, c - 80));
+          m.pe('gaveteiro-tampo', 'pedra', cx - 15, 860, ini + c / 2, prof + 30 > m.meia ? prof : prof + 30, 45, c);
+          ripado(m, 'ripa', 'madeira-escura', z0 - 80, ini - 20, 0, forro);
+        }
+      });
+    },
+    sala(m) {
+      const c = m.comp, sw = Math.min(2200, 2 * m.meia - 100), zs = -c + 500;
+      m.grupo('o sofá', sw >= 1400 && c >= 1200, () => {
+        m.pe('sofa-assento', 'tecido', 0, 80, zs, sw, 340, 900);
+        m.pe('sofa-encosto', 'tecido', 0, 420, zs - 340, sw, 420, 220);
+        m.pe('sofa-braco-esq', 'tecido', -sw / 2 + 90, 420, zs + 110, 180, 200, 680);
+        m.pe('sofa-braco-dir', 'tecido', sw / 2 - 90, 420, zs + 110, 180, 200, 680);
+        [-1, 1].forEach((l, i) => m.pe(`sofa-almofada${i}`, 'almofada', l * sw * 0.23, 420, zs - 170, 420, 320, 140));
+        m.add('quadro', 'almofada', 0, 1500, -c + 30, 900, 600, 30);
+      });
+      if (c >= 2200) {
+        m.pe('tapete', 'tapete', 0, 0, zs + 450, Math.min(2600, 2 * m.meia - 200), 12, 1500, { papel: 'objeto' });
+        m.pe('mesa-centro', 'madeira', 0, 300, zs + 950, 900, 50, 500);
+        m.pe('mesa-centro-pe', 'preto', 0, 0, zs + 950, 600, 300, 300);
+      }
+      if (2 * m.meia >= 3000 && c >= 1600) {
+        const comp = Math.min(2200, c - 500), zc = -c + comp / 2 + 100, x = m.meia - 220;
+        m.pe('estante-fundo', 'madeira', m.meia - 20, 0, zc, 40, 2100, comp);
+        [-0.5, -0.17, 0.17, 0.5].forEach((f, i) => m.pe(`estante-lado${i}`, 'madeira', x, 0, zc + f * (comp - 36), 360, 2100, 36));
+        [0, 700, 1400, 2064].forEach((y, i) => m.pe(`estante-prateleira${i}`, 'madeira', x, y, zc, 360, 36, comp));
+        m.pe('estante-tv', 'preto', x, 800, zc, 60, 520, 600);
+      }
     },
     servico(m) {
-      const z = -FUNDO + 340;
-      m.pe('tanque-gabinete', 'branco', -650, 0, z, 700, 800, 600);
-      m.pe('tanque-cuba', 'inox', -650, 800, z, 620, 120, 520);
-      m.pe('tanque-torneira', 'inox', -650, 920, z - 220, 40, 260, 40, { forma: 'cilindro' });
-      m.pe('maquina', 'branco', 250, 0, z, 680, 960, 640);
-      m.add('maquina-visor', 'preto', 250, 470, z + 335, 420, 420, 30, { papel: 'movel', forma: 'cilindro', eixo: 'z' });
-      m.pe('maquina-painel', 'cinza', 250, 790, z + 330, 620, 110, 20);
-      m.pe('prateleira', 'madeira', -200, 1550, -FUNDO + 180, 1900, 40, 320);
-      m.pe('prateleira-frascos', 'almofada', -500, 1590, -FUNDO + 180, 500, 260, 200);
-      [-2300, -2050, -1800].forEach((zv, i) => m.pe(`varal${i}`, 'inox', 0, m.forro - 380, zv, 1500, 24, 24));
-      [-750, 750].forEach((xv, i) => m.pe(`varal-haste${i}`, 'inox', xv, m.forro - 380, -2050, 16, 380, 16));
+      const c = m.comp, z = -c + 340, jan = Math.min(1400, 2 * m.meia - 200);
+      m.add('janela', 'luz', 0, 1600, -c + 12, jan, 900, 20);
+      [-0.5, 0, 0.5].forEach((f, i) => m.add(`janela-montante${i}`, 'branco', f * (jan - 40), 1600, -c + 28, 40, 940, 14));
+      m.grupo('a máquina de lavar', 2 * m.meia >= 720 && c >= 700 + m.z0 - 250, () => {
+        const x = m.meia - 370;
+        m.pe('maquina', 'branco', x, 0, z, 680, 960, 640);
+        m.add('maquina-visor', 'preto', x, 470, z + 335, 400, 400, 30, { forma: 'cilindro', eixo: 'z' });
+        m.pe('maquina-painel', 'cinza', x, 790, z + 330, 620, 110, 20);
+      });
+      m.grupo('o tanque', 2 * m.meia >= 1350 && c >= 700, () => {
+        const x = -m.meia + 320;
+        m.pe('tanque-gabinete', 'branco', x, 0, z - 40, 600, 800, 550);
+        m.pe('tanque-cuba', 'inox', x, 800, z - 40, 540, 110, 480);
+        m.pe('tanque-torneira', 'inox', x, 910, z - 240, 35, 220, 35, { forma: 'cilindro' });
+      });
+      if (c >= 800) [-120, 80].forEach((d, i) => m.pe(`varal${i}`, 'inox', 0, m.forro - 330, -c / 2 + d, Math.min(1500, 2 * m.meia - 100), 22, 22));
     },
     varanda(m) {
-      const z = FUNDO - 80;
-      m.pe('guarda-corpo', 'vidro-guarda', 0, 80, z, m.meia * 2, 960, 20, { papel: 'guarda' });
-      m.pe('guarda-corpo-corrimao', 'inox', 0, 1040, z, m.meia * 2, 50, 70, { papel: 'guarda' });
-      m.pe('guarda-corpo-base', 'cinza', 0, 0, z, m.meia * 2, 80, 90, { papel: 'guarda' });
-      const x = m.meia - 650;
-      m.pe('mesa-tampo', 'branco', x, 720, 1300, 700, 30, 700, { forma: 'cilindro' });
-      m.pe('mesa-pe', 'preto', x, 0, 1300, 80, 720, 80, { forma: 'cilindro' });
-      [-620, 620].forEach((dz, i) => {
-        m.pe(`cadeira${i}-assento`, 'madeira', x, 420, 1300 + dz, 450, 50, 450);
-        m.pe(`cadeira${i}-base`, 'preto', x, 0, 1300 + dz, 360, 420, 360);
-        m.pe(`cadeira${i}-encosto`, 'madeira', x, 470, 1300 + dz * 1.32, 450, 420, 50);
+      const c = m.comp, z = c - 80, g = { papel: 'guarda' };
+      m.pe('guarda-corpo', 'vidro-guarda', 0, 80, z, m.meia * 2, 960, 20, g);
+      m.pe('guarda-corpo-corrimao', 'inox', 0, 1040, z, m.meia * 2, 50, 70, g);
+      m.pe('guarda-corpo-base', 'cinza', 0, 0, z, m.meia * 2, 80, 90, g);
+      m.grupo('a mesa da varanda', 2 * m.meia >= 2000 && c >= 1900, () => {
+        const x = m.meia - 450, zc = Math.max(m.z0 + 750, c / 2);
+        m.pe('mesa-tampo', 'branco', x, 720, zc, 600, 30, 600, { forma: 'cilindro' });
+        m.pe('mesa-pe', 'preto', x, 0, zc, 70, 720, 70, { forma: 'cilindro' });
+        [-1, 1].forEach((l, i) => {
+          m.pe(`cadeira${i}-assento`, 'madeira', x, 420, zc + l * 480, 420, 50, 420);
+          m.pe(`cadeira${i}-base`, 'preto', x, 0, zc + l * 480, 340, 420, 340);
+          m.pe(`cadeira${i}-encosto`, 'madeira', x, 470, zc + l * 665, 420, 420, 50);
+        });
       });
-      [[-m.meia + 300, 1100, 'vaso-a'], [-m.meia + 300, 2200, 'vaso-b']].forEach(([xv, zv, id]) => {
-        m.pe(id, 'cinza', xv, 0, zv, 360, 420, 360, { forma: 'cilindro' });
-        m.pe(`${id}-planta`, 'planta', xv, 420, zv, 480, 720, 480, { forma: 'cilindro' });
+      m.grupo('os vasos', 2 * m.meia >= 1600 && c >= 1500, () => {
+        [[m.z0 + 850, 'vaso-a'], [c - 450, 'vaso-b']].forEach(([zv, id]) => {
+          m.pe(id, 'cinza', -m.meia + 220, 0, zv, 300, 380, 300, { forma: 'cilindro' });
+          m.pe(`${id}-planta`, 'planta', -m.meia + 220, 380, zv, 420, 520, 420, { forma: 'esfera' });
+        });
       });
     }
   };
 
-  // montar({ id, vao:{altura,largura}, raias, passo, zs, porFora, paredeAParede }) -> { pecas, forro, face }
-  function montar({ id, vao, raias, passo, zs, porFora, paredeAParede }) {
+  // montar({ id, vao:{altura,largura}, raias, passo, zs, porFora, paredeAParede, medidas:{peDireito,largura,compFrente,compFundo}, lado })
+  //   -> { pecas, forro, face, paredeAParede, medidas (as usadas), lado, avisos }
+  function montar({ id, vao, raias, passo, zs, porFora, paredeAParede, medidas, lado }) {
     const c = ler(id), par = PARES.find(p => p.id === c.par), portal = c.instalacao === 'portal';
-    const V = vao.largura, A = vao.altura;
-    const borda = V / 2 + (portal ? PORTAL : 0);
-    const meia = paredeAParede ? borda : V / 2 + Math.max(1200, V); // de parede a parede o cômodo tem a largura do vão
-    const forro = portal ? Math.max(2700, A + 450) : A;
+    const V = vao.largura, A = vao.altura, q = medidas || {}, avisos = [];
+    const borda = V / 2 + (portal ? PORTAL : 0), automatica = V / 2 + Math.max(1200, V);
+    let meia = medida(q.largura, 0, 2 * borda, 15000) / 2;
+    if (porFora) meia = Math.max(meia, automatica); // porta que sai do vão precisa de parede dos lados
+    else if (!meia) meia = paredeAParede ? borda : automatica;
+    const peDireito = medida(q.peDireito, PADRAO.peDireito, 2000, 6000);
+    const forro = portal ? Math.max(peDireito, A + PORTAL) : A;
+    if (portal && forro > peDireito) avisos.push(`Teto elevado para ${forro} mm: a porta com portal não cabe em ${peDireito} mm.`);
+    const comp = {
+      frente: medida(q.compFrente, PADRAO.compFrente, 1500, 10000),
+      fundo: medida(q.compFundo, PADRAO.compFundo[par.fundo], 600, 10000)
+    };
+    const direito = LADOS.some(l => l.id === lado) ? lado : 'torres';
     const pecas = [];
     const add = (pid, material, x, y, z, w, h, d, extra) => pecas.push({ id: pid, papel: 'movel', material, x, y, z, w, h, d, ...extra });
     const pe = (pid, material, x, y0, z, w, h, d, extra) => add(pid, material, x, y0 + h / 2, z, w, h, d, extra);
 
     // cômodos: piso, forro, paredes laterais e de fundo (a varanda tem céu no lugar da parede de fundo)
-    [['frente', 1], ['fundo', -1]].forEach(([lado, s]) => {
-      const amb = par[lado], meioZ = s * FUNDO / 2, e = { forma: 'plano', ambiente: lado };
-      add(`piso-${lado}`, PISOS[amb], 0, 0, meioZ, meia * 2, 0, FUNDO, { ...e, papel: 'piso', normal: '+y' });
-      add(`forro-${lado}`, 'gesso', 0, forro, meioZ, meia * 2, 0, FUNDO, { ...e, papel: 'forro', normal: '-y' });
-      add(`lateral-esq-${lado}`, 'parede', -meia, forro / 2, meioZ, 0, forro, FUNDO, { ...e, papel: 'parede', normal: '+x' });
-      add(`lateral-dir-${lado}`, 'parede', meia, forro / 2, meioZ, 0, forro, FUNDO, { ...e, papel: 'parede', normal: '-x' });
+    [['frente', 1], ['fundo', -1]].forEach(([nome, s]) => {
+      const amb = par[nome], fundo = comp[nome], meioZ = s * fundo / 2, e = { forma: 'plano', ambiente: nome };
+      const piso = amb === 'cozinha' && direito === 'gaveteiro' ? 'piso-madeira' : PISOS[amb];
+      add(`piso-${nome}`, piso, 0, 0, meioZ, meia * 2, 0, fundo, { ...e, papel: 'piso', normal: '+y' });
+      add(`forro-${nome}`, 'gesso', 0, forro, meioZ, meia * 2, 0, fundo, { ...e, papel: 'forro', normal: '-y' });
+      add(`lateral-esq-${nome}`, 'parede', -meia, forro / 2, meioZ, 0, forro, fundo, { ...e, papel: 'parede', normal: '+x' });
+      add(`lateral-dir-${nome}`, 'parede', meia, forro / 2, meioZ, 0, forro, fundo, { ...e, papel: 'parede', normal: '-x' });
       const ceu = amb === 'varanda';
-      add(`${ceu ? 'ceu' : 'fundo-parede'}-${lado}`, ceu ? 'ceu' : 'parede', 0, forro / 2, s * FUNDO, meia * 2, forro, 0,
+      add(`${ceu ? 'ceu' : 'fundo-parede'}-${nome}`, ceu ? 'ceu' : 'parede', 0, forro / 2, s * fundo, meia * 2, forro, 0,
         { ...e, papel: ceu ? 'ceu' : 'parede', normal: s > 0 ? '-z' : '+z' });
     });
 
     // parede divisória em volta do vão
     const larg = meia - borda;
     const parede = (pid, x, y, w, h) => add(pid, 'parede', x, y, 0, w, h, PAREDE, { papel: 'parede' });
-    if (larg > 0) {
+    if (larg > 0.5) {
       parede('parede-esq', -borda - larg / 2, forro / 2, larg, forro);
       parede('parede-dir', borda + larg / 2, forro / 2, larg, forro);
     }
 
     const meio = (Math.min(...zs) + Math.max(...zs)) / 2, profRaias = raias * passo + 20;
+    let profPortal = 0;
     if (portal) {
       // pórtico largo e revestido, avançando da parede; as folhas dentro do vão correm escondidas na verga
       const alcance = porFora ? 0 : Math.max(...zs.map(Math.abs));
-      const prof = porFora ? PROF_PORTAL : Math.max(PROF_PORTAL, 2 * alcance + passo + 40);
+      profPortal = porFora ? PROF_PORTAL : Math.max(PROF_PORTAL, 2 * alcance + passo + 40);
       const p = { papel: 'portal' };
-      add('portal-esq', 'portal', -V / 2 - PORTAL / 2, A / 2, 0, PORTAL, A, prof, p);
-      add('portal-dir', 'portal', V / 2 + PORTAL / 2, A / 2, 0, PORTAL, A, prof, p);
-      add('portal-verga', 'portal', 0, A + PORTAL / 2, 0, V + 2 * PORTAL, PORTAL, prof, p);
-      parede('parede-acima', 0, (A + PORTAL + forro) / 2, V + 2 * PORTAL, forro - A - PORTAL);
+      add('portal-esq', 'portal', -V / 2 - PORTAL / 2, A / 2, 0, PORTAL, A, profPortal, p);
+      add('portal-dir', 'portal', V / 2 + PORTAL / 2, A / 2, 0, PORTAL, A, profPortal, p);
+      add('portal-verga', 'portal', 0, A + PORTAL / 2, 0, V + 2 * PORTAL, PORTAL, profPortal, p);
+      if (forro - A - PORTAL > 0.5) parede('parede-acima', 0, (A + PORTAL + forro) / 2, V + 2 * PORTAL, forro - A - PORTAL);
       if (porFora) add('trilho-fora', 'trilho', 0, A + 20, meio, V, 40, profRaias, { papel: 'trilho' });
     } else {
       // trilho embutido: só o rasgo no forro, sobre as raias
       add('rasgo', 'rasgo', 0, A - 2, meio, V, 4, profRaias, { papel: 'rasgo' });
     }
 
-    const meiaMoveis = paredeAParede ? Math.max(meia, MEIA_MOVEIS) : meia, inicio = pecas.length;
-    const m = { V, meia: meiaMoveis, forro, add, pe };
-    MOVEIS[par.frente](m);
-    MOVEIS[par.fundo](m);
-    if (paredeAParede) {
-      const aperto = meia / meiaMoveis;
-      pecas.slice(inicio).forEach(p => { p.x *= aperto; p.w *= aperto; if (p.z > 0 && p.papel !== 'guarda') p.z += RECUO; });
-      // o que é alto vai para perto da câmera (sai da frente da porta); a despensa não cabe
-      pecas.filter(p => p.id.startsWith('geladeira')).forEach(p => { p.z += 700; });
-      const despensa = pecas.findIndex(p => p.id === 'despensa');
-      if (despensa >= 0) pecas.splice(despensa, 1);
-    }
-    return { pecas, forro, face: face(c.instalacao) };
+    // os móveis começam afastados das folhas e do pórtico
+    const z0 = Math.max(250, profPortal / 2 + 60);
+    [['frente', par.frente], ['fundo', par.fundo]].forEach(([nome, amb]) => {
+      const grupo = (rotulo, cabe, fn) => { if (cabe) fn(); else avisos.push(`Não coube: ${rotulo}.`); };
+      MOVEIS[amb]({ meia, comp: comp[nome], forro, z0, add, pe, grupo, lado: direito });
+    });
+    return {
+      pecas, forro, face: face(c.instalacao), paredeAParede: !porFora && meia - borda < 0.5, lado: direito, avisos,
+      medidas: { peDireito: forro, largura: Math.round(2 * meia), compFrente: comp.frente, compFundo: comp.fundo }
+    };
   }
 
-  return { PARES, INSTALACOES, IDS, idCenario, ler, face, montar };
+  return { PARES, INSTALACOES, LADOS, PADRAO, IDS, idCenario, ler, face, montar };
 });

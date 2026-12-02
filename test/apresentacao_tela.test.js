@@ -113,3 +113,11 @@ test('sem altura e largura abre só o aviso; sem WebGL avisa e não deixa camada
     assert.equal(camadas(body).length, 0);
   } finally { D3.webglDisponivel = original; delete globalThis.document; }
 });
+
+test('medidas do ambiente: campos na ordem altura, largura, comprimentos; lado direito e canelado', () => {
+  const js = ler('apresentacao3d.js');
+  const pos = ["'Altura do teto'", "'Largura'", "'Comprimento 1º'", "'Comprimento 2º'"].map(t => js.indexOf(t));
+  assert.ok(pos.every((p, i) => p > 0 && (!i || p > pos[i - 1])), String(pos));
+  assert.match(js, /'Lado direito'/); assert.match(js, /listras/);
+  assert.match(ler('desenho3d.js'), /userData\.listras/);
+});

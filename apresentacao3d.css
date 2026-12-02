@@ -15,6 +15,7 @@
 .ap3d-palco { flex: 1; min-height: 220px; position: relative; overflow: hidden; border: 1px solid var(--border-color, #2a303a); border-radius: 12px; }
 .ap3d-palco canvas { display: block; position: absolute; inset: 0; }
 .ap3d-controles { display: flex; flex-direction: column; gap: 8px; }
+.ap3d-medida input { width: 92px; min-height: 36px; margin: 0; }
 .ap3d-guia { width: 33vw; min-width: 160px; min-height: 32px; accent-color: var(--primary-color, #e8895a); }
 .ap3d-dica { color: var(--text-mid, #adb5c0); font-size: .95rem; }
 .ap3d .ap3d-abrir { min-width: 110px; font-weight: 700; }

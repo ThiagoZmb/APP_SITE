@@ -33,6 +33,14 @@ Projeto: `docs/superpowers/specs/2026-12-02-cenarios-correr-design.md`.
 - A guia inferior (1/3 da tela) move todas as portas juntas, pela abertura escolhida; arrastar com a mão continua valendo.
 - Texturas de piso e madeira desenhadas em canvas; nenhuma imagem ou modelo externo.
 
+## Cozinha corredor e medidas (substitui o aperto de móveis do parede a parede)
+
+Projeto: `docs/superpowers/specs/2026-12-02-cozinha-medidas-design.md`.
+
+- Medidas editáveis: altura do teto (no gesso = altura da porta), largura (vazia/parede a parede = vão), comprimento dos dois ambientes. Móveis em **tamanho real**; o que não cabe sai com aviso "Não coube: ...". Câmera dentro do cômodo, olhos a 1500 mm.
+- Cozinha: bancada com cooktop, coifa, forno, aéreos e micro-ondas à esquerda; lado direito: armários altos, balcão com ripado claro, ou gaveteiro com ripado escuro.
+- Vidro "canelado" pelo nome do revestimento. Medidas guardadas no navegador junto das cores.
+
 ## Limitações conhecidas
 
 - O orçamento conta os trilhos pela primeira configuração cadastrada do sistema. Em kits em que ela tem 1 trilho com 2 portas (AL31 embutido, AL86), a cena só oferece afastar as portas.

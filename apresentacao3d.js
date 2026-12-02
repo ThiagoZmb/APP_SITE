@@ -24,6 +24,7 @@
     gesso: ['#f4f2ee', 0.95], parede: [null, 0.9], 'piso-madeira': ['#b58a5e', 0.7, 0, 1, 'tabuas'], 'piso-porcelanato': ['#a7a299', 0.35, 0, 1, 'placas'],
     'piso-deck': ['#a89a84', 0.8, 0, 1, 'placas'], madeira: ['#9a6f49', 0.7, 0, 1, 'veios'], branco: ['#f3f1ec', 0.6], cinza: ['#6f747a', 0.7],
     pedra: ['#3d4044', 0.35], preto: ['#202226', 0.4, 0.2], inox: ['#c3c7cb', 0.35, 0.4], tecido: ['#c8c0b3', 0.98], almofada: ['#8f7f6c', 0.98],
+    'madeira-clara': ['#d2ab7c', 0.7, 0, 1, 'veios'], 'madeira-escura': ['#7a4a2c', 0.65, 0, 1, 'veios'], luz: ['#fff6e2', 1],
     tapete: ['#a99f90', 1], planta: ['#55764a', 0.95], 'vidro-guarda': ['#a9cdd6', 0.1, 0, 0.3], ceu: ['#bcd8ef', 1], rasgo: ['#2b2d31', 0.8], trilho: ['#5f6670', 0.5, 0.35]
   };
   const ROTULO_CENARIO = { armario: 'Armário', divisoria: 'Divisória de ambientes', vao: 'Vão na parede' };
@@ -34,8 +35,9 @@
   function lerCores() {
     try {
       const c = JSON.parse(raiz.localStorage.getItem(CHAVE_CORES));
-      return { parede: limitar(c.parede | 0, 0, PAREDES.length - 1), movel: limitar(c.movel | 0, 0, MOVEIS.length - 1), portal: limitar(c.portal | 0, 0, PORTAIS.length - 1) };
-    } catch (_) { return { parede: 0, movel: 0, portal: 0 }; }
+      return { parede: limitar(c.parede | 0, 0, PAREDES.length - 1), movel: limitar(c.movel | 0, 0, MOVEIS.length - 1), portal: limitar(c.portal | 0, 0, PORTAIS.length - 1),
+        medidas: c.medidas && typeof c.medidas === 'object' ? c.medidas : {}, lado: String(c.lado || '') };
+    } catch (_) { return { parede: 0, movel: 0, portal: 0, medidas: {}, lado: '' }; }
   }
   function guardarCores(c) {
     try { raiz.localStorage.setItem(CHAVE_CORES, JSON.stringify(c)); } catch (_) { /* navegador sem armazenamento */ }
@@ -109,8 +111,11 @@
   }
 
   function montarTela(s, T, raizEl, corpo) {
-    const escolhas = { cenario: null, abertura: null, folha: 0, invertido: false, paredeAParede: true };
+    const escolhas = { cenario: null, abertura: null, folha: 0, invertido: false, paredeAParede: true, medidas: {}, lado: '' };
     const cores = lerCores();
+    escolhas.lado = cores.lado;
+    // largura vazia = automática (parede a parede ou com sobra); as demais medidas são lembradas no navegador
+    escolhas.medidas = { peDireito: cores.medidas.peDireito, compFrente: cores.medidas.compFrente, compFundo: cores.medidas.compFundo };
     const v = { cena: null, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [] };
 
     // ----- área do desenho e controles -----
@@ -128,7 +133,31 @@
     const grupoFolha = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Folha' }), selFolha]);
     const bAbrir = botao('Abrir', () => animar(estaAberta() ? fechado() : aberto()), 'btn-mini ap3d-abrir');
     const guia = el('input', { classe: 'ap3d-guia', attrs: { type: 'range', min: '0', max: '100', value: '0', 'aria-label': 'Mover todas as portas, de fechadas a abertas' } });
-    const bParede = botao('Parede a parede', () => { escolhas.paredeAParede = !escolhas.paredeAParede; reconstruir(); enquadrar(); });
+    const bParede = botao('Parede a parede', () => {
+      escolhas.paredeAParede = !escolhas.paredeAParede;
+      escolhas.medidas = { ...escolhas.medidas, largura: undefined };
+      reconstruir(); enquadrar();
+    });
+    const campos = {};
+    const campoMedida = (chave, rotulo) => {
+      const i = el('input', { attrs: { type: 'number', step: '50', min: '0', inputmode: 'numeric', 'aria-label': `${rotulo} (mm)` } });
+      i.addEventListener('change', () => {
+        const n = Math.round(Number(i['value']));
+        escolhas.medidas = { ...escolhas.medidas, [chave]: n > 0 ? n : undefined };
+        if (chave === 'largura') escolhas.paredeAParede = !(n > 0);
+        else { cores.medidas = { ...cores.medidas, [chave]: escolhas.medidas[chave] }; guardarCores(cores); }
+        reconstruir(); enquadrar();
+      });
+      campos[chave] = i;
+      return el('label', { classe: 'ap3d-campo ap3d-medida' }, [el('span', { texto: rotulo }), i]);
+    };
+    const linhaMedidas = el('div', { classe: 'ap3d-linha' }, [
+      campoMedida('peDireito', 'Altura do teto'), campoMedida('largura', 'Largura'),
+      campoMedida('compFrente', 'Comprimento 1º'), campoMedida('compFundo', 'Comprimento 2º'), el('span', { classe: 'ap3d-dica', texto: 'mm' })
+    ]);
+    const selLado = el('select', { attrs: { 'aria-label': 'Lado direito' } });
+    const grupoLado = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Lado direito' }), selLado]);
+    selLado.addEventListener('change', () => { escolhas.lado = cores.lado = selLado['value']; guardarCores(cores); reconstruir(); });
     const dica = el('span', { classe: 'ap3d-dica', texto: 'Segure uma porta e arraste. Arraste fora dela para girar a vista.' });
     const bInverter = botao('Inverter lado', () => {
       escolhas.invertido = !escolhas.invertido; escolhas.abertura = null;
@@ -164,7 +193,7 @@
         })
       ])
     ]);
-    corpo.append(el('div', { classe: 'ap3d-linha' }, [linhaCenarios, grupoPar, grupoInst, bParede, coresPortal, grupoAbertura, grupoFolha]), avisos, palco, controles);
+    corpo.append(el('div', { classe: 'ap3d-linha' }, [linhaCenarios, grupoPar, grupoInst, grupoLado, bParede, coresPortal, grupoAbertura, grupoFolha]), linhaMedidas, avisos, palco, controles);
 
     // ----- Three.js -----
     const renderer = new T.WebGLRenderer({ antialias: true });
@@ -249,7 +278,7 @@
       const portal = c.material === 'portal';
       const base = portal ? [PORTAIS[cores.portal][1], 0.6, 0, 1, PORTAIS[cores.portal][2] ? 'veios' : null] : MATERIAIS[c.material] || MATERIAIS.cinza;
       const [cor, rugosidade, metal, opacidade, desenho] = [base[0] || PAREDES[cores.parede], base[1], base[2] || 0, base[3] === undefined ? 1 : base[3], base[4]];
-      const mat = c.material === 'ceu'
+      const mat = c.material === 'ceu' || c.material === 'luz'
         ? new T.MeshBasicMaterial({ color: new T.Color(cor) })
         : new T.MeshStandardMaterial({ color: new T.Color(desenho ? '#ffffff' : cor), roughness: rugosidade, metalness: metal, transparent: opacidade < 1, opacity: opacidade, depthWrite: opacidade >= 1 });
       if (desenho) {
@@ -269,12 +298,30 @@
         const noZ = c.eixo === 'z';
         geom = new T.CylinderGeometry(c.w / 2, c.w / 2, noZ ? c.d : c.h, 28);
         if (noZ) geom.rotateX(Math.PI / 2);
+      } else if (c.forma === 'esfera') {
+        geom = new T.SphereGeometry(c.w / 2, 24, 16);
+        geom.scale(1, c.h / c.w, c.d / c.w);
       } else geom = new T.BoxGeometry(c.w, c.h, c.d);
       const m = new T.Mesh(geom, mat);
       m.position.set(c.x, c.y, c.z);
       m.receiveShadow = c.material !== 'ceu';
-      m.castShadow = c.forma !== 'plano' && c.papel !== 'parede' && opacidade >= 1;
+      m.castShadow = c.forma !== 'plano' && c.papel !== 'parede' && c.material !== 'luz' && opacidade >= 1;
+      if (c.material === 'luz') m.receiveShadow = false;
       return m;
+    }
+
+    function estrias(largura) {
+      const cv = document.createElement('canvas');
+      cv.width = 64; cv.height = 4;
+      const g = cv.getContext('2d');
+      for (let x = 0; x < 64; x++) {
+        const luz = Math.round(150 + 105 * Math.abs(Math.sin(x / 64 * Math.PI * 4)));
+        g.fillStyle = `rgb(${luz},${luz},${luz})`; g.fillRect(x, 0, 1, 4);
+      }
+      const t = new T.CanvasTexture(cv);
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      t.repeat.set(Math.max(1, largura / 120), 1); // quatro estrias a cada 120 mm
+      return t;
     }
 
     function construir() {
@@ -288,7 +335,7 @@
       v.cena.folhas.forEach((f, i) => {
         const pivo = new T.Group();
         const dentro = D3.criarMalhas(T, f.caixas.map(c => (c.papel === 'movel' ? { ...c, cor: MOVEIS[cores.movel] } : c)));
-        dentro.traverse(o => { o.userData.folha = i; if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
+        dentro.traverse(o => { o.userData.folha = i; if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; if (o.userData.listras) o.material.map = estrias(o.userData.listras); } });
         pivo.add(dentro);
         v.grupo.add(pivo);
         v.folhas.push({ pivo, dentro });
@@ -344,7 +391,13 @@
         return b;
       }));
       grupoPar.hidden = grupoInst.hidden = !c.divisoria;
-      bParede.hidden = !c.divisoria;
+      bParede.hidden = linhaMedidas.hidden = !c.divisoria;
+      grupoLado.hidden = !c.divisoria || !c.divisoria.cozinha;
+      if (c.divisoria) {
+        if (c.divisoria.cozinha) opcoesDe(selLado, Ambientes.LADOS.map(l => [l.id, l.rotulo]), c.divisoria.lado);
+        Object.keys(campos).forEach(k => { campos[k]['value'] = String(c.divisoria.medidas[k]); });
+        campos.peDireito.disabled = c.divisoria.instalacao === 'gesso'; // no gesso o teto é a altura da porta
+      }
       if (c.divisoria) {
         bParede.disabled = !c.divisoria.podeParedeAParede;
         marcar(bParede, c.divisoria.paredeAParede);
@@ -420,7 +473,7 @@
     function enquadrar() {
       if (!v.cena || !v.cena.ok) return;
       const t = tamanho();
-      v.distBase = D3.distanciaEnquadrar(v.cena.limites, v.cena.vista.fov, t.w / t.h) * (v.cena.divisoria ? 1 : 1.08);
+      v.distBase = v.cena.vista.dist || D3.distanciaEnquadrar(v.cena.limites, v.cena.vista.fov, t.w / t.h) * 1.08;
       v.dist = v.distBase;
       pedirQuadro();
     }
@@ -448,7 +501,7 @@
       if (v.cena && v.cena.ok) {
         // armário e vão são vistos de um lado só da parede; a divisória, de qualquer lado
         if (v.cena.cenario !== 'divisoria' && !v.cena.divisoria) v.az = limitar(v.az, -78, 78);
-        const alvo = v.cena.limites.centro, p = D3.posicaoCamera(alvo, v.az, v.el, v.dist);
+        const olho = v.cena.vista.alvo, alvo = olho ? { x: olho[0], y: olho[1], z: olho[2] } : v.cena.limites.centro, p = D3.posicaoCamera(alvo, v.az, v.el, v.dist);
         camera.position.set(p.x, Math.max(p.y, 150), p.z);
         camera.lookAt(alvo.x, alvo.y, alvo.z);
         v.guardas.forEach(g => { g.m.visible = camera.position.z < g.z; }); // visto de fora da varanda, o guarda-corpo some

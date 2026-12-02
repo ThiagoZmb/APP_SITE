@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const A = require('../apresentacao_ambientes.js');
 const R = require('../apresentacao_regras.js');
 
-const CHAVES = { 'varanda-sala': ['guarda-corpo', 'sofa-assento'], 'cozinha-servico': ['geladeira', 'maquina'], 'cozinha-sala': ['geladeira', 'sofa-assento'] };
+const CHAVES = { 'varanda-sala': ['guarda-corpo', 'sofa-assento'], 'cozinha-servico': ['bancada', 'maquina'], 'cozinha-sala': ['bancada', 'sofa-assento'] };
 const montar = (id, V = 2000, H = 2200, extra = {}) => A.montar({ id, vao: { altura: H, largura: V }, raias: 2, passo: 48, zs: [-24, 24], porFora: false, ...extra });
 const lim = (p, k) => { const m = p[{ x: 'w', y: 'h', z: 'd' }[k]] / 2; return [p[k] - m, p[k] + m]; };
 
@@ -26,9 +26,8 @@ test('peças válidas, móveis fora da passagem e dentro do cômodo, nada acima 
       assert.ok(lim(p, 'y')[1] <= r.forro + 1, `${quem} ${p.id} acima do forro`);
       if (p.papel !== 'movel') continue;
       const [x0, x1] = lim(p, 'x'), [z0, z1] = lim(p, 'z');
-      assert.ok(!(x0 < V / 2 + 200 && x1 > -V / 2 - 200 && z0 < 900 && z1 > -900), `${quem} ${p.id} na passagem`);
-      assert.ok(x0 >= -meia - 1 && x1 <= meia + 1 && z0 >= -3501 && z1 <= 3501, `${quem} ${p.id} fora do cômodo`);
-      assert.ok(!(z0 < 0 && z1 > 0), `${quem} ${p.id} atravessa a divisória`);
+      assert.ok(Math.abs(p.z) - p.d / 2 >= 140, `${quem} ${p.id} junto das folhas`);
+      assert.ok(x0 >= -r.medidas.largura / 2 - 1 && x1 <= r.medidas.largura / 2 + 1 && z0 >= -r.medidas.compFundo - 1 && z1 <= r.medidas.compFrente + 1, `${quem} ${p.id} fora do cômodo`);
     }
     CHAVES[A.ler(id).par].forEach(k => assert.ok(r.pecas.some(p => p.id.startsWith(k)), `${quem} falta ${k}`));
   }
@@ -44,13 +43,13 @@ test('gesso: forro na altura do vão, só o rasgo do trilho sobre as raias, sem 
 
 test('portal: pórtico por fora do vão, cobrindo as raias, com parede acima', () => {
   for (const [raias, zs] of [[2, [-24, 24]], [12, Array.from({ length: 12 }, (_, i) => (i - 5.5) * 48)]]) {
-    const r = montar('cozinha-sala:portal', 2000, 3000, { raias, zs });
+    const r = montar('cozinha-sala:portal', 2000, 3000, { raias, zs, medidas: { peDireito: 3600 } });
     const p = r.pecas.filter(x => x.papel === 'portal');
     assert.equal(p.length, 3); assert.ok(p.every(x => x.material === 'portal'));
     p.filter(x => x.id !== 'portal-verga').forEach(x => assert.ok(Math.min(Math.abs(lim(x, 'x')[0]), Math.abs(lim(x, 'x')[1])) >= 1000 - 0.5 && x.w === 150));
     const verga = p.find(x => x.id === 'portal-verga');
     assert.equal(lim(verga, 'y')[0], 3000); assert.ok(verga.d / 2 >= Math.max(...zs) + 20, `${verga.d}`);
-    assert.ok(r.forro >= 3450); assert.ok(r.pecas.some(x => x.id === 'parede-acima'));
+    assert.ok(r.forro >= 3150); assert.ok(r.pecas.some(x => x.id === 'parede-acima'));
   }
 });
 
@@ -60,4 +59,11 @@ test('portal com porta por fora: o pórtico não cresce e o trilho aparece sobre
   assert.equal(r.pecas.find(p => p.id === 'portal-verga').d, 200);
   assert.ok(r.pecas.some(p => p.papel === 'trilho' && Math.abs(p.z - 124) < 1));
   assert.equal(A.face('gesso'), 60); assert.equal(A.face('portal'), 100);
+});
+
+test('micro-ondas no meio do armário aéreo, à vista de quem está na cozinha', () => {
+  const r = montar('cozinha-servico:gesso', 1500, 2400, { paredeAParede: false, medidas: { largura: 2200 } });
+  const m = r.pecas.find(p => p.id === 'microondas'), bancada = r.pecas.find(p => p.id === 'bancada-tampo');
+  assert.ok(m.z + m.d / 2 <= bancada.z + bancada.d / 2 - 400, `${m.z}`);
+  r.pecas.filter(p => p.id.startsWith('aereo-baixo')).forEach(a => assert.ok(Math.abs(a.z - m.z) >= (a.d + m.d) / 2 - 1, a.id));
 });

@@ -376,6 +376,7 @@
           : new T.MeshStandardMaterial({ color: cor, roughness: cx.tipo === 'puxador' ? 0.5 : 0.55, metalness: cx.tipo === 'puxador' ? 0.3 : 0.45 });
       }
       const malha = new T.Mesh(geom, mat);
+      if (cx.listras) malha.userData.listras = cx.w; // vidro canelado: a apresentação desenha as estrias
       if (cx.secao) malha.position.set(0, 0, 0); // a geometria já está na posição final
       else malha.position.set(cx.x, cx.y, cx.z);
       if (cx.tipo === 'vidro') malha.renderOrder = 2;

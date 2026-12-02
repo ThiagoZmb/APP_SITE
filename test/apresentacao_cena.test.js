@@ -278,13 +278,6 @@ test('correr nos ambientes: porta instalada, sem atravessar pórtico, parede nem
       c.ambiente.filter(p => p.papel === 'pessoa').forEach(a => moveis.forEach(m => assert.ok(!cruzam(volPeca(a), volPeca(m)), `${id} estreito ${m.id}`))); } }
 });
 
-test('vista dos ambientes: mais aberta, e os móveis da frente cabem no quadro', () => {
-  const c = C.montar(correr(2, sup('Trilho Duplo 1055', 1)), { cenario: 'cozinha-servico:gesso', paredeAParede: false });
-  assert.equal(c.vista.fov, 48); assert.equal(C.montar(correr(2, sup('Trilho Duplo 1055', 1)), {}).vista.fov, 35);
-  assert.ok(c.limites.max.x >= c.vao.largura / 2 + 1500);
-  const g = c.ambiente.find(p => p.id === 'gabinete');
-  assert.ok(g.z + g.d / 2 <= 2400 && g.z - g.d / 2 >= 200, `${g.z}`);
-});
 
 test('ambientes: o vão de parede a parede é o inicial, e dá para voltar à parede dos lados', () => {
   const d = correr(3, sup('Trilho Duplo 1055', 1));
@@ -295,20 +288,13 @@ test('ambientes: o vão de parede a parede é o inicial, e dá para voltar à pa
     c.ambiente.filter(p => p.id.startsWith('lateral-')).forEach(p => assert.equal(Math.abs(p.x), borda, id));
     c.ambiente.filter(p => p.papel === 'movel' || p.papel === 'pessoa').forEach(p => {
       assert.ok(Math.abs(p.x) + p.w / 2 <= borda + 1, `${id} ${p.id} fora do cômodo`);
-      assert.ok(Math.abs(p.z) - p.d / 2 >= 899, `${id} ${p.id} na passagem z=${p.z}`);
+      assert.ok(Math.abs(p.z) - p.d / 2 >= 140 || p.papel === 'pessoa', `${id} ${p.id} junto das folhas z=${p.z}`);
     });
     const a = C.montar(d, { cenario: id, paredeAParede: false });
     assert.equal(a.divisoria.paredeAParede, false); assert.ok(a.ambiente.some(p => p.id === 'parede-esq'));
   }
 });
 
-test('parede a parede com vão estreito: os móveis se ajustam à largura', () => {
-  const d = correr(1, sup('Trilho Superior 3086', 1)); d.vao.largura = 1200; d.geo.folhas = [folha({ largura: 600 })];
-  for (const id of Amb.IDS) {
-    const c = C.montar(d, { cenario: id });
-    c.ambiente.filter(p => p.papel === 'movel').forEach(p => assert.ok(Math.abs(p.x) + p.w / 2 <= 750 + 1 && p.w >= 0, `${id} ${p.id}`));
-  }
-});
 
 test('abertura que sai do vão não cabe de parede a parede: mostra a parede dos lados e avisa', () => {
   const c = C.montar(correr(1, sup('Trilho Superior 3086', 1)), { cenario: 'varanda-sala:gesso' });
@@ -316,19 +302,49 @@ test('abertura que sai do vão não cabe de parede a parede: mostra a parede dos
   assert.ok(c.avisos.some(a => /parede dos lados/.test(a)));
 });
 
-test('parede a parede: a vista inicial é de frente, dentro do cômodo, com o miolo da passagem livre', () => {
+
+
+test('medidas editáveis: o cômodo segue o que foi digitado', () => {
   const d = correr(3, sup('Trilho Duplo 1055', 1));
-  for (const id of Amb.IDS) {
-    const c = C.montar(d, { cenario: id }), meia = c.vao.largura / 2 + (id.endsWith('portal') ? 150 : 0);
-    assert.equal(c.vista.az, 0);
-    c.ambiente.filter(p => p.papel === 'movel' && p.z > 0).forEach(p => assert.ok(Math.abs(p.x) - p.w / 2 >= meia / 3 - 5, `${id} ${p.id} no miolo`));
-    assert.equal(C.montar(d, { cenario: id, paredeAParede: false }).vista.az, 18);
+  const medidas = { peDireito: 3100, largura: 4200, compFrente: 5000, compFundo: 2200 };
+  const c = C.montar(d, { cenario: 'cozinha-servico:portal', medidas });
+  assert.deepEqual(c.divisoria.medidas, medidas); assert.equal(c.divisoria.paredeAParede, false);
+  const p = id => c.ambiente.find(a => a.id === id);
+  assert.equal(p('lateral-dir-frente').x, 2100); assert.equal(p('piso-frente').d, 5000); assert.equal(p('piso-fundo').d, 2200); assert.equal(p('forro-frente').y, 3100);
+  assert.equal(C.montar(d, { cenario: 'cozinha-servico:gesso', medidas }).divisoria.forro, c.vao.altura);
+});
+
+test('móveis em tamanho real em qualquer largura; o que não cabe sai com aviso', () => {
+  const d = correr(3, sup('Trilho Duplo 1055', 1));
+  const larg = C.montar(d, { cenario: 'cozinha-servico:gesso', medidas: { largura: 5000 } }), just = C.montar(d, { cenario: 'cozinha-servico:gesso' });
+  for (const id of ['bancada-gabinete', 'maquina']) assert.equal(larg.ambiente.find(p => p.id === id).w, just.ambiente.find(p => p.id === id).w, id);
+  const estreito = correr(1, sup('Trilho Superior 3086', 1)); estreito.vao.largura = 1200; estreito.geo.folhas = [folha({ largura: 600 })];
+  const c = C.montar(estreito, { cenario: 'cozinha-servico:gesso' });
+  assert.ok(!c.ambiente.some(p => p.id.startsWith('torre') || p.id === 'tanque-cuba'));
+  assert.ok(c.avisos.some(a => /lado direito/.test(a)) && c.avisos.some(a => /tanque/.test(a)));
+});
+
+test('cozinha: três opções para o lado direito, em tamanho real, dentro do cômodo e fora das folhas', () => {
+  const d = correr(3, sup('Trilho Duplo 1055', 1));
+  const chave = { torres: 'torre-fundo', balcao: 'balcao-tampo', gaveteiro: 'gaveteiro-tampo' };
+  for (const id of ['cozinha-servico:gesso', 'cozinha-sala:portal']) for (const lado of Object.keys(chave)) for (const compFrente of [1800, 3000, 6000]) {
+    const c = C.montar(d, { cenario: id, lado, medidas: { compFrente } }), meia = c.divisoria.medidas.largura / 2, m = c.divisoria.medidas;
+    assert.equal(c.divisoria.lado, lado); assert.ok(c.ambiente.some(p => p.id === chave[lado]), lado + ' ' + compFrente);
+    c.ambiente.filter(p => p.papel === 'movel').forEach(p => {
+      assert.ok([p.w, p.h, p.d].every(n => n > 0), `${lado} ${compFrente} ${p.id} ${p.w}/${p.h}/${p.d}`);
+      assert.ok(Math.abs(p.x) + p.w / 2 <= meia + 1 && p.z + p.d / 2 <= m.compFrente + 1 && p.z - p.d / 2 >= -m.compFundo - 1, `${lado} ${compFrente} ${p.id} fora`);
+      assert.ok(Math.abs(p.z) - p.d / 2 >= 140 && p.y + p.h / 2 <= c.divisoria.forro + 1, `${lado} ${compFrente} ${p.id}`);
+    });
   }
 });
 
-test('parede a parede: pessoa e geladeira não ficam na frente da porta', () => {
-  const c = C.montar(correr(3, sup('Trilho Duplo 1055', 1)), { cenario: 'cozinha-sala:gesso' });
-  assert.ok(c.ambiente.filter(p => p.papel === 'pessoa').every(p => p.z < 0));
-  assert.ok(!c.ambiente.some(p => p.id === 'despensa'));
-  assert.ok(c.ambiente.find(p => p.id === 'geladeira').z >= 2900);
+test('a câmera dos ambientes fica à altura dos olhos', () => {
+  const c = C.montar(correr(3, sup('Trilho Duplo 1055', 1)), { cenario: 'cozinha-servico:gesso', medidas: { compFrente: 5000 } });
+  const v = c.vista; assert.equal(v.fov, 55); assert.equal(v.az, 0); assert.equal(v.dist, 4850);
+  perto(v.alvo[1] + v.dist * Math.sin(v.el * Math.PI / 180), 1500);
+});
+
+test('vidro canelado aparece canelado', () => {
+  const v = C.montar(dados({ revestimento: 'Vidro Canelado' }), {}).folhas[0].caixas.find(x => x.tipo === 'vidro');
+  assert.equal(v.listras, true);
 });

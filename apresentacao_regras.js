@@ -112,6 +112,7 @@
   function aparencia(revestimento, cor) {
     const n = semAcento(revestimento);
     if (n.includes('espelho')) return ap('espelho', n.includes('bronze') ? '#b79c80' : n.includes('fume') ? '#8b9096' : '#c9d1d8', 1, 0.3, 0.15); // sem mapa de ambiente, metal alto fica preto
+    if (n.includes('canelado')) return { ...ap('canelado', n.includes('fume') ? '#4a5055' : n.includes('bronze') ? '#8a6a48' : '#d3e2e6', 0.62, 0, 0.3), listras: true };
     if (n.includes('fume')) return ap('fume', '#3b3f44', 0.65, 0, 0.1);
     if (n.includes('bronze')) return ap('bronze', '#7a5634', 0.6, 0, 0.1);
     if (n.includes('mdf')) return ap('mdf', tom(cor) || tom(revestimento) || '#d8dbde', 1, 0, 0.8);
