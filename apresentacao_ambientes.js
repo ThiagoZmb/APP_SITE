@@ -63,8 +63,8 @@
         const topo = Math.min(forro, 2300), ini = z0 + 830, comp = z0 + L - ini;
         m.pe('aereo', 'branco', x + 175, 1850, ini + comp / 2, 350, topo - 1850, comp);
         // micro-ondas no meio do aéreo de baixo, para aparecer na vista
-        const zm = ini + 780, depois = z0 + L - zm - 280;
-        m.pe('aereo-baixo-a', 'branco', x + 175, 1500, ini + 250, 350, 350, 500);
+        const zm = Math.min(ini + 780, z0 + L - 280), antes = zm - 280 - ini, depois = z0 + L - zm - 280;
+        if (antes > 50) m.pe('aereo-baixo-a', 'branco', x + 175, 1500, ini + antes / 2, 350, 350, antes);
         m.pe('microondas', 'preto', x + 190, 1500, zm, 380, 340, 560);
         if (depois > 50) m.pe('aereo-baixo-b', 'branco', x + 175, 1500, zm + 280 + depois / 2, 350, 350, depois);
       });
