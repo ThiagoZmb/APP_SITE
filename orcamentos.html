@@ -724,8 +724,8 @@
                                 <label class="viz-check"><input type="checkbox" id="chk-pares"> Par de Portas (fatura 2 folhas)</label>
                             </div>
                             <!-- produto pronto: medidas com o mínimo e o máximo do modelo ao lado -->
-                            <div class="form-group f-pp" style="display:none"><label for="pp-l">Largura L (mm)</label><input type="text" inputmode="numeric" data-inteiro id="pp-l" placeholder="0"><small class="pp-lim" id="pp-l-lim"></small></div>
                             <div class="form-group f-pp" style="display:none"><label for="pp-a">Altura A (mm)</label><input type="text" inputmode="numeric" data-inteiro id="pp-a" placeholder="0"><small class="pp-lim" id="pp-a-lim"></small></div>
+                            <div class="form-group f-pp" style="display:none"><label for="pp-l">Largura L (mm)</label><input type="text" inputmode="numeric" data-inteiro id="pp-l" placeholder="0"><small class="pp-lim" id="pp-l-lim"></small></div>
                             <div class="form-group f-pp" id="pp-p-grupo" style="display:none" hidden><label for="pp-p">Profundidade P (mm)</label><input type="text" inputmode="numeric" data-inteiro id="pp-p" placeholder="0"><small class="pp-lim" id="pp-p-lim"></small></div>
                         </div>
                         <!-- serralheria: cada medida com o seu nº de barras; metros = o que é cobrado (MotorPrecificacaoSerralheria.CalcularMetragem) -->
@@ -1072,7 +1072,7 @@
     <script src="situacoes.js?v=202612051000"></script>
     <script src="importar_itens.js?v=202610261800"></script>
     <script src="desenhos.js?v=202610272200"></script>
-    <script src="calculo/perfil_secoes.js?v=202611051800"></script>
+    <script src="calculo/perfil_secoes.js?v=202612071200"></script>
     <script src="desenho3d.js?v=202611051800"></script>
     <script src="alteracao_valor.js?v=202611041200"></script>
     <script src="virar_pedido.js?v=202611231000"></script>
@@ -1081,7 +1081,7 @@
     <script src="regras_tela.js?v=202611231600"></script>
     <script src="leitura_pdf.js?v=202610262000"></script>
     <script src="auditoria_calculo.js?v=202611191400"></script>
-    <script src="produto_pronto_tela.js?v=202612061500"></script>
+    <script src="produto_pronto_tela.js?v=202612071200"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';
@@ -2986,7 +2986,7 @@
             ['f-altura-serr', 'Altura da peça'], ['f-qtd-a', 'Barras na altura'], ['f-largura-serr', 'Largura da peça'], ['f-qtd-l', 'Barras na largura'],
             ['f-profundidade', 'Profundidade'], ['f-qtd-p', 'Barras na profundidade'], ['f-soldas', 'Pontos de solda'], ['f-tamanho-pux', 'Tamanho do puxador'],
             ['f-div-h', 'Divisores horizontais'], ['f-div-v', 'Divisores verticais'], ['f-av-alt', 'Tamanho (avulso)'], ['f-av-larg', 'Largura (avulso)'],
-            ['pp-l', 'Largura (L)'], ['pp-a', 'Altura (A)'], ['pp-p', 'Profundidade (P)']];
+            ['pp-a', 'Altura (A)'], ['pp-l', 'Largura (L)'], ['pp-p', 'Profundidade (P)']];
         const IDS_PECA_SERR = ['f-altura-serr', 'f-qtd-a', 'f-largura-serr', 'f-qtd-l', 'f-profundidade', 'f-qtd-p', 'f-soldas', 'f-qtd'];
         // TEXTO CRU dos campos de tamanho/quantidade (coletarForm converte com parseFloat/parseInt e esconderia um decimal): devolve os rótulos com algo além de dígitos
         function textoCruNaoInteiro(soSerralheria) {
@@ -3092,8 +3092,8 @@
                 return linhaMedida('Medidas', 'não se aplica (vendido por unidade)');
             }
             if (it.frente === 'Produto pronto') {
-                return linhaMedida(Number(it.profundidade) > 0 ? 'Largura × Altura × Profundidade' : 'Largura × Altura',
-                    larg > 0 && alt > 0 ? (window.ProdutoProntoTela ? ProdutoProntoTela.medidasDoCard(it) : `${larg} × ${alt} mm`) : 'não informado');
+                return linhaMedida(Number(it.profundidade) > 0 ? 'Altura × Largura × Profundidade' : 'Altura × Largura',
+                    larg > 0 && alt > 0 ? (window.ProdutoProntoTela ? ProdutoProntoTela.medidasDoCard(it) : `${alt} × ${larg} mm`) : 'não informado');
             }
             return linhaMedida('Altura × Largura', alt > 0 && larg > 0 ? `${mmCard(alt)} × ${mmCard(larg)} mm` : 'não informado');
         }

@@ -139,7 +139,7 @@ test('lerNumero, errosDoModelo, camposDaFrase e corpoDoTeste', () => {
   assert.ok(erros.some(e => /nome do modelo/.test(e)));
   assert.ok(erros.some(e => /pelo menos um componente/.test(e)));
 
-  assert.deepEqual(T.camposDaFrase(def), ['{L}', '{A}', '{gavetas}', '[gavetas: texto]', '[#espelho: texto]']);
+  assert.deepEqual(T.camposDaFrase(def), ['{A}', '{L}', '{gavetas}', '[gavetas: texto]', '[#espelho: texto]']);
   const comP = { ...def, medidas: { ...def.medidas, P: { usa: true, min: 1, max: 10, padrao: 5 } } };
   assert.ok(T.camposDaFrase(comP).includes('{P}'));
 

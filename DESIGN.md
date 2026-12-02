@@ -320,6 +320,12 @@ Cantos curtos e consistentes: **6px** (controles, botões, linhas de ranking), *
 ### Movimento
 Transições de 0,12–0,25 s; entrada de página de 0,45 s. Com `prefers-reduced-motion`, quase zero.
 
+## Ordem das medidas: altura antes da largura
+
+Padrão do sistema inteiro (pedido do dono, 2026-12-02): em toda exibição e digitação de medidas a **altura vem antes da largura**, e com profundidade a ordem é **Altura × Largura × Profundidade**. Vale para rótulos, ordem dos campos no HTML (o Tab segue o DOM), colunas de tabela, textos "600 × 800 mm", cabeçalhos de PDF, mensagens e exemplos de ajuda (`{A} x {L}`).
+
+É só apresentação: nomes de campos, payloads, colunas do banco e fórmulas não mudam. Ficam fora do padrão: comprimento × largura (componente de produto pronto, item acrescentado), tamanho de etiqueta e papel (100 × 60 mm, A4) e resolução de imagem em pixels.
+
 ## Do's and Don'ts
 
 ### Do:

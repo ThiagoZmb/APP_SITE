@@ -82,7 +82,7 @@
     if (largura === null || altura === null) return null;
     let profundidade = 0;
     if (usaP(def)) { profundidade = inteiroPositivo(P); if (profundidade === null) return null; }
-    return { frente: FRENTE, cliente, clienteCodigo, qtd: inteiroPositivo(qtd) || 1, largura, altura, profundidade, percentuais: '',
+    return { frente: FRENTE, cliente, clienteCodigo, qtd: inteiroPositivo(qtd) || 1, altura, largura, profundidade, percentuais: '',
       pp: entradaParaGravar(estado) };
   }
   // guarda a resposta do servidor (sem soma nem percentual, que só quem gere modelos recebe)
@@ -245,7 +245,7 @@
   function medidasDoCard(item) {
     const n = v => { const x = Number(v); return Number.isFinite(x) && x > 0 ? String(Math.round(x)) : '0'; };
     const p = Number(item && item.profundidade) > 0;
-    return [item.largura, item.altura].concat(p ? [item.profundidade] : []).map(n).join(' × ') + ' mm';
+    return [item.altura, item.largura].concat(p ? [item.profundidade] : []).map(n).join(' × ') + ' mm';
   }
 
   // ======================= DOM (só no navegador) =======================

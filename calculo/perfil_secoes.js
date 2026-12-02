@@ -128,13 +128,13 @@
     if (s.codigo !== undefined && !(Number.isInteger(s.codigo) && s.codigo > 0)) erros.push('código inválido');
     if (typeof s.modelo !== 'string' || !s.modelo.trim() || s.modelo.length > 100) erros.push('modelo inválido');
     const dimOk = v => typeof v === 'number' && Number.isFinite(v) && v >= LIMITES.dimMin && v <= LIMITES.dimMax;
-    if (!dimOk(s.largura)) erros.push(`largura inválida (entre ${LIMITES.dimMin} e ${LIMITES.dimMax} mm)`);
     if (!dimOk(s.altura)) erros.push(`altura inválida (entre ${LIMITES.dimMin} e ${LIMITES.dimMax} mm)`);
+    if (!dimOk(s.largura)) erros.push(`largura inválida (entre ${LIMITES.dimMin} e ${LIMITES.dimMax} mm)`);
     if (!poliOk(s.contorno)) { erros.push('contorno inválido (mínimo 3 pontos [x,y])'); return erros; }
     if (s.contorno.length > LIMITES.pontosPorPoligono) { erros.push(`contorno com pontos demais (máximo ${LIMITES.pontosPorPoligono})`); return erros; }
     if (erros.length) return erros; // sem caixa válida não dá para conferir o resto
     const fora = p => p.some(([x, y]) => x < -1e-9 || y < -1e-9 || x > s.largura + 1e-9 || y > s.altura + 1e-9);
-    if (fora(s.contorno)) erros.push('contorno fora da caixa largura x altura');
+    if (fora(s.contorno)) erros.push('contorno fora da caixa altura x largura');
     const pc = problemaPoligono(s.contorno);
     if (pc) erros.push(`contorno ${pc}`);
 

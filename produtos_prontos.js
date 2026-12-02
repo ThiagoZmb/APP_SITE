@@ -22,7 +22,7 @@
   const ROTULO_PAPEL = { perfil: 'Perfil', vidro: 'Vidro', chapa: 'Chapa', ferragem: 'Ferragem', eletrico: 'Elétrico', servico: 'Serviço' };
   const ROTULO_COBRANCA = { unidade: 'Unidade', metro: 'Metro', m2: 'm²' };
   const ROTULO_TIPO = { numero: 'Número', escolha: 'Escolha', simnao: 'Sim/Não' };
-  const ATALHOS = [['unidade', 'Unidade'], ['largura', 'Largura'], ['altura', 'Altura'], ['perimetro', 'Perímetro'], ['area', 'Área']];
+  const ATALHOS = [['unidade', 'Unidade'], ['altura', 'Altura'], ['largura', 'Largura'], ['perimetro', 'Perímetro'], ['area', 'Área']];
 
   // ---------------- funções puras ----------------
   // id de componente a partir do nome: minúsculas sem acento, "_" no lugar de espaço, começa com letra, até 30, "_2", "_3"… se repetir
@@ -123,7 +123,7 @@
     const usaP = !!(d.medidas && d.medidas.P && d.medidas.P.usa);
     const perguntas = (d.perguntas || []).map(p => p && p.codigo).filter(Boolean);
     const ids = (d.componentes || []).map(c => c && c.id).filter(Boolean);
-    return ['{L}', '{A}', ...(usaP ? ['{P}'] : []), ...perguntas.map(c => `{${c}}`), ...perguntas.map(c => `[${c}: texto]`), ...ids.map(i => `[#${i}: texto]`)];
+    return ['{A}', '{L}', ...(usaP ? ['{P}'] : []), ...perguntas.map(c => `{${c}}`), ...perguntas.map(c => `[${c}: texto]`), ...ids.map(i => `[#${i}: texto]`)];
   }
 
   const medidaParaEnviar = t => {
@@ -369,7 +369,7 @@
       };
       $('pp-medidas').replaceChildren(el('div', { classe: 'tabela-wrap pp-wrap-curto' }, [el('table', { classe: 'pp-tabela-curta' }, [
         el('thead', {}, [el('tr', {}, ['Medida', 'Mínimo (mm)', 'Máximo (mm)', 'Padrão (mm)'].map(t => el('th', { texto: t })))]),
-        el('tbody', {}, [linha('L', 'Largura (L)'), linha('A', 'Altura (A)'), linha('P', 'Profundidade (P)')])
+        el('tbody', {}, [linha('A', 'Altura (A)'), linha('L', 'Largura (L)'), linha('P', 'Profundidade (P)')])
       ])]));
     }
 
@@ -732,7 +732,7 @@
         return campo(rotulo, el('input', { type: 'text', classe: 'pp-in pp-num', inputmode: 'numeric', valor: testeEntradas[k],
           oninput: ev => { testeEntradas[k] = ev.target.value; } }));
       };
-      const filhos = [medida('L', 'Largura (mm)'), medida('A', 'Altura (mm)')];
+      const filhos = [medida('A', 'Altura (mm)'), medida('L', 'Largura (mm)')];
       if (usaP) filhos.push(medida('P', 'Profundidade (mm)'));
       for (const p of d.perguntas) {
         if (!p.codigo) continue;

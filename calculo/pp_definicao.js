@@ -60,7 +60,7 @@
   function validarMedidas(medidas, erros) {
     const m = ehObjeto(medidas) ? medidas : {};
     const saida = {};
-    for (const k of ['L', 'A', 'P']) {
+    for (const k of ['A', 'L', 'P']) {
       const d = ehObjeto(m[k]) ? m[k] : null;
       if (k === 'P') {
         if (!d || typeof d.usa !== 'boolean') { erros.push(`${NOMES_MEDIDA.P}: informe se o modelo usa a profundidade.`); saida.P = { usa: false }; continue; }
@@ -74,7 +74,8 @@
       }
       saida[k] = k === 'P' ? { usa: true, min, max, padrao } : { min, max, padrao };
     }
-    return saida;
+    // a conferência segue a ordem da tela (altura primeiro); a definição devolvida mantém L, A, P
+    return { ...(saida.L ? { L: saida.L } : {}), ...(saida.A ? { A: saida.A } : {}), P: saida.P };
   }
 
   function validarOpcoes(opcoes, quem, erros) {
@@ -368,7 +369,7 @@
 
   function medidasForaDoModelo(definicao, informadas) {
     const erros = [];
-    for (const k of ['L', 'A', 'P']) {
+    for (const k of ['A', 'L', 'P']) {
       const limite = definicao && definicao.medidas && definicao.medidas[k];
       if (k === 'P' && !(limite && limite.usa)) continue;
       const bruto = informadas ? informadas[k] : undefined;

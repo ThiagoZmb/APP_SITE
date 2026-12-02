@@ -39,7 +39,7 @@ test('item da tela, entrada para gravar e reabertura com aviso de versão', () =
   const reaberto = T.estadoDoItem(it, { ...MODELO_ESPELHO, versao: 3 });
   assert.equal(reaberto.versaoSalva, 2);
   assert.match(T.aplicarCalculo(reaberto, { ...RESPOSTA, versao: 3 }).avisoVersao, /versão 2.*3/);
-  assert.equal(T.medidasDoCard(it), '800 × 600 mm');
+  assert.equal(T.medidasDoCard(it), '600 × 800 mm');
 });
 
 test('orcamentos.html: frente nova ligada nos pontos certos', () => {
@@ -72,7 +72,7 @@ test('payload: P só quando o modelo usa; medida com texto que não é inteiro =
   assert.deepEqual(T.medidasPadrao(comP.definicao), { L: 800, A: 600, P: 350 });
   assert.equal(T.payloadCalculo(e2, { qtd: 1, L: 800, A: 600, P: '' }), null);
   assert.equal(T.payloadCalculo(e2, { qtd: 1, L: 800, A: 600, P: 350 }).profundidade, 350);
-  assert.equal(T.medidasDoCard({ largura: 800, altura: 600, profundidade: 350 }), '800 × 600 × 350 mm');
+  assert.equal(T.medidasDoCard({ largura: 800, altura: 600, profundidade: 350 }), '600 × 800 × 350 mm');
 });
 
 test('ajustes: acabamento e quantidade juntos, quantidade vazia sai, remover mantém o ajuste; estado nunca é mutado', () => {
@@ -167,7 +167,12 @@ test('orcamentos.html: todo teste "é porta?" exclui também o produto pronto; o
   assert.match(h, /id="pp-componentes"/);
   assert.ok(/<div class="tabela-wrap[^"]*">\s*<table[^>]*id="pp-componentes"/.test(h), 'tabela dos componentes dentro de .tabela-wrap');
   assert.match(h, /data-perm="valores.ver"[^>]*>Valor/);
-  assert.match(h, /\['pp-l', 'Largura \(L\)'\]/);
+  assert.match(h, /\['pp-a', 'Altura \(A\)'\], \['pp-l', 'Largura \(L\)'\]/);
+  // altura antes da largura na ordem dos campos (o Tab segue o DOM) e no card do item
+  assert.ok(h.indexOf('id="pp-a"') < h.indexOf('id="pp-l"'));
+  assert.ok(h.indexOf('id="f-altura"') < h.indexOf('id="f-largura"'));
+  assert.match(h, /'Altura × Largura × Profundidade' : 'Altura × Largura',/);
+  assert.doesNotMatch(h, /Largura × Altura/);
 });
 
 // ---- revisão final (T12): DOM falso mínimo para ligar() ----
