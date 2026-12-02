@@ -53,5 +53,5 @@ test('sistema ausente fica vazio e "Adicionar" exige escolher', () => {
 });
 
 test('depois de aplicar o kit o foco vai para a Altura', () => {
-  assert.match(html, /focarMedida: () => {[^}]*getElementById('f-altura')[^}]*.focus()/);
+  assert.match(html, /focarMedida: \(\) => \{[^}]*getElementById\('f-altura'\)[^}]*\.focus\(\)/);
 });
