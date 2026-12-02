@@ -31,6 +31,7 @@ Projeto: `docs/superpowers/specs/2026-12-02-cenarios-correr-design.md`.
 - Móveis nunca na passagem (|x| < vão/2 + 200 e |z| < 900); no correr o puxador não passa da lateral nem da espessura da folha.
 - **Vão de parede a parede é o inicial** (botão "Parede a parede"): o cômodo tem a largura do vão (mais o portal), os móveis da frente recuam 800 mm e se apertam em vãos menores que 3000; abertura que sai do vão (1 porta do tamanho do vão ou 2 num trilho) mostra a parede dos lados, com aviso.
 - A guia inferior (1/3 da tela) move todas as portas juntas, pela abertura escolhida; arrastar com a mão continua valendo.
+- A varanda tem vista para o mar (céu, sol, nuvens, ilha, veleiro), desenhada em canvas, com o horizonte a 1500 mm.
 - Texturas de piso e madeira desenhadas em canvas; nenhuma imagem ou modelo externo.
 
 ## Cozinha corredor e medidas (substitui o aperto de móveis do parede a parede)

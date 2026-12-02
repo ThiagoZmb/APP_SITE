@@ -111,7 +111,7 @@
         m.pe('sofa-braco-esq', 'tecido', -sw / 2 + 90, 420, zs + 110, 180, 200, 680);
         m.pe('sofa-braco-dir', 'tecido', sw / 2 - 90, 420, zs + 110, 180, 200, 680);
         [-1, 1].forEach((l, i) => m.pe(`sofa-almofada${i}`, 'almofada', l * sw * 0.23, 420, zs - 170, 420, 320, 140));
-        m.add('quadro', 'almofada', 0, 1500, -c + 30, 900, 600, 30);
+        m.add('quadro', 'almofada', 0, 1500, -c + 30, 900, 600, 30, { noFundo: true });
       });
       if (c >= 2200) {
         m.pe('tapete', 'tapete', 0, 0, zs + 450, caber([2000, 1200, 800], 2 * m.meia - 100) || 600, 12, 1500, { papel: 'objeto' });
@@ -128,8 +128,8 @@
     },
     servico(m) {
       const c = m.comp, z = -c + 340, jan = caber([1400, 900], 2 * m.meia - 100) || 600;
-      m.add('janela', 'luz', 0, 1600, -c + 12, jan, 900, 20);
-      [-0.5, 0, 0.5].forEach((f, i) => m.add(`janela-montante${i}`, 'branco', f * (jan - 40), 1600, -c + 28, 40, 940, 14));
+      m.add('janela', 'luz', 0, 1600, -c + 12, jan, 900, 20, { noFundo: true });
+      [-0.5, 0, 0.5].forEach((f, i) => m.add(`janela-montante${i}`, 'branco', f * (jan - 40), 1600, -c + 28, 40, 940, 14, { noFundo: true }));
       m.grupo('a máquina de lavar', 2 * m.meia >= 720 && c >= 700 + m.z0 - 250, () => {
         const x = m.meia - 370;
         m.pe('maquina', 'branco', x, 0, z, 680, 960, 640);

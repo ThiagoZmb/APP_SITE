@@ -67,3 +67,12 @@ test('micro-ondas no meio do armário aéreo, à vista de quem está na cozinha'
   assert.ok(m.z + m.d / 2 <= bancada.z + bancada.d / 2 - 400, `${m.z}`);
   r.pecas.filter(p => p.id.startsWith('aereo-baixo')).forEach(a => assert.ok(Math.abs(a.z - m.z) >= (a.d + m.d) / 2 - 1, a.id));
 });
+
+test('o que fica pendurado na parede do fundo é marcado para sumir quando a câmera passa por trás', () => {
+  for (const id of A.IDS) {
+    const r = montar(id, 2000, 2200, { paredeAParede: false, medidas: { largura: 5000 } });
+    const naParede = r.pecas.filter(p => /^(quadro|janela)/.test(p.id));
+    assert.ok(A.ler(id).par === 'varanda-sala' || naParede.length > 0, id);
+    assert.ok(naParede.every(p => p.noFundo === true), id);
+  }
+});

@@ -292,6 +292,55 @@
       t.anisotropy = 4;
       return t;
     }
+    // vista da varanda para o mar, desenhada na hora no lugar do céu liso; horizonte à altura dos olhos (1500 mm do piso)
+    function vistaDoMar(largura, altura) {
+      const cv = document.createElement('canvas');
+      cv.width = 2048;
+      cv.height = Math.round(limitar(2048 * altura / largura, 384, 2048));
+      const g = cv.getContext('2d'), W = cv.width, H = cv.height;
+      const px = W / largura, py = H / altura; // pixels por mm
+      const h = H * limitar(1 - 1500 / altura, 0.15, 0.7);
+      let semente = 7;
+      const sorte = () => { semente = (semente * 16807) % 2147483647; return semente / 2147483647; }; // sempre o mesmo desenho
+      const faixa = (y0, y1, paradas) => {
+        const grad = g.createLinearGradient(0, y0, 0, y1);
+        paradas.forEach(([p, cor]) => grad.addColorStop(p, cor));
+        g.fillStyle = grad; g.fillRect(0, y0, W, y1 - y0);
+      };
+      const elipse = (x, y, rx, ry, cor) => { g.fillStyle = cor; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
+      faixa(0, h, [[0, '#4f93d6'], [0.65, '#9cc9ee'], [1, '#e6f2f9']]);                       // céu
+      elipse(W * 0.78, h * 0.28, 150 * px, 150 * py, 'rgba(255,246,214,.35)');
+      elipse(W * 0.78, h * 0.28, 80 * px, 80 * py, '#fff7da');                                 // sol
+      for (let n = 0; n < Math.round(largura / 900); n++) {                                    // nuvens
+        const x = sorte() * W, y = h * (0.12 + sorte() * 0.55), r = (180 + sorte() * 260) * px;
+        for (let k = 0; k < 6; k++) elipse(x + (k - 2.5) * r * 0.45, y + (sorte() - 0.5) * r * 0.2, r * (0.35 + sorte() * 0.3), r * (0.1 + sorte() * 0.08), 'rgba(255,255,255,.55)');
+      }
+      faixa(h, H, [[0, '#2f6f93'], [0.35, '#1f86a3'], [0.75, '#37adb4'], [1, '#7ed0c6']]);     // mar
+      g.fillStyle = '#4d6f77';                                                                 // ilha e morro ao longe
+      [[0.14, 700, 230], [0.2, 420, 130], [0.93, 1100, 330]].forEach(([fx, lw, lh]) => {
+        const x = W * fx, w = lw * px, a = lh * py;
+        g.beginPath(); g.moveTo(x - w, h); g.quadraticCurveTo(x - w * 0.35, h - a * 1.5, x, h - a * 0.8); g.quadraticCurveTo(x + w * 0.4, h - a, x + w, h); g.fill();
+      });
+      for (let n = 0; n < 900; n++) {                                                          // ondas: miúdas ao longe, largas perto
+        const d = sorte(), y = h + (H - h) * d * d, comp = (20 + d * 220) * px * (0.4 + sorte());
+        g.fillStyle = `rgba(255,255,255,${0.12 + sorte() * 0.3})`;
+        g.fillRect(sorte() * W, y, comp, Math.max(1, (3 + d * 12) * py));
+      }
+      for (let n = 0; n < 220; n++) {                                                          // brilho do sol na água
+        const d = sorte(), y = h + (H - h) * d;
+        g.fillStyle = 'rgba(255,248,220,.5)';
+        g.fillRect(W * 0.78 + (sorte() - 0.5) * (120 + d * 900) * px, y, (15 + sorte() * 60) * px, Math.max(1, 6 * py));
+      }
+      const bx = W * 0.4, by = h + (H - h) * 0.14, b = 170 * px;                               // veleiro
+      g.fillStyle = '#f7f4ee';
+      g.beginPath(); g.moveTo(bx, by - 380 * py); g.lineTo(bx + b * 0.8, by - 40 * py); g.lineTo(bx, by - 40 * py); g.fill();
+      g.beginPath(); g.moveTo(bx - b * 0.12, by - 300 * py); g.lineTo(bx - b * 0.65, by - 40 * py); g.lineTo(bx - b * 0.12, by - 40 * py); g.fill();
+      g.fillStyle = '#33424d';
+      g.beginPath(); g.moveTo(bx - b, by - 30 * py); g.lineTo(bx + b, by - 30 * py); g.lineTo(bx + b * 0.65, by + 40 * py); g.lineTo(bx - b * 0.7, by + 40 * py); g.fill();
+      const tex = new T.CanvasTexture(cv);
+      tex.anisotropy = 4;
+      return tex;
+    }
     function pecaDoAmbiente(c) {
       const portal = c.material === 'portal';
       const base = portal ? [PORTAIS[cores.portal][1], 0.6, 0, 1, PORTAIS[cores.portal][2] ? 'veios' : null] : MATERIAIS[c.material] || MATERIAIS.cinza;
@@ -299,6 +348,10 @@
       const mat = c.material === 'ceu' || c.material === 'luz'
         ? new T.MeshBasicMaterial({ color: new T.Color(cor) })
         : new T.MeshStandardMaterial({ color: new T.Color(desenho ? '#ffffff' : cor), roughness: rugosidade, metalness: metal, transparent: opacidade < 1, opacity: opacidade, depthWrite: opacidade >= 1 });
+      if (c.material === 'ceu') {
+        mat.map = vistaDoMar(c.w, c.h);
+        mat.color.set('#ffffff');
+      }
       if (desenho) {
         const piso = c.h === 0;
         mat.map = textura(desenho, cor, piso ? c.w : Math.max(c.w, c.d), piso ? c.d : c.h);
@@ -347,7 +400,7 @@
       v.grupo = new T.Group();
       v.cena.ambiente.filter(c => v.pessoa || c.papel !== 'pessoa').forEach(c => {
         const m = c.material ? pecaDoAmbiente(c) : caixaDoAmbiente(c);
-        if (c.papel === 'guarda') v.guardas.push({ m, z: c.z });
+        if (c.papel === 'guarda' || c.noFundo) v.guardas.push({ m, z: c.z });
         v.grupo.add(m);
       });
       v.cena.folhas.forEach((f, i) => {
@@ -544,7 +597,8 @@
         const alvo = { x: c.x + v.pan[0], y: c.y + v.pan[1], z: c.z + v.pan[2] }, p = D3.posicaoCamera(alvo, v.az, v.el, v.dist);
         camera.position.set(p.x, Math.max(p.y, 150), p.z);
         camera.lookAt(alvo.x, alvo.y, alvo.z);
-        v.guardas.forEach(g => { g.m.visible = camera.position.z < g.z; }); // visto de fora da varanda, o guarda-corpo some
+        // vistos de fora do cômodo, o guarda-corpo e o que está pendurado na parede do fundo somem
+        v.guardas.forEach(g => { g.m.visible = g.z > 0 ? camera.position.z < g.z : camera.position.z > g.z; });
         if (camera.fov !== v.cena.vista.fov) { camera.fov = v.cena.vista.fov; camera.updateProjectionMatrix(); }
       }
       renderer.render(mundo, camera);

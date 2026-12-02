@@ -137,3 +137,10 @@ test('botão do meio é só da câmera: gira, e com Shift desloca; nunca segura 
   assert.match(js, /Shift \+ botão do meio/);
   assert.match(js, /addEventListener\('mousedown'[^\n]*button === 1[^\n]*preventDefault/); // sem a rolagem automática do navegador
 });
+
+test('a tela azul da varanda mostra o mar, desenhado na hora, com o horizonte na altura dos olhos', () => {
+  const js = ler('apresentacao3d.js');
+  assert.match(js, /function vistaDoMar\(largura, altura\)/);
+  assert.match(js, /1 - 1500 \/ altura/);
+  assert.match(js, /c\.material === 'ceu'\) \{?\s*mat\.map = vistaDoMar\(c\.w, c\.h\)/);
+});
