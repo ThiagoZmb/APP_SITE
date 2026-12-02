@@ -397,3 +397,16 @@ test('deslocar a vista (Shift + botão do meio): a imagem acompanha o ponteiro, 
   const cima = C.deslocarVista(0, 90, 1000, 55, alt, 0, 100); // olhando de cima, "para cima" na tela é para o fundo
   perto(cima[1], 0); perto(cima[2], -100);
 });
+
+test('a pessoa tem forma de gente (1700 mm), com partes arredondadas, e não se desmonta ao mudar de lugar', () => {
+  const partes = c => c.ambiente.filter(p => p.papel === 'pessoa');
+  const largo = C.montar(correr(2, sup('Trilho Duplo 1055', 1)), { cenario: 'varanda-sala:gesso', paredeAParede: false });
+  const justo = C.montar(correr(2, sup('Trilho Duplo 1055', 1)), { cenario: 'varanda-sala:gesso' });
+  const p = partes(largo);
+  assert.ok(p.length >= 14, String(p.length));
+  for (const nome of ['cabeca', 'cabelo', 'pescoco', 'tronco', 'quadril', 'braco-esq', 'braco-dir', 'mao-esq', 'mao-dir', 'perna-esq', 'perna-dir', 'sapato-esq', 'sapato-dir']) assert.ok(p.some(x => x.id === `pessoa-${nome}`), nome);
+  assert.ok(p.every(x => (x.forma === 'esfera' || x.forma === 'cone') && /^#[0-9a-f]{6}$/i.test(x.cor)));
+  perto(Math.max(...p.map(x => x.y + x.h / 2)), 1700, 5); perto(Math.min(...p.map(x => x.y - x.h / 2)), 0, 5);
+  const relativo = c => { const r = partes(c).find(x => x.id === 'pessoa-tronco'); return partes(c).map(x => [x.id, Math.round(x.x - r.x), x.y, Math.round(x.z - r.z)]); };
+  assert.deepEqual(relativo(justo), relativo(largo));
+});

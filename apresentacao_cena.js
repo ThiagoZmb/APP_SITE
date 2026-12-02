@@ -154,7 +154,7 @@
       // em cômodo justo a pessoa fica no segundo ambiente, vista através da porta sem tapá-la
       if (dentro.medidas.largura / 2 < V / 2 + 1500) {
         const z = -Math.min(450, dentro.medidas.compFundo / 2);
-        outros = outros.map(p => (p.papel === 'pessoa' ? { ...p, x: -V / 2 + 260, z } : p));
+        outros = outros.filter(p => p.papel !== 'pessoa').concat(pessoa(-V / 2 + 262, z));
       }
       ambiente = dentro.pecas.concat(outros);
     }
@@ -171,6 +171,30 @@
       vista = { az: dentro.paredeAParede ? 0 : 18, el: Math.asin((1500 - mira) / dist) * 180 / Math.PI, fov: 55, alvo: [0, mira, 0], dist };
     }
     return { ok: true, motivo: '', funcionamento, vista, divisoria: dentro ? { ...divisoria, forro: dentro.forro, paredeAParede: dentro.paredeAParede, podeParedeAParede: !porFora, medidas: dentro.medidas, lado: dentro.lado, cozinha: divisoria.par.startsWith('cozinha') } : null, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
+  }
+
+  // figura humana de 1700 mm feita de elipsoides e troncos de cone; (px, pz) = centro. w/h/d = caixa de cada parte;
+  // cone: base = largura embaixo em relação à de cima
+  function pessoa(px, pz) {
+    const pele = '#d9a888', cabelo = '#3a2a20', camisa = '#e9e6e0', calca = '#39465a', sapato = '#2a2422';
+    const parte = (nome, forma, cor, dx, y, dz, w, h, d, extra) => ({ id: `pessoa-${nome}`, papel: 'pessoa', forma, cor, x: px + dx, y, z: pz + dz, w, h, d, ...extra });
+    const lados = [['esq', -1], ['dir', 1]];
+    return [
+      parte('cabeca', 'esfera', pele, 0, 1578, 0, 180, 225, 200),
+      parte('cabelo', 'esfera', cabelo, 0, 1632, -22, 202, 136, 210),
+      parte('pescoco', 'cone', pele, 0, 1455, 0, 90, 90, 90, { base: 1.15 }),
+      parte('ombros', 'esfera', camisa, 0, 1380, 0, 410, 130, 215),
+      parte('tronco', 'cone', camisa, 0, 1180, 0, 380, 420, 210, { base: 0.76 }),
+      parte('quadril', 'esfera', calca, 0, 930, 0, 310, 220, 205),
+      ...lados.flatMap(([n, l]) => [
+        parte(`braco-${n}`, 'cone', camisa, l * 214, 1190, 0, 92, 440, 100, { base: 0.78, inclinado: l * 4 }),
+        parte(`antebraco-${n}`, 'cone', pele, l * 225, 855, 12, 70, 260, 72, { base: 0.72, inclinado: l * 2 }),
+        parte(`mao-${n}`, 'esfera', pele, l * 228, 685, 18, 58, 120, 80),
+        parte(`perna-${n}`, 'cone', calca, l * 86, 690, 0, 158, 480, 165, { base: 0.74 }),
+        parte(`canela-${n}`, 'cone', calca, l * 90, 260, 0, 118, 400, 124, { base: 0.78 }),
+        parte(`sapato-${n}`, 'esfera', sapato, l * 92, 38, 35, 112, 76, 250)
+      ])
+    ];
   }
 
   function montarAmbiente({ cenario, frente, V, A, base, raias, passo, dados, zs }) {
@@ -234,11 +258,8 @@
       if (trilhos.some(t => /inf/.test(Regras.semAcento(`${t.classe || ''} ${t.nome || ''}`)))) add('trilho-inf', 'trilho', 0, base + 5, z, V, 10, d);
     }
 
-    // silhueta de pessoa (1700 mm), à frente e à esquerda
-    const px = -V / 2 - 650, pz = armario ? 350 : 650;
-    add('pessoa-pernas', 'pessoa', px, 425, pz, 260, 850, 160);
-    add('pessoa-tronco', 'pessoa', px, 1155, pz, 420, 610, 220);
-    add('pessoa-cabeca', 'pessoa', px, 1590, pz, 200, 220, 200);
+    // pessoa de 1700 mm, à frente e à esquerda (noção de tamanho)
+    lista.push(...pessoa(-V / 2 - 650, armario ? 350 : 650));
     return lista;
   }
 

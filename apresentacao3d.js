@@ -257,7 +257,17 @@
       if (tela.remove) tela.remove();
     });
 
+    function parteDaPessoa(c) {
+      const geom = c.forma === 'cone' ? new T.CylinderGeometry(c.w / 2, c.w / 2 * c.base, c.h, 24) : new T.SphereGeometry(c.w / 2, 24, 18);
+      if (c.forma === 'cone') geom.scale(1, 1, c.d / c.w); else geom.scale(1, c.h / c.w, c.d / c.w);
+      const m = new T.Mesh(geom, new T.MeshStandardMaterial({ color: new T.Color(c.cor), roughness: 0.85, metalness: 0 }));
+      m.position.set(c.x, c.y, c.z);
+      if (c.inclinado) m.rotation.z = c.inclinado * Math.PI / 180;
+      m.castShadow = true; m.receiveShadow = true;
+      return m;
+    }
     function caixaDoAmbiente(c) {
+      if (c.papel === 'pessoa') return parteDaPessoa(c);
       const cor = c.papel === 'parede' ? PAREDES[cores.parede] : c.papel === 'movel' ? MOVEIS[cores.movel] : CORES_FIXAS[c.papel];
       const geom = new T.BoxGeometry(c.w, c.h, c.d);
       const m = new T.Mesh(geom, new T.MeshStandardMaterial({ color: new T.Color(cor), roughness: 0.9, metalness: c.papel === 'trilho' ? 0.35 : 0 }));

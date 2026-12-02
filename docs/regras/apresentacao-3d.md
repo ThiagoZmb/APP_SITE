@@ -18,7 +18,7 @@ Projeto: `docs/superpowers/specs/2026-12-02-apresentacao-3d-design.md`.
 - Aberturas: recolher à esquerda/direita (2+ portas, 2+ raias; parcial quando faltam raias); do centro para os lados (4+, par); afastar para fora do vão (2 portas num trilho); 1 porta corre para um dos lados; 3+ portas num trilho: sem movimento, com aviso. Folhas da mesma raia nunca se atravessam (teste de 1 a 12 folhas).
 - No correr o puxador é desenhado rente à folha e as raias se afastam o bastante para as folhas não se atravessarem; com muitos trilhos o armário fica mais fundo. Porta única menor que o vão corre dentro do trilho.
 - Porta única do tamanho do vão (ou 2 num trilho) sai do vão; o trilho continua do tamanho do vão.
-- Ambiente: armário 600 mm (aéreo 350 mm a 1450 do piso; gaveteiro com gaveta a 400), divisória com móveis simples, vão na parede; pessoa de 1700 mm.
+- Ambiente: armário 600 mm (aéreo 350 mm a 1450 do piso; gaveteiro com gaveta a 400), divisória com móveis simples, vão na parede; pessoa de 1700 mm (cabeça, cabelo, tronco, braços, mãos, pernas e sapatos, em formas arredondadas).
 
 - Mover com a mão (pedido do dono; sem barra deslizante): segurar uma folha e arrastar. No correr qualquer folha corre no seu trilho dentro do vão (por fora: do fechado ao aberto), sem atravessar a do mesmo trilho; o botão "Abrir" e o seletor "Abertura" fazem o movimento pronto. Giro, basculante e gaveta seguem o ponteiro. Arrastar fora da folha gira a vista; toque curto abre ou fecha só aquela folha.
 
