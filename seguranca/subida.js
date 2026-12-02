@@ -56,4 +56,20 @@ function criarPortao() {
   };
 }
 
-module.exports = { erroDeConexao, esperaDaTentativa, comRepeticao, criarPortao, CODIGOS_DE_CONEXAO, ESPERAS_MS };
+// IP pelo qual este servidor sai para a internet (é o que o firewall do HostGator enxerga). Só devolve o IP de quem pergunta; falha = null.
+// Serve para o log da subida: o IP de saída do Render pode mudar e o dono precisa dele para pedir o desbloqueio ao HostGator.
+async function descobrirIpDeSaida({ buscar = globalThis.fetch, url = 'https://api.ipify.org', limiteMs = 5000 } = {}) {
+  if (typeof buscar !== 'function') return null;
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), limiteMs);
+    try {
+      const r = await buscar(url, { signal: ctl.signal });
+      if (!r.ok) return null;
+      const ip = String(await r.text()).trim();
+      return /^[0-9a-fA-F:.]{3,45}$/.test(ip) ? ip : null;
+    } finally { clearTimeout(t); }
+  } catch (_) { return null; }
+}
+
+module.exports = { descobrirIpDeSaida, erroDeConexao, esperaDaTentativa, comRepeticao, criarPortao, CODIGOS_DE_CONEXAO, ESPERAS_MS };

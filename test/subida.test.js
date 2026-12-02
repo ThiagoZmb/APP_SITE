@@ -55,3 +55,14 @@ test('criarPortao: nasce aberto; fechado responde 503 com Retry-After e não cha
   p.middleware({}, res, () => { seguiu += 1; });
   assert.equal(seguiu, 2);
 });
+
+test('descobrirIpDeSaida: devolve o IP; resposta estranha, erro HTTP e falha de rede viram null', async () => {
+  const { descobrirIpDeSaida } = require('../seguranca/subida');
+  const resp = (ok, texto) => async () => ({ ok, text: async () => texto });
+  assert.equal(await descobrirIpDeSaida({ buscar: resp(true, '203.0.113.7\n') }), '203.0.113.7');
+  assert.equal(await descobrirIpDeSaida({ buscar: resp(true, '2001:db8::1') }), '2001:db8::1');
+  assert.equal(await descobrirIpDeSaida({ buscar: resp(true, '<html>erro</html>') }), null);
+  assert.equal(await descobrirIpDeSaida({ buscar: resp(false, '1.2.3.4') }), null);
+  assert.equal(await descobrirIpDeSaida({ buscar: async () => { throw new Error('rede'); } }), null);
+  assert.equal(await descobrirIpDeSaida({ buscar: null }), null);
+});

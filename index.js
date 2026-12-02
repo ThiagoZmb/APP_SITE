@@ -14,7 +14,7 @@ const { criarSessoes } = require('./seguranca/sessoes');
 const { opcoesSsl } = require('./seguranca/mysql_ssl');
 const { criarRegistro } = require('./seguranca/rotas');
 const { tratadorDeErros } = require('./seguranca/erros');
-const { comRepeticao, criarPortao } = require('./seguranca/subida');
+const { comRepeticao, criarPortao, descobrirIpDeSaida } = require('./seguranca/subida');
 const { criarLimiteLogin, HASH_FALSO, CUSTO_BCRYPT } = require('./seguranca/login_limite');
 const { bcryptLimitado, ErroOcupado, responderOcupado } = require('./seguranca/limite_bcrypt');
 const { chaveAdminConfere, limitadorAdmin } = require('./seguranca/chave_admin');
@@ -1991,7 +1991,7 @@ async function iniciar() {
   app.listen(PORT, () => console.log(`Servidor rodando na porta ${PORT} (aguardando o banco)`));
   await comRepeticao(prepararBanco, {
     // só o código do erro vai para o log, nunca a mensagem (pode ter endereço do banco)
-    aoFalhar: (err, n, ms) => console.error(`[subida] banco indisponível (${err.code}); tentativa ${n} falhou, nova em ${Math.round(ms / 1000)} s`)
+    aoFalhar: (err, n, ms) => console.error(`[subida] banco indisponível (${err.code}); tentativa ${n} falhou, nova em ${Math.round(ms / 1000)} s`) || (n === 1 ? logarIp() : null)
   });
   portaoBanco.abrir();
   console.log('[subida] banco preparado; sistema liberado');
