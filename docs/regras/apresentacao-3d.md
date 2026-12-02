@@ -48,6 +48,10 @@ Projeto: `docs/superpowers/specs/2026-12-02-cozinha-medidas-design.md`.
 - Mão amiga: entre vizinhas a distância vai do degrau ao passo fechado (a da frente anda sozinha, depois arrasta a seguinte; ao fechar sai primeiro e puxa quando o engate estica). Sincronizado: todas na mesma proporção.
 - No lado direito os trilhos são espelhados (também nas portas soltas).
 
+## Tela
+
+Configurações no painel lateral (Cenário, Portas, Medidas, Aparência, Vista), que o botão "Painel" esconde; embaixo ficam só Abrir, a guia e a dica. Abaixo de 860 px o painel vai para baixo. O Abrir da mão amiga dura 3 s, para se ver uma porta puxar a outra.
+
 ## Limitações conhecidas
 
 - O orçamento conta os trilhos pela primeira configuração cadastrada do sistema. Em kits em que ela tem 1 trilho com 2 portas (AL31 embutido, AL86), a cena só oferece afastar as portas.

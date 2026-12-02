@@ -28,7 +28,7 @@
     tapete: ['#a99f90', 1], planta: ['#55764a', 0.95], 'vidro-guarda': ['#a9cdd6', 0.1, 0, 0.3], ceu: ['#bcd8ef', 1], rasgo: ['#2b2d31', 0.8], trilho: ['#5f6670', 0.5, 0.35]
   };
   const ROTULO_CENARIO = { armario: 'Armário', divisoria: 'Divisória de ambientes', vao: 'Vão na parede' };
-  const DURACAO_MS = 1200, FOV = 35;
+  const DURACAO_MS = 1200, DURACAO_ARRASTE_MS = 3000, FOV = 35; // mão amiga mais lenta: dá para ver uma porta puxar a outra
 
   const limitar = (v, a, b) => Math.min(Math.max(v, a), b);
 
@@ -151,9 +151,9 @@
       campos[chave] = i;
       return el('label', { classe: 'ap3d-campo ap3d-medida' }, [el('span', { texto: rotulo }), i]);
     };
-    const linhaMedidas = el('div', { classe: 'ap3d-linha' }, [
+    const linhaMedidas = el('div', { classe: 'ap3d-medidas' }, [
       campoMedida('peDireito', 'Altura do teto'), campoMedida('largura', 'Largura'),
-      campoMedida('compFrente', 'Comprimento 1º'), campoMedida('compFundo', 'Comprimento 2º'), el('span', { classe: 'ap3d-dica', texto: 'mm' })
+      campoMedida('compFrente', 'Comprimento 1º'), campoMedida('compFundo', 'Comprimento 2º')
     ]);
     const selLado = el('select', { attrs: { 'aria-label': 'Lado direito' } });
     const grupoLado = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Lado direito' }), selLado]);
@@ -185,18 +185,29 @@
 
     const coresPortal = bolinhas('Portal', PORTAIS.map(p => p[1]), 'portal');
 
+    // barra de baixo: só o que se usa o tempo todo; as configurações ficam no painel lateral
     const controles = el('div', { classe: 'ap3d-controles' }, [
-      el('div', { classe: 'ap3d-linha' }, [bAbrir, el('span', { texto: 'Fechadas' }), guia, el('span', { texto: 'Abertas' }), bInverter, dica]),
-      el('div', { classe: 'ap3d-linha' }, [
+      el('div', { classe: 'ap3d-linha' }, [bAbrir, el('span', { texto: 'Fechadas' }), guia, el('span', { texto: 'Abertas' }), dica])
+    ]);
+    const secao = (titulo, filhos) => el('section', { classe: 'ap3d-secao' }, [el('h3', { texto: titulo })].concat(filhos));
+    const secaoMedidas = secao('Medidas (mm)', [linhaMedidas]);
+    const painel = el('aside', { classe: 'ap3d-painel', attrs: { 'aria-label': 'Configurações da apresentação' } }, [
+      secao('Cenário', [linhaCenarios, grupoPar, grupoInst, grupoLado, bParede, coresPortal]),
+      secao('Portas', [grupoFunc, grupoAbertura, grupoFolha, bInverter]),
+      secaoMedidas,
+      secao('Aparência', [bolinhas('Parede', PAREDES, 'parede'), bolinhas('Móvel', MOVEIS, 'movel')]),
+      secao('Vista', [el('div', { classe: 'ap3d-linha' }, [
         botao('Frente', () => vista(0, 4)), botao('Perspectiva', () => { if (v.cena.ok) vista(v.cena.vista.az, v.cena.vista.el); }), bOutro, bPessoa,
-        bolinhas('Parede', PAREDES, 'parede'), bolinhas('Móvel', MOVEIS, 'movel'),
         botao('Tela cheia', () => {
           if (document.fullscreenElement) document.exitFullscreen();
           else if (raizEl.requestFullscreen) raizEl.requestFullscreen().catch(() => { /* navegador recusou */ });
         })
-      ])
+      ])])
     ]);
-    corpo.append(el('div', { classe: 'ap3d-linha' }, [linhaCenarios, grupoPar, grupoInst, grupoLado, bParede, coresPortal, grupoFunc, grupoAbertura, grupoFolha]), linhaMedidas, avisos, palco, controles);
+    const bPainel = botao('Painel', () => { painel.hidden = !painel.hidden; marcar(bPainel, !painel.hidden); }, 'btn-mini ap3d-bpainel');
+    marcar(bPainel, true);
+    controles.children[0].appendChild(bPainel);
+    corpo.append(el('div', { classe: 'ap3d-principal' }, [avisos, palco, controles]), painel);
 
     // ----- Three.js -----
     const renderer = new T.WebGLRenderer({ antialias: true });
@@ -395,7 +406,7 @@
         return b;
       }));
       grupoPar.hidden = grupoInst.hidden = !c.divisoria;
-      bParede.hidden = linhaMedidas.hidden = !c.divisoria;
+      bParede.hidden = secaoMedidas.hidden = !c.divisoria;
       grupoLado.hidden = !c.divisoria || !c.divisoria.cozinha;
       if (c.divisoria) {
         if (c.divisoria.cozinha) opcoesDe(selLado, Ambientes.LADOS.map(l => [l.id, l.rotulo]), c.divisoria.lado);
@@ -504,7 +515,8 @@
       if (s.fechado) return;
       if (v.anim) {
         if (v.anim.inicio === null) v.anim.inicio = agora;
-        const k = limitar((agora - v.anim.inicio) / DURACAO_MS, 0, 1), suave = k * k * (3 - 2 * k);
+        const dura = v.anim.t1 !== undefined && v.cena.funcionamento === 'mao-amiga' ? DURACAO_ARRASTE_MS : DURACAO_MS;
+        const k = limitar((agora - v.anim.inicio) / dura, 0, 1), suave = k * k * (3 - 2 * k);
         v.estado = v.anim.t1 !== undefined ? Cena.puxar(v.cena, v.estado, v.anim.t0 + (v.anim.t1 - v.anim.t0) * suave)
           : v.anim.de.map((de, i) => de + (v.anim.para[i] - de) * suave);
         if (k >= 1) v.anim = null;

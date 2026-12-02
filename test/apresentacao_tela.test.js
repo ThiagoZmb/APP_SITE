@@ -121,3 +121,10 @@ test('medidas do ambiente: campos na ordem altura, largura, comprimentos; lado d
   assert.match(js, /'Lado direito'/); assert.match(js, /listras/);
   assert.match(ler('desenho3d.js'), /userData\.listras/);
 });
+
+test('configurações agrupadas num painel lateral, que pode ser escondido', () => {
+  const js = ler('apresentacao3d.js'), css = ler('apresentacao3d.css');
+  for (const t of ["'Cenário'", "'Portas'", "'Medidas (mm)'", "'Aparência'", "'Vista'"]) assert.ok(js.includes(`secao(${t}`), t);
+  assert.match(js, /ap3d-painel/); assert.match(js, /'Painel'/);
+  assert.match(css, /\.ap3d-painel \{[^}]*overflow: auto/); assert.match(css, /@media \(max-width: 860px\)/);
+});
