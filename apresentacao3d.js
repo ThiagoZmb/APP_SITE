@@ -133,7 +133,7 @@
     const controles = el('div', { classe: 'ap3d-controles' }, [
       el('div', { classe: 'ap3d-linha' }, [bAbrir, el('span', { texto: 'Fechada' }), faixa, el('span', { texto: 'Aberta' }), bInverter]),
       el('div', { classe: 'ap3d-linha' }, [
-        botao('Frente', () => vista(0, 4)), botao('Perspectiva', () => vista(28, 12)), bOutro, bPessoa,
+        botao('Frente', () => vista(0, 4)), botao('Perspectiva', () => { if (v.cena.ok) vista(v.cena.vista.az, v.cena.vista.el); }), bOutro, bPessoa,
         bolinhas('Parede', PAREDES, 'parede'), bolinhas('Móvel', MOVEIS, 'movel'),
         botao('Tela cheia', () => {
           if (document.fullscreenElement) document.exitFullscreen();
@@ -249,7 +249,7 @@
       if (v.progresso.length !== n) { v.progresso = Array(n).fill(0); v.alvo = Array(n).fill(0); }
       escolhas.cenario = c.cenario;
       linhaCenarios.replaceChildren(...c.cenarios.map(id => {
-        const b = botao(ROTULO_CENARIO[id], () => { escolhas.cenario = id; v.az = 28; v.el = 12; reconstruir(); enquadrar(); });
+        const b = botao(ROTULO_CENARIO[id], () => { escolhas.cenario = id; reconstruir(); v.az = v.cena.vista.az; v.el = v.cena.vista.el; enquadrar(); });
         marcar(b, id === c.cenario);
         return b;
       }));
@@ -391,6 +391,7 @@
     }
 
     reconstruir();
+    if (v.cena.ok) { v.az = v.cena.vista.az; v.el = v.cena.vista.el; }
     ajustar();
     enquadrar();
     if (typeof ResizeObserver === 'function') {

@@ -134,7 +134,8 @@
     const prof = armario ? (basc ? PROF_AEREO : PROF_ARMARIO) : PROF_PAREDE;
     const min = { x: -V / 2 - 800, y: 0, z: -prof }, max = { x: V / 2 + 800, y: Math.max(topo + 200, 2000), z: 500 };
     const limites = { min, max, centro: { x: 0, y: max.y / 2, z: (min.z + max.z) / 2 }, tamanho: { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z } };
-    return { ok: true, motivo: '', cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
+    const vista = { az: 28, el: basc ? -4 : 12 }; // o aéreo abre acima dos olhos: visto de baixo
+    return { ok: true, motivo: '', vista, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
   }
 
   function montarAmbiente({ cenario, frente, V, A, base, raias, dados, zs }) {

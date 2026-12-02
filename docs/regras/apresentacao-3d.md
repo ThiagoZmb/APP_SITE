@@ -1,0 +1,30 @@
+# Apresentação 3D no ambiente (aba 3D de orcamentos.html)
+
+Projeto: `docs/superpowers/specs/2026-12-02-apresentacao-3d-design.md`.
+
+## Arquivos
+
+- `apresentacao_regras.js` (puro): cenários por frente, raias, aberturas, movimento do correr, aparência do revestimento.
+- `apresentacao_cena.js` (puro): folhas (uma chamada de `Desenho3D.montarCaixas` por folha), poses, ambiente.
+- `apresentacao3d.js` / `.css` (navegador): camada em tela inteira, Three.js, controles.
+- `desenho3d.js`: `criarMalhas` e `carregarThree` são reaproveitados; o `criar` continua usado pelo editor de perfis.
+
+## Regras
+
+- Só leitura: fotografia do formulário; nada é gravado, nada muda no item, no preço, no 2D ou no PDF. Nenhum valor em dinheiro na tela. A única coisa guardada no navegador é a cor de parede e de móvel (`apresentacao3d_cores`).
+- "Esquerda" = olhando a porta de frente.
+- Giro sem par: uma porta (seletor "Folha" quando as configurações diferem); em par: duas, dobradiças para fora, só no armário. Basculante e frente de gaveta: uma, só no armário.
+- Correr: raias = quantidade do trilho superior dos acessórios do sistema, ×2 quando o nome diz "Duplo"; sem sistema, 2. Os nomes de configuração do banco (`config_sistema_correr.CONFIG`) não são usados (decisão do dono).
+- Aberturas: recolher à esquerda/direita (2+ portas, 2+ raias; parcial quando faltam raias); do centro para os lados (4+, par); afastar para fora do vão (2 portas num trilho); 1 porta corre para um dos lados; 3+ portas num trilho: sem movimento, com aviso. Folhas da mesma raia nunca se atravessam (teste de 1 a 12 folhas).
+- Ambiente: armário 600 mm (aéreo 350 mm a 1450 do piso; gaveteiro com gaveta a 400), divisória com móveis simples, vão na parede; pessoa de 1700 mm.
+
+## Limitações conhecidas
+
+- O orçamento conta os trilhos pela primeira configuração cadastrada do sistema. Em kits em que ela tem 1 trilho com 2 portas (AL31 embutido, AL86), a cena só oferece afastar as portas.
+- Descontos/folgas da porta sobre o armário e ambiente ajustável: segunda etapa.
+
+## Conferência
+
+Testes: `test/apresentacao_*.test.js`. Visual conferido no Edge sem janela (WebGL por software) com dados de exemplo: correr 3 folhas, giro em par, basculante, gaveta, divisória.
+
+**NÃO testado:** item real na tela publicada, tablet/toque (pinça e toque numa folha), tela cheia do navegador, desempenho em aparelho fraco.

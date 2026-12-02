@@ -146,3 +146,13 @@ test('o trilho fica sobre as raias das folhas, também quando elas correm por fo
     c.folhas.forEach(f => assert.ok(Math.abs(f.origem[2] - t.z) <= t.d / 2, `folha z=${f.origem[2]} trilho z=${t.z} d=${t.d}`));
   }
 });
+
+test('vista inicial: o aéreo basculante é visto de baixo; os demais, um pouco de cima', () => {
+  assert.ok(C.montar(dados({ frente: 'Porta basculante', lados: ['Topo'] }), {}).vista.el < 0);
+  assert.ok(C.montar(dados(), {}).vista.el > 0);
+});
+
+test('espelho não fica preto: sem mapa de ambiente o metal precisa ser baixo', () => {
+  const v = C.montar(dados({ revestimento: 'Espelho Prata' }), {}).folhas[0].caixas.find(x => x.tipo === 'vidro');
+  assert.ok(v.metal <= 0.35, String(v.metal));
+});

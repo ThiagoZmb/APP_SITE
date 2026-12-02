@@ -101,7 +101,7 @@
 
   function aparencia(revestimento, cor) {
     const n = semAcento(revestimento);
-    if (n.includes('espelho')) return ap('espelho', n.includes('bronze') ? '#b79c80' : n.includes('fume') ? '#8b9096' : '#c9d1d8', 1, 0.95, 0.08);
+    if (n.includes('espelho')) return ap('espelho', n.includes('bronze') ? '#b79c80' : n.includes('fume') ? '#8b9096' : '#c9d1d8', 1, 0.3, 0.15); // sem mapa de ambiente, metal alto fica preto
     if (n.includes('fume')) return ap('fume', '#3b3f44', 0.65, 0, 0.1);
     if (n.includes('bronze')) return ap('bronze', '#7a5634', 0.6, 0, 0.1);
     const leitoso = n.includes('leitoso');
