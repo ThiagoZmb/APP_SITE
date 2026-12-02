@@ -92,7 +92,7 @@ unitário   = soma (× (100 − desconto)/100 só para cliente de desconto fixo)
 
 ## Antes do uso real (verificações do dono)
 
-1. No MySQL: `SHOW COLUMNS FROM ped_orc_lista_itens` (tamanho de `PRODUTO`, `DESCRICAO` e `TIPO_PRODUTO`: precisam caber 80, 500 e "Produto pronto") e `SELECT @@sql_mode` (em modo estrito texto maior que a coluna dá erro; fora dele corta calado).
+1. No MySQL: `SHOW COLUMNS FROM ped_orc_lista_itens` (tamanho de `PRODUTO`, `DESCRICAO` e `TIPO_PRODUTO`: precisam caber 80, 500 e "Produto pronto") e `SELECT @@sql_mode` (em modo estrito texto maior que a coluna dá erro; fora dele corta calado). **Conferido no banco real em 2026-12-02: cabe** (`TIPO_PRODUTO` varchar(70), `PRODUTO` varchar(190), `DESCRICAO` longtext; `sql_mode` não estrito; tabelas `web_pp_modelos` e `web_pp_itens` existem). Ainda não havia item "Produto pronto" gravado em `ped_orc_lista_itens` nessa data.
 2. No log do Render, na subida: as linhas de criação de `web_pp_modelos` e `web_pp_itens` sem erro e a migração da permissão `produtos_prontos.gerir` (marcador `permissoes_produtos_prontos`).
 3. No VB: abrir, imprimir e listar um orçamento e um pedido que tenham um produto pronto (a linha da lista tem um `TIPO_PRODUTO` novo).
 4. No navegador, o caminho completo: criar o modelo do espelho, "Testar", ativar, orçar, salvar, reabrir, editar o modelo (reabrir mostra o aviso de versão; salvar o item editado sem recalcular dá 409), transformar em pedido, comparar o PDF do cliente com a Guia de Produção e conferir as etapas.
