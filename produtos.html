@@ -408,6 +408,10 @@
         .btn.btn-perigo { color: var(--danger-color); border-color: var(--danger-color); }
         .pe-raiz-btn:disabled, #pe-raiz .btn:disabled { opacity: .5; cursor: not-allowed; }
         @media (prefers-reduced-motion: reduce) { .pe-palco canvas { transition: none; } }
+        /* trilho (classe Trilhos): sem canal do vidro, vidro nem junta */
+        [data-pe-so-trilho] { display: none !important; }
+        .pe-trilho [data-pe-so-trilho] { display: block !important; }
+        .pe-trilho [data-pe-so-perfil] { display: none !important; }
     </style>
     <link rel="stylesheet" href="tema.css?v=202612061500">
     <script src="layout.js?v=202612061600" defer></script>
@@ -544,6 +548,7 @@
                         <div class="pe-aviso" id="pe-aviso" role="status" hidden></div>
                         <div id="pe-corpo" hidden>
                             <p class="dica" id="pe-info"></p>
+                            <p class="dica" data-pe-so-trilho>Trilho: desenhe o corte como no cadastro. Na horizontal fica a profundidade do trilho (o lado esquerdo do desenho é o lado de trás no 3D); na vertical, a altura, sem virar. Um trilho duplo é um desenho só.</p>
                             <!-- ===== DESENHO AUTOMÁTICO (perfil_auto.js): 3 passos. Caminho principal; o traçador manual fica recolhido abaixo ===== -->
                             <section class="pa-fluxo" id="pa-raiz" data-pe-edita aria-label="Desenho automático do perfil a partir de uma imagem">
                                 <h4 class="pa-titulo">Desenho automático a partir da imagem</h4>
@@ -577,7 +582,7 @@
                                 </div>
                                 <div class="pa-passo" id="pa-passo3" hidden>
                                     <div class="pa-passo-cab"><span class="pa-num">3</span> Conferir</div>
-                                    <p class="dica">O contorno (azul), os vazados e o canal do vidro (verde) estão desenhados por cima da imagem. A prévia 3D e as configurações (parede, cores) estão logo abaixo. Nada foi salvo ainda.</p>
+                                    <p class="dica">O contorno (azul), os vazados<span data-pe-so-perfil> e o canal do vidro (verde)</span> estão desenhados por cima da imagem. A prévia 3D e as configurações (parede, cores) estão logo abaixo. Nada foi salvo ainda.</p>
                                     <div class="pa-conferir">
                                         <div class="pa-palco" id="pa-palco"><canvas id="pa-canvas" aria-label="Imagem do perfil com o desenho gerado por cima"></canvas></div>
                                         <div class="pa-lado">
@@ -593,7 +598,7 @@
                                                 <h5>Avisos</h5>
                                                 <ul class="pa-avisos" id="pa-avisos"></ul>
                                             </div>
-                                            <div class="pa-junta" id="pa-junta-box" role="group" aria-labelledby="pa-junta-pergunta">
+                                            <div class="pa-junta" id="pa-junta-box" role="group" aria-labelledby="pa-junta-pergunta" data-pe-so-perfil>
                                                 <div class="pa-junta-pergunta" id="pa-junta-pergunta">Corte a 45° ou reto?</div>
                                                 <p class="dica" id="pa-junta-dica">A imagem raramente mostra como as peças se encontram nos cantos: confirme.</p>
                                                 <div class="pa-grupo">
@@ -637,7 +642,7 @@
                                     <span class="pe-rotulo">Traçar</span>
                                     <button type="button" class="btn btn-mini ativo" data-modo="contorno">Contorno externo</button>
                                     <button type="button" class="btn btn-mini" data-modo="vazado">Vazado</button>
-                                    <button type="button" class="btn btn-mini" data-modo="canal">Canal do vidro</button>
+                                    <button type="button" class="btn btn-mini" data-modo="canal" data-pe-so-perfil>Canal do vidro</button>
                                 </div>
                                 <div class="pe-grupo" data-pe-edita>
                                     <label class="pe-check"><input type="checkbox" id="pe-ima" checked> Ímã</label>
@@ -672,10 +677,11 @@
                                             <div class="form-group"><label for="pe-altura">Altura (mm)</label><input id="pe-altura" class="num" readonly></div>
                                             <div class="form-group"><label for="pe-largura">Largura (mm)</label><input id="pe-largura" class="num" readonly></div>
                                             <div class="form-group"><label for="pe-parede">Parede (mm)</label><input id="pe-parede" class="num" inputmode="decimal"></div>
-                                            <div class="form-group dobro"><label for="pe-junta">Junta nos cantos</label><select id="pe-junta"></select></div>
-                                            <div class="form-group"><label for="pe-vidro">Vidro</label><input id="pe-vidro" class="num" value="4 mm (fixo)" readonly></div>
+                                            <div class="form-group dobro" data-pe-so-perfil><label for="pe-junta">Junta nos cantos</label><select id="pe-junta"></select></div>
+                                            <div class="form-group" data-pe-so-perfil><label for="pe-vidro">Vidro</label><input id="pe-vidro" class="num" value="4 mm (fixo)" readonly></div>
                                         </div>
                                         <div class="pe-erro-linha" id="pe-parede-erro"></div>
+                                        <div id="pe-canal-bloco" data-pe-so-perfil>
                                         <h4 style="margin-top:14px">Canal do vidro (mm)</h4>
                                         <div class="pe-campos">
                                             <div class="form-group"><label for="pe-canal-x0">x0 (esquerda)</label><input id="pe-canal-x0" class="num" inputmode="decimal"></div>
@@ -684,6 +690,7 @@
                                         </div>
                                         <div class="pe-erro-linha" id="pe-canal-erro"></div>
                                         <button type="button" class="btn btn-mini" id="pe-canal-limpar" data-pe-edita>Limpar canal</button>
+                                        </div>
                                         <div id="pe-estimada-box" hidden>
                                             <h4 style="margin-top:14px">Valores estimados (confira e marque)</h4>
                                             <div class="pe-chips-est" id="pe-estimada"></div>
@@ -745,11 +752,11 @@
         </div>
     </div>
 
-    <script src="calculo/perfil_secoes.js?v=202612071200"></script>
-    <script src="desenho3d.js?v=202612040100"></script>
-    <script src="calculo/perfil_traco.js?v=202611060100"></script>
-    <script src="perfil_editor.js?v=202611060200"></script>
-    <script src="perfil_auto.js?v=202611060200"></script>
+    <script src="calculo/perfil_secoes.js?v=202612100100"></script>
+    <script src="desenho3d.js?v=202612100100"></script>
+    <script src="calculo/perfil_traco.js?v=202612100100"></script>
+    <script src="perfil_editor.js?v=202612100100"></script>
+    <script src="perfil_auto.js?v=202612100100"></script>
     <script src="produtos_dependencias_tela.js?v=202611111200"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';

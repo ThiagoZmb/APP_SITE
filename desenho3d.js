@@ -7,6 +7,7 @@
 //     quem lê o formulário é geometria3D() lá, o mesmo estado que o 2D usa.
 //  2) NAVEGADOR: criar(container, opcoes) monta a cena Three.js (carregada sob demanda, com SRI) e controles
 //     próprios de girar/zoom (mouse e toque). Não grava nada, não toca no 2D, no PNG do PDF nem no rascunho.
+// Trilhos do correr: com seção cadastrada (tipo 'trilho', pelo modelo do acessório) são extrudados no comprimento; sem ela, bloco.
 // Eixos da cena: x = direita, y = para cima (base da porta em y = 0), z = para o observador. Unidade: mm.
 // ==========================================================================
 (function (raiz, fabrica) {
@@ -90,6 +91,31 @@
     return null;
   }
 
+  // trilho pedido pela tela: nome exibido e, para achar a seção desenhada, o modelo do cadastro e a quantidade
+  const dadosTrilho = (t, nomePadrao) => ({
+    nome: String(t.nome || nomePadrao),
+    ...(t.modelo ? { modelo: String(t.modelo) } : {}),
+    ...(num(t.qtd) > 0 ? { qtd: num(t.qtd) } : {})
+  });
+  const secaoDoTrilho = modelo => (SECOES && SECOES.trilhoPorModelo && modelo ? SECOES.trilhoPorModelo(modelo) : null);
+
+  // Trilho com seção desenhada, extrudado ao longo de x. x da seção (profundidade) -> +z da cena (x=0 do lado de trás),
+  // y da seção -> para cima, como no corte do cadastro (superior e inferior sem virar). o: { id, comprimento, x (centro),
+  // y (face de baixo), z (centro), qtd, passo (mínimo entre centros), nome, acabamento }. Quantidade > 1 repete lado a lado.
+  function caixasTrilho(secao, o) {
+    const n = Math.min(12, Math.max(1, Math.floor(num(o.qtd, 1))));
+    const passo = Math.max(secao.largura, num(o.passo));
+    const cor = (SECOES && SECOES.corDoPerfil(secao, o.acabamento)) || CORES.trilho;
+    return Array.from({ length: n }, (_, k) => {
+      const z = num(o.z) + (k - (n - 1) / 2) * passo;
+      return {
+        id: k ? `${o.id}-${k + 1}` : o.id, tipo: 'trilho', nome: o.nome, cor, secao, comprimento: o.comprimento, junta: 'reta',
+        origem: [o.x + o.comprimento / 2, o.y, z - secao.largura / 2], eixos: { sx: [0, 0, 1], sy: [0, 1, 0], sz: [-1, 0, 0] },
+        x: o.x, y: o.y + secao.altura / 2, z, w: o.comprimento, h: secao.altura, d: secao.largura
+      };
+    });
+  }
+
   // Valida e normaliza o objeto de geometria. Devolve { ok, motivo, geo }.
   function normalizarGeometria(geo) {
     if (!geo || typeof geo !== 'object') return { ok: false, motivo: 'sem geometria' };
@@ -108,7 +134,7 @@
       geo: {
         perfil: String(geo.perfil || ''),
         acabamento: String(geo.acabamento || ''), // acabamento do perfil: define a cor (cores.porAcabamento da seção)
-        secao: geo.secao && typeof geo.secao === 'object' ? geo.secao : null, // injeção direta (teste/futuro traçador); senão busca pelo perfil
+        secao: geo.secao && typeof geo.secao === 'object' && geo.secao.tipo !== 'trilho' ? geo.secao : null, // injeção direta (teste/futuro traçador); senão busca pelo perfil. Trilho nunca é perfil de porta
         correr: !!geo.correr,
         vidroNaFrente: !!geo.vidroNaFrente, // seção virada: vidro na face +z, alumínio largo atrás
         altura, largura,
@@ -126,8 +152,8 @@
           lista: Array.isArray(furos.lista) ? furos.lista.map(Number).filter(Number.isFinite) : [],
           referenciaInvertida: !!furos.referenciaInvertida
         },
-        trilhoSup: geo.trilhoSup ? { nome: String(geo.trilhoSup.nome || 'Trilho superior') } : null,
-        trilhoInf: geo.trilhoInf ? { nome: String(geo.trilhoInf.nome || 'Trilho inferior') } : null
+        trilhoSup: geo.trilhoSup ? dadosTrilho(geo.trilhoSup, 'Trilho superior') : null,
+        trilhoInf: geo.trilhoInf ? dadosTrilho(geo.trilhoInf, 'Trilho inferior') : null
       }
     };
   }
@@ -142,6 +168,11 @@
   // Monta as caixas da cena. Cada caixa: { id, tipo, x, y, z, w, h, d, cor, opacidade? } (centro e dimensões, mm);
   // furo: { tipo:'furo', x, y, z, raio, d }. Também devolve os limites e o rótulo das folhas.
   function montarCaixas(entrada) {
+    const avulso = entrada && entrada.trilhoAvulso;
+    if (avulso && avulso.secao) { // prévia do editor: o trilho sozinho, sem porta
+      const caixas = caixasTrilho(avulso.secao, { id: 'trilho', comprimento: num(avulso.comprimento, 300), x: 0, y: 0, z: 0, nome: avulso.secao.modelo, acabamento: avulso.acabamento });
+      return { ok: true, caixas, limites: calcularLimites(caixas), folhas: 0, secao: avulso.secao.modelo, espessuraPorta: avulso.secao.largura };
+    }
     const nrm = normalizarGeometria(entrada);
     if (!nrm.ok) return { ok: false, motivo: nrm.motivo, caixas: [], limites: null };
     const g = nrm.geo;
@@ -250,8 +281,14 @@
 
     // trilhos da porta de correr com sistema: cobrem o vão todo, com folga sobre/sob a porta
     const profTrilho = T + 2 * AFASTO_CORRER_MM + 10;
-    if (g.trilhoSup) add({ id: 'trilho-sup', tipo: 'trilho', nome: g.trilhoSup.nome, x: xIni + totalW / 2, y: H + FOLGA_MM + TRILHO_MM / 2, z: 0, w: totalW, h: TRILHO_MM, d: profTrilho, cor: CORES.trilho });
-    if (g.trilhoInf) add({ id: 'trilho-inf', tipo: 'trilho', nome: g.trilhoInf.nome, x: xIni + totalW / 2, y: -(FOLGA_MM + TRILHO_MM / 2), z: 0, w: totalW, h: TRILHO_MM, d: profTrilho, cor: CORES.trilho });
+    const trilho = (t, id, acima) => {
+      if (!t) return;
+      const s = secaoDoTrilho(t.modelo);
+      if (!s) return add({ id, tipo: 'trilho', nome: t.nome, x: xIni + totalW / 2, y: acima ? H + FOLGA_MM + TRILHO_MM / 2 : -(FOLGA_MM + TRILHO_MM / 2), z: 0, w: totalW, h: TRILHO_MM, d: profTrilho, cor: CORES.trilho });
+      caixasTrilho(s, { id, comprimento: totalW, x: xIni + totalW / 2, y: acima ? H + FOLGA_MM : -FOLGA_MM - s.altura, z: 0, qtd: t.qtd, passo: 2 * AFASTO_CORRER_MM, nome: t.nome, acabamento: g.acabamento }).forEach(add);
+    };
+    trilho(g.trilhoSup, 'trilho-sup', true);
+    trilho(g.trilhoInf, 'trilho-inf', false);
 
     return { ok: true, caixas, limites: calcularLimites(caixas), folhas: n, secao: sec ? sec.modelo : null, espessuraPorta: T };
   }
@@ -603,7 +640,7 @@
 
   return {
     CORES, VISTAS, BIBLIOTECAS, PERFIL_MM, DIVISOR_MM, FURO_DIAM_MM, TRILHO_MM, FOLGA_MM, ESP_PORTA_MM,
-    comprimentoPuxador, espessuraPuxador, retanguloPuxador, normalizarGeometria, montarCaixas, montarMalhaPeca, calcularLimites,
+    comprimentoPuxador, espessuraPuxador, retanguloPuxador, normalizarGeometria, montarCaixas, caixasTrilho, secaoDoTrilho, montarMalhaPeca, calcularLimites,
     distanciaEnquadrar, posicaoCamera, criar, webglDisponivel, carregarThree, criarMalhas
   };
 });

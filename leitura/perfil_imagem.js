@@ -10,6 +10,8 @@
 // API reduzir a imagem) e quais cotas aparecem; a calibração em mm, o encaixe nos ângulos retos e nas cotas e a validação são do
 // CÓDIGO (calculo/perfil_imagem.js). A pessoa confere na tela e só então grava, pelo PUT /perfil_secoes/:codigo de sempre.
 //
+// Produto da classe Trilhos: pedido próprio (sem canal do vidro nem junta); o tipo vem da classe do cadastro.
+//
 // A imagem é DADO: o prompt manda ignorar qualquer instrução escrita nela. A chave (ANTHROPIC_API_KEY) vem só do ambiente e nunca
 // aparece em resposta nem em log. 10 leituras por hora por usuário, uma por vez por usuário. A imagem nunca vai para disco, log
 // nem auditoria (web_auditoria guarda só código, tamanho, tokens e resultado).
@@ -19,6 +21,7 @@ const express = require('express');
 const { ErroLeitura, criarClienteSdk, traduzirErro, MODELO_PADRAO } = require('./claude');
 const { examinarImagem, LIMITES } = require('./imagem');
 const { normalizarResposta, montarProposta } = require('../calculo/perfil_imagem');
+const { tipoDaClasse } = require('../calculo/perfil_secoes');
 const { agoraLocal } = require('../rotas/transacao');
 
 const PERMISSAO = ['perfis.desenho'];
@@ -80,20 +83,45 @@ const SISTEMA = [
   'Nunca complete com valores prováveis o que não está visível; deixe de fora e registre em incertezas.',
 ].join('\n');
 
-function montarPedidoImagem({ modelo, imagemBase64, tipo, largura, altura, erroAnterior }) {
+// pedido do TRILHO: o mesmo formato sem canal do vidro e sem junta
+const CAMPOS_SO_PERFIL = ['canalVidro', 'junta'];
+const ESQUEMA_TRILHO = {
+  ...ESQUEMA,
+  required: ESQUEMA.required.filter(c => !CAMPOS_SO_PERFIL.includes(c)),
+  properties: Object.fromEntries(Object.entries(ESQUEMA.properties).filter(([c]) => !CAMPOS_SO_PERFIL.includes(c))),
+};
+const SISTEMA_TRILHO = [
+  'Você lê a imagem de um TRILHO DE ALUMÍNIO para portas de correr e devolve onde estão as partes da SEÇÃO TRANSVERSAL (o corte, desenho plano em 2D), em JSON no formato pedido.',
+  '',
+  SISTEMA.split('\n').find(l => l.startsWith('SEGURANÇA:')),
+  '',
+  SISTEMA.split('\n').find(l => l.startsWith('COORDENADAS:')),
+  '',
+  'O QUE DEVOLVER:',
+  '- Se a imagem tiver uma vista 3D e uma seção transversal limpa (com cotas), use SÓ a seção transversal. Se não houver seção transversal legível, devolva secaoEncontrada=false e listas vazias.',
+  '- contorno: os vértices (só os cantos, em sequência, sem repetir o primeiro) do contorno EXTERNO da seção, incluindo todas as reentrâncias e canais onde correm as roldanas ou guias. Um trilho duplo (ou triplo) é um desenho só: os canais fazem parte do mesmo contorno, não são peças separadas.',
+  '- vazados: cada cavidade FECHADA interna do trilho, com os vértices em sequência. Canal aberto não é vazado; parede maciça não é vazado.',
+  SISTEMA.split('\n').find(l => l.startsWith('- cotas:')),
+  SISTEMA.split('\n').find(l => l.startsWith('- incertezas:')),
+  '',
+  'Nunca complete com valores prováveis o que não está visível; deixe de fora e registre em incertezas.',
+].join('\n');
+
+function montarPedidoImagem({ modelo, imagemBase64, tipo, largura, altura, erroAnterior, tipoSecao }) {
+  const trilho = tipoSecao === 'trilho';
   const texto = [
-    `Leia a seção transversal do perfil na imagem anexa (${largura} x ${altura} pixels) e devolva o JSON no formato pedido, com coordenadas de 0 a 1000.`,
+    `Leia a seção transversal do ${trilho ? 'trilho' : 'perfil'} na imagem anexa (${largura} x ${altura} pixels) e devolva o JSON no formato pedido, com coordenadas de 0 a 1000.`,
     ...(erroAnterior ? [`A resposta anterior foi recusada: ${String(erroAnterior).slice(0, 200)}. Responda de novo, completo e dentro do formato.`] : []),
   ].join('\n');
   const pedido = {
     model: modelo,
     max_tokens: MAX_TOKENS,
-    system: [{ type: 'text', text: SISTEMA, cache_control: { type: 'ephemeral' } }],
+    system: [{ type: 'text', text: trilho ? SISTEMA_TRILHO : SISTEMA, cache_control: { type: 'ephemeral' } }],
     messages: [{ role: 'user', content: [
       { type: 'image', source: { type: 'base64', media_type: tipo, data: imagemBase64 } },
       { type: 'text', text: texto },
     ] }],
-    output_config: { effort: 'high', format: { type: 'json_schema', schema: ESQUEMA } },
+    output_config: { effort: 'high', format: { type: 'json_schema', schema: trilho ? ESQUEMA_TRILHO : ESQUEMA } },
   };
   return pedido;
 }
@@ -102,10 +130,10 @@ const usoDe = u => ({ entrada: (Number(u?.input_tokens) || 0) + (Number(u?.cache
 const resumoParaLog = e => `${e?.constructor?.name || 'Erro'}${e?.status ? ` status=${e.status}` : ''}${e?.requestID ? ` request_id=${e.requestID}` : ''}`;
 
 // → { json (ou null), uso }. Lança ErroLeitura (com a mensagem desta leitura, não a do PDF).
-async function lerImagemComClaude({ cliente, modelo, imagemBase64, tipo, largura, altura, erroAnterior, sinal }) {
+async function lerImagemComClaude({ cliente, modelo, imagemBase64, tipo, largura, altura, erroAnterior, tipoSecao, sinal }) {
   let msg;
   try {
-    const stream = cliente.beta.messages.stream(montarPedidoImagem({ modelo, imagemBase64, tipo, largura, altura, erroAnterior }), { signal: sinal });
+    const stream = cliente.beta.messages.stream(montarPedidoImagem({ modelo, imagemBase64, tipo, largura, altura, erroAnterior, tipoSecao }), { signal: sinal });
     msg = await stream.finalMessage();
   } catch (e) {
     const codigo = traduzirErro(e, sinal).codigo;
@@ -182,14 +210,15 @@ function registrarLeituraImagemPerfil({ rota, pool, opcoes = {} }) {
     try {
       const chave = lerChave();
       if (!chave) return res.status(503).json({ error: MENSAGENS.nao_configurada, codigo: 'nao_configurada' });
-      // o produto precisa existir e ser Classe Perfil (mesma regra do PUT)
+      // o produto precisa existir e ser Classe Perfil ou Trilhos (mesma regra do PUT)
       let prod;
       try { [[prod]] = await pool.execute('SELECT CODIGO, MODELO, CLASSE FROM cadastro_de_produtos WHERE CODIGO = ?', [codigo]); }
       catch (e) { console.error('[perfil_imagem] erro ao ler o produto:', e.code || e.message); return res.status(500).json({ error: 'Erro de servidor' }); }
       if (!prod) return res.status(404).json({ error: 'Produto não encontrado.' });
-      if (String(prod.CLASSE || '').trim().toLowerCase() !== 'perfil') return res.status(422).json({ error: 'Só produtos da classe Perfil têm desenho de seção.' });
+      const tipoSecao = tipoDaClasse(prod.CLASSE);
+      if (!tipoSecao) return res.status(422).json({ error: 'Só produtos da classe Perfil ou Trilhos têm desenho de seção.' });
       const modelo = String(prod.MODELO || '').trim();
-      if (!modelo) return res.status(422).json({ error: 'O perfil não tem modelo cadastrado.' });
+      if (!modelo) return res.status(422).json({ error: 'O produto não tem modelo cadastrado.' });
 
       if (!imagem) { // corpo vazio: usa a imagem já salva do produto
         let reg;
@@ -213,12 +242,12 @@ function registrarLeituraImagemPerfil({ rota, pool, opcoes = {} }) {
       let erroAnterior = null, proposta = null;
       for (let tentativa = 1; tentativa <= cfg.tentativas; tentativa++) {
         let r;
-        try { r = await lerImagemComClaude({ cliente, modelo: modeloApi, imagemBase64: base64, tipo: exame.tipo, largura: exame.largura, altura: exame.altura, erroAnterior, sinal: controle.signal }); }
+        try { r = await lerImagemComClaude({ cliente, modelo: modeloApi, imagemBase64: base64, tipo: exame.tipo, largura: exame.largura, altura: exame.altura, erroAnterior, tipoSecao, sinal: controle.signal }); }
         catch (e) { if (e.uso) { uso.entrada += e.uso.entrada; uso.saida += e.uso.saida; } throw e; }
         uso.entrada += r.uso.entrada; uso.saida += r.uso.saida;
         if (controle.signal.aborted) throw new ErroLeitura(controle.signal.reason === 'tempo' ? 'tempo' : 'cancelada', MENSAGENS[controle.signal.reason === 'tempo' ? 'tempo' : 'cancelada']);
         const norm = r.json === null ? { ok: false, erro: 'a resposta não é um JSON válido' } : normalizarResposta(r.json, exame);
-        if (norm.ok) { proposta = montarProposta(norm.leitura, { codigo, modelo, largura: exame.largura, altura: exame.altura }); break; }
+        if (norm.ok) { proposta = montarProposta(norm.leitura, { codigo, modelo, tipo: tipoSecao, largura: exame.largura, altura: exame.altura }); break; }
         erroAnterior = norm.erro;
         if (tentativa === cfg.tentativas) throw new ErroLeitura('formato', MENSAGENS.formato);
       }
@@ -247,4 +276,4 @@ function registrarLeituraImagemPerfil({ rota, pool, opcoes = {} }) {
   });
 }
 
-module.exports = { registrarLeituraImagemPerfil, lerImagemComClaude, montarPedidoImagem, ESQUEMA, SISTEMA, MENSAGENS, PADRAO };
+module.exports = { registrarLeituraImagemPerfil, lerImagemComClaude, montarPedidoImagem, ESQUEMA, SISTEMA, ESQUEMA_TRILHO, SISTEMA_TRILHO, MENSAGENS, PADRAO };

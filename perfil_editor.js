@@ -1,5 +1,6 @@
 // ==========================================================================
 // Editor do desenho 3D do perfil (aba "Desenho 3D" de produtos.html). Parte 2 da biblioteca de seções.
+// Também desenha os TRILHOS (classe Trilhos): a mesma tela, sem canal do vidro, vidro nem junta (classe .pe-trilho em #pe-raiz).
 // Traçado sobre a imagem do perfil (calibração em mm, origem no canto inferior esquerdo externo, y para cima), tabela de pontos,
 // configurações (parede, junta, canal do vidro, cores) e prévia 3D ao vivo (Desenho3D). Salva em PUT /perfil_secoes/:codigo.
 // A lógica pura (calibração, ímã, cliques, validação) está em calculo/perfil_traco.js e é testada no Node; aqui só tela.
@@ -14,6 +15,9 @@
 
   let T = raiz.PerfilTraco || null;
   if (!T && typeof require === 'function') { try { T = require('./calculo/perfil_traco.js'); } catch (_) { T = null; } }
+
+  let S = raiz.PerfilSecoes || null;
+  if (!S && typeof require === 'function') { try { S = require('./calculo/perfil_secoes.js'); } catch (_) { S = null; } }
 
   const ROTULO_JUNTA = { reta: 'Reta (esquadro)', meia_esquadria: 'Meia-esquadria (45°)' };
   const MODOS = ['contorno', 'vazado', 'canal'];
@@ -50,6 +54,9 @@
   // ----------------------------------------------------------------------------------------------------------------
   // visibilidade da aba e carga
   // ----------------------------------------------------------------------------------------------------------------
+  const tipoDe = classe => (S ? S.tipoDaClasse(classe) : null);
+  const ehTrilho = () => !!produto && tipoDe(produto.classe) === 'trilho';
+
   const abaBotao = () => document.querySelector('.aba[data-aba="desenho3d"]');
   const abaAtiva = () => { const a = document.querySelector('.aba.ativa'); return !!a && a.dataset.aba === 'desenho3d'; };
 
@@ -83,23 +90,26 @@
     const anterior = produto;
     produto = info;
     const editor = ctx.pode('perfis.desenho');
-    if (info.classe !== 'Perfil') { mostrarAba(false); return; }
+    const tipo = tipoDe(info.classe), trilho = tipo === 'trilho';
+    $('pe-raiz')?.classList.toggle('pe-trilho', trilho);
+    if (info.classe !== 'Perfil' && !trilho) { mostrarAba(false); return; }
+    const classe = trilho ? 'Trilhos' : 'Perfil';
     if (!info.salvo) {
       carregado = false; existe = false;
       if (!anterior || anterior.salvo || anterior.codigo !== info.codigo || info.recarregar) reiniciarEditor();
       somenteLeitura = true;
       mostrarAba(editor);
-      aviso('Salve o produto (classe Perfil) antes de cadastrar o desenho dele.');
+      aviso(trilho ? 'Salve o produto (classe Trilhos) antes de cadastrar o desenho dele.' : 'Salve o produto (classe Perfil) antes de cadastrar o desenho dele.');
       return;
     }
-    if (info.classeSalva !== 'Perfil') {
+    if (tipoDe(info.classeSalva) !== tipo) {
       somenteLeitura = true;
       mostrarAba(editor);
-      aviso('Este produto ainda não está gravado como classe Perfil. Salve o produto com a classe Perfil e volte aqui.');
+      aviso(`Este produto ainda não está gravado como classe ${classe}. Salve o produto com a classe ${classe} e volte aqui.`);
       return;
     }
     const mesmo = anterior && anterior.codigo === info.codigo && anterior.salvo && !info.recarregar && carregado;
-    if (mesmo) { // só o select de classe mudou de volta para Perfil: nada a recarregar
+    if (mesmo) { // só o select de classe mudou de volta: nada a recarregar
       mostrarAba(editor || existe);
       aviso('');
       return;
@@ -452,7 +462,9 @@
     el.corpo.classList.toggle('pe-leitura', somenteLeitura);
     el.info.textContent = existe
       ? `Desenho cadastrado${produto && produto.__atualizado ? ' · atualizado em ' + produto.__atualizado : ''}.`
-      : 'Este perfil ainda não tem desenho cadastrado: no 3D dos orçamentos ele aparece como bloco liso.';
+      : ehTrilho()
+        ? 'Este trilho ainda não tem desenho cadastrado: no 3D dos orçamentos ele aparece como bloco. O desenho vale para o trilho superior e inferior do sistema de correr.'
+        : 'Este perfil ainda não tem desenho cadastrado: no 3D dos orçamentos ele aparece como bloco liso.';
     el.remover.hidden = somenteLeitura || !existe;
     el.salvar.hidden = somenteLeitura;
   }
@@ -543,7 +555,7 @@
   }
 
   function renderErros() {
-    const meta = { codigo: produto && Number(produto.codigo), modelo: produto && produto.modelo };
+    const meta = { codigo: produto && Number(produto.codigo), modelo: produto && produto.modelo, ...(ehTrilho() ? { tipo: 'trilho' } : {}) };
     ultimaValidacao = T.validarEditor(estado, config, meta);
     const erros = ultimaValidacao.erros;
     el.erros.textContent = '';
@@ -569,7 +581,7 @@
     const ok = await ctl3d.mostrar();
     if (!ok) return;
     if (ultimaValidacao.erros.length) { el.prevStatus.textContent = 'Prévia parada: corrija os problemas do desenho para atualizá-la.'; return; }
-    el.prevStatus.textContent = 'Moldura de 150 mm com cantos' + (config.junta === 'meia_esquadria' ? ' em meia-esquadria (45°)' : ' retos') + ' e vidro de 4 mm. Arraste para girar; roda do mouse dá zoom.';
+    el.prevStatus.textContent = (ehTrilho() ? 'Um trecho do trilho' : 'Moldura de 150 mm com cantos' + (config.junta === 'meia_esquadria' ? ' em meia-esquadria (45°)' : ' retos') + ' e vidro de 4 mm') + '. Arraste para girar; roda do mouse dá zoom.';
     ctl3d.atualizar(T.geometriaPrevia(ultimaValidacao.secao, { acabamento: el.prevAcab.value }));
   }
   function aoAtivarAba() {
@@ -602,7 +614,7 @@
       produto.__atualizado = r && r.atualizadoEm ? `${r.atualizadoEm}${r.atualizadoPor ? ' por ' + r.atualizadoPor : ''}` : '';
       gravou = true;
       el.erroApi.hidden = true;
-      ctx.toast('Desenho do perfil salvo. O 3D dos orçamentos já usa esta seção.', 'ok');
+      ctx.toast(`Desenho do ${ehTrilho() ? 'trilho' : 'perfil'} salvo. O 3D dos orçamentos já usa esta seção.`, 'ok');
     } catch (e) {
       ctx.toast(e.message || 'Não foi possível salvar o desenho.', 'erro');
       el.erroApi.textContent = e.message || '';
@@ -615,7 +627,10 @@
   }
   async function remover() {
     if (somenteLeitura || !existe) return;
-    if (!(await ctx.confirmar('Remover o desenho deste perfil?', 'O desenho cadastrado será apagado e o perfil volta a aparecer como bloco liso no 3D dos orçamentos. Isso não pode ser desfeito.'))) return;
+    const [titulo, texto] = ehTrilho()
+      ? ['Remover o desenho deste trilho?', 'O desenho cadastrado será apagado e o trilho volta a aparecer como bloco no 3D dos orçamentos. Isso não pode ser desfeito.']
+      : ['Remover o desenho deste perfil?', 'O desenho cadastrado será apagado e o perfil volta a aparecer como bloco liso no 3D dos orçamentos. Isso não pode ser desfeito.'];
+    if (!(await ctx.confirmar(titulo, texto))) return;
     try {
       await ctx.api('/perfil_secoes/' + encodeURIComponent(produto.codigo), { method: 'DELETE' });
       existe = false;
@@ -812,7 +827,7 @@
     lerPaleta();
     reiniciarEditor();
     ligarEventos();
-    aviso('Abra um produto da classe Perfil para cadastrar o desenho.');
+    aviso('Abra um produto da classe Perfil ou Trilhos para cadastrar o desenho.');
   }
 
   // ----------------------------------------------------------------------------------------------------------------
@@ -836,7 +851,7 @@
   }
   // a pergunta "corte a 45° ou reto?" da conferência; escolher tira a marca de estimado da junta
   function definirJunta(junta) {
-    if (somenteLeitura || !estado || (junta !== 'reta' && junta !== 'meia_esquadria')) return false;
+    if (somenteLeitura || !estado || ehTrilho() || (junta !== 'reta' && junta !== 'meia_esquadria')) return false;
     config.junta = junta;
     config.estimada = config.estimada.filter(t => t !== 'junta');
     sujo = true;

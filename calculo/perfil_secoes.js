@@ -15,6 +15,11 @@
 //     cores:{ padrao:'#rrggbb', porAcabamento:{ '<nome do acabamento>':'#rrggbb' } },
 //     estimada:[...campos estimados] }
 // Seção versão 1 (sem versao/cores) continua válida: registrar() a normaliza para a versão 2.
+//
+// SEÇÃO DE TRILHO (produtos da classe Trilhos): o mesmo JSON com tipo:'trilho'; SEM canalVidro e com junta sempre 'reta'.
+// Sem o campo tipo a seção é de perfil (todas as gravadas antes). x = profundidade do trilho (0 = lado de trás),
+// y = altura como no corte do cadastro (y = 0 embaixo). Trilho duplo é um contorno só. As duas bibliotecas são separadas:
+// porModelo/porCodigo/lista só veem perfis; trilhoPorModelo/listaTrilhos só trilhos.
 // ==========================================================================
 (function (raiz, fabrica) {
   const lib = fabrica();
@@ -30,6 +35,7 @@
   const REGEX_COR = /^#[0-9a-fA-F]{6}$/;
   const EPS = 1e-9;
 
+  const TIPOS_DA_CLASSE = { PERFIL: 'perfil', TRILHOS: 'trilho' };
   const norm = s => String(s == null ? '' : s).trim().toUpperCase();
   // chave de acabamento: sem acento, maiúscula, espaços unificados ("Anodizado Fosco" == "ANODIZADO  FOSCO")
   const chaveAcabamento = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
@@ -117,6 +123,10 @@
     return '';
   }
 
+  // Tipo de seção pela CLASSE do cadastro: 'perfil', 'trilho' ou null (classe sem desenho).
+  function tipoDaClasse(classe) { return TIPOS_DA_CLASSE[norm(classe)] || null; }
+  const ehTrilho = s => !!s && s.tipo === 'trilho';
+
   const ehPonto = q => Array.isArray(q) && q.length === 2 && q.every(v => typeof v === 'number' && Number.isFinite(v));
   const poliOk = p => Array.isArray(p) && p.length >= 3 && p.every(ehPonto);
 
@@ -177,8 +187,12 @@
       }
     }
 
+    if (s.tipo !== undefined && s.tipo !== 'perfil' && s.tipo !== 'trilho') erros.push('tipo de seção inválido');
     const c = s.canalVidro;
-    if (!c || typeof c !== 'object' || ![c.x0, c.x1, c.y0].every(v => typeof v === 'number' && Number.isFinite(v))
+    if (ehTrilho(s)) {
+      if (c !== undefined) erros.push('trilho não tem canal do vidro');
+      if (s.junta !== undefined && s.junta !== 'reta') erros.push('no trilho o corte é sempre reto');
+    } else if (!c || typeof c !== 'object' || ![c.x0, c.x1, c.y0].every(v => typeof v === 'number' && Number.isFinite(v))
       || !(c.x1 > c.x0) || c.x0 < 0 || c.x1 > s.largura || !(c.y0 >= 0) || c.y0 > s.altura) erros.push('canal do vidro inválido (dentro da seção, x1 > x0)');
     if (!(typeof s.parede === 'number' && s.parede > 0 && s.parede <= Math.min(s.largura, s.altura) / 2)) erros.push('parede inválida');
     if (s.junta !== undefined && !JUNTAS.includes(s.junta)) erros.push(`junta inválida (use ${JUNTAS.join(' ou ')})`);
@@ -228,6 +242,8 @@
         : s.cores;
     }
     r.estimada = s.estimada === undefined ? [] : copia(s.estimada);
+    if (s.tipo !== undefined && s.tipo !== 'perfil') r.tipo = s.tipo; // valor desconhecido fica para validar() recusar
+    if (r.tipo === 'trilho') { delete r.canalVidro; r.junta = 'reta'; }
     return r;
   }
 
@@ -252,27 +268,32 @@
     return [0, comprimento];
   }
 
-  const secoes = new Map();   // chave = modelo normalizado
+  const secoes = new Map();   // perfis; chave = modelo normalizado
+  const trilhos = new Map();  // trilhos: nunca se misturam com os perfis
   function registrar(s) {
     const normal = normalizar(s);
     const erros = validar(normal);
     if (erros.length) throw new Error(`Seção do perfil ${s && s.modelo} inválida: ${erros.join('; ')}`);
-    secoes.set(norm(normal.modelo), normal);
+    (ehTrilho(normal) ? trilhos : secoes).set(norm(normal.modelo), normal);
     return normal;
   }
   // Troca TODO o conteúdo pela lista vinda do servidor (a biblioteca é a fonte da verdade: seção apagada sai daqui).
   // Seções inválidas são ignoradas (não derrubam as outras). Devolve { registradas, ignoradas:[{modelo, erros}] }.
   function substituirTodas(lista) {
-    const novas = new Map(), ignoradas = [];
+    const novas = new Map(), novosTrilhos = new Map(), ignoradas = [];
     for (const s of Array.isArray(lista) ? lista : []) {
       const normal = normalizar(s), erros = validar(normal);
-      if (erros.length) ignoradas.push({ modelo: s && s.modelo, erros }); else novas.set(norm(normal.modelo), normal);
+      if (erros.length) ignoradas.push({ modelo: s && s.modelo, erros }); else (ehTrilho(normal) ? novosTrilhos : novas).set(norm(normal.modelo), normal);
     }
     secoes.clear();
     novas.forEach((v, k) => secoes.set(k, v));
-    return { registradas: novas.size, ignoradas };
+    trilhos.clear();
+    novosTrilhos.forEach((v, k) => trilhos.set(k, v));
+    return { registradas: novas.size + novosTrilhos.size, ignoradas };
   }
   function lista() { return Array.from(secoes.values()); }
+  function listaTrilhos() { return Array.from(trilhos.values()); }
+  function trilhoPorModelo(modelo) { return trilhos.get(norm(modelo)) || null; }
 
   // Busca pelo MODELO escolhido no formulário (valor de f-perfil, que é cadastro_de_produtos.MODELO) ou pelo código do produto.
   function porModelo(modelo) { return secoes.get(norm(modelo)) || null; }
@@ -303,5 +324,5 @@
   const semente1036 = () => JSON.parse(JSON.stringify(SEMENTE_1036));
   registrar(SEMENTE_1036);
 
-  return { VERSAO, JUNTAS, LIMITES, areaPoligono, areaSolida, validar, normalizar, registrar, substituirTodas, lista, porModelo, porCodigo, pontasPeca, corDoPerfil, chaveAcabamento, semente1036 };
+  return { VERSAO, JUNTAS, LIMITES, areaPoligono, areaSolida, validar, normalizar, registrar, substituirTodas, lista, porModelo, porCodigo, listaTrilhos, trilhoPorModelo, tipoDaClasse, pontasPeca, corDoPerfil, chaveAcabamento, semente1036 };
 });

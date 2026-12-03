@@ -1,6 +1,8 @@
 // ==========================================================================
 // Apresentação 3D: MONTAGEM PURA da cena (sem DOM): folhas (Desenho3D.montarCaixas, uma por vez), movimento
 // de cada uma e caixas do ambiente. Unidade mm; x = direita, y = para cima (piso em 0), z = para o observador.
+// Trilhos do correr com seção desenhada (classe Trilhos, pelo nome do acessório = modelo) são extrudados; a seção nunca entra
+// na altura das folhas: o que não couber na folga do vão avança para a estrutura (verga, topo e base do móvel).
 // O vão fica centralizado em x = 0. "Esquerda" = olhando a porta de frente.
 // ==========================================================================
 (function (raiz, fabrica) {
@@ -179,7 +181,10 @@
         paredeAParede: e.paredeAParede !== false, medidas, lado: e.lado });
       if (porFora) avisos.push('Esta abertura sai do vão: o ambiente aparece com parede dos lados.');
       avisos.push(...dentro.avisos);
-      let outros = ambiente.filter(p => p.papel === 'pessoa' || p.id === 'trilho-inf');
+      // por fora do vão o trilho superior aparece sob o pórtico: com seção desenhada, no lugar do bloco
+      const t = trilhosDoItem(frente, dados).sup, secao = t ? D3.secaoDoTrilho(t.nome) : null;
+      if (secao) dentro.pecas = dentro.pecas.flatMap(p => (p.id === 'trilho-fora' ? trilhoComSecao(secao, t, { id: p.id, comprimento: p.w, y: base + A, z: p.z, faixa: p.d, acabamento: dados.geo.acabamento }) : [p]));
+      let outros = ambiente.filter(p => p.papel === 'pessoa' || p.id.startsWith('trilho-inf'));
       // em cômodo justo a pessoa fica no segundo ambiente, vista através da porta sem tapá-la
       if (dentro.medidas.largura / 2 < V / 2 + 1500) {
         const z = -Math.min(450, dentro.medidas.compFundo / 2);
@@ -240,13 +245,32 @@
     ];
   }
 
+  // trilhos do acessório: superior (classe/nome com "sup"; na falta, o primeiro que não seja "inf") e inferior
+  const textoTrilho = t => Regras.semAcento(`${t.classe || ''} ${t.nome || ''}`);
+  function trilhosDoItem(frente, dados) {
+    const lista = (frente === 'Porta de Correr' && dados.correr && dados.correr.comSistema && dados.correr.trilhos) || [];
+    return { lista, sup: lista.find(t => /sup/.test(textoTrilho(t))) || lista.find(t => !/inf/.test(textoTrilho(t))) || null, inf: lista.find(t => /inf/.test(textoTrilho(t))) || null };
+  }
+  // peças do trilho com seção desenhada; y = face de baixo; largura = faixa das raias, dividida pela quantidade
+  function trilhoComSecao(secao, t, o) {
+    const q = Math.max(1, Math.floor(num(t.qtd)) || 1);
+    return D3.caixasTrilho(secao, { id: o.id, comprimento: o.comprimento, x: 0, y: o.y, z: o.z, qtd: q, passo: o.faixa / q, nome: t.nome, acabamento: o.acabamento })
+      .map(c => ({ ...c, papel: 'trilho' }));
+  }
+
   function montarAmbiente({ cenario, frente, V, A, base, raias, passo, dados, zs }) {
     const lista = [];
     const add = (id, papel, x, y, z, w, h, d) => lista.push({ id, papel, x, y, z, w, h, d });
     const basc = frente === 'Porta basculante', gaveta = frente === 'Frente de gaveta', correr = frente === 'Porta de Correr';
     const armario = cenario === 'armario';
     const topo = base + A;
-    const altoMovel = gaveta ? Math.max(900, topo + 200) : topo + PAINEL;
+    // trilhos com seção: calculados antes, porque a estrutura abre espaço para o que passa da folga do vão
+    const tr = trilhosDoItem(frente, dados), H = num(dados.geo.altura);
+    const secSup = tr.sup ? D3.secaoDoTrilho(tr.sup.nome) : null, secInf = tr.inf ? D3.secaoDoTrilho(tr.inf.nome) : null;
+    const ySup = secSup ? Math.max(topo - secSup.altura, base + (A + H) / 2) : 0;
+    const yInf = secInf ? Math.min(base + secInf.altura, base + (A - H) / 2) - secInf.altura : 0;
+    const excSup = secSup ? Math.max(0, ySup + secSup.altura - topo) : 0, excInf = secInf ? Math.max(0, base - yInf) : 0;
+    const altoMovel = gaveta ? Math.max(900, topo + 200) : topo + excSup + PAINEL;
     const alturaParede = Math.max(2700, Math.max(topo, altoMovel) + 300);
     const larguraParede = V + 2 * Math.max(1200, V);
 
@@ -254,14 +278,15 @@
       const P = basc ? PROF_AEREO : Math.max(PROF_ARMARIO, raias * passo + 150); // muitos trilhos: móvel mais fundo
       add('piso', 'piso', 0, -10, -P / 2 + 1500, larguraParede, 20, P + 3000);
       add('parede-fundo', 'parede', 0, alturaParede / 2, -P - PROF_PAREDE / 2, larguraParede, alturaParede, PROF_PAREDE);
-      const baixo = gaveta ? BASE_ARMARIO : base;
+      const baixo = gaveta ? BASE_ARMARIO : base - excInf;
       const alt = altoMovel - (baixo - PAINEL);
       add('movel-lado-esq', 'movel', -V / 2 - PAINEL / 2, baixo - PAINEL + alt / 2, -P / 2, PAINEL, alt, P);
       add('movel-lado-dir', 'movel', V / 2 + PAINEL / 2, baixo - PAINEL + alt / 2, -P / 2, PAINEL, alt, P);
       add('movel-topo', 'movel', 0, altoMovel - PAINEL / 2, -P / 2, V, PAINEL, P);
       add('movel-base', 'movel', 0, baixo - PAINEL / 2, -P / 2, V, PAINEL, P);
       add('movel-fundo', 'movel', 0, baixo - PAINEL + alt / 2, -P + PAINEL / 2, V, alt, PAINEL);
-      if (!basc) add('movel-rodape', 'movel', 0, (BASE_ARMARIO - PAINEL) / 2, -P / 2 - 20, V + 2 * PAINEL, BASE_ARMARIO - PAINEL, P - 40);
+      const rodape = BASE_ARMARIO - PAINEL - excInf;
+      if (!basc && rodape > 1) add('movel-rodape', 'movel', 0, rodape / 2, -P / 2 - 20, V + 2 * PAINEL, rodape, P - 40);
       const frenteInt = correr ? -raias * passo - 8 : -20, fundoInt = -P + PAINEL;
       const dInt = Math.max(100, frenteInt - fundoInt), zInt = fundoInt + dInt / 2;
       if (gaveta) {
@@ -281,7 +306,7 @@
       const lado = (larguraParede - V) / 2;
       add('parede-esq', 'parede', -V / 2 - lado / 2, alturaParede / 2, 0, lado, alturaParede, PROF_PAREDE);
       add('parede-dir', 'parede', V / 2 + lado / 2, alturaParede / 2, 0, lado, alturaParede, PROF_PAREDE);
-      add('parede-verga', 'parede', 0, (topo + alturaParede) / 2, 0, V, alturaParede - topo, PROF_PAREDE);
+      add('parede-verga', 'parede', 0, (topo + excSup + alturaParede) / 2, 0, V, alturaParede - topo - excSup, PROF_PAREDE);
       if (cenario === 'divisoria') {
         const xe = -V / 2 - 700, xd = V / 2 + 800;
         add('sofa-assento', 'objeto', xe, 220, 1750, 700, 440, 1600);
@@ -294,11 +319,13 @@
     }
 
     // trilhos do correr com sistema: sempre do tamanho do vão
-    const trilhos = (correr && dados.correr && dados.correr.comSistema && dados.correr.trilhos) || [];
-    if (trilhos.length) {
+    if (tr.lista.length) {
       const z = (Math.min(...zs) + Math.max(...zs)) / 2, d = raias * passo + 20; // sobre as raias em uso
-      add('trilho-sup', 'trilho', 0, topo - 8, z, V, 16, d);
-      if (trilhos.some(t => /inf/.test(Regras.semAcento(`${t.classe || ''} ${t.nome || ''}`)))) add('trilho-inf', 'trilho', 0, base + 5, z, V, 10, d);
+      const o = { comprimento: V, z, faixa: raias * passo, acabamento: dados.geo.acabamento };
+      if (secSup) lista.push(...trilhoComSecao(secSup, tr.sup, { ...o, id: 'trilho-sup', y: ySup }));
+      else add('trilho-sup', 'trilho', 0, topo - 8, z, V, 16, d);
+      if (secInf) lista.push(...trilhoComSecao(secInf, tr.inf, { ...o, id: 'trilho-inf', y: yInf }));
+      else if (tr.inf) add('trilho-inf', 'trilho', 0, base + 5, z, V, 10, d);
     }
 
     // pessoa de 1700 mm, à frente e à esquerda (noção de tamanho)

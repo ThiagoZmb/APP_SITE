@@ -1,5 +1,5 @@
 // ==========================================================================
-// Desenho AUTOMÁTICO do perfil a partir de uma imagem (topo da aba "Desenho 3D" de produtos.html).
+// Desenho AUTOMÁTICO do perfil a partir de uma imagem (topo da aba "Desenho 3D" de produtos.html). Vale também para os trilhos.
 // Três passos: (1) imagem do perfil (a do produto ou uma enviada), (2) "Gerar desenho automaticamente" (POST /perfil_secoes/:codigo/ler_imagem),
 // (3) conferir: a imagem com o contorno/vazados/canal desenhados por cima, cotas lidas x desenho gerado, avisos, confiança e a pergunta da junta.
 // "Aceitar e salvar" usa o salvar do editor (PUT /perfil_secoes/:codigo); "Tentar de novo" lê outra vez; "Ajustar manualmente" abre o
@@ -63,7 +63,7 @@
     let achado = '';
     if (d.achado) {
       const a = d.achado;
-      achado = `O que a leitura achou: contorno com ${a.contornoPontos} ponto(s), ${a.vazados} vazado(s), ${(a.cotas || []).length} cota(s)${a.canalVidro ? ' e o canal do vidro' : ', sem canal do vidro'}.`;
+      achado = `O que a leitura achou: contorno com ${a.contornoPontos} ponto(s), ${a.vazados} vazado(s), ${(a.cotas || []).length} cota(s)${a.tipo === 'trilho' ? '' : a.canalVidro ? ' e o canal do vidro' : ', sem canal do vidro'}.`;
     }
     const titulo = e && e.status === 422 && itens.length ? 'A leitura não resultou num desenho válido. Nada foi salvo.' : String((e && e.message) || 'Não foi possível ler a imagem.');
     return { titulo, itens, achado };
@@ -308,7 +308,7 @@
       soltarImagem(); limparResultado();
     }
     atualizarControles();
-    if (outro && info.salvo && info.classeSalva === 'Perfil' && podeAba()) aoAtivarAba();
+    if (outro && info.salvo && (info.classeSalva === 'Perfil' || info.classeSalva === 'Trilhos') && podeAba()) aoAtivarAba();
   }
   const podeAba = () => { const a = document.querySelector('.aba.ativa'); return !!a && a.dataset.aba === 'desenho3d'; };
 

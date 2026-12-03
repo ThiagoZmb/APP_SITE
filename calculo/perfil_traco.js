@@ -8,6 +8,7 @@
 //
 // Estado do traçado: { contorno:{pontos,fechado}, vazados:[{pontos,fechado}], canal:{x0,x1,y0}|null, canalPendente:[x,y]|null }
 // Config (campos que não são desenho): { parede, junta, corPadrao:'#rrggbb'|'', cores:[{nome,cor}], estimada:[] }
+// Trilho (meta.tipo = 'trilho'): a seção sai sem canal do vidro, com junta reta, e a prévia 3D é o trilho sozinho.
 // Todas as operações devolvem um estado NOVO (nada é alterado no lugar), o que torna desfazer/refazer trivial.
 // ==========================================================================
 (function (raiz, fabrica) {
@@ -280,6 +281,12 @@
       parede: config.parede, junta: config.junta,
       estimada: clone(config.estimada || [])
     };
+    if (m.tipo === 'trilho') {
+      secao.tipo = 'trilho';
+      delete secao.canalVidro;
+      secao.junta = 'reta';
+      secao.estimada = secao.estimada.filter(t => t !== 'junta');
+    }
     const porAcabamento = {};
     const vistas = new Set();
     for (const c of config.cores || []) {
@@ -356,6 +363,10 @@
   // Geometria de uma moldura pequena (quatro peças de ~150 mm, com cantos e vidro de 4 mm) para o Desenho3D.montarCaixas/criar.
   function geometriaPrevia(secao, opcoes) {
     const o = opcoes || {};
+    if (secao.tipo === 'trilho') {
+      const comprimento = Math.max(2 * PREVIA_MIN_MM, 5 * Math.max(secao.largura, secao.altura));
+      return { perfil: '', acabamento: String(o.acabamento || ''), trilhoAvulso: { secao, comprimento, acabamento: String(o.acabamento || '') } };
+    }
     const lado = Math.max(PREVIA_MIN_MM, 2 * secao.altura + 60);
     return {
       perfil: secao.modelo, secao, acabamento: String(o.acabamento || ''),

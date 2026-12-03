@@ -1107,8 +1107,8 @@
     <script src="situacoes.js?v=202612051000"></script>
     <script src="importar_itens.js?v=202610261800"></script>
     <script src="desenhos.js?v=202610272200"></script>
-    <script src="calculo/perfil_secoes.js?v=202612071200"></script>
-    <script src="desenho3d.js?v=202612040100"></script>
+    <script src="calculo/perfil_secoes.js?v=202612100100"></script>
+    <script src="desenho3d.js?v=202612100100"></script>
     <link rel="stylesheet" href="apresentacao3d.css?v=202612040500">
     <script src="apresentacao_regras.js?v=202612031800"></script>
     <script src="apresentacao_ambientes.js?v=202612031300"></script>
@@ -1117,13 +1117,13 @@
     <script src="calculo/ambiente_motor.js?v=202612040030"></script>
     <script src="calculo/ambiente_passeio.js?v=202612031800"></script>
     <script src="calculo/aparencia.js?v=202612040100"></script>
-    <script src="apresentacao_cena.js?v=202612040100"></script>
+    <script src="apresentacao_cena.js?v=202612100100"></script>
     <script src="apresentacao_cotas.js?v=202612031300"></script>
     <script src="apresentacao_importados.js?v=202612040300"></script>
     <script src="apresentacao_realismo.js?v=202612040100"></script>
     <script src="apresentacao_painel.js?v=202612040400"></script>
     <script src="apresentacao_pessoa.js?v=202612040600"></script>
-    <script src="apresentacao3d.js?v=202612040600"></script>
+    <script src="apresentacao3d.js?v=202612100100"></script>
     <script src="alteracao_valor.js?v=202611041200"></script>
     <script src="virar_pedido.js?v=202611231000"></script>
     <script src="impressao_pdf.js?v=202611231000"></script>
@@ -2649,7 +2649,8 @@
             const tem = temPuxador();
             const emb = nativoEmbutido(), sob = nativoSobreposto() || !tipoNativo();
             const { trilhoSup, trilhoInf } = trilhosCorrer(correrSis);
-            const nomeTrilho = (a, padrao) => a ? `${a.qtd} ${a.nome}` : padrao;
+            // nome exibido + modelo do acessório (= modelo do cadastro: acha a seção desenhada do trilho) e quantidade
+            const trilho3D = (a, padrao) => a ? { nome: `${a.qtd} ${a.nome}`, modelo: a.nome, qtd: a.qtd } : { nome: padrao };
             return {
                 acabamento: val('f-acab'), // nome do acabamento do perfil: define a cor do 3D (cores.porAcabamento da seção)
                 perfil: val('f-perfil'), // MODELO do perfil: o 3D usa a seção real se houver cadastrada (calculo/perfil_secoes.js)
@@ -2667,8 +2668,8 @@
                 divV: parseInt(val('f-div-v')) || 0,
                 puxador: { tem, tipo: emb ? 'embutido' : sob ? 'sobreposto' : 'outro', tamanho: parseFloat(val('f-tamanho-pux')) || 0 },
                 furos: { lista: comFuros ? furosLista.slice() : [], referenciaInvertida: isReferenciaInvertida },
-                trilhoSup: correrSis ? { nome: nomeTrilho(trilhoSup, 'Trilho superior') } : null,
-                trilhoInf: correrSis && trilhoInf ? { nome: nomeTrilho(trilhoInf, 'Trilho inferior') } : null
+                trilhoSup: correrSis ? trilho3D(trilhoSup, 'Trilho superior') : null,
+                trilhoInf: correrSis && trilhoInf ? trilho3D(trilhoInf, 'Trilho inferior') : null
             };
         }
         // a aba 3D só aparece nas frentes que têm desenho

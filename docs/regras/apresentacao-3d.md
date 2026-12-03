@@ -74,6 +74,10 @@ Desenho do painel: `docs/superpowers/specs/2026-12-03-painel-3d-design.md`.
 - O Abrir da mão amiga dura 3 s, para se ver uma porta puxar a outra.
 - Visual do painel conferido só no Edge sem janela (1300, 800 e 390 px); não testado em celular, tablet nem toque real.
 
+## Trilhos com desenho
+
+Se o trilho do sistema (classe Trilhos) tem seção cadastrada, a cena o extruda no lugar do bloco, sem entrar na altura das folhas; a estrutura abre o espaço que faltar. Regras em `docs/regras/perfil-secoes.md`, seção "Trilhos".
+
 ## Mouse
 
 Botão esquerdo: segura a porta (fora dela, gira). Botão do meio: só câmera (gira); **Shift + botão do meio** desloca a vista para os lados e para cima/baixo; roda aproxima. "Frente", "Perspectiva" e trocar de cenário voltam ao centro.

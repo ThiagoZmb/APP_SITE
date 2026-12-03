@@ -36,3 +36,17 @@
 - **Apagar vale**: o `DELETE` grava a auditoria `semente_perfil_secoes_removida` (alvo = código) e a semeadura não recria aquele código. Também não recria se existir a auditoria antiga `semente_perfil_secoes` com alvo = código (o 1036 apagado antes desta regra). Para trazer de volta, desenhe pela tela.
 - **Auditorias da semeadura**: `semente_perfil_secoes_inserida` e `semente_perfil_secoes_atualizada` (só código e revs).
 - **3345 (código 92)**: largura 19, altura 45, caixa oca 12,6 (x 6,4..19), canal do vidro à esquerda (x 1,5..6,4 a partir de y 1,5), aba do pé de 4 mm (cota "4"), junta meia-esquadria. ESTIMADO: parede 1,5 e a posição do oco (x 7,9..17,5, y 1,5..43,5). Área do contorno 580,35 mm2, do oco 403,2, sólida 177,15 mm2. Não conferido contra o desenho no navegador.
+
+## Trilhos (classe Trilhos)
+
+Desenho: `docs/superpowers/specs/2026-12-03-trilhos-desenho-3d-design.md`. Mesma tabela, rotas, editor, leitura por imagem e permissão (`perfis.desenho`) dos perfis; nenhuma tabela do VB muda; preço, peso, corte e PDF não mudam.
+
+- **Tipo**: o JSON ganha `tipo: 'trilho'`; sem o campo é perfil (todas as seções anteriores). Quem decide é a **classe do cadastro** (`PerfilSecoes.tipoDaClasse`: Perfil ou Trilhos), no PUT e na leitura por imagem; o `tipo` enviado no corpo é ignorado.
+- **Seção de trilho**: sem `canalVidro` e sem vidro; junta sempre `reta` (corte reto). Contorno, vazados, parede, cores por acabamento e limites (1 a 300 mm) iguais aos do perfil. Trilho duplo é UM contorno só (os canais fazem parte dele).
+- **Separação**: na biblioteca em memória os trilhos ficam em mapa próprio (`trilhoPorModelo`/`listaTrilhos`); `porModelo`, `porCodigo` e `lista` só veem perfis, e `desenho3d.js` recusa seção de trilho injetada como perfil. Navegador com o script antigo em cache ignora a seção de trilho (não passa na validação antiga).
+- **Orientação do desenho**: horizontal = profundidade do trilho (x = 0, o lado esquerdo do desenho, fica do lado de TRÁS no 3D); vertical = altura, como no corte, sem virar (vale para superior e inferior). Se o corte do cadastro estiver virado, desenhar na posição de instalação.
+- **3D**: o trilho é achado pelo NOME do acessório do sistema de correr (= `MODELO` do produto) e extrudado no comprimento do vão, na cor do acabamento do perfil (a biblioteca de acabamentos, quando tem receita, continua mandando). `desenho3d.js` (`caixasTrilho`): superior `FOLGA_MM` acima das folhas, inferior abaixo. Apresentação no ambiente (`apresentacao_cena.js`): superior encostado no alto do vão e inferior no pé, **nunca dentro da altura das folhas**; o que não couber na folga avança para a estrutura (verga; topo, base, laterais e rodapé do armário). Quantidade maior que 1 repete a seção lado a lado. Divisória: só o trilho inferior e o "por fora" do portal (o superior no gesso/portal fica embutido, como antes).
+- **Sem desenho** o trilho continua como bloco, igual a antes. Bandeira de acabamento e outros itens da classe têm a aba, mas não aparecem no 3D.
+- **Leitura por imagem**: pedido próprio (`ESQUEMA_TRILHO`/`SISTEMA_TRILHO`), sem canal do vidro nem junta.
+- **Limitações**: o espaçamento entre os canais do desenho não muda a posição das raias das folhas; em vão ou divisória sem folga o trilho inferior pode entrar no piso; nos ambientes importados a estrutura do arquivo não abre espaço; trilho muito fundo pode passar um pouco da frente do armário. **A precisão da leitura do modelo com a imagem de um trilho real não foi validada.**
+- Testes: `test/trilho_secoes.test.js`.

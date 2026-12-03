@@ -13,6 +13,7 @@
 //      pontos repetidos e colineares saem, polígonos ficam anti-horários;
 //   5. `parede` é estimada (menor espessura do contorno ao oco principal) e marcada em `estimada`; junta 'reta' se a imagem não diz;
 //   6. a seção passa por PerfilSecoes.validar. Se falhar, NADA é proposto: devolve os motivos em português.
+// TRILHO (meta.tipo = 'trilho'): mesma conta, sem canal do vidro e sem junta (corte sempre reto).
 // Saída de montarProposta: { ok, secao, sobreposicao, cotasLidas, avisos, confianca, ... } ou { ok:false, erros, achado, sobreposicao }.
 // Nada aqui grava: quem decide é a pessoa, na conferência da tela.
 // ==========================================================================
@@ -185,14 +186,15 @@ function resumoAchado(l) {
 }
 const r1 = v => Math.round(v * 10) / 10;
 
-// leitura: saída de normalizarResposta (pixels). meta: { codigo, modelo, largura, altura } (a imagem em pixels)
+// leitura: saída de normalizarResposta (pixels). meta: { codigo, modelo, largura, altura, tipo? } (largura/altura = a imagem em pixels)
 function montarProposta(leitura, meta) {
+  const trilho = meta.tipo === 'trilho';
   const avisos = []; // { texto, grave }
   const av = (texto, grave = false) => avisos.push({ texto, grave });
-  const achado = resumoAchado(leitura);
+  const achado = { ...resumoAchado(leitura), ...(trilho ? { tipo: 'trilho' } : {}) };
   const imagem = { largura: meta.largura, altura: meta.altura };
   const falha = (erros, sobreposicao) => ({ ok: false, erros, achado, imagem, ...(sobreposicao ? { sobreposicao } : {}), avisos: avisos.map(a => a.texto), observacoes: leitura.observacoes || '' });
-  if (leitura.naoEncontrada) return falha(['A imagem não parece ter uma seção transversal legível do perfil. Envie a seção limpa (vista de corte), com as cotas.']);
+  if (leitura.naoEncontrada) return falha([`A imagem não parece ter uma seção transversal legível do ${trilho ? 'trilho' : 'perfil'}. Envie a seção limpa (vista de corte), com as cotas.`]);
 
   // calibração
   const cotas = leitura.cotas.map(c => ({ ...c }));
@@ -203,7 +205,7 @@ function montarProposta(leitura, meta) {
   // origem: canto inferior esquerdo do contorno lido
   const ox = Math.min(...leitura.contorno.map(p => p[0])), oy = Math.max(...leitura.contorno.map(p => p[1]));
   const extX = (Math.max(...leitura.contorno.map(p => p[0])) - ox) * kx, extY = (oy - Math.min(...leitura.contorno.map(p => p[1]))) * ky;
-  if (!(extX > 0.5 && extY > 0.5)) return falha(['O contorno lido é pequeno demais para ser uma seção de perfil.']);
+  if (!(extX > 0.5 && extY > 0.5)) return falha([`O contorno lido é pequeno demais para ser uma seção de ${trilho ? 'trilho' : 'perfil'}.`]);
 
   // estica cada eixo para a cota que representa a medida total, se ela bater (até 6%)
   for (const eixo of ['x', 'y']) {
@@ -219,8 +221,8 @@ function montarProposta(leitura, meta) {
   const contorno = leitura.contorno.map(aMm);
   const vazados = leitura.vazados.map(v => v.map(aMm));
   let canalPts = null;
-  if (leitura.canal) canalPts = [aMm([leitura.canal.x0, leitura.canal.y1]), aMm([leitura.canal.x1, leitura.canal.y1])];
-  else av('O canal do vidro não foi encontrado na imagem.', true);
+  if (!trilho && leitura.canal) canalPts = [aMm([leitura.canal.x0, leitura.canal.y1]), aMm([leitura.canal.x1, leitura.canal.y1])];
+  else if (!trilho) av('O canal do vidro não foi encontrado na imagem.', true);
   const todos = () => [...contorno, ...vazados.flat(), ...(canalPts || [])];
 
   // ângulos retos: coordenadas quase iguais viram uma só
@@ -285,10 +287,10 @@ function montarProposta(leitura, meta) {
   if (!(parede > 0 && parede <= Math.min(largura, altura) / 2)) parede = Math.min(PAREDE_PADRAO, grade(Math.min(largura, altura) / 2));
   estimada.push('parede');
   av(`Espessura da parede (${fmt(parede)} mm) é uma ESTIMATIVA (menor espessura entre o contorno e o oco): confira e corrija se preciso.`);
-  let junta = leitura.junta;
+  let junta = trilho ? 'reta' : leitura.junta;
   if (!junta) { junta = 'reta'; estimada.push('junta'); av('A imagem não diz como as peças se encontram nos cantos: marquei junta reta. Informe se o corte é a 45° ou reto.'); }
 
-  const secao = { versao: 2, codigo: meta.codigo, modelo: meta.modelo, largura, altura, contorno: c0, vazados: v0, canalVidro, parede, junta, cores: { padrao: COR_PADRAO, porAcabamento: {} }, estimada };
+  const secao = { versao: 2, ...(trilho ? { tipo: 'trilho' } : {}), codigo: meta.codigo, modelo: meta.modelo, largura, altura, contorno: c0, vazados: v0, canalVidro, parede, junta, cores: { padrao: COR_PADRAO, porAcabamento: {} }, estimada };
 
   // conversões para desenhar por cima da imagem e para a conferência
   const paraPx = (x, y) => [r1(ox + (x + tx) / kx), r1(oy - (y + ty) / ky)];
@@ -314,7 +316,7 @@ function montarProposta(leitura, meta) {
     cotas: cotasLidas.map(c => ({ texto: c.texto, p1: c.p1, p2: c.p2, bate: c.bate }))
   };
 
-  if (!canalVidro) return falha(['Não foi possível definir o canal do vidro (faixa onde o vidro encaixa).'], sobreposicao);
+  if (!trilho && !canalVidro) return falha(['Não foi possível definir o canal do vidro (faixa onde o vidro encaixa).'], sobreposicao);
   const erros = PS.validar(PS.normalizar(secao));
   if (erros.length) return falha(erros, sobreposicao);
 

@@ -1,6 +1,6 @@
-// Biblioteca de seções de perfis para o 3D do orçamento (tabela da web `web_perfil_secoes`; nenhuma tabela do VB é alterada).
+// Biblioteca de seções de perfis e de trilhos para o 3D do orçamento (tabela da web `web_perfil_secoes`; nenhuma tabela do VB é alterada).
 // GET /perfil_secoes e /perfil_secoes/:codigo: quem monta orçamento ou vê produtos (o 3D precisa); PUT e DELETE: `perfis.desenho`.
-// Validação toda em calculo/perfil_secoes.js (esquema versão 2). Não há dinheiro aqui. Auditoria guarda só código e versão.
+// O tipo (perfil ou trilho) vem da CLASSE do cadastro, nunca do corpo. Validação toda em calculo/perfil_secoes.js (esquema versão 2). Não há dinheiro aqui. Auditoria guarda só código e versão.
 // O corpo do PUT passa pelo express.json global (limite 100 kb, de sobra: ~200 pontos x 30 polígonos cabem em ~100 kb).
 const { emTransacao, ErroUsuario, agoraLocal } = require('./transacao');
 const PerfilSecoes = require('../calculo/perfil_secoes');
@@ -52,10 +52,11 @@ function registrarPerfilSecoes({ rota, pool }) {
     const r = await emTransacao(pool, res, 'PUT /perfil_secoes/:codigo', async conn => {
       const [[prod]] = await conn.execute('SELECT CODIGO, MODELO, CLASSE FROM cadastro_de_produtos WHERE CODIGO = ?', [codigo]);
       if (!prod) throw new ErroUsuario(404, 'Produto não encontrado.');
-      if (String(prod.CLASSE || '').trim().toLowerCase() !== 'perfil') throw new ErroUsuario(422, 'Só produtos da classe Perfil têm desenho de seção.');
+      const tipo = PerfilSecoes.tipoDaClasse(prod.CLASSE);
+      if (!tipo) throw new ErroUsuario(422, 'Só produtos da classe Perfil ou Trilhos têm desenho de seção.');
       const modelo = String(prod.MODELO || '').trim();
-      if (!modelo) throw new ErroUsuario(422, 'O perfil não tem modelo cadastrado.');
-      const secao = PerfilSecoes.normalizar({ ...corpo, codigo, modelo });
+      if (!modelo) throw new ErroUsuario(422, 'O produto não tem modelo cadastrado.');
+      const secao = PerfilSecoes.normalizar({ ...corpo, codigo, modelo, tipo: tipo === 'trilho' ? 'trilho' : undefined });
       const erros = PerfilSecoes.validar(secao);
       if (erros.length) throw new ErroUsuario(400, 'Desenho inválido: ' + erros.slice(0, 5).join('; '), { erros });
       const agora = agoraLocal();

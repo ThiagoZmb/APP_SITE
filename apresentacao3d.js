@@ -438,6 +438,11 @@
     }
     function caixaDoAmbiente(c) {
       if (c.papel === 'pessoa') return parteDaPessoa(c);
+      if (c.secao) { // trilho com a seção desenhada no cadastro: a mesma malha extrudada dos perfis
+        const malhas = D3.criarMalhas(T, [c]);
+        malhas.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        return malhas;
+      }
       const cor = c.biblioteca && c.cor ? c.cor : c.papel === 'parede' ? PAREDES[cores.parede] : c.papel === 'movel' ? MOVEIS[cores.movel] : CORES_FIXAS[c.papel];
       const geom = new T.BoxGeometry(c.w, c.h, c.d);
       const m = new T.Mesh(geom, new T.MeshStandardMaterial({ color: new T.Color(cor),
