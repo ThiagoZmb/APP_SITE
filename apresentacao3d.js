@@ -585,6 +585,28 @@
       return t;
     }
 
+    // palha indiana (sextavada): uma célula de 14 mm em tons de cinza, tingida pela cor da folha.
+    // Pares de fios na vertical e na horizontal e um fio em cada diagonal, que cortam os cantos do furo (octógono).
+    function tramaPalha(w, h) {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 128;
+      const g = cv.getContext('2d');
+      g.fillStyle = 'rgb(105,105,105)'; g.fillRect(0, 0, 128, 128); // o fundo dos furos
+      g.strokeStyle = 'rgb(205,205,205)'; g.lineWidth = 17;
+      g.beginPath();
+      for (const d of [-192, -64, 64, 192]) { g.moveTo(d, 0); g.lineTo(d + 128, 128); g.moveTo(d + 128, 0); g.lineTo(d, 128); }
+      g.stroke();
+      // dois fios por direção, com um vão fino entre eles (o par se completa na célula vizinha), trançados
+      g.fillStyle = 'rgb(235,235,235)'; for (const x of [5, 109]) g.fillRect(x, 0, 14, 128);
+      g.fillStyle = 'rgb(220,220,220)'; for (const y of [5, 109]) g.fillRect(0, y, 128, 14);
+      g.fillStyle = 'rgb(250,250,250)'; g.fillRect(5, 5, 14, 14); g.fillRect(109, 109, 14, 14); // onde o fio vertical passa por cima
+      const t = new T.CanvasTexture(cv);
+      t.wrapS = t.wrapT = T.RepeatWrapping;
+      t.repeat.set(Math.max(1, w / 14), Math.max(1, h / 14));
+      t.anisotropy = 16;
+      return t;
+    }
+
     // pessoa realista: enquanto o arquivo não chega (ou se falhar) fica o boneco
     const prontas = new Map(), pedidas = new Set(), desenhosDaPessoa = new Map();
     const limparPessoa = () => desenhosDaPessoa.forEach(c => c.forEach(t => t.dispose()));
@@ -624,7 +646,7 @@
       v.cena.folhas.forEach((f, i) => {
         const pivo = new T.Group();
         const dentro = D3.criarMalhas(T, f.caixas.map(c => (c.papel === 'movel' ? { ...c, cor: MOVEIS[cores.movel] } : contido(c))));
-        dentro.traverse(o => { o.userData.folha = i; if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; if (o.userData.listras) o.material.map = estrias(o.userData.listras); } });
+        dentro.traverse(o => { o.userData.folha = i; if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; if (o.userData.listras) o.material.map = estrias(o.userData.listras); if (o.userData.trama) o.material.map = tramaPalha(o.userData.trama.w, o.userData.trama.h); } });
         pivo.add(dentro);
         v.grupo.add(pivo);
         v.folhas.push({ pivo, dentro });

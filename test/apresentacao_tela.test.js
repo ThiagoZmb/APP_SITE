@@ -179,3 +179,9 @@ test('pessoa realista: escolha na Aparência, guardada, e baixada só com o bot�
     assert.doesNotMatch(h, /modelos3d\//, pagina);
   }
 });
+
+test('palha: o desenho marca a malha, tira a borda de vidro e a apresentação pinta a trama', () => {
+  assert.match(ler('desenho3d.js'), /userData\.trama/);
+  assert.match(ler('desenho3d.js'), /cx\.tipo === 'vidro' && !cx\.trama/);
+  assert.match(ler('apresentacao3d.js'), /tramaPalha\(/);
+});

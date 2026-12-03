@@ -103,6 +103,8 @@ Testes: `test/apresentacao_*.test.js`. Visual conferido no Edge sem janela (WebG
 
 Perfil, divisores, trilhos, puxador e vidro seguem a biblioteca de acabamentos (`docs/regras/acabamentos.md`) quando o nome do item tem receita; sem receita ou sem a biblioteca, vale o que está descrito acima.
 
+**Palha:** revestimento com "palha" no nome aparece como tela de palha indiana (sextavada) no lugar do vidro: folha opaca de 1,2 mm no meio do canal da seção, tom pela cor do item, "algodão" pelo nome ou natural; sem borda de vidro. A receita de acabamento troca só o tom. Para a palha ficar na frente da porta (perfil Aria), o canal do desenho do perfil fica na face da frente.
+
 ## Realismo (nível 1)
 
 `apresentacao_realismo.js`: saída sRGB com tom filmico, ambiente de reflexo desenhado na hora, pisos e madeiras com textura detalhada, sombra de contato sob os móveis, reflexo no alumínio e no vidro. Vale para todos os cenários e só muda acabamento (nunca medida, posição ou movimento). A conversão de cor é feita só nos materiais da apresentação: **não ligar `ColorManagement` no Three**, que é compartilhado com o outro 3D da tela. Aparelho de toque usa sombra menor; se o ambiente de reflexo não puder ser criado, o 3D abre como antes. Conferido só no Edge sem janela; velocidade e visual em celular, tablet e placa de vídeo real não testados.

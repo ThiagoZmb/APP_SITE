@@ -475,11 +475,12 @@
       if (cx.biblioteca) malha.userData.biblioteca = true; // material escolhido no cadastro de acabamentos
       if (cx.madeira) malha.userData.madeira = true;
       if (cx.listras) malha.userData.listras = cx.w; // vidro canelado: a apresentação desenha as estrias
+      if (cx.trama) malha.userData.trama = { w: cx.w, h: cx.h }; // palha: a apresentação desenha a trama
       if (cx.secao) malha.position.set(0, 0, 0); // a geometria já está na posição final
       else malha.position.set(cx.x, cx.y, cx.z);
       if (cx.tipo === 'vidro') malha.renderOrder = 2;
       grupo.add(malha);
-      if (cx.tipo === 'vidro') {
+      if (cx.tipo === 'vidro' && !cx.trama) {
         // borda realçada do vidro: linhas mais escuras, desenhadas depois (renderOrder 3), sem escrever profundidade
         const borda = new T.LineSegments(new T.EdgesGeometry(geom), new T.LineBasicMaterial({ color: new T.Color(CORES.vidroBorda), transparent: true, opacity: 0.9, depthWrite: false }));
         borda.position.copy(malha.position);

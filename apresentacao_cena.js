@@ -52,8 +52,10 @@
   function vestir(c, m) {
     if (!m) return c;
     return { ...c, ...(m.cor ? { cor: m.cor } : {}), metal: m.metal, rugosidade: m.rugosidade,
-      ...(c.tipo === 'vidro' ? { opacidade: m.opacidade } : {}), ...(m.madeira ? { madeira: true } : {}), biblioteca: true };
+      ...(c.tipo === 'vidro' && !c.trama ? { opacidade: m.opacidade } : {}), ...(m.madeira && !c.trama ? { madeira: true } : {}), biblioteca: true };
   }
+  // folha fina: passa por trás da aba da capa e à frente da face do perfil (Aria), sem atravessar nenhum dos dois
+  const ESPESSURA_TRAMA = 1.2;
   const QUEM_VESTE = { perfil: 'perfil', divisor: 'perfil', puxador: 'puxador', vidro: 'vidro' };
 
   // caixas de uma folha, centrada em x = 0, base em y = 0, z = 0 no meio da espessura
@@ -62,7 +64,7 @@
     const r = D3.montarCaixas({ ...dados.geo, correr: false, vidroNaFrente: dados.frente !== 'Porta de Correr', altura, largura: f.largura,
       folhas: [{ largura: f.largura, posicoes: f.posicoes, puxadorTotal: f.puxadorTotal, ladoFuro: '' }],
       gap: 0, sobraVao: 0, furos: { lista: [] }, trilhoSup: null, trilhoInf: null });
-    const caixas = r.caixas.map(c => (c.tipo === 'vidro' ? { ...c, cor: visual.cor, opacidade: visual.opacidade, metal: visual.metal, rugosidade: visual.rugosidade, listras: !!visual.listras } : c))
+    const caixas = r.caixas.map(c => (c.tipo === 'vidro' ? { ...c, cor: visual.cor, opacidade: visual.opacidade, metal: visual.metal, rugosidade: visual.rugosidade, listras: !!visual.listras, ...(visual.trama ? { trama: true, d: ESPESSURA_TRAMA } : {}) } : c))
       .map(c => vestir(c, mats[QUEM_VESTE[c.tipo]]));
     return { caixas, largura: f.largura, altura, espessura: r.espessuraPorta, origem: [0, 0, 0], mov: null };
   }

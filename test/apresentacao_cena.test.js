@@ -424,3 +424,24 @@ test('a pessoa tem forma de gente (1700 mm), com partes arredondadas, e não se 
   const relativo = c => { const r = partes(c).find(x => x.id === 'pessoa-tronco'); return partes(c).map(x => [x.id, Math.round(x.x - r.x), x.y, Math.round(x.z - r.z)]); };
   assert.deepEqual(relativo(justo), relativo(largo));
 });
+
+test('palha: o revestimento com "palha" no nome vira trama opaca e fina no lugar do vidro', () => {
+  const vidroDe = revestimento => C.montar(dados({ revestimento }), {}).folhas[0].caixas.find(x => x.tipo === 'vidro');
+  const p = vidroDe('Palha Sextavada Natural');
+  assert.equal(p.trama, true);
+  assert.equal(p.opacidade, 1);
+  assert.equal(p.d, 1.2);
+  assert.equal(p.cor, '#c8a672');
+  assert.equal(vidroDe('Palha Sextavada Algodão').cor, '#e6dcc6');
+  const v = vidroDe('Vidro Incolor');
+  assert.equal(v.trama, undefined);
+  assert.equal(v.d, 4);
+});
+
+test('palha: receita de acabamento troca o tom, mas não deixa a trama transparente nem com veios', () => {
+  const aparencias = { aparencias: [{ lista: 'revestimento', nome: 'Palha Sextavada Natural', tipo: 'madeira', cor: '#aa8855' }], cores: [] };
+  const p = C.montar(dados({ revestimento: 'Palha Sextavada Natural', aparencias }), {}).folhas[0].caixas.find(x => x.tipo === 'vidro');
+  assert.equal(p.trama, true);
+  assert.equal(p.opacidade, 1);
+  assert.equal(p.madeira, undefined);
+});
