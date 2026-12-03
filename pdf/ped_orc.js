@@ -96,6 +96,11 @@ const ladoPorExtenso = lado => {
   return 'esquerda';
 };
 
+// Medida sempre identificada nos PDFs: altura (H) antes da largura (L)
+const alturaLargura = (altura, largura) => 'H = ' + altura + ' x L = ' + largura;
+// vidros.TAMANHO é o texto 'AxL' gravado ao salvar o pedido; fora desse formato sai como está
+const tamanhoVidro = t => String(t ?? '').replace(/^\s*(\d+(?:[.,]\d+)?)\s*[xX]\s*(\d+(?:[.,]\d+)?)\s*$/, (_, a, l) => alturaLargura(a, l));
+
 // Produto pronto: a frase (DESCRICAO) em todo PDF; só na Guia de Produção entram os componentes da fotografia
 // (web_pp_itens.DADOS), sem os removidos e NUNCA com valor.
 function descricaoProdutoPronto({ descricao, pp, producao }) {
@@ -170,7 +175,7 @@ function descricaoItem(tipoProduto, grupos = {}) {
         }
         addDivisor('negrito');
         add(' ', 'negrito');
-        add('Tamanho: ' + altura + ' x ' + largura, 'sublinhado');
+        add('Tamanho: ' + alturaLargura(altura, largura) + ' mm', 'sublinhado');
         // furação desta folha (o "fallback" do VB usa qtd_furosPDF, que nunca é preenchida nesse procedimento)
         if (!furosJaEscritos.has(idxFolha) && idxFolha <= blocos.length) {
           furosJaEscritos.add(idxFolha);
@@ -191,7 +196,7 @@ function descricaoItem(tipoProduto, grupos = {}) {
             add(linhaPerfil, 'negrito');
             if (revestimento !== '') add('Revestimento: ' + revestimento + (corRevest !== '' ? '(' + corRevest + ')' : ''), 'negrito');
             add(' ', 'negrito');
-            add(nomeFolha + ': H = ' + altura + ' x L = ' + largura + ' mm', 'sublinhado');
+            add(nomeFolha + ': ' + alturaLargura(altura, largura) + ' mm', 'sublinhado');
             if (temPuxador) {
               add('Puxador: ' + qtdPuxador + ' - ' + puxador + ' ' + corPuxador, 'normal');
               add('Posição: ' + posPuxador, 'normal');
@@ -200,7 +205,7 @@ function descricaoItem(tipoProduto, grupos = {}) {
             addDivisor('normal');
           } else {
             add(' ', 'negrito');
-            add(nomeFolha + ': H = ' + altura + ' x L = ' + largura + ' mm', 'sublinhado');
+            add(nomeFolha + ': ' + alturaLargura(altura, largura) + ' mm', 'sublinhado');
             if (temPuxador) {
               add('Puxador: ' + qtdPuxador + ' - ' + puxador + ' ' + corPuxador, 'normal');
               add('Posição: ' + posPuxador, 'normal');
@@ -226,7 +231,7 @@ function descricaoItem(tipoProduto, grupos = {}) {
       if (tipoProduto === 'Revestimento') {
         add(' ', 'negrito');
         add('Revestimento: ' + revestimento + (corRevest !== '' ? ' - COR: ' + corRevest : ''), 'negrito');
-        add('Tamanho: ' + altura + ' x ' + largura + ' mm', 'negrito');
+        add('Tamanho: ' + alturaLargura(altura, largura) + ' mm', 'negrito');
         add(' ', 'negrito');
       }
     }
@@ -539,8 +544,8 @@ function desenharVidros(doc, { numero, medicao, linhas }) {
   tabela(ctx, [5.5, 1], [[c('Medição: ' + (medicao ?? ''), { fundo: CINZA_VB }), c(' Nº Pedido: ' + numero, { fundo: CINZA_VB })]], opc);
   tabela(ctx, [1], [[c(' ')]], opc);
   const cab = ['Item', 'Qtd ', 'Vidro ', 'Cor ', 'Tamanho '].map(t => c(t, { fundo: CINZA_VB }));
-  const corpo = linhas.map(l => [l.ITEM, l.QTD, l.MODELO, l.COR_REVESTIMENTO, l.TAMANHO].map(v => c(String(v ?? ''))));
-  tabela(ctx, [1, 1, 5, 4, 2], [cab, ...corpo], opc);
+  const corpo = linhas.map(l => [l.ITEM, l.QTD, l.MODELO, l.COR_REVESTIMENTO, tamanhoVidro(l.TAMANHO)].map(v => c(String(v ?? ''))));
+  tabela(ctx, [1, 1, 5, 4, 4], [cab, ...corpo], opc);
   return ctx.textos;
 }
 

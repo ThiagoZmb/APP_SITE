@@ -38,8 +38,8 @@ test('porta de giro: furação por folha (FURO=1 abre o bloco), lado por extenso
   assert.deepEqual(textos(d), [
     'Tipo de produto: Porta de giro',
     ' ', 'Perfil: 1036 Anodizado', 'Revestimento: Vidro (Bronze)', 'Puxador: 1 - Ponto Anodizado', 'Posição: Lateral   |   Tamanho: 300 mm',
-    ' ', 'Tamanho: 2100 x 450', 'Porta direita: 3 furos', ' ',
-    ' ', 'Perfil: 1036 Anodizado', 'Revestimento: Vidro (Bronze)', ' ', 'Tamanho: 2100 x 450', 'Porta superior: 1 furos', ' '
+    ' ', 'Tamanho: H = 2100 x L = 450 mm', 'Porta direita: 3 furos', ' ',
+    ' ', 'Perfil: 1036 Anodizado', 'Revestimento: Vidro (Bronze)', ' ', 'Tamanho: H = 2100 x L = 450 mm', 'Porta superior: 1 furos', ' '
   ]);
   assert.equal(d.find(l => l.texto.startsWith('Revestimento')).estilo, 'normal');
 });
@@ -55,7 +55,7 @@ test('venda avulsa: Perfil, Puxador, Trilhos, Revestimento e Serviço no texto d
   assert.deepEqual(textos(descricaoItem('Perfil', { v4: [v] })), ['Tipo de produto: Perfil', ' ', 'Perfil: P1 Anod - COR: Preto', 'Tamanho: 3000 mm', ' ']);
   assert.equal(textos(descricaoItem('Puxador', { v4: [v] }))[2], 'Puxador: P1 Anod - COR: Preto');
   assert.equal(textos(descricaoItem('Trilhos', { v4: [v] }))[2], 'Trilho: P1 Anod - COR: Preto');
-  assert.deepEqual(textos(descricaoItem('Revestimento', { v4: [v] })).slice(2, 4), ['Revestimento: MDF', 'Tamanho: 3000 x 500 mm']);
+  assert.deepEqual(textos(descricaoItem('Revestimento', { v4: [v] })).slice(2, 4), ['Revestimento: MDF', 'Tamanho: H = 3000 x L = 500 mm']);
   assert.equal(textos(descricaoItem('Revestimento', { v4: [{ ...v, COR_REVESTIMENTO: 'Branco' }] }))[2], 'Revestimento: MDF - COR: Branco');
   assert.deepEqual(textos(descricaoItem('Serviço', { v4: [v] })), ['Tipo de produto: Serviço', ' ', 'Serviço: P1', ' ']);
   assert.deepEqual(textos(descricaoItem('Acessório', { v4: [v] })), ['Tipo de produto: Acessório']);

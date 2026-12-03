@@ -831,7 +831,7 @@
   }
 
   // ----------------------------------------------------------------------------------------------------------------
-  // desenho automático (perfil_auto.js): carrega a PROPOSTA no editor (ainda não salva) e deixa salvar / ajustar à mão
+  // desenho extraído da imagem (perfil_auto.js): carrega a PROPOSTA no editor (ainda não salva) e deixa salvar / ajustar à mão
   // ----------------------------------------------------------------------------------------------------------------
   // secao: seção v2 em mm. opcoes: { blob (a imagem lida), calibracao: { mmPorPx, origem:{px,py} } (para o traçador manual aparecer sobre a imagem) }
   async function carregarProposta(secao, opcoes) {
@@ -859,7 +859,9 @@
     return true;
   }
   const juntaAtual = () => (config ? config.junta : 'reta');
+  // retrato do que está no editor: o perfil_auto.js compara para saber se a pessoa mexeu depois da extração
+  const assinatura = () => JSON.stringify([estado && estado.contorno, estado && estado.vazados, estado && estado.canal, config]);
   const abrirManual = () => { if (el.manual) { el.manual.open = true; el.manual.scrollIntoView?.({ block: 'start' }); } };
 
-  return { iniciar, produtoMudou, temAlteracao, carregarProposta, definirJunta, juntaAtual, salvar, abrirManual };
+  return { iniciar, produtoMudou, temAlteracao, carregarProposta, definirJunta, juntaAtual, assinatura, salvar, abrirManual };
 });

@@ -34,7 +34,7 @@ test('desenho: medição, nº do pedido, cabeçalho Item/Qtd/Vidro/Cor/Tamanho e
   assert.ok(t.includes('Medição: Vão'));
   assert.ok(t.join(' ').includes('Nº Pedido'));
   for (const c of ['Item', 'Qtd', 'Vidro', 'Cor', 'Tamanho']) assert.ok(t.includes(c), c);
-  for (const s of ['Vidro Incolor 8mm', 'Bronze', '2086x435', 'Vidro Fumê', '2100x900']) assert.ok(t.includes(s), s);
+  for (const s of ['Vidro Incolor 8mm', 'Bronze', 'H = 2086 x L = 435', 'Vidro Fumê', 'H = 2100 x L = 900']) assert.ok(t.includes(s), s);
   assert.ok(!t.some(s => /R\$|mm\b.*x/.test(s)), 'sem dinheiro');
 });
 

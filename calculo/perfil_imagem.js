@@ -1,5 +1,6 @@
 // ==========================================================================
-// Desenho automático da seção do perfil a partir da LEITURA de uma imagem (módulo PURO, só Node; sem rede, sem banco).
+// Desenho automático da seção do perfil a partir da LEITURA de uma imagem (módulo PURO: Node e navegador, global PerfilImagem; sem rede, sem banco).
+// A tela usa a extração pelos pixels (calculo/perfil_pixels.js), que monta a mesma "leitura"; a leitura por modelo de visão ficou só no servidor.
 //
 // Quem olha a imagem é o modelo de visão (leitura/perfil_imagem.js). Aqui o CÓDIGO faz a parte numérica, porque modelo de
 // visão erra medida em mm mas acerta razoavelmente onde as coisas estão na figura:
@@ -17,8 +18,11 @@
 // Saída de montarProposta: { ok, secao, sobreposicao, cotasLidas, avisos, confianca, ... } ou { ok:false, erros, achado, sobreposicao }.
 // Nada aqui grava: quem decide é a pessoa, na conferência da tela.
 // ==========================================================================
+(function (raiz, fabrica) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrica(require('./perfil_secoes'));
+  else raiz.PerfilImagem = fabrica(raiz.PerfilSecoes);
+})(typeof self !== 'undefined' ? self : this, function (PS) {
 'use strict';
-const PS = require('./perfil_secoes');
 
 const GRADE = 0.05;                       // mm
 const LIM = { pontos: 200, vazados: 30, cotas: 40, texto: 200 };
@@ -187,6 +191,8 @@ function resumoAchado(l) {
 const r1 = v => Math.round(v * 10) / 10;
 
 // leitura: saída de normalizarResposta (pixels). meta: { codigo, modelo, largura, altura, tipo? } (largura/altura = a imagem em pixels)
+// A extração por pixels também manda: tolAgrupar (mm; menor, para não colar parede fina e nervuras), parede (mm, medida pela espessura
+// do traço) e origemPixels (troca o texto do aviso da parede). Sem canal do vidro, a falha traz `rascunho` (a seção sem o canal).
 function montarProposta(leitura, meta) {
   const trilho = meta.tipo === 'trilho';
   const avisos = []; // { texto, grave }
@@ -226,7 +232,7 @@ function montarProposta(leitura, meta) {
   const todos = () => [...contorno, ...vazados.flat(), ...(canalPts || [])];
 
   // ângulos retos: coordenadas quase iguais viram uma só
-  const tol = Math.min(0.8, Math.max(0.3, 3 * (kx + ky) / 2)); // ~3 pixels
+  const tol = meta.tolAgrupar > 0 ? meta.tolAgrupar : Math.min(0.8, Math.max(0.3, 3 * (kx + ky) / 2)); // ~3 pixels
   agrupar(todos(), 0, tol); agrupar(todos(), 1, tol);
   const encostar = () => { // desloca tudo para o contorno começar em 0,0
     const mx = Math.min(...contorno.map(p => p[0])), my = Math.min(...contorno.map(p => p[1]));
@@ -283,10 +289,10 @@ function montarProposta(leitura, meta) {
 
   // parede, junta, cores
   const estimada = [];
-  let parede = estimarParede(c0, v0[0] || null);
+  let parede = meta.parede > 0 ? grade(meta.parede) : estimarParede(c0, v0[0] || null);
   if (!(parede > 0 && parede <= Math.min(largura, altura) / 2)) parede = Math.min(PAREDE_PADRAO, grade(Math.min(largura, altura) / 2));
   estimada.push('parede');
-  av(`Espessura da parede (${fmt(parede)} mm) é uma ESTIMATIVA (menor espessura entre o contorno e o oco): confira e corrija se preciso.`);
+  av(`Espessura da parede (${fmt(parede)} mm) é uma ESTIMATIVA (${meta.origemPixels ? 'espessura do traço no desenho' : 'menor espessura entre o contorno e o oco'}): confira e corrija se preciso.`);
   let junta = trilho ? 'reta' : leitura.junta;
   if (!junta) { junta = 'reta'; estimada.push('junta'); av('A imagem não diz como as peças se encontram nos cantos: marquei junta reta. Informe se o corte é a 45° ou reto.'); }
 
@@ -316,7 +322,7 @@ function montarProposta(leitura, meta) {
     cotas: cotasLidas.map(c => ({ texto: c.texto, p1: c.p1, p2: c.p2, bate: c.bate }))
   };
 
-  if (!trilho && !canalVidro) return falha(['Não foi possível definir o canal do vidro (faixa onde o vidro encaixa).'], sobreposicao);
+  if (!trilho && !canalVidro) return { ...falha(['Não foi possível definir o canal do vidro (faixa onde o vidro encaixa).'], sobreposicao), rascunho: PS.normalizar(secao), calibracao: { mmPorPx: (kx + ky) / 2, origem: { px: paraPx(0, 0)[0], py: paraPx(0, 0)[1] } } };
   const erros = PS.validar(PS.normalizar(secao));
   if (erros.length) return falha(erros, sobreposicao);
 
@@ -336,4 +342,5 @@ function montarProposta(leitura, meta) {
   };
 }
 
-module.exports = { GRADE, LIM, normalizarResposta, calibrarEscala, montarProposta, limparPoligono, estimarParede, lerValor };
+return { GRADE, LIM, normalizarResposta, calibrarEscala, montarProposta, limparPoligono, estimarParede, lerValor };
+});

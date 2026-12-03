@@ -25,7 +25,7 @@ test('giro, basculante e gaveta citam o divisor antes do tamanho', () => {
   for (const tipo of ['Porta de giro', 'Porta basculante', 'Frente de gaveta']) {
     const t = textos(tipo, [folha({ QTD_HORIZONTAL: 0, QTD_VERTICAL: 2 })]);
     assert.deepEqual(doDivisor(t), ['Divisor: Divisor 3034 Pintura | Cor: Preto', 'Qtd de divisores: 2 Divisor 3034 verticais'], tipo);
-    assert.ok(t.indexOf('Qtd de divisores: 2 Divisor 3034 verticais') < t.indexOf('Tamanho: 2200 x 663'), tipo);
+    assert.ok(t.indexOf('Qtd de divisores: 2 Divisor 3034 verticais') < t.indexOf('Tamanho: H = 2200 x L = 663 mm'), tipo);
   }
 });
 

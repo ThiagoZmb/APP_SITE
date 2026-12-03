@@ -1,11 +1,10 @@
 // ==========================================================================
-// Desenho AUTOMÁTICO do perfil a partir de uma imagem (topo da aba "Desenho 3D" de produtos.html). Vale também para os trilhos.
-// Três passos: (1) imagem do perfil (a do produto ou uma enviada), (2) "Gerar desenho automaticamente" (POST /perfil_secoes/:codigo/ler_imagem),
-// (3) conferir: a imagem com o contorno/vazados/canal desenhados por cima, cotas lidas x desenho gerado, avisos, confiança e a pergunta da junta.
-// "Aceitar e salvar" usa o salvar do editor (PUT /perfil_secoes/:codigo); "Tentar de novo" lê outra vez; "Ajustar manualmente" abre o
-// traçador do perfil_editor.js já carregado com a proposta. A rota só PROPÕE: nada é gravado antes de "Aceitar e salvar".
-// A imagem enviada é lida pelo servidor e descartada (não fica guardada). Sem innerHTML com dado vindo da API; cores do canvas vêm do tema.
-// As funções puras (rótulos, linhas de cotas, estado dos botões) são testadas no Node; o resto só se vê no navegador.
+// Desenho do perfil EXTRAÍDO DA IMAGEM (topo da aba "Desenho 3D" de produtos.html). Vale também para os trilhos.
+// Três passos: (1) imagem do corte (a do produto, um arquivo, arrastada ou colada); (2) digitar ALTURA e LARGURA da seção e
+// "Extrair da imagem"; (3) conferir: clicar dentro do canal do vidro (se não for detectado sozinho), ver o desenho por cima da
+// imagem e a prévia 3D, e "Aceitar e salvar" (o salvar do editor = PUT /perfil_secoes/:codigo) ou "Ajustar manualmente".
+// A extração é feita NO NAVEGADOR pelos pixels (calculo/perfil_pixels.js): sem IA, a imagem não é enviada a lugar nenhum.
+// Sem innerHTML com dado vindo da API; cores do canvas vêm do tema. As funções puras são testadas no Node.
 // ==========================================================================
 (function (raiz, fabrica) {
   const lib = fabrica(raiz);
@@ -14,8 +13,12 @@
 })(typeof self !== 'undefined' ? self : this, function (raiz) {
   'use strict';
 
+  let PP = raiz.PerfilPixels || null;
+  if (!PP && typeof require === 'function') { try { PP = require('./calculo/perfil_pixels.js'); } catch (_) { PP = null; } }
+
   const MAX_BYTES = 3 * 1024 * 1024;
   const TIPOS = ['image/png', 'image/jpeg'];
+  const LADO_MAX_LEITURA = 3000;   // imagem maior é lida reduzida (a calibração é convertida de volta)
 
   // ----------------------------------------------------------------------------------------------------------------
   // funções puras
@@ -29,46 +32,41 @@
     if (arq.size <= 0) return 'O arquivo está vazio.';
     return '';
   }
-  function rotuloConfianca(c) {
-    if (!c || typeof c.valor !== 'number') return { texto: '', nivel: 'media' };
-    const nome = { alta: 'alta', media: 'média', baixa: 'baixa' }[c.nivel] || 'média';
-    return { texto: `Confiança da leitura: ${nome} (${Math.round(c.valor * 100)}%)`, nivel: ['alta', 'media', 'baixa'].includes(c.nivel) ? c.nivel : 'media' };
-  }
-  // linhas da tabela "cotas lidas x desenho gerado": verde se bate, âmbar se difere
-  function linhasCotas(cotas) {
-    return (Array.isArray(cotas) ? cotas : []).map(c => ({
-      lida: `${c.texto || fmtMm(c.valor)} mm`,
-      desenho: c.desenho === null || c.desenho === undefined ? '—' : `${fmtMm(c.desenho)} mm`,
-      bate: !!c.bate,
-      classe: c.bate ? 'bate' : 'difere',
-      resultado: c.bate ? '✓ bate' : (c.desenho === null || c.desenho === undefined ? '⚠ não achei no desenho' : `⚠ difere ${fmtMm(Math.abs(c.desenho - c.valor))} mm`)
-    }));
+  // linhas da tabela "medidas do desenho" (altura sempre antes da largura)
+  function linhasMedidas(s) {
+    if (!s) return [];
+    const l = [['Altura', `${fmtMm(s.altura)} mm`], ['Largura', `${fmtMm(s.largura)} mm`]];
+    if (s.canalVidro) l.push(['Canal do vidro (largura)', `${fmtMm(s.canalVidro.x1 - s.canalVidro.x0)} mm`], ['Fundo do canal (a partir de baixo)', `${fmtMm(s.canalVidro.y0)} mm`]);
+    l.push(['Parede (estimada)', `${fmtMm(s.parede)} mm`], ['Vazados', String((s.vazados || []).length)]);
+    return l;
   }
   // o que cada controle deve fazer agora
   function estadoControles(e) {
-    const editor = !!e.podeEditar, lendo = !!e.lendo;
+    const editor = !!e.podeEditar, livre = editor && !e.ocupado;
     return {
-      gerar: editor && !lendo && !!e.temImagem && e.disponivel !== false,
-      escolher: editor && !lendo,
-      conferir: !!e.temProposta,
-      aceitar: editor && !lendo && !!e.temProposta,
-      tentar: editor && !lendo && !!e.temProposta && !!e.temImagem,
+      extrair: livre && !!e.temImagem,
+      escolher: livre,
+      conferir: !!e.temDesenho,
+      aceitar: livre && !!e.temProposta,
+      ajustar: livre && (!!e.temProposta || !!e.temRascunho),
       junta: editor && !!e.temProposta,
     };
   }
-  // erro da API -> { titulo, itens[], achado }. 422 traz os motivos e o que foi achado.
-  function mensagemErro(e) {
-    const d = (e && e.dados) || {};
-    const itens = Array.isArray(d.erros) ? d.erros.map(String).slice(0, 6) : [];
-    let achado = '';
-    if (d.achado) {
-      const a = d.achado;
-      achado = `O que a leitura achou: contorno com ${a.contornoPontos} ponto(s), ${a.vazados} vazado(s), ${(a.cotas || []).length} cota(s)${a.tipo === 'trilho' ? '' : a.canalVidro ? ' e o canal do vidro' : ', sem canal do vidro'}.`;
+  // resultado da extração -> o que dizer: { situacao (passo 3), erro (caixa vermelha) }
+  function textoResultado(r, trilho) {
+    if (!r) return { situacao: '', erro: '' };
+    if (r.ok) {
+      const canal = trilho ? 'Desenho extraído.' : r.canalAuto ? 'Canal do vidro detectado sozinho. Se estiver errado, clique dentro do canal certo.' : 'Canal do vidro marcado. Para refazer, clique de novo dentro do canal.';
+      return { situacao: canal + ' Nada foi salvo ainda.', erro: '' };
     }
-    const titulo = e && e.status === 422 && itens.length ? 'A leitura não resultou num desenho válido. Nada foi salvo.' : String((e && e.message) || 'Não foi possível ler a imagem.');
-    return { titulo, itens, achado };
+    if (r.etapa === 'canal') return { situacao: r.erros[0], erro: '' };
+    if (r.componente !== undefined) return { situacao: 'Nada foi proposto. Se o desenho marcado não é o perfil, clique no perfil na imagem.', erro: r.erros.join(' ') };
+    return { situacao: '', erro: r.erros.join(' ') };
   }
-  const DICAS = 'Dicas: envie só a seção transversal (o corte), limpa, com as cotas legíveis e em alta resolução; evite fotos inclinadas e imagens com muita coisa ao redor.';
+  // calibração calculada sobre a imagem lida reduzida -> pixels da imagem original
+  function calibracaoOriginal(cal, f) {
+    return cal ? { mmPorPx: cal.mmPorPx * f, origem: { px: cal.origem.px / f, py: cal.origem.py / f } } : null;
+  }
 
   // ----------------------------------------------------------------------------------------------------------------
   // tela
@@ -76,9 +74,11 @@
   let ctx = null, ed = null;
   let el = {};
   let produto = null;
-  let imagem = null;            // { blob, tipo, origem:'produto'|'arquivo', url, el: HTMLImageElement|null }
-  let proposta = null;
-  let lendo = false, tempo = 0, relogio = 0, disponivel = true, juntaConfirmada = false, codigoImagem = null, tokenImg = 0;
+  let imagem = null;            // { blob, tipo, url, pixels: {data,width,height,fator}|null }
+  let resultado = null;         // última extração
+  let analise = null;           // análise da imagem com o limiar atual
+  let escolha = { componente: null, ponto: null, clique: null };   // perfil escolhido por clique e ponto do canal
+  let ocupado = false, juntaEscolhida = null, assinatura = null, codigoImagem = null, tokenImg = 0;
 
   const $ = id => document.getElementById(id);
   function h(tag, attrs, ...filhos) {
@@ -92,17 +92,18 @@
     return e;
   }
   const podeEditar = () => !!(ctx && ctx.pode('perfis.desenho'));
+  const ehTrilho = () => !!produto && produto.classe === 'Trilhos';
 
   function atualizarControles() {
-    if (!el.gerar) return;
-    const s = estadoControles({ podeEditar: podeEditar(), lendo, temImagem: !!imagem, disponivel, temProposta: !!proposta });
-    el.gerar.disabled = !s.gerar;
+    if (!el.extrair) return;
+    const s = estadoControles({ podeEditar: podeEditar(), ocupado, temImagem: !!imagem, temDesenho: !!(resultado && resultado.sobreposicao), temProposta: !!(resultado && resultado.ok), temRascunho: !!(resultado && resultado.rascunho) });
+    el.extrair.disabled = !s.extrair;
+    el.extrair.textContent = ocupado ? 'Extraindo…' : 'Extrair da imagem';
     el.usarProduto.disabled = !s.escolher || !(produto && produto.salvo && produto.temImagem);
     el.enviar.disabled = !s.escolher;
     el.passo3.hidden = !s.conferir;
     el.aceitar.disabled = !s.aceitar;
-    el.tentar.disabled = !s.tentar;
-    el.progresso.hidden = !lendo;
+    el.ajustar.disabled = !s.ajustar;
     el.junta45.disabled = el.juntaReta.disabled = !s.junta;
   }
 
@@ -112,27 +113,23 @@
     el.mini.hidden = true; el.mini.removeAttribute('src'); el.miniVazio.hidden = false;
   }
   function limparResultado() {
-    proposta = null; juntaConfirmada = false;
-    el.erro.hidden = true; el.erro.textContent = '';
+    resultado = null; analise = null;
+    escolha = { componente: null, ponto: null, clique: null };
+    erro('');
     atualizarControles();
   }
-  function mostrarImagem(blob, tipo, origem) {
+  function mostrarImagem(blob, tipo) {
     if (imagem && imagem.url) URL.revokeObjectURL(imagem.url);
     const url = URL.createObjectURL(blob);
-    imagem = { blob, tipo, origem, url, el: null };
-    el.mini.onload = () => { imagem && imagem.url === url && (imagem.el = el.mini); };
-    el.mini.onerror = () => { if (imagem && imagem.url === url) { soltarImagem(); erro({ titulo: 'Não foi possível exibir esta imagem (use PNG ou JPEG).', itens: [], achado: '' }); atualizarControles(); } };
+    imagem = { blob, tipo, url, pixels: null };
+    el.mini.onerror = () => { if (imagem && imagem.url === url) { soltarImagem(); limparResultado(); erro('Não foi possível exibir esta imagem (use PNG ou JPEG).'); } };
     el.mini.src = url; el.mini.hidden = false; el.miniVazio.hidden = true;
+    el.limiar.value = '0';
     limparResultado();
   }
-  function erro(m) {
-    el.erro.textContent = '';
-    el.erro.hidden = !m;
-    if (!m) return;
-    el.erro.appendChild(h('b', { texto: m.titulo }));
-    if (m.itens && m.itens.length) { const ul = h('ul'); m.itens.forEach(t => ul.appendChild(h('li', { texto: t }))); el.erro.appendChild(ul); }
-    if (m.achado) el.erro.appendChild(h('p', { classe: 'dica', texto: m.achado }));
-    el.erro.appendChild(h('p', { classe: 'dica', texto: DICAS }));
+  function erro(texto) {
+    el.erro.textContent = texto || '';
+    el.erro.hidden = !texto;
   }
 
   async function carregarImagemDoProduto(silencioso) {
@@ -142,8 +139,7 @@
       const blob = await ctx.api('/produtos/imagem/' + encodeURIComponent(produto.codigo), {}, true);
       if (tk !== tokenImg) return false;
       codigoImagem = produto.codigo;
-      mostrarImagem(blob, blob.type || 'image/jpeg', 'produto');
-      atualizarControles();
+      mostrarImagem(blob, blob.type || 'image/jpeg');
       return true;
     } catch (e) { if (!silencioso) ctx.toast('Não foi possível carregar a imagem do produto: ' + e.message, 'erro'); return false; }
   }
@@ -151,123 +147,164 @@
     const msg = validarArquivo(arq);
     if (msg) { ctx.toast(msg, 'erro'); return; }
     tokenImg++;
-    mostrarImagem(arq, arq.type, 'arquivo');
-    atualizarControles();
+    mostrarImagem(arq, arq.type);
   }
 
-  // ---------- gerar ----------
-  async function gerar(semConfirmar) {
-    if (lendo || !imagem || !produto || !podeEditar()) return;
-    if (semConfirmar !== true && ed && ed.temAlteracao() && !(await ctx.confirmar('Substituir o desenho em edição?', 'Há alterações não salvas no desenho. O desenho gerado vai substituí-las.'))) return;
-    erro(null);
-    proposta = null;
-    lendo = true; tempo = 0;
-    el.progTxt.textContent = 'Enviando a imagem…';
-    relogio = setInterval(() => { tempo++; el.progTxt.textContent = `Lendo a imagem e montando o desenho… ${tempo} s. Costuma levar de 20 a 60 segundos; não feche esta página.`; }, 1000);
-    atualizarControles();
+  // ---------- extração ----------
+  const imagemPronta = () => new Promise((ok, falhou) => {
+    if (el.mini.complete && el.mini.naturalWidth) { ok(); return; }
+    el.mini.addEventListener('load', () => ok(), { once: true });
+    el.mini.addEventListener('error', () => falhou(new Error('imagem inválida')), { once: true });
+  });
+  function lerPixelsDaImagem(im) {
+    const f = Math.min(1, LADO_MAX_LEITURA / Math.max(im.naturalWidth, im.naturalHeight));
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(im.naturalWidth * f)); cv.height = Math.max(1, Math.round(im.naturalHeight * f));
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    c.drawImage(im, 0, 0, cv.width, cv.height);
+    const d = c.getImageData(0, 0, cv.width, cv.height);
+    return { data: d.data, width: d.width, height: d.height, fator: f };
+  }
+  // há no editor algo que a extração não pôs lá? Então pergunta antes de substituir.
+  async function podeSubstituir() {
+    if (!ed.temAlteracao() || (assinatura !== null && ed.assinatura() === assinatura)) return true;
+    return ctx.confirmar('Substituir o desenho em edição?', 'Há alterações não salvas no desenho. O desenho extraído da imagem vai substituí-las.');
+  }
+  async function carregarNoEditor(secao, calibracao) {
+    await ed.carregarProposta(secao, { blob: imagem.blob, calibracao: calibracaoOriginal(calibracao, imagem.pixels.fator || 1) });
+    if (juntaEscolhida && !ehTrilho()) ed.definirJunta(juntaEscolhida);
+    assinatura = ed.assinatura();
+  }
+  // roda a extração com as escolhas dadas; só troca o que está na tela se a pessoa aceitar substituir o que editou
+  async function rodar(nova, refazerAnalise) {
+    if (ocupado || !imagem || !produto || !podeEditar()) return;
     const origem = imagem;
+    ocupado = true; atualizarControles();
     try {
-      const opts = origem.origem === 'arquivo' ? { method: 'POST', body: origem.blob, headers: { 'Content-Type': origem.tipo } } : { method: 'POST' };
-      const r = await ctx.api('/perfil_secoes/' + encodeURIComponent(produto.codigo) + '/ler_imagem', opts);
-      if (!r || !r.secao) throw new Error('Resposta inesperada do servidor.');
-      proposta = r;
-      juntaConfirmada = !(r.secao.estimada || []).includes('junta');
-      await ed.carregarProposta(r.secao, { blob: origem.blob, calibracao: r.calibracao });
-      renderConferencia();
-      ctx.toast('Desenho gerado. Confira antes de salvar.', 'ok');
+      await imagemPronta();
+      await new Promise(r => setTimeout(r, 0));   // deixa o botão mostrar "Extraindo…"
+      if (imagem !== origem) return;
+      if (!origem.pixels) origem.pixels = (ctx.lerPixels || lerPixelsDaImagem)(el.mini);
+      const an = refazerAnalise || !analise ? PP.analisar(origem.pixels, { ajusteLimiar: Number(el.limiar.value) || 0 }) : analise;
+      let componente = nova.componente;
+      if (refazerAnalise) { const c = an.ok && nova.ponto ? PP.componenteNoPonto(an, nova.ponto) : null; componente = c ? c.id : null; }   // os números dos desenhos mudam a cada análise
+      const r = PP.extrair(an, {
+        alturaMm: el.altura.value, larguraMm: el.largura.value, codigo: Number(produto.codigo), modelo: produto.modelo,
+        ...(ehTrilho() ? { tipo: 'trilho' } : {}), componente, cliqueCanal: nova.clique
+      });
+      if (r.ok && !(await podeSubstituir())) return;
+      if (imagem !== origem) return;
+      analise = an.ok ? an : null; resultado = r;
+      escolha = { componente: r.componente === undefined ? null : r.componente, ponto: nova.ponto, clique: nova.clique };
+      if (r.ok) await carregarNoEditor(r.secao, r.calibracao);
     } catch (e) {
-      erro(mensagemErro(e));
-    } finally {
-      clearInterval(relogio); relogio = 0; lendo = false;
-      atualizarControles();
-      if (proposta && el.passo3.scrollIntoView) el.passo3.scrollIntoView({ block: 'nearest' });
-    }
+      if (imagem === origem) { resultado = null; analise = null; }
+      ocupado = false; render();
+      erro('Não foi possível ler esta imagem: ' + ((e && e.message) || 'erro desconhecido'));
+      return;
+    } finally { ocupado = false; atualizarControles(); }
+    render();
+  }
+  const extrair = () => rodar({ ...escolha }, true);
+
+  async function cliqueNaImagem(ev) {
+    if (!resultado || resultado.componente === undefined || !analise || ocupado || !podeEditar()) return;
+    const r = el.canvas.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) return;
+    const ponto = [(ev.clientX - r.left) / r.width * resultado.imagem.largura, (ev.clientY - r.top) / r.height * resultado.imagem.altura];
+    const c = PP.classificarClique(analise, resultado.componente, ponto);
+    if (!c) return;
+    if (c.tipo === 'perfil') await rodar({ componente: c.id, ponto, clique: null }, false);
+    else if (!ehTrilho()) await rodar({ componente: resultado.componente, ponto: escolha.ponto, clique: ponto }, false);
   }
 
   // ---------- conferência ----------
   function paleta() {
     const cs = getComputedStyle(document.documentElement);
     const v = n => cs.getPropertyValue(n).trim() || 'white';
-    return { contorno: v('--primary-color'), vazado: v('--info-color'), ok: v('--success-color'), aviso: v('--warning-color'), texto: v('--text-dark'), fundo: v('--bg') };
+    return { contorno: v('--primary-color'), vazado: v('--info-color'), ok: v('--success-color'), aviso: v('--warning-color') };
   }
   function desenharSobreposicao() {
-    if (!proposta || !imagem || !el.mini.naturalWidth) return;
-    const src = el.mini, W = proposta.imagem.largura, H = proposta.imagem.altura;
-    const cw = Math.min(1400, Math.max(400, src.naturalWidth));
+    if (!resultado || !resultado.sobreposicao || !imagem || !el.mini.naturalWidth) return;
+    const W = resultado.imagem.largura, H = resultado.imagem.altura;
+    const cw = Math.min(1400, Math.max(600, W));
     const f = cw / W;
     const cv = el.canvas; cv.width = Math.round(cw); cv.height = Math.round(H * f);
     const c = cv.getContext('2d'), P = paleta();
-    c.fillStyle = P.fundo; c.fillRect(0, 0, cv.width, cv.height);
-    c.drawImage(src, 0, 0, cv.width, cv.height);
+    c.fillStyle = 'white'; c.fillRect(0, 0, cv.width, cv.height);   // imagem transparente precisa de fundo claro
+    c.drawImage(el.mini, 0, 0, cv.width, cv.height);
     const lw = Math.max(2, cw / 450);
-    const poli = (pts, cor) => {
+    const poli = (pts, cor, tracejado) => {
       if (!pts || !pts.length) return;
+      c.save(); if (tracejado) c.setLineDash([lw * 3, lw * 2]);
       c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0] * f, p[1] * f) : c.moveTo(p[0] * f, p[1] * f))); c.closePath();
-      c.save(); c.globalAlpha = 0.22; c.fillStyle = cor; c.fill(); c.restore();
+      if (!tracejado) { c.globalAlpha = 0.18; c.fillStyle = cor; c.fill(); c.globalAlpha = 1; }
       c.strokeStyle = cor; c.lineWidth = lw; c.stroke();
-      pts.forEach(p => { c.beginPath(); c.arc(p[0] * f, p[1] * f, lw * 1.6, 0, Math.PI * 2); c.fillStyle = cor; c.fill(); });
+      if (!tracejado) pts.forEach(p => { c.beginPath(); c.arc(p[0] * f, p[1] * f, lw * 1.4, 0, Math.PI * 2); c.fillStyle = cor; c.fill(); });
+      c.restore();
     };
-    const s = proposta.sobreposicao || {};
+    const s = resultado.sobreposicao;
+    if (!resultado.ok) poli(s.caixa, P.aviso, true);
     poli(s.contorno, P.contorno);
     (s.vazados || []).forEach(v => poli(v, P.vazado));
-    if (s.canal) { // faixa do canal do vidro (tracejada)
-      c.save(); c.setLineDash([lw * 3, lw * 2]); c.strokeStyle = P.ok; c.lineWidth = lw;
-      c.strokeRect(s.canal.x0 * f, s.canal.y0 * f, (s.canal.x1 - s.canal.x0) * f, (s.canal.y1 - s.canal.y0) * f); c.restore();
-    }
-    c.font = `${Math.max(12, Math.round(cw / 70))}px sans-serif`;
-    (s.cotas || []).forEach(k => {
-      const cor = k.bate ? P.ok : P.aviso;
-      c.strokeStyle = cor; c.lineWidth = lw; c.beginPath(); c.moveTo(k.p1[0] * f, k.p1[1] * f); c.lineTo(k.p2[0] * f, k.p2[1] * f); c.stroke();
-      [k.p1, k.p2].forEach(p => { c.beginPath(); c.arc(p[0] * f, p[1] * f, lw * 1.4, 0, Math.PI * 2); c.fillStyle = cor; c.fill(); });
-      c.fillStyle = cor; c.fillText(String(k.texto), ((k.p1[0] + k.p2[0]) / 2) * f + 6, ((k.p1[1] + k.p2[1]) / 2) * f - 4);
-    });
+    if (s.canal) poli([[s.canal.x0, s.canal.y0], [s.canal.x1, s.canal.y0], [s.canal.x1, s.canal.y1], [s.canal.x0, s.canal.y1]], P.ok, true);
+    if (!resultado.ok && escolha.clique) { c.beginPath(); c.arc(escolha.clique[0] * f, escolha.clique[1] * f, lw * 2.5, 0, Math.PI * 2); c.strokeStyle = P.aviso; c.lineWidth = lw; c.stroke(); }
   }
-  function renderConferencia() {
-    if (!proposta) return;
-    const conf = rotuloConfianca(proposta.confianca);
-    el.selo.textContent = conf.texto; el.selo.className = 'pa-selo ' + conf.nivel;
-    const corpo = el.cotas.querySelector('tbody'); corpo.textContent = '';
-    const linhas = linhasCotas(proposta.cotasLidas);
-    linhas.forEach(l => corpo.appendChild(h('tr', { classe: l.classe }, h('td', { texto: l.lida }), h('td', { classe: 'num', texto: l.desenho }), h('td', { texto: l.resultado }))));
-    if (!linhas.length) corpo.appendChild(h('tr', null, h('td', { colspan: '3', texto: 'Nenhuma cota lida.' })));
+  function render() {
+    const t = textoResultado(resultado, ehTrilho());
+    erro(t.erro);
+    el.situacao.textContent = t.situacao;
+    el.situacao.className = 'pa-situacao ' + (resultado && resultado.ok ? 'ok' : 'pendente');
+    const corpo = el.medidas.querySelector('tbody'); corpo.textContent = '';
+    const linhas = resultado && resultado.ok ? linhasMedidas(resultado.secao) : [];
+    linhas.forEach(([a, b]) => corpo.appendChild(h('tr', null, h('td', { texto: a }), h('td', { classe: 'num', texto: b }))));
+    el.medidasBox.hidden = !linhas.length;
     el.avisos.textContent = '';
-    const avisos = (proposta.avisos || []).concat(proposta.observacoes ? ['Observação da leitura: ' + proposta.observacoes] : []);
+    const avisos = (resultado && resultado.avisos) || [];
     avisos.forEach(a => el.avisos.appendChild(h('li', { texto: a })));
     el.avisosBox.hidden = !avisos.length;
     renderJunta();
     atualizarControles();
-    // a imagem precisa estar decodificada para o canvas
-    if (el.mini.complete && el.mini.naturalWidth) desenharSobreposicao(); else el.mini.addEventListener('load', desenharSobreposicao, { once: true });
+    desenharSobreposicao();
   }
   function renderJunta() {
-    const atual = ed ? ed.juntaAtual() : 'reta';
-    el.junta45.classList.toggle('ativo', juntaConfirmada && atual === 'meia_esquadria');
-    el.juntaReta.classList.toggle('ativo', juntaConfirmada && atual === 'reta');
-    el.juntaBox.classList.toggle('definida', juntaConfirmada);
-    el.juntaDica.textContent = juntaConfirmada ? 'Junta definida. Você pode mudar enquanto não salvar.' : 'A imagem raramente mostra como as peças se encontram nos cantos: confirme. Enquanto não escolher, vale corte reto.';
+    el.junta45.classList.toggle('ativo', juntaEscolhida === 'meia_esquadria');
+    el.juntaReta.classList.toggle('ativo', juntaEscolhida === 'reta');
+    el.juntaBox.classList.toggle('definida', !!juntaEscolhida);
+    el.juntaDica.textContent = juntaEscolhida ? 'Junta definida. Você pode mudar enquanto não salvar.' : 'O corte da seção não mostra como as peças se encontram nos cantos: confirme. Enquanto não escolher, vale corte reto.';
   }
   function escolherJunta(j) {
-    if (!ed || !ed.definirJunta(j)) return;
-    juntaConfirmada = true;
+    if (!ed || !resultado || !resultado.ok) return;
+    const intacto = ed.assinatura() === assinatura;
+    if (!ed.definirJunta(j)) return;
+    juntaEscolhida = j;
+    if (intacto) assinatura = ed.assinatura();
     renderJunta();
   }
 
   async function aceitar() {
-    if (!proposta || lendo) return;
-    if (!juntaConfirmada && !(await ctx.confirmar('Salvar com a junta sem confirmar?', 'A leitura da imagem não sabe se o corte é a 45° ou reto: o desenho vai com junta reta. Se não tiver certeza, volte e escolha. Salvar assim mesmo?'))) return;
+    if (!resultado || !resultado.ok || ocupado) return;
+    if (!ehTrilho() && !juntaEscolhida && !(await ctx.confirmar('Salvar com a junta sem confirmar?', 'A imagem não diz se o corte é a 45° ou reto: o desenho vai com junta reta. Se não tiver certeza, volte e escolha. Salvar assim mesmo?'))) return;
     el.aceitar.disabled = true;
     const ok = await ed.salvar();
-    if (ok) { limparResultado(); ctx.toast('Desenho aceito e salvo.', 'ok'); }
+    if (ok) { assinatura = null; limparResultado(); ctx.toast('Desenho aceito e salvo.', 'ok'); }
     else atualizarControles();
   }
-  async function tentarDeNovo() { limparResultado(); await gerar(true); }   // já houve confirmação ao gerar a primeira vez
+  async function ajustar() {
+    if (!resultado || ocupado || !podeEditar()) return;
+    if (!resultado.ok) { // sem o canal: leva o contorno e os vazados para o traçador, onde o canal pode ser marcado à mão
+      if (!resultado.rascunho || !(await podeSubstituir())) return;
+      await carregarNoEditor(resultado.rascunho, resultado.calibracao);
+    }
+    ed.abrirManual();
+  }
 
   // ---------- eventos ----------
   const IDS = {
-    raiz: 'pa-raiz', indisponivel: 'pa-indisponivel', mini: 'pa-mini', miniVazio: 'pa-mini-vazio', usarProduto: 'pa-usar-produto', enviar: 'pa-enviar', arq: 'pa-arq', solta: 'pa-solta',
-    gerar: 'pa-gerar', progresso: 'pa-progresso', progTxt: 'pa-prog-txt', erro: 'pa-erro', passo3: 'pa-passo3', canvas: 'pa-canvas', selo: 'pa-selo', cotas: 'pa-cotas',
-    avisosBox: 'pa-avisos-box', avisos: 'pa-avisos', juntaBox: 'pa-junta-box', juntaDica: 'pa-junta-dica', junta45: 'pa-junta-45', juntaReta: 'pa-junta-reta',
-    aceitar: 'pa-aceitar', tentar: 'pa-tentar', ajustar: 'pa-ajustar'
+    raiz: 'pa-raiz', mini: 'pa-mini', miniVazio: 'pa-mini-vazio', usarProduto: 'pa-usar-produto', enviar: 'pa-enviar', arq: 'pa-arq', solta: 'pa-solta',
+    altura: 'pa-altura', largura: 'pa-largura', extrair: 'pa-extrair', limiar: 'pa-limiar', erro: 'pa-erro', passo3: 'pa-passo3', canvas: 'pa-canvas', situacao: 'pa-situacao',
+    medidasBox: 'pa-medidas-box', medidas: 'pa-medidas', avisosBox: 'pa-avisos-box', avisos: 'pa-avisos', juntaBox: 'pa-junta-box', juntaDica: 'pa-junta-dica', junta45: 'pa-junta-45', juntaReta: 'pa-junta-reta',
+    aceitar: 'pa-aceitar', ajustar: 'pa-ajustar'
   };
   function ligarEventos() {
     el.usarProduto.addEventListener('click', () => carregarImagemDoProduto(false));
@@ -278,24 +315,30 @@
     ['dragenter', 'dragover'].forEach(n => el.solta.addEventListener(n, e => { e.preventDefault(); el.solta.classList.add('sobre'); }));
     ['dragleave', 'drop'].forEach(n => el.solta.addEventListener(n, e => { e.preventDefault(); el.solta.classList.remove('sobre'); }));
     el.solta.addEventListener('drop', e => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f && !el.enviar.disabled) usarArquivo(f); });
-    el.gerar.addEventListener('click', () => gerar());
+    if (document.addEventListener) document.addEventListener('paste', e => {
+      if (!podeAba() || !podeEditar() || ocupado || !e.clipboardData) return;
+      const item = Array.from(e.clipboardData.items || []).find(i => i.kind === 'file' && TIPOS.includes(i.type));
+      const f = item && item.getAsFile();
+      if (f) { e.preventDefault(); usarArquivo(f); }
+    });
+    el.extrair.addEventListener('click', extrair);
+    // medidas novas: a proposta anterior deixa de valer (o perfil e o ponto do canal escolhidos continuam)
+    [el.altura, el.largura].forEach(i => {
+      i.addEventListener('input', () => { if (resultado) { resultado = null; erro(''); atualizarControles(); } });
+      i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!el.extrair.disabled) return extrair(); } });
+    });
+    el.limiar.addEventListener('change', () => { if (imagem && el.altura.value && el.largura.value) return extrair(); });   // vale também depois de uma falha
+    el.canvas.addEventListener('click', cliqueNaImagem);
     el.aceitar.addEventListener('click', aceitar);
-    el.tentar.addEventListener('click', tentarDeNovo);
-    el.ajustar.addEventListener('click', () => { if (ed) ed.abrirManual(); });
+    el.ajustar.addEventListener('click', ajustar);
     el.junta45.addEventListener('click', () => escolherJunta('meia_esquadria'));
     el.juntaReta.addEventListener('click', () => escolherJunta('reta'));
-    // ao abrir a aba: carrega a imagem do produto (uma vez por produto) e confere se a leitura está liberada no servidor
+    // ao abrir a aba: carrega a imagem do produto (uma vez por produto)
     document.querySelectorAll('.aba').forEach(a => a.addEventListener('click', () => { if (a.dataset.aba === 'desenho3d') aoAtivarAba(); }));
   }
   async function aoAtivarAba() {
     if (!ctx || !produto || !podeEditar()) return;
-    if (!imagem && codigoImagem !== produto.codigo) carregarImagemDoProduto(true);
-    try {
-      const d = await ctx.api('/perfil_secoes/leitura_imagem/disponivel');
-      disponivel = !!d.disponivel;
-      el.indisponivel.textContent = disponivel ? '' : (d.mensagem || 'Leitura de imagem não configurada no servidor.') + ' Use “Ajustar manualmente” para desenhar à mão.';
-      el.indisponivel.hidden = disponivel;
-    } catch (_) { /* sem resposta: deixa tentar; o erro aparece ao gerar */ }
+    if (!imagem && codigoImagem !== produto.codigo) await carregarImagemDoProduto(true);
     atualizarControles();
   }
 
@@ -304,7 +347,8 @@
     const outro = !produto || produto.codigo !== info.codigo || info.recarregar;
     produto = info;
     if (outro) {
-      tokenImg++; codigoImagem = null;
+      tokenImg++; codigoImagem = null; juntaEscolhida = null; assinatura = null;
+      el.altura.value = ''; el.largura.value = '';
       soltarImagem(); limparResultado();
     }
     atualizarControles();
@@ -313,7 +357,7 @@
   const podeAba = () => { const a = document.querySelector('.aba.ativa'); return !!a && a.dataset.aba === 'desenho3d'; };
 
   function iniciar(contexto) {
-    if (ctx) return;
+    if (ctx || !PP) return;
     ctx = contexto; ed = contexto.editor;
     for (const k of Object.keys(IDS)) {
       el[k] = $(IDS[k]);
@@ -323,5 +367,5 @@
     atualizarControles();
   }
 
-  return { iniciar, produtoMudou, validarArquivo, rotuloConfianca, linhasCotas, estadoControles, mensagemErro, MAX_BYTES, TIPOS, DICAS };
+  return { iniciar, produtoMudou, validarArquivo, linhasMedidas, estadoControles, textoResultado, calibracaoOriginal, MAX_BYTES, TIPOS };
 });
