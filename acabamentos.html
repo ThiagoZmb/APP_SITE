@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self' https://elegance-server-backend.onrender.com; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elegance Dashboard - Acabamentos</title>
+    <link rel="stylesheet" href="acabamentos.css?v=202612040100">
+    <link rel="stylesheet" href="tema.css?v=202612061500">
+    <script src="layout.js?v=202612061600" defer></script>
+    <script src="entregas_comum.js?v=202611281000" defer></script>
+    <script src="calculo/aparencia.js?v=202612040100" defer></script>
+    <script src="acabamentos.js?v=202612040100" defer></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo" id="user-empresa"></div>
+            <div class="user-profile">
+                <div class="user-avatar" id="user-avatar">E</div>
+                <div class="user-info">
+                    <span id="user-name">Usuário</span>
+                    <span class="user-cargo" id="user-cargo"></span>
+                </div>
+            </div>
+        </header>
+        <nav class="sidebar">
+            <div class="menu-title">Menu Principal</div>
+        </nav>
+        <main>
+            <h1 class="welcome-title">Acabamentos</h1>
+            <p class="welcome-subtitle">Como cada acabamento e revestimento aparece no 3D do orçamento. O tom vem das cores que já estão no sistema; aqui se define a superfície. Quem ficar sem aparência continua como antes.</p>
+
+            <div class="ac-abas" role="tablist">
+                <button type="button" class="aba ativa" id="ac-aba-acabamento" role="tab" aria-selected="true">Acabamentos</button>
+                <button type="button" class="aba" id="ac-aba-revestimento" role="tab" aria-selected="false">Revestimentos</button>
+            </div>
+
+            <div class="ac-grade">
+                <section class="painel">
+                    <div class="ac-filtros">
+                        <input type="search" id="ac-busca" placeholder="Buscar pelo nome" aria-label="Buscar pelo nome" autocomplete="off">
+                        <label class="ac-caixa"><input type="checkbox" id="ac-so-sem"> Só sem aparência</label>
+                        <span class="cinza" id="ac-contagem" aria-live="polite"></span>
+                    </div>
+                    <div class="tabela-wrap" id="ac-lista"><p class="vazio">Carregando…</p></div>
+                </section>
+
+                <section class="painel ac-editor" id="ac-editor" hidden aria-labelledby="ac-nome">
+                    <h2 id="ac-nome"></h2>
+                    <div class="ac-palco"><span class="ac-esfera ac-grande ac-sem" id="ac-amostra" role="img" aria-label="Amostra da aparência"></span></div>
+
+                    <label class="ac-rotulo" for="ac-tipo">Superfície</label>
+                    <select id="ac-tipo"></select>
+
+                    <div id="ac-ajustes">
+                        <label class="ac-rotulo" for="ac-brilho">Brilho: <span id="ac-brilho-valor"></span></label>
+                        <input type="range" id="ac-brilho" min="0" max="100" step="1">
+                        <div id="ac-linha-transp">
+                            <label class="ac-rotulo" for="ac-transp">Transparência: <span id="ac-transp-valor"></span></label>
+                            <input type="range" id="ac-transp" min="0" max="95" step="1">
+                        </div>
+                        <button type="button" class="btn-mini" id="ac-padrao">Voltar ao padrão da superfície</button>
+                    </div>
+
+                    <span class="ac-rotulo">Cor própria (usada quando o item não tem cor, como no anodizado)</span>
+                    <div class="ac-linha">
+                        <label class="ac-caixa"><input type="checkbox" id="ac-sem-cor"> Sem cor própria</label>
+                        <input type="color" id="ac-cor" aria-label="Cor própria">
+                    </div>
+
+                    <label class="ac-rotulo" for="ac-ver">Ver com a cor (não é gravada)</label>
+                    <select id="ac-ver"></select>
+
+                    <p class="ac-msg" id="ac-msg" role="alert"></p>
+                    <div class="ac-linha">
+                        <button type="button" class="btn btn-primary" id="ac-salvar">Salvar</button>
+                        <button type="button" class="btn btn-secondary" id="ac-limpar">Limpar aparência</button>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <div id="toasts" aria-live="polite"></div>
+</body>
+</html>
