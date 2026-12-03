@@ -13,6 +13,8 @@ Projeto: `docs/superpowers/specs/2026-12-02-apresentacao-3d-design.md`.
 
 - Só leitura: fotografia do formulário; nada é gravado, nada muda no item, no preço, no 2D ou no PDF. Nenhum valor em dinheiro na tela. A única coisa guardada no navegador é a cor de parede e de móvel (`apresentacao3d_cores`).
 - "Esquerda" = olhando a porta de frente.
+- Face do perfil (decisão do dono, 2026-12-02): nas portas de armário (giro, basculante, frente de gaveta) o vidro fica na face de fora, com a aba estreita, e a face larga de alumínio por dentro (`vidroNaFrente` em `montarCaixas`). No correr a face não muda.
+- Com a apresentação aberta a página atrás não rola (só o painel tem barra de rolagem).
 - Giro sem par: uma porta (seletor "Folha" quando as configurações diferem); em par: duas, dobradiças para fora, só no armário. Basculante e frente de gaveta: uma, só no armário.
 - Correr: raias = quantidade do trilho superior dos acessórios do sistema, ×2 quando o nome diz "Duplo"; sem sistema, 2. Os nomes de configuração do banco (`config_sistema_correr.CONFIG`) não são usados (decisão do dono).
 - Aberturas: recolher à esquerda/direita (2+ portas, 2+ raias; parcial quando faltam raias); do centro para os lados (4+, par); afastar para fora do vão (2 portas num trilho); 1 porta corre para um dos lados; 3+ portas num trilho: sem movimento, com aviso. Folhas da mesma raia nunca se atravessam (teste de 1 a 12 folhas).
@@ -61,13 +63,9 @@ Botão esquerdo: segura a porta (fora dela, gira). Botão do meio: só câmera (
 
 ## Cotas (apresentacao_cotas.js)
 
-Portas: altura e largura das folhas, vão (A × L), transpasse (fechadas) e passagem livre (muda com a porta). Ambiente: teto, largura e os dois comprimentos, **clicáveis** para digitar (teto só no portal); as portas não se editam (a apresentação não altera o item). Móveis sem cota. Botão "Cotas" liga e desliga.
+Portas: altura e largura das folhas, vão (A × L), transpasse (fechadas) e passagem livre (muda com a porta). Ambiente: teto, largura e os dois comprimentos (com o nome do ambiente: "Comprimento Cozinha", "comp. Sala"), **clicáveis** para digitar (teto só no portal); as portas não se editam (a apresentação não altera o item). Móveis sem cota. A caixa "Mostrar cotas", na seção Medidas do painel (visível em todos os cenários), liga e desliga.
 
 - Com transpasse, as folhas ficam em pelo menos 2 raias mesmo que o orçamento conte 1 trilho, para a sobreposição desenhada ser a digitada.
-
-## Medidas no painel
-
-"Valem para os dois ambientes": altura do teto e largura. "Comprimento de cada ambiente": um campo com o nome de cada um ("Comprimento da cozinha", "Comprimento da área de serviço"), o mesmo nome nas cotas.
 
 ## Limitações conhecidas
 

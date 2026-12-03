@@ -76,6 +76,12 @@
     const outros = Array.from(document.body.children).map(f => [f, f.inert]);
     outros.forEach(([f]) => { f.inert = true; });
     document.body.appendChild(raizEl);
+    // a página atrás não rola: senão aparecem duas barras, a dela e a do painel
+    [document.documentElement, document.body].filter(e => e && e.style).forEach(e => {
+      const rolagem = e.style.overflow || '';
+      e.style.overflow = 'hidden';
+      s.limpar.push(() => { e.style.overflow = rolagem; });
+    });
     const tecla = e => {
       if (e.key !== 'Escape' || (e.target && e.target.className === 'ap3d-cota-campo')) return; // no campo da cota, o Esc só cancela a digitação
       e.stopPropagation(); fechar();
@@ -125,14 +131,14 @@
     // ----- área do desenho e controles -----
     const palco = el('div', { classe: 'ap3d-palco' });
     const avisos = el('div', { classe: 'ap3d-avisos', attrs: { 'aria-live': 'polite' } });
-    const linhaCenarios = el('div', { classe: 'ap3d-linha' });
+    // todos os ambientes numa combobox só (as divisórias num grupo), para o painel ocupar menos
+    const selCenario = el('select', { attrs: { 'aria-label': 'Cenário' } });
+    const grupoCenario = el('div', { classe: 'ap3d-campo' }, [selCenario]);
     const selAbertura = el('select', { attrs: { 'aria-label': 'Abertura' } });
     const grupoAbertura = el('label', { classe: 'ap3d-campo', texto: '' }, [el('span', { texto: 'Abertura' }), selAbertura]);
-    const selPar = el('select', { attrs: { 'aria-label': 'Ambientes' } });
     const selInst = el('select', { attrs: { 'aria-label': 'Instalação' } });
-    const grupoPar = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Ambientes' }), selPar]);
     const grupoInst = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Instalação' }), selInst]);
-    let ultimaDivisoria = Ambientes.IDS[0];
+    let ultimaInstalacao = Ambientes.INSTALACOES[0].id;
     const selFolha = el('select', { attrs: { 'aria-label': 'Folha representada' } });
     const grupoFolha = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Folha' }), selFolha]);
     const bAbrir = botao('Abrir', () => { if (ehCorrer() && v.cena.funcionamento === 'mao-amiga') puxarAte(estaAberta() ? 0 : 1); else animar(estaAberta() ? fechado() : aberto()); }, 'btn-mini ap3d-abrir');
@@ -144,8 +150,7 @@
       if (v.cena.ok) v.az = v.cena.vista.az;
       pedirQuadro();
     });
-    const campos = {}, nomesDosCampos = {};
-    const renomear = (chave, texto) => { nomesDosCampos[chave].nome.textContent = texto; nomesDosCampos[chave].campo.setAttribute('aria-label', `${texto} (mm)`); };
+    const campos = {}, nomesCampos = {};
     const definirMedida = (chave, texto) => {
       const n = Math.round(Number(texto));
       escolhas.medidas = { ...escolhas.medidas, [chave]: n > 0 ? n : undefined };
@@ -157,15 +162,12 @@
       const i = el('input', { attrs: { type: 'number', step: '50', min: '0', inputmode: 'numeric', 'aria-label': `${rotulo} (mm)` } });
       i.addEventListener('change', () => definirMedida(chave, i['value']));
       campos[chave] = i;
-      const nome = el('span', { texto: rotulo });
-      nomesDosCampos[chave] = { nome, campo: i };
-      return el('label', { classe: `ap3d-campo ap3d-medida ap3d-${chave}` }, [nome, i]);
+      nomesCampos[chave] = el('span', { texto: rotulo });
+      return el('label', { classe: 'ap3d-campo ap3d-medida' }, [nomesCampos[chave], i]);
     };
     const linhaMedidas = el('div', { classe: 'ap3d-medidas' }, [
-      el('p', { classe: 'ap3d-grupo-medida', texto: 'Valem para os dois ambientes' }),
       campoMedida('peDireito', 'Altura do teto'), campoMedida('largura', 'Largura'),
-      el('p', { classe: 'ap3d-grupo-medida', texto: 'Comprimento de cada ambiente' }),
-      campoMedida('compFrente', 'Comprimento do 1º ambiente'), campoMedida('compFundo', 'Comprimento do 2º ambiente')
+      campoMedida('compFrente', 'Comprimento'), campoMedida('compFundo', 'Comprimento')
     ]);
     const selLado = el('select', { attrs: { 'aria-label': 'Lado direito' } });
     const grupoLado = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Lado direito' }), selLado]);
@@ -204,16 +206,17 @@
       el('div', { classe: 'ap3d-linha' }, [bAbrir, el('span', { texto: 'Fechadas' }), guia, el('span', { texto: 'Abertas' }), dica])
     ]);
     const secao = (titulo, filhos) => el('section', { classe: 'ap3d-secao' }, [el('h3', { texto: titulo })].concat(filhos));
-    const secaoMedidas = secao('Medidas (mm)', [linhaMedidas]);
-    const bCotas = botao('Cotas', () => { v.cotas = !v.cotas; marcar(bCotas, v.cotas); pedirQuadro(); });
-    marcar(bCotas, true);
+    const marcaCotas = el('input', { attrs: { type: 'checkbox' } });
+    marcaCotas['checked'] = v.cotas;
+    marcaCotas.addEventListener('change', () => { v.cotas = !!marcaCotas['checked']; pedirQuadro(); });
+    // a seção fica sempre à vista (as cotas das portas existem em todos os cenários); os campos são só do ambiente
+    const secaoMedidas = secao('Medidas (mm)', [el('label', { classe: 'ap3d-marcar' }, [marcaCotas, el('span', { texto: 'Mostrar cotas' })]), linhaMedidas]);
     const painel = el('aside', { classe: 'ap3d-painel', attrs: { 'aria-label': 'Configurações da apresentação' } }, [
-      secao('Cenário', [linhaCenarios, grupoPar, grupoInst, grupoLado, bParede, coresPortal]),
+      secao('Cenário', [grupoCenario, grupoInst, grupoLado, bParede, coresPortal]),
       secao('Portas', [grupoFunc, grupoAbertura, grupoFolha, bInverter]),
       secaoMedidas,
       secao('Aparência', [bolinhas('Parede', PAREDES, 'parede'), bolinhas('Móvel', MOVEIS, 'movel')]),
       secao('Vista', [el('div', { classe: 'ap3d-linha' }, [
-        bCotas,
         botao('Frente', () => vista(0, 4)), botao('Perspectiva', () => { if (v.cena.ok) vista(v.cena.vista.az, v.cena.vista.el); }), bOutro, bPessoa,
         botao('Tela cheia', () => {
           if (document.fullscreenElement) document.exitFullscreen();
@@ -537,6 +540,18 @@
       select['value'] = escolhido;
     }
 
+    // no correr as divisórias viram o grupo "Divisória de ambientes", um par por linha; a instalação fica à parte
+    function opcoesDeCenario(c) {
+      const opcao = (id, texto) => el('option', { texto, attrs: { value: id } });
+      const itens = c.cenarios.filter(id => !Ambientes.ler(id)).map(id => opcao(id, ROTULO_CENARIO[id]));
+      if (c.cenarios.some(id => Ambientes.ler(id))) {
+        itens.splice(1, 0, el('optgroup', { attrs: { label: ROTULO_CENARIO.divisoria } },
+          Ambientes.PARES.map(p => opcao(Ambientes.idCenario(p.id, ultimaInstalacao), p.rotulo))));
+      }
+      selCenario.replaceChildren(...itens);
+      selCenario['value'] = c.cenario;
+    }
+
     function reconstruir() {
       v.cena = Cena.montar(s.dados, escolhas);
       avisos.textContent = v.cena.ok ? v.cena.avisos.join(' ') : v.cena.motivo;
@@ -546,23 +561,19 @@
       v.anim = null;
       if (v.estado.length !== n) v.estado = fechado();
       escolhas.cenario = c.cenario;
-      // no correr os seis ambientes viram um botão só, com as listas "Ambientes" e "Instalação"
-      if (c.divisoria) ultimaDivisoria = c.cenario;
-      const botoes = c.cenarios.filter(id => !Ambientes.ler(id)).map(id => [id, ROTULO_CENARIO[id], id === c.cenario]);
-      if (c.cenarios.some(id => Ambientes.ler(id))) botoes.splice(1, 0, [ultimaDivisoria, ROTULO_CENARIO.divisoria, !!c.divisoria]);
-      linhaCenarios.replaceChildren(...botoes.map(([id, rotulo, ligado]) => {
-        const b = botao(rotulo, () => trocarCenario(id));
-        marcar(b, ligado);
-        return b;
-      }));
-      grupoPar.hidden = grupoInst.hidden = !c.divisoria;
-      bParede.hidden = secaoMedidas.hidden = !c.divisoria;
+      if (c.divisoria) ultimaInstalacao = c.divisoria.instalacao;
+      opcoesDeCenario(c);
+      grupoInst.hidden = !c.divisoria;
+      bParede.hidden = linhaMedidas.hidden = !c.divisoria;
       grupoLado.hidden = !c.divisoria || !c.divisoria.cozinha;
       if (c.divisoria) {
         if (c.divisoria.cozinha) opcoesDe(selLado, Ambientes.LADOS.map(l => [l.id, l.rotulo]), c.divisoria.lado);
         Object.keys(campos).forEach(k => { campos[k]['value'] = String(c.divisoria.medidas[k]); });
-        renomear('compFrente', `Comprimento da ${c.divisoria.nomes.frente}`);
-        renomear('compFundo', `Comprimento da ${c.divisoria.nomes.fundo}`);
+        ['frente', 'fundo'].forEach(lado => {
+          const chave = lado === 'frente' ? 'compFrente' : 'compFundo', rotulo = `Comprimento ${c.divisoria.nomes[lado]}`;
+          nomesCampos[chave].textContent = rotulo;
+          campos[chave].setAttribute('aria-label', `${rotulo} (mm)`);
+        });
         campos.peDireito.disabled = c.divisoria.instalacao === 'gesso'; // no gesso o teto é a altura da porta
       }
       if (c.divisoria) {
@@ -571,7 +582,6 @@
       }
       coresPortal.hidden = !c.divisoria || c.divisoria.instalacao !== 'portal';
       if (c.divisoria) {
-        opcoesDe(selPar, Ambientes.PARES.map(p => [p.id, p.rotulo]), c.divisoria.par);
         opcoesDe(selInst, Ambientes.INSTALACOES.map(i => [i.id, i.rotulo]), c.divisoria.instalacao);
       }
       grupoFunc.hidden = !c.plano || n < 2;
@@ -598,9 +608,8 @@
       if (v.cena.ok) { v.az = v.cena.vista.az; v.el = v.cena.vista.el; }
       enquadrar();
     }
-    const trocarDivisoria = () => trocarCenario(Ambientes.idCenario(selPar['value'], selInst['value']));
-    selPar.addEventListener('change', trocarDivisoria);
-    selInst.addEventListener('change', trocarDivisoria);
+    selCenario.addEventListener('change', () => trocarCenario(selCenario['value']));
+    selInst.addEventListener('change', () => trocarCenario(Ambientes.idCenario(v.cena.divisoria.par, selInst['value'])));
 
     // quanto as portas estão abertas, em média (0 fechadas .. 1 abertas), para a guia acompanhar a mão e o botão
     function abertura() {

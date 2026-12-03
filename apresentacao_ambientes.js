@@ -18,9 +18,9 @@
     { id: 'cozinha-servico', rotulo: 'Cozinha ↔ Área de serviço', frente: 'cozinha', fundo: 'servico' },
     { id: 'cozinha-sala', rotulo: 'Cozinha ↔ Sala', frente: 'cozinha', fundo: 'sala' }
   ];
-  const NOMES = { varanda: 'varanda', sala: 'sala', cozinha: 'cozinha', servico: 'área de serviço' };
-  const nomes = id => { const p = PARES.find(x => x.id === id); return { frente: NOMES[p.frente], fundo: NOMES[p.fundo] }; };
   const PISOS = { varanda: 'piso-deck', sala: 'piso-madeira', cozinha: 'piso-porcelanato', servico: 'piso-porcelanato' };
+
+  const NOMES = { varanda: 'Varanda', sala: 'Sala', cozinha: 'Cozinha', servico: 'Área de serviço' };
 
   const idCenario = (par, instalacao) => `${par}:${instalacao}`;
   const IDS = PARES.flatMap(p => INSTALACOES.map(i => idCenario(p.id, i.id)));
@@ -236,10 +236,10 @@
       MOVEIS[amb]({ meia, comp: comp[nome], forro, z0, add, pe, grupo, lado: direito });
     });
     return {
-      pecas, forro, face: face(c.instalacao), paredeAParede: !porFora && meia - borda < 0.5, lado: direito, avisos,
+      pecas, forro, nomes: { frente: NOMES[par.frente], fundo: NOMES[par.fundo] }, face: face(c.instalacao), paredeAParede: !porFora && meia - borda < 0.5, lado: direito, avisos,
       medidas: { peDireito: forro, largura: Math.round(2 * meia), compFrente: comp.frente, compFundo: comp.fundo }
     };
   }
 
-  return { nomes, PARES, INSTALACOES, LADOS, PADRAO, IDS, idCenario, ler, face, montar };
+  return { PARES, INSTALACOES, LADOS, PADRAO, IDS, idCenario, ler, face, montar };
 });

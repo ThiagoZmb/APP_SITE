@@ -545,6 +545,12 @@
         html body .kit-correr label { color: var(--primary-color) !important; }
         .kit-aviso { flex: 1 0 100%; white-space: pre-line; color: var(--warning-fg); }
         .kit-aviso[hidden] { display: none; }
+        /* portas pelo tamanho do móvel (porta_movel_tela.js) */
+        .porta-movel { margin-bottom: 12px; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 8px; }
+        .porta-movel[hidden] { display: none; }
+        .porta-movel summary { min-height: 32px; cursor: pointer; font-weight: 700; color: var(--primary-color); }
+        .porta-movel .grid-form { margin-top: 10px; }
+        .porta-movel .btn-mini { min-height: 40px; margin-top: 6px; }
         .kit-caixa { max-width: 520px; max-height: calc(100vh - 32px); overflow-y: auto; }
         .kit-linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border-color); }
         .kit-nome { flex: 1 1 180px; overflow-wrap: anywhere; }
@@ -739,6 +745,21 @@
                     <!-- MEDIDAS -->
                     <div class="secao-item" id="quadro-medidas">
                         <h4 id="tit-medidas">📐 Medidas e quantidade</h4>
+                        <!-- PORTAS PELO MÓVEL (porta_movel_tela.js; giro e basculante): preenche Altura, Largura e Qtd -->
+                        <details id="pm-quadro" class="porta-movel" hidden>
+                            <summary>Calcular pelo tamanho do móvel</summary>
+                            <div class="grid-form">
+                                <div class="form-group"><label for="pm-altura">Altura do móvel (mm)</label><input type="text" inputmode="numeric" data-inteiro id="pm-altura" placeholder="0"></div>
+                                <div class="form-group"><label for="pm-largura">Largura do móvel (mm)</label><input type="text" inputmode="numeric" data-inteiro id="pm-largura" placeholder="0"></div>
+                                <div class="form-group"><label for="pm-portas">Portas lado a lado</label><input type="text" inputmode="numeric" data-inteiro id="pm-portas" value="1"></div>
+                                <div class="form-group"><label for="pm-montagem">Montagem</label><select id="pm-montagem"></select></div>
+                                <div class="form-group"><label for="pm-chapa">Chapa do móvel (mm)</label><input type="text" inputmode="decimal" id="pm-chapa"></div>
+                                <div class="form-group"><label for="pm-folga-borda">Folga em cada borda (mm)</label><input type="text" inputmode="decimal" id="pm-folga-borda"></div>
+                                <div class="form-group"><label for="pm-folga-entre">Folga entre portas (mm)</label><input type="text" inputmode="decimal" id="pm-folga-entre"></div>
+                            </div>
+                            <div class="viz-status" id="pm-resultado" role="status"></div>
+                            <button type="button" class="btn-mini" id="pm-usar">Usar nas portas</button>
+                        </details>
                         <div class="grid-form">
                             <div class="form-group"><label for="f-qtd">Qtd</label><input type="number" min="1" step="1" data-inteiro id="f-qtd" value="1"></div>
                             <div class="form-group f-porta"><label for="f-altura">Altura (mm)</label><input type="text" inputmode="numeric" data-inteiro id="f-altura" placeholder="0"></div>
@@ -1087,13 +1108,13 @@
     <script src="importar_itens.js?v=202610261800"></script>
     <script src="desenhos.js?v=202610272200"></script>
     <script src="calculo/perfil_secoes.js?v=202612071200"></script>
-    <script src="desenho3d.js?v=202612022300"></script>
-    <link rel="stylesheet" href="apresentacao3d.css?v=202612031200">
+    <script src="desenho3d.js?v=202612031400"></script>
+    <link rel="stylesheet" href="apresentacao3d.css?v=202612031300">
     <script src="apresentacao_regras.js?v=202612030800"></script>
-    <script src="apresentacao_ambientes.js?v=202612031200"></script>
-    <script src="apresentacao_cena.js?v=202612031200"></script>
-    <script src="apresentacao_cotas.js?v=202612031200"></script>
-    <script src="apresentacao3d.js?v=202612031200"></script>
+    <script src="apresentacao_ambientes.js?v=202612031300"></script>
+    <script src="apresentacao_cena.js?v=202612031400"></script>
+    <script src="apresentacao_cotas.js?v=202612031300"></script>
+    <script src="apresentacao3d.js?v=202612031400"></script>
     <script src="alteracao_valor.js?v=202611041200"></script>
     <script src="virar_pedido.js?v=202611231000"></script>
     <script src="impressao_pdf.js?v=202611231000"></script>
@@ -1103,6 +1124,8 @@
     <script src="auditoria_calculo.js?v=202611191400"></script>
     <script src="produto_pronto_tela.js?v=202612071200"></script>
     <script src="kit_correr_tela.js?v=202612030900"></script>
+    <script src="calculo/porta_movel.js?v=202612031500"></script>
+    <script src="porta_movel_tela.js?v=202612031500"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';
@@ -1176,6 +1199,8 @@
                 contexto: () => frenteAtual + '|' + val('sel-cliente') + '|' + editandoIndex
             }
         }) : null;
+        // Portas pelo tamanho do móvel (porta_movel_tela.js): preenche Altura, Largura e Qtd como se fossem digitadas
+        const portaMovel = window.PortaMovelTela ? PortaMovelTela.ligar({ doc: document, armazem: localStorage }) : null;
         // Estado do frmPortasAbrir.vb (memória do projeto na RAM)
         const FRASE_REF_FUROS = '(Furos medidos de BAIXO para CIMA)';
         let coresGrupos = {};              // repo.List_Cores agrupada por Tipo
@@ -1324,6 +1349,7 @@
             atualizarMetragemSerr();
             if (wrapPares) wrapPares.style.display = ehPorta && !ehCorrer ? '' : 'none';
             alternarCamposPuxador(!ehPorta ? '' : (document.getElementById('f-puxador')?.value || ''));
+            if (portaMovel) portaMovel.mostrar(frenteAtual);
             if (ehCorrer && document.getElementById('chk-pares').checked) document.getElementById('chk-pares').checked = false;
             garantirFolhas();
             sincronizarFurosComMemoria();
@@ -3024,6 +3050,7 @@
             if (catAvulso) { document.getElementById('f-av-cat').value = catAvulso; aoMudarCategoriaAvulso(); }
             else atualizarCamposAvulso();
             document.getElementById('calc-status').textContent = '';
+            if (portaMovel) portaMovel.mostrar(frenteAtual); // o formulário limpo esvaziou as regras do quadro do móvel
         }
         // ============ LISTA DE ITENS ============
         // Desenho limpo da porta (PNG) para a coluna Imagem do PDF. O canvas é desenhado agora, com o formulário ainda preenchido; o PNG sai em seguida.

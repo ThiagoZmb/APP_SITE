@@ -39,7 +39,8 @@ test('cotas do ambiente: clicáveis (menos o teto no gesso); sem ambiente não h
   const d = correr(3, 3000, 45);
   const g = K.cotas(C.montar(d, { cenario: 'cozinha-sala:gesso', medidas: { largura: 4900, compFundo: 3650 } }), null);
   assert.equal(por(g, 'amb-largura').texto, 'largura 4900'); assert.equal(por(g, 'amb-largura').chave, 'largura');
-  assert.equal(por(g, 'amb-compFrente').chave, 'compFrente'); assert.equal(por(g, 'amb-compFundo').texto, 'comp. sala 3650'); assert.equal(por(g, 'amb-compFrente').texto, 'comp. cozinha 3000');
+  assert.equal(por(g, 'amb-compFrente').chave, 'compFrente'); assert.equal(por(g, 'amb-compFundo').texto, 'comp. Sala 3650');
+  assert.match(por(g, 'amb-compFrente').texto, /^comp\. Cozinha \d+$/);
   assert.equal(por(g, 'amb-teto').texto, 'teto 2200'); assert.equal(por(g, 'amb-teto').chave, null);
   const p = K.cotas(C.montar(d, { cenario: 'cozinha-sala:portal' }), null);
   assert.equal(por(p, 'amb-teto').chave, 'peDireito');

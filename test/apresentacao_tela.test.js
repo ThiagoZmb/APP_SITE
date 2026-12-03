@@ -39,7 +39,7 @@ test('texturas dos ambientes são desenhadas em canvas e liberadas', () => {
   const js = ler('apresentacao3d.js');
   assert.match(js, /CanvasTexture/); assert.match(js, /\.map\.dispose\(\)/);
   assert.doesNotMatch(js, /TextureLoader|new Image|\.(png|jpe?g|glb)/i);
-  assert.match(js, /'Ambientes'/); assert.match(js, /'Instalação'/);
+  assert.match(js, /'aria-label': 'Cenário'/); assert.match(js, /el\('optgroup'/); assert.match(js, /'Instalação'/);
 });
 
 test('desenho3d.js exporta o que a apresentação reaproveita', () => {
@@ -86,9 +86,11 @@ test('abrir duas vezes deixa uma camada; fechar antes de o Three.js chegar não 
     const p1 = A.abrir(dados, { titulo: 'x' }), p2 = A.abrir(dados, { titulo: 'x' });
     assert.equal(camadas(body).length, 1);
     assert.equal(fundo.inert, true);
+    assert.equal(body.style.overflow, 'hidden'); // sem a barra de rolagem da página atrás da apresentação
     A.fechar();
     assert.equal(camadas(body).length, 0);
     assert.equal(fundo.inert, false);
+    assert.equal(body.style.overflow, '');
     entregar({ WebGLRenderer: function () { criados++; } });
     assert.equal(await p1, false); assert.equal(await p2, false);
     assert.equal(criados, 0);
@@ -116,7 +118,7 @@ test('sem altura e largura abre só o aviso; sem WebGL avisa e não deixa camada
 
 test('medidas do ambiente: campos na ordem altura, largura, comprimentos; lado direito e canelado', () => {
   const js = ler('apresentacao3d.js');
-  const pos = ["'Altura do teto'", "'Largura'", "'compFrente'", "'compFundo'"].map(t => js.indexOf(t));
+  const pos = ["'Altura do teto'", "'Largura'", "'compFrente', 'Comprimento'", "'compFundo', 'Comprimento'"].map(t => js.indexOf(t));
   assert.ok(pos.every((p, i) => p > 0 && (!i || p > pos[i - 1])), String(pos));
   assert.match(js, /'Lado direito'/); assert.match(js, /listras/);
   assert.match(ler('desenho3d.js'), /userData\.listras/);
@@ -148,15 +150,6 @@ test('a tela azul da varanda mostra o mar, desenhado na hora, com o horizonte na
 test('cotas na tela: botão, carregadas antes da apresentação, e o Esc do campo não fecha tudo', () => {
   const js = ler('apresentacao3d.js'), h = ler('orcamentos.html');
   assert.ok(h.indexOf('<script src="apresentacao_cotas.js') > 0 && h.indexOf('<script src="apresentacao_cotas.js') < h.indexOf('<script src="apresentacao3d.js'));
-  assert.match(js, /'Cotas'/); assert.match(js, /createElementNS/); assert.match(js, /ap3d-cota-campo/);
+  assert.match(js, /'Mostrar cotas'/); assert.match(js, /c\.divisoria\.nomes/); assert.match(js, /createElementNS/); assert.match(js, /ap3d-cota-campo/);
   assert.doesNotMatch(ler('apresentacao_cotas.js'), /fetch\(|innerHTML|R\$|valor|preco|preço|desconto/i);
-});
-
-test('as medidas dizem de que ambiente são: teto e largura dos dois; um comprimento com o nome de cada um', () => {
-  const js = ler('apresentacao3d.js');
-  assert.match(js, /Valem para os dois ambientes/);
-  assert.match(js, /`Comprimento da \$\{[^}]*nomes\.frente\}`/); assert.match(js, /`Comprimento da \$\{[^}]*nomes\.fundo\}`/);
-  const C = require('../apresentacao_cena.js'), A = require('../apresentacao_ambientes.js');
-  assert.deepEqual(A.nomes('cozinha-servico'), { frente: 'cozinha', fundo: 'área de serviço' });
-  assert.deepEqual(A.nomes('varanda-sala'), { frente: 'varanda', fundo: 'sala' });
 });

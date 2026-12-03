@@ -34,6 +34,19 @@ test('sem altura ou largura não monta', () => {
   assert.equal(r.ok, false); assert.equal(r.motivo, 'Informe a altura e a largura para ver o 3D.');
 });
 
+test('perfil: nas portas de armário o vidro fica na face de fora e o alumínio largo (do caneco) por dentro; correr não muda', () => {
+  const com = d => { d.geo.perfil = '1036'; return C.montar(d, {}).folhas[0]; };
+  for (const frente of ['Porta de giro', 'Porta basculante', 'Frente de gaveta']) {
+    const f = com(dados({ frente }));
+    const vidro = f.caixas.find(c => c.tipo === 'vidro'), perfil = f.caixas.find(c => c.tipo === 'perfil');
+    assert.ok(vidro.z > 0, `${frente} vidro z=${vidro.z}`);
+    const xs = perfil.secao.contorno.filter(p => p[1] === 45).map(p => p[0]);
+    assert.equal(Math.min(...xs), 0, `${frente}: a face de 45 mm tem de encostar no lado de dentro`);
+    assert.ok(Math.max(...xs) < perfil.secao.largura);
+  }
+  assert.ok(com(correr(2, [])).caixas.find(c => c.tipo === 'vidro').z < 0);
+});
+
 test('giro: dobradiça esquerda e direita abrem para a frente, com a dobradiça parada', () => {
   for (const [lado, sinal] of [['Esquerda', 1], ['Direita', -1]]) {
     const c = C.montar(dados({ lados: [lado] }), {});
