@@ -4,7 +4,7 @@ Desenho do projeto, 2026-12-03. Situação: **aguardando aprovação do dono**. 
 
 ## Para que serve
 
-Ter um cadastro da aparência de cada acabamento, cor e revestimento, pronto para ser usado a qualquer momento: primeiro no 3D da apresentação, depois em outras partes (como os desenhos que apareciam nas listas de escolha do VB). Hoje o 3D só muda a cor do perfil quando o desenho do perfil tem cor para o acabamento; o vidro sai sempre igual e a cor escolhida no item não aparece.
+Ter um cadastro da aparência de cada acabamento e revestimento (as cores já existem na tabela `cores`), pronto para ser usado a qualquer momento: primeiro no 3D da apresentação, depois em outras partes (como os desenhos que apareciam nas listas de escolha do VB). Hoje o 3D só muda a cor do perfil quando o desenho do perfil tem cor para o acabamento; o vidro sai sempre igual e a cor escolhida no item não aparece.
 
 ## Caminhos considerados
 
@@ -28,13 +28,14 @@ Ter um cadastro da aparência de cada acabamento, cor e revestimento, pronto par
 
 ## Como a aparência é montada (proposta)
 
-Três listas, cada uma com os nomes que o sistema já tem:
+**As cores são aproveitadas da tabela `cores`** (pergunta do dono, 2026-12-03): o tom vem de `cores.REF_SISTEMA`, sem recadastrar e sem tabela nova de cores. Consulta de 2026-12-03 (só leitura): Sólida 36 de 36 e Metálica 21 de 23 no formato de 8 dígitos; "Bronze 1001" e "Bronzita" têm 6 dígitos (o código deve aceitar os dois); "Tinta Citrino" e "Tinta Pirita" estão gravadas como preto (conferir com o dono); `cores.IMAGEM` está vazia.
+
+A receita nova cobre só o que o banco não tem, em duas listas:
 
 | Lista | De onde vêm os nomes | O que a receita guarda |
 |---|---|---|
 | Acabamentos | `acabamentos` | tipo de superfície; cor própria (usada quando o item não tem cor, ex.: anodizado) |
-| Cores | `cores` (só Sólida e Metálica) | a cor |
-| Revestimentos | modelos de `revestimentos_permitidos` | tipo, cor, transparência |
+| Revestimentos | modelos de `revestimentos_permitidos` | tipo, cor própria (usada quando o item não tem cor), transparência |
 
 Em um item, o **acabamento dá a superfície** e a **cor dá o tom**: "Pintura sólida" + "Preto" = preto com superfície de pintura. Assim não é preciso cadastrar cada combinação.
 
@@ -42,19 +43,20 @@ Em um item, o **acabamento dá a superfície** e a **cor dá o tom**: "Pintura s
 
 ## Tela (proposta)
 
-**Produtos → Acabamentos.** Três abas (Acabamentos, Cores, Revestimentos), busca e filtro "sem aparência". Cada linha: amostra, nome, tipo. Ao clicar: tipo, cor, brilho, transparência e a esfera ampliada, com **Salvar** e **Limpar aparência**.
+**Produtos → Acabamentos.** Duas abas (Acabamentos, Revestimentos), busca e filtro "sem aparência". Na amostra dá para escolher uma cor da tabela para ver o resultado; a tela não edita cores. Cada linha: amostra, nome, tipo. Ao clicar: tipo, cor, brilho, transparência e a esfera ampliada, com **Salvar** e **Limpar aparência**.
 
 ## Uso no 3D (proposta)
 
 - Perfil, divisores e trilhos: acabamento + cor do perfil.
 - Puxador: acabamento + cor do puxador.
-- Vidro/revestimento: receita do revestimento; a cor do revestimento do item, se tiver receita, troca o tom.
+- A cor sempre vem de `cores.REF_SISTEMA`; referência inválida mantém o que aparece hoje.
+- Vidro/revestimento: receita do revestimento; a cor do revestimento do item, se estiver na tabela `cores`, troca o tom.
 - Ordem de preferência: biblioteca; sem receita, o que aparece hoje (cor do desenho do perfil ou o padrão). **Nome sem receita nunca muda nada.**
 - Vidro continua com 4 mm.
 
 ## Dados e permissões
 
-- Tabela nova `web_acabamentos`: lista, nome, tipo, cor, brilho, transparência, ativo, versão, quem e quando. Um registro por lista e nome. "Limpar aparência" desativa; nada é apagado. Conflito de versão não sobrescreve.
+- Tabela nova `web_acabamentos`: lista, nome, tipo, cor, brilho, transparência, ativo, versão, quem e quando. Um registro por lista (acabamento ou revestimento) e nome. "Limpar aparência" desativa; nada é apagado. Conflito de versão não sobrescreve.
 - Ler: `orcamentos.criar` ou `acabamentos.gerir`. Gravar: `acabamentos.gerir` (nova; começa só no Administrador).
 - Sem dinheiro em nenhuma resposta. Nenhuma tabela do VB é alterada.
 
