@@ -35,6 +35,10 @@
   // vidro: azul-esverdeado saturado, bem distinto do perfil (#c3c8cd, cinza claro) e do fundo escuro; borda mais escura do mesmo tom
   const CORES = { perfil: '#c3c8cd', puxador: '#2b2f33', vidro: '#5fc9e8', vidroBorda: '#1f7f9c', furo: '#1f2d2d', trilho: '#5f6670', contorno: '#6b7178' };
   const OPACIDADE_VIDRO = 0.5;
+  // seções extrudadas: abaixo deste ângulo duas facetas são a mesma superfície curva (sombreado contínuo)
+  const ANGULO_VIVO = 40;
+  // linha ao longo da peça só nas bordas das faces externas (face = trecho reto deste tamanho, encostado na caixa da seção)
+  const FACE_MIN_MM = 1.5, ENCOSTO_MM = 1;
 
   const VISTAS = {
     frontal: { az: 0, el: 0 },
@@ -293,11 +297,42 @@
     return { ok: true, caixas, limites: calcularLimites(caixas), folhas: n, secao: sec ? sec.modelo : null, espessuraPorta: T };
   }
 
+  // normais das laterais, por anel (contorno anti-horário e buracos horários: (dy, -dx) aponta para fora do material).
+  // Devolve, para cada aresta i, as normais do início e do fim dela: unidas à vizinha quando a dobra é suave.
+  function normaisDoAnel(anel) {
+    const n = anel.length, suave = Math.cos(rad(ANGULO_VIVO));
+    const faces = anel.map((a, i) => {
+      const b = anel[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+      return [dy / l, -dx / l];
+    });
+    const unir = (propria, vizinha) => {
+      if (propria[0] * vizinha[0] + propria[1] * vizinha[1] < suave) return [propria[0], propria[1], 0];
+      const x = propria[0] + vizinha[0], y = propria[1] + vizinha[1], l = Math.hypot(x, y) || 1;
+      return [x / l, y / l, 0];
+    };
+    return faces.map((f, i) => [unir(f, faces[(i + n - 1) % n]), unir(f, faces[(i + 1) % n])]);
+  }
+
+  // vértices do contorno que levam linha ao longo da peça. Uma por ponto da seção seria um feixe de listras: seção
+  // traçada tem dezenas de pontos a menos de 1 mm, e numa peça de metros as linhas caem no mesmo pixel.
+  function cantosPrincipais(anel) {
+    const xs = anel.map(p => p[0]), ys = anel.map(p => p[1]);
+    const lados = [[0, Math.min(...xs)], [0, Math.max(...xs)], [1, Math.min(...ys)], [1, Math.max(...ys)]];
+    const cantos = new Set();
+    anel.forEach((a, i) => {
+      const j = (i + 1) % anel.length, b = anel[j];
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < FACE_MIN_MM) return;
+      if (lados.some(([e, v]) => Math.abs(a[e] - v) <= ENCOSTO_MM && Math.abs(b[e] - v) <= ENCOSTO_MM)) { cantos.add(i); cantos.add(j); }
+    });
+    return Array.from(cantos, i => anel[i]);
+  }
+
   // Malha de uma peça de perfil em coordenadas LOCAIS (x,y = seção; z = ao longo da peça, 0..comprimento), com as pontas
   // conforme a junta da seção (PerfilSecoes.pontasPeca): reta = tampas planas; meia_esquadria = tampas no plano de 45°.
   // `triangular(contorno, buracos)` devolve triângulos [i,j,k] sobre contorno+buracos concatenados (no navegador:
-  // THREE.ShapeUtils.triangulateShape). Devolve { posicoes:[x,y,z,...] } com 3 vértices por triângulo (sombreamento chapado),
-  // com enrolamento voltado para fora (contorno anti-horário, buracos horários).
+  // THREE.ShapeUtils.triangulateShape). Devolve { posicoes, normais } ([x,y,z,...], 3 vértices por triângulo, enrolamento
+  // voltado para fora: contorno anti-horário, buracos horários) e { arestas } (pares de pontos das linhas de contorno:
+  // o contorno inteiro nas duas pontas e, ao longo da peça, só os cantos principais).
   function montarMalhaPeca(secao, comprimento, triangular) {
     const area2 = r => r.reduce((a, q, i) => { const w = r[(i + 1) % r.length]; return a + q[0] * w[1] - w[0] * q[1]; }, 0);
     const horario = r => area2(r) < 0 ? r : r.slice().reverse();
@@ -305,25 +340,37 @@
     const contorno = anti(secao.contorno);
     const buracos = (secao.vazados || []).map(horario);
     const pontas = q => (SECOES ? SECOES.pontasPeca(secao, q[1], comprimento) : [0, comprimento]);
-    const pos = [];
-    const tri = (a, b, c) => { pos.push(...a, ...b, ...c); };
+    const pos = [], nor = [], arestas = [];
+    const tri = (a, b, c, na, nb, nc) => { pos.push(...a, ...b, ...c); nor.push(...na, ...(nb || na), ...(nc || na)); };
     const v0 = q => [q[0], q[1], pontas(q)[0]], v1 = q => [q[0], q[1], pontas(q)[1]];
     // laterais: um quad por aresta de cada anel
     [contorno, ...buracos].forEach(anel => {
+      const normais = normaisDoAnel(anel);
       for (let i = 0; i < anel.length; i++) {
-        const a = anel[i], b = anel[(i + 1) % anel.length];
-        tri(v0(a), v0(b), v1(b)); tri(v0(a), v1(b), v1(a));
+        const a = anel[i], b = anel[(i + 1) % anel.length], [na, nb] = normais[i];
+        tri(v0(a), v0(b), v1(b), na, nb, nb); tri(v0(a), v1(b), v1(a), na, nb, na);
+        arestas.push(...v0(a), ...v0(b), ...v1(a), ...v1(b));
       }
     });
+    cantosPrincipais(contorno).forEach(q => arestas.push(...v0(q), ...v1(q)));
     // tampas: a de z crescente (fim) sai com enrolamento anti-horário em xy; a do início, invertida
     const todos = contorno.concat(...buracos);
     triangular(contorno, buracos).forEach(([i, j, k]) => {
       let A = todos[i], B = todos[j], C = todos[k];
       if ((B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]) < 0) { const t = B; B = C; C = t; } // força anti-horário
-      tri(v1(A), v1(B), v1(C));
-      tri(v0(A), v0(C), v0(B));
+      tri(v1(A), v1(B), v1(C), [0, 0, 1]);
+      tri(v0(A), v0(C), v0(B), [0, 0, -1]);
     });
-    return { posicoes: pos };
+    // na meia-esquadria as tampas são inclinadas: a normal delas sai dos próprios vértices
+    if (secao.junta === 'meia_esquadria') {
+      for (let i = 0; i < pos.length; i += 9) {
+        if (Math.abs(nor[i + 2]) < 0.5) continue; // lateral
+        const u = [0, 1, 2].map(k => pos[i + 3 + k] - pos[i + k]), w = [0, 1, 2].map(k => pos[i + 6 + k] - pos[i + k]);
+        const x = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...x) || 1;
+        for (let k = 0; k < 9; k++) nor[i + k] = x[k % 3] / l;
+      }
+    }
+    return { posicoes: pos, normais: nor, arestas };
   }
 
   function calcularLimites(caixas) {
@@ -395,7 +442,7 @@
   function criarMalhas(T, caixas) {
     const grupo = new T.Group();
     caixas.forEach(cx => {
-      let geom, mat;
+      let geom, mat, contornoDaPeca = null;
       const cor = new T.Color(cx.cor);
       if (cx.secao) {
         // extrusão da seção real ao longo do comprimento, depois orientada pelos eixos calculados em montarCaixas
@@ -405,11 +452,14 @@
         const malhaPeca = montarMalhaPeca(cx.secao, cx.comprimento, triangular);
         geom = new T.BufferGeometry();
         geom.setAttribute('position', new T.Float32BufferAttribute(malhaPeca.posicoes, 3));
-        geom.computeVertexNormals();
+        geom.setAttribute('normal', new T.Float32BufferAttribute(malhaPeca.normais, 3));
+        contornoDaPeca = new T.BufferGeometry();
+        contornoDaPeca.setAttribute('position', new T.Float32BufferAttribute(malhaPeca.arestas, 3));
         const e = cx.eixos;
         const m = new T.Matrix4().makeBasis(new T.Vector3(...e.sx), new T.Vector3(...e.sy), new T.Vector3(...e.sz));
         m.setPosition(cx.origem[0], cx.origem[1], cx.origem[2]);
         geom.applyMatrix4(m);
+        contornoDaPeca.applyMatrix4(m);
         mat = new T.MeshStandardMaterial({ color: cor, roughness: num(cx.rugosidade, 0.55), metalness: num(cx.metal, 0.45) });
       } else if (cx.tipo === 'furo') {
         geom = new T.CylinderGeometry(cx.raio, cx.raio, cx.d, 20);
@@ -437,7 +487,7 @@
         grupo.add(borda);
       }
       if (cx.tipo === 'perfil' || cx.tipo === 'divisor' || cx.tipo === 'trilho' || cx.tipo === 'puxador') {
-        const linhas = new T.LineSegments(new T.EdgesGeometry(geom), new T.LineBasicMaterial({ color: new T.Color(CORES.contorno) }));
+        const linhas = new T.LineSegments(contornoDaPeca || new T.EdgesGeometry(geom), new T.LineBasicMaterial({ color: new T.Color(CORES.contorno) }));
         linhas.position.copy(malha.position);
         grupo.add(linhas);
       }

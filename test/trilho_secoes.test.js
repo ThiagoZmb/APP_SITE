@@ -338,9 +338,12 @@ test('orcamentos.html passa o modelo e a quantidade do trilho ao 3D', () => {
 
 test('todas as páginas que carregam os scripts alterados usam a versão nova', () => {
   for (const [pagina, scripts, v = '202612100100'] of [
-    ['orcamentos.html', ['calculo/perfil_secoes.js', 'desenho3d.js', 'apresentacao_cena.js', 'apresentacao3d.js']],
-    ['ambientes.html', ['calculo/perfil_secoes.js', 'desenho3d.js', 'apresentacao_cena.js', 'apresentacao3d.js']],
-    ['produtos.html', ['calculo/perfil_secoes.js', 'desenho3d.js', 'calculo/perfil_traco.js']],
+    ['orcamentos.html', ['calculo/perfil_secoes.js', 'apresentacao_cena.js']],
+    ['orcamentos.html', ['desenho3d.js', 'apresentacao3d.js'], '202612100400'],
+    ['ambientes.html', ['calculo/perfil_secoes.js', 'apresentacao_cena.js']],
+    ['ambientes.html', ['desenho3d.js', 'apresentacao3d.js'], '202612100400'],
+    ['produtos.html', ['calculo/perfil_secoes.js', 'calculo/perfil_traco.js']],
+    ['produtos.html', ['desenho3d.js'], '202612100400'],
     ['produtos.html', ['calculo/perfil_imagem.js', 'calculo/perfil_pixels.js', 'perfil_editor.js', 'perfil_auto.js'], '202612110100']
   ]) for (const s of scripts) assert.ok(ler(pagina).includes(`src="${s}?v=${v}"`), `${pagina}: ${s}`);
 });
