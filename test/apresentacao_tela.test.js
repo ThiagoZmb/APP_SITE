@@ -153,3 +153,10 @@ test('cotas na tela: botão, carregadas antes da apresentação, e o Esc do camp
   assert.match(js, /'Mostrar cotas'/); assert.match(js, /c\.divisoria\.nomes/); assert.match(js, /createElementNS/); assert.match(js, /ap3d-cota-campo/);
   assert.doesNotMatch(ler('apresentacao_cotas.js'), /fetch\(|innerHTML|R\$|valor|preco|preço|desconto/i);
 });
+
+test('as linhas das cotas são vermelho vivo, das portas e do ambiente', () => {
+  const css = ler('apresentacao3d.css');
+  assert.match(css, /\.ap3d-cotas path \{[^}]*stroke: #ff0000/);
+  assert.match(css, /\.ap3d-cotas path\.ambiente \{ stroke: #ff0000/);
+  assert.match(css, /\.ap3d \.ap3d-cota \{[^}]*border: 1\.5px solid #ff0000/);
+});
