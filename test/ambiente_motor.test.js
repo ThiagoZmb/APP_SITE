@@ -138,3 +138,15 @@ test('cômodo encolhido: o passeio começa dentro dele', () => {
     assert.ok(Math.abs(p.x) < r.medidas.largura / 2, `x ${p.x}`);
   }
 });
+
+test('móvel e passeio bem no meio do vão continuam no meio quando o vão muda', () => {
+  const a = exemplo();
+  a.moveis = [{ id: 'mesa', tipo: 'mesa', tamanho: 'redonda', x: 0, y: 0, z: 2000, giro: 0 }];
+  a.encaixes[0].passeio = { x: 0, z: 2800, olharX: 0, olharZ: 0 };
+  for (const largura of [1200, 3000]) {
+    const r = monta({ vao: { altura: 2400, largura } }, a);
+    const [x1, x2] = limitesDe(r.pecas.filter(p => p.movelId === 'mesa'));
+    assert.equal(Math.round(x1 + x2) + 0, 0, String(largura));
+    assert.deepEqual([r.passeio.x, r.passeio.olharX], [0, 0], String(largura));
+  }
+});

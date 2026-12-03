@@ -33,6 +33,7 @@
     if (!enc) return null;
     const topo = base + vao.altura, dW = (vao.largura - enc.largura) / 2, dH = topo - enc.altura;
     const emX = (v, lado) => abrir(v, lado, dW);
+    const emPonto = v => (v ? emX(v, sinal(v)) : 0); // o que está bem no meio fica no meio
     const emY = v => (v >= enc.altura ? v + dH : dH < 0 ? Math.min(v, topo) : v);
 
     // 1 e 2: sistema local e ajuste ao vão
@@ -48,8 +49,7 @@
       const tam = Moveis.CATALOGO[m.tipo].tamanhos[m.tamanho];
       const giro = (m.giro - enc.giro + 360) % 360, deLado = giro === 90 || giro === 270;
       let [x, z] = Formato.pontoLocal(m.x, m.z, enc);
-      x = emX(x, sinal(x));
-      if (Math.abs(x) < 1e-9) x = 0;
+      x = emPonto(x);
       // só o que pende do teto ou está acima do vão acompanha a altura; móvel alto de chão fica no piso
       const y = m.tipo === 'luminaria' || m.y > enc.altura ? m.y + dH : m.y;
       return { ...m, x, y, z, giro, w: deLado ? tam.d : tam.w, d: deLado ? tam.w : tam.d, h: tam.h };
@@ -120,7 +120,7 @@
     const p = enc.passeio;
     // o passeio começa dentro do cômodo, mesmo que ele tenha sido encolhido
     const dentro = (v, de, ate) => Math.min(ate - FOLGA, Math.max(de + FOLGA, v));
-    const passeio = { x: dentro(emX(p.x, sinal(p.x)), novo.esq, novo.dir), z: dentro(p.z, novo.fundo, novo.frente), olharX: emX(p.olharX, sinal(p.olharX)), olharZ: p.olharZ };
+    const passeio = { x: dentro(emPonto(p.x), novo.esq, novo.dir), z: dentro(p.z, novo.fundo, novo.frente), olharX: emPonto(p.olharX), olharZ: p.olharZ };
     return {
       pecas, camera, passeio, moveis: lista,
       medidas: { teto: Math.round(novo.teto), largura: Math.round(novo.dir - novo.esq), frente: Math.round(novo.frente), fundo: Math.round(-novo.fundo) },
