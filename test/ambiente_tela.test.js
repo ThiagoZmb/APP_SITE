@@ -88,7 +88,7 @@ test('orcamentos.html carrega os scripts na ordem e entrega a lista à apresenta
 });
 
 test('textos da tela e o que os arquivos não podem fazer', () => {
-  const js = ler('apresentacao_importados.js'), tela = ler('apresentacao3d.js');
+  const js = ler('apresentacao_importados.js'), tela = ler('apresentacao3d.js') + ler('apresentacao_painel.js');
   for (const t of ['Ambientes importados', 'Passear', 'Não foi possível carregar o ambiente.', 'Profundidade da frente', 'Profundidade do fundo', 'Do ambiente', 'Porcelanato', 'Deck', 'não coube']) {
     assert.ok((js + tela).includes(t), t);
   }

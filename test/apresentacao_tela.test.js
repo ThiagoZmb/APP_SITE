@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ler = nome => fs.readFileSync(path.join(__dirname, '..', nome), 'utf8');
-const NOVOS = ['apresentacao_regras.js', 'apresentacao_ambientes.js', 'apresentacao_cena.js', 'apresentacao_realismo.js', 'apresentacao3d.js'];
+const NOVOS = ['apresentacao_painel.js', 'apresentacao_regras.js', 'apresentacao_ambientes.js', 'apresentacao_cena.js', 'apresentacao_realismo.js', 'apresentacao3d.js'];
 
 test('orcamentos.html: a aba 3D abre a apresentação; o 3D pequeno saiu', () => {
   const h = ler('orcamentos.html');
@@ -126,7 +126,13 @@ test('medidas do ambiente: campos na ordem altura, largura, comprimentos; lado d
 
 test('configurações agrupadas num painel lateral, que pode ser escondido', () => {
   const js = ler('apresentacao3d.js'), css = ler('apresentacao3d.css');
-  for (const t of ["'Cenário'", "'Portas'", "'Medidas (mm)'", "'Aparência'", "'Vista'"]) assert.ok(js.includes(`secao(${t}`), t);
+  for (const t of ["'Cenário'", "'Portas'", "'Medidas (mm)'", "'Aparência'"]) assert.ok(js.includes(`secao(${t}`), t);
+  for (const t of ["rotulo: 'Ambiente'", "rotulo: 'Objetos'", 'Painel.abas(', 'Painel.arvore(', 'ap3d-barra', "'Frente'", "'Perspectiva'", "'Passear'", "'Pessoa'", "'Cotas'", "'Tela cheia'"]) assert.ok(js.includes(t), t);
+  assert.doesNotMatch(js, /secao\('Vista'|'Mostrar cotas'/);
+  for (const pagina of ['orcamentos.html', 'ambientes.html']) {
+    const h = ler(pagina), a = h.indexOf('<script src="apresentacao_painel.js');
+    assert.ok(a > 0 && a < h.indexOf('<script src="apresentacao3d.js'), pagina);
+  }
   assert.match(js, /ap3d-painel/); assert.match(js, /'Painel'/);
   assert.match(css, /\.ap3d-painel \{[^}]*overflow: auto/); assert.match(css, /@media \(max-width: 860px\)/);
 });
@@ -150,7 +156,7 @@ test('a tela azul da varanda mostra o mar, desenhado na hora, com o horizonte na
 test('cotas na tela: botão, carregadas antes da apresentação, e o Esc do campo não fecha tudo', () => {
   const js = ler('apresentacao3d.js'), h = ler('orcamentos.html');
   assert.ok(h.indexOf('<script src="apresentacao_cotas.js') > 0 && h.indexOf('<script src="apresentacao_cotas.js') < h.indexOf('<script src="apresentacao3d.js'));
-  assert.match(js, /'Mostrar cotas'/); assert.match(js, /c\.divisoria\.nomes/); assert.match(js, /createElementNS/); assert.match(js, /ap3d-cota-campo/);
+  assert.match(js, /'Cotas'/); assert.match(js, /c\.divisoria\.nomes/); assert.match(js, /createElementNS/); assert.match(js, /ap3d-cota-campo/);
   assert.doesNotMatch(ler('apresentacao_cotas.js'), /fetch\(|innerHTML|R\$|valor|preco|preço|desconto/i);
 });
 

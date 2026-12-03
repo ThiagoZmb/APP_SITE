@@ -140,7 +140,7 @@
   }
 
   // ----- controles (só no navegador); el/botao vêm da apresentação -----
-  function controles({ el, botao, aoMedida, aoPiso, aoMovel, aoSelecionar, teclas, aoAndar }) {
+  function controles({ el, botao, aoMedida, aoPiso, teclas, aoAndar }) {
     const campos = {};
     const medidas = el('div', { classe: 'ap3d-medidas' }, CAMPOS.map(([chave, rotulo]) => {
       const i = el('input', { attrs: { type: 'number', step: '50', min: '0', inputmode: 'numeric', 'aria-label': `${rotulo} (mm)` } });
@@ -151,9 +151,6 @@
     const selPiso = el('select', { attrs: { 'aria-label': 'Piso' } }, PISOS.map(([id, rotulo]) => el('option', { texto: rotulo, attrs: { value: id } })));
     selPiso.addEventListener('change', () => aoPiso(selPiso['value']));
     const piso = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Piso' }), selPiso]);
-    const listaMoveis = el('div', { classe: 'ap3d-moveis' });
-    const caixas = new Map(); // id -> { linha, caixa, nome }; refeitas só quando a lista muda (o foco do teclado fica)
-    let chaveLista = '', marcados = [];
 
     // botões de andar: valem enquanto segurados
     const andar = [['frente', '▲', 'Andar para a frente'], ['esquerda', '◀', 'Andar para a esquerda'], ['tras', '▼', 'Andar para trás'], ['direita', '▶', 'Andar para a direita']]
@@ -176,43 +173,10 @@
       if (!importado) return;
       CAMPOS.forEach(([chave]) => { campos[chave]['value'] = String(importado.medidas[chave]); });
       selPiso['value'] = escolhido.piso || '';
-      const chave = `${importado.id}:${importado.moveis.map(m => m.id).join(',')}`;
-      if (chave !== chaveLista) {
-        chaveLista = chave;
-        caixas.clear();
-        listaMoveis.replaceChildren(...importado.moveis.map(m => {
-          const caixa = el('input', { attrs: { type: 'checkbox' } }), nome = el('span');
-          caixa.addEventListener('change', () => aoMovel(m.id, !!caixa['checked']));
-          const linha = el('label', { classe: 'ap3d-marcar' }, [caixa, nome]);
-          linha.addEventListener('click', e => { // com Ctrl, a linha seleciona; sem Ctrl, continua ligando e desligando
-            if (!e.ctrlKey && !e.metaKey) return;
-            e.preventDefault();
-            aoSelecionar(m.id);
-          });
-          caixas.set(m.id, { linha, caixa, nome });
-          return linha;
-        }));
-      }
-      const nomes = rotulos(importado.moveis);
-      importado.moveis.forEach((m, i) => {
-        const c = caixas.get(m.id);
-        c.caixa['checked'] = m.visivel;
-        c.caixa.disabled = !m.coube;
-        c.nome.textContent = m.coube ? nomes[i] : `${nomes[i]} (não coube)`;
-      });
     }
+    const rotuloPiso = () => (PISOS.find(([id]) => id === selPiso['value']) || PISOS[0])[1];
 
-    function destacar(sel) {
-      caixas.forEach(({ linha }, id) => {
-        const ligado = sel.includes(id);
-        linha.classList.toggle('selecionado', ligado);
-        if (ligado) linha.setAttribute('aria-current', 'true'); else linha.removeAttribute('aria-current');
-        if (ligado && !marcados.includes(id) && linha.scrollIntoView) linha.scrollIntoView({ block: 'nearest' });
-      });
-      marcados = sel.slice();
-    }
-
-    return { medidas, piso, listaMoveis, cruzeta, mostrar, destacar };
+    return { medidas, piso, cruzeta, mostrar, rotuloPiso };
   }
 
   return { VELOCIDADE, FOV, alternarSelecao, selecaoValida, movelDoAcerto, rotulos, deslocar, apagar, mudou, historico, compativeis, leitor, listador, iniciarPasseio, andarPasseio, olharPasseio, olharComMouse, mira, tecla, controles };

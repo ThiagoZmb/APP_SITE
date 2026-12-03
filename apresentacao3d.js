@@ -12,10 +12,11 @@
     noNode ? require('./apresentacao_importados.js') : raiz.ApresentacaoImportados,
     noNode ? require('./calculo/ambiente_passeio.js') : raiz.AmbientePasseio,
     noNode ? require('./apresentacao_realismo.js') : raiz.ApresentacaoRealismo,
-    noNode ? require('./calculo/ambiente_motor.js') : raiz.AmbienteMotor);
+    noNode ? require('./calculo/ambiente_motor.js') : raiz.AmbienteMotor,
+    noNode ? require('./apresentacao_painel.js') : raiz.ApresentacaoPainel);
   if (noNode) module.exports = lib;
   else raiz.Apresentacao3D = lib;
-})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas, Importados, Passeio, Realismo, Motor) {
+})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas, Importados, Passeio, Realismo, Motor, Painel) {
   'use strict';
 
   const CHAVE_CORES = 'apresentacao3d_cores';
@@ -213,9 +214,13 @@
     const imp = Importados.controles({
       el, botao, teclas, aoAndar: () => pedirQuadro(),
       aoMedida: (chave, n) => mudarImportado(i => ({ medidas: { ...i.medidas, [chave]: n > 0 ? n : undefined } })),
-      aoPiso: id => mudarImportado(() => ({ piso: id })),
-      aoMovel: (id, ligado) => editar(e => (ligado ? { ...e, ocultos: e.ocultos.filter(x => x !== id) } : Importados.apagar(e, [id]))),
-      aoSelecionar: id => selecionar(Importados.selecaoValida(Importados.alternarSelecao(v.sel, id), v.cena.importado && v.cena.importado.moveis))
+      aoPiso: id => mudarImportado(() => ({ piso: id }))
+    });
+    // árvore dos objetos: o nome seleciona, o olho mostra ou esconde (um passo no histórico, mesmo no grupo)
+    const objetos = Painel.arvore({
+      el, botao,
+      aoSelecionar: proxima => selecionar(Importados.selecaoValida(proxima(v.sel), v.cena.importado && v.cena.importado.moveis)),
+      aoVisivel: (ids, ligar) => editar(e => (ligar ? { ...e, ocultos: e.ocultos.filter(x => !ids.includes(x)) } : Importados.apagar(e, ids)))
     });
     // mover e apagar valem só enquanto a apresentação está aberta; cada mudança entra no histórico
     const estadoDosMoveis = () => ({ deslocados: escolhas.importado.deslocados || {}, ocultos: escolhas.importado.ocultos });
@@ -231,38 +236,40 @@
     const bLimpar = botao('Limpar seleção', () => selecionar([]));
     const bDesfazer = botao('Desfazer', desfazer);
     const bOriginal = botao('Voltar ao original', () => editar(() => ({ deslocados: {}, ocultos: [] })));
-    const dicaSelecao = el('span', { classe: 'ap3d-dica', texto: 'Ctrl + clique num móvel, no desenho ou na lista, para selecionar. Arraste o selecionado para mover; Delete apaga. As mudanças valem até fechar o 3D.' });
-    const secaoMoveis = el('section', { classe: 'ap3d-secao' }, [el('h3', { texto: 'Móveis' }), dicaSelecao, el('div', { classe: 'ap3d-linha' }, [bApagar, bLimpar, bDesfazer, bOriginal]), imp.listaMoveis]);
+    const dicaSelecao = el('span', { classe: 'ap3d-dica', texto: 'Clique no nome para selecionar (Ctrl soma). No desenho, use Ctrl + clique. Arraste o selecionado para mover; Delete apaga. As mudanças valem até fechar o 3D.' });
+    const contagem = el('span', { classe: 'ap3d-contagem', attrs: { 'aria-live': 'polite' } });
+    const abaObjetos = el('div', { classe: 'ap3d-aba-painel ap3d-aba-objetos' }, [dicaSelecao, objetos.raiz,
+      el('div', { classe: 'ap3d-rodape' }, [contagem, el('div', { classe: 'ap3d-linha' }, [bApagar, bLimpar, bDesfazer, bOriginal])])]);
     const bPassear = botao('Passear', () => { if (v.passeio) sairDoPasseio(); else passear(); });
+    const bCotas = botao('Cotas', () => { v.cotas = !v.cotas; marcar(bCotas, v.cotas); pedirQuadro(); });
+    marcar(bCotas, v.cotas);
+    // botões de vista: sempre à mão, junto do desenho
+    const barra = el('div', { classe: 'ap3d-barra', attrs: { role: 'toolbar', 'aria-label': 'Vista' } }, [
+      botao('Frente', () => vista(0, 4)), botao('Perspectiva', () => { if (v.cena.ok) vista(v.cena.vista.az, v.cena.vista.el); }), bOutro, bPassear, bPessoa, bCotas,
+      botao('Tela cheia', () => {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else if (raizEl.requestFullscreen) raizEl.requestFullscreen().catch(() => { /* navegador recusou */ });
+      })
+    ]);
 
     // barra de baixo: só o que se usa o tempo todo; as configurações ficam no painel lateral
     const controles = el('div', { classe: 'ap3d-controles' }, [
       el('div', { classe: 'ap3d-linha' }, [bAbrir, el('span', { texto: 'Fechadas' }), guia, el('span', { texto: 'Abertas' }), dica])
     ]);
-    const secao = (titulo, filhos) => el('section', { classe: 'ap3d-secao' }, [el('h3', { texto: titulo })].concat(filhos));
-    const marcaCotas = el('input', { attrs: { type: 'checkbox' } });
-    marcaCotas['checked'] = v.cotas;
-    marcaCotas.addEventListener('change', () => { v.cotas = !!marcaCotas['checked']; pedirQuadro(); });
-    // a seção fica sempre à vista (as cotas das portas existem em todos os cenários); os campos são só do ambiente
-    const secaoMedidas = secao('Medidas (mm)', [el('label', { classe: 'ap3d-marcar' }, [marcaCotas, el('span', { texto: 'Mostrar cotas' })]), linhaMedidas, imp.medidas]);
-    const painel = el('aside', { classe: 'ap3d-painel', attrs: { 'aria-label': 'Configurações da apresentação' } }, [
-      secao('Cenário', [grupoCenario, grupoInst, grupoLado, bParede, coresPortal]),
-      secao('Portas', [grupoFunc, grupoAbertura, grupoFolha, bInverter]),
-      secaoMedidas,
-      secao('Aparência', [bolinhas('Parede', PAREDES, 'parede'), bolinhas('Móvel', MOVEIS, 'movel'), imp.piso]),
-      secaoMoveis,
-      secao('Vista', [el('div', { classe: 'ap3d-linha' }, [
-        botao('Frente', () => vista(0, 4)), botao('Perspectiva', () => { if (v.cena.ok) vista(v.cena.vista.az, v.cena.vista.el); }), bOutro, bPessoa, bPassear,
-        botao('Tela cheia', () => {
-          if (document.fullscreenElement) document.exitFullscreen();
-          else if (raizEl.requestFullscreen) raizEl.requestFullscreen().catch(() => { /* navegador recusou */ });
-        })
-      ])])
+    const secao = (titulo, filhos, aberta) => Painel.secao({ el, botao }, titulo, filhos, aberta);
+    const sCenario = secao('Cenário', [grupoCenario, grupoInst, grupoLado, bParede, coresPortal], true);
+    const sPortas = secao('Portas', [grupoFunc, grupoAbertura, grupoFolha, bInverter]);
+    const sMedidas = secao('Medidas (mm)', [linhaMedidas, imp.medidas]);
+    const sAparencia = secao('Aparência', [bolinhas('Parede', PAREDES, 'parede'), bolinhas('Móvel', MOVEIS, 'movel'), imp.piso]);
+    const abasPainel = Painel.abas({ el, botao }, [
+      { id: 'ambiente', rotulo: 'Ambiente', painel: el('div', { classe: 'ap3d-aba-painel' }, [sCenario.raiz, sPortas.raiz, sMedidas.raiz, sAparencia.raiz]) },
+      { id: 'objetos', rotulo: 'Objetos', painel: abaObjetos }
     ]);
+    const painel = el('aside', { classe: 'ap3d-painel', attrs: { 'aria-label': 'Configurações da apresentação' } }, [abasPainel.raiz]);
     const bPainel = botao('Painel', () => { painel.hidden = !painel.hidden; marcar(bPainel, !painel.hidden); }, 'btn-mini ap3d-bpainel');
     marcar(bPainel, true);
     controles.children[0].append(bConj, bPainel);
-    corpo.append(el('div', { classe: 'ap3d-principal' }, [avisos, palco, controles]), painel);
+    corpo.append(el('div', { classe: 'ap3d-principal' }, [barra, avisos, palco, controles]), painel);
 
     // ----- Three.js -----
     const renderer = new T.WebGLRenderer({ antialias: true });
@@ -615,7 +622,8 @@
       });
     }
     function mostrarSelecao() {
-      imp.destacar(v.sel);
+      if (objetos.destacar(v.sel)) abasPainel.escolher('objetos');
+      contagem.textContent = v.sel.length ? `${v.sel.length} ${v.sel.length === 1 ? 'selecionado' : 'selecionados'}` : 'Nada selecionado';
       bApagar.hidden = bLimpar.hidden = !v.sel.length;
       const noImportado = !!(v.cena && v.cena.importado && escolhas.importado);
       bDesfazer.hidden = !noImportado || historico.vazio();
@@ -675,6 +683,17 @@
       selCenario['value'] = c.cenario;
     }
 
+    // o que cada seção mostra fechada
+    function resumirSecoes(c) {
+      const par = c.divisoria && Ambientes.PARES.find(p => p.id === c.divisoria.par);
+      sCenario.resumo(c.importado ? c.importado.nome : par ? par.rotulo : ROTULO_CENARIO[c.cenario]);
+      const modo = c.plano && c.folhas.length > 1 ? Cena.FUNCIONAMENTOS.find(f => f.id === c.funcionamento) : c.aberturas.find(a => a.id === c.abertura);
+      sPortas.resumo(modo ? modo.rotulo : `${c.folhas.length} ${c.folhas.length === 1 ? 'folha' : 'folhas'}`);
+      sMedidas.raiz.hidden = !(c.divisoria || c.importado);
+      sMedidas.resumo(Painel.resumoMedidas(c));
+      sAparencia.resumo(c.importado ? `Piso: ${imp.rotuloPiso().toLowerCase()}` : '');
+    }
+
     function reconstruir() {
       v.cena = Cena.montar(s.dados, escolhas);
       avisos.textContent = [v.falha, v.cena.ok ? v.cena.avisos.join(' ') : v.cena.motivo].filter(Boolean).join(' ');
@@ -718,9 +737,12 @@
       bInverter.hidden = !(giroSimples || correrSimples);
       bOutro.hidden = !(c.cenario === 'divisoria' || c.divisoria || (c.importado && c.importado.tipo !== 'armario'));
       imp.mostrar(c.importado, escolhas.importado || {});
+      const moveis = (c.importado && c.importado.moveis) || [];
+      objetos.mostrar(moveis, Importados.rotulos(moveis));
+      abasPainel.ligar('objetos', !!moveis.length);
+      resumirSecoes(c);
       v.sel = Importados.selecaoValida(v.sel, c.importado && c.importado.moveis);
       mostrarSelecao();
-      secaoMoveis.hidden = !c.importado || !c.importado.moveis.length;
       bPassear.hidden = !c.importado;
       if (v.passeio && !c.importado) sairDoPasseio();
       const semMovimento = s.dados.frente === 'Porta de Correr' && !c.aberturas.length;
