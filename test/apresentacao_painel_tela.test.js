@@ -107,3 +107,25 @@ test('árvore: busca filtra, avisa quando não acha, e a mesma lista não é rec
   busca.value = 'xyz'; busca.ouvintes.input();
   assert.equal(a.lista.children.length, 0); assert.equal(vazio.hidden, false);
 });
+
+test('árvore: a aba é mostrada antes de rolar até a linha (escondida não rola)', () => {
+  const { a, grupo } = montar();
+  const linha = grupo(1).linhas[0];
+  const ordem = [];
+  linha.scrollIntoView = () => ordem.push('rolar');
+  a.destacar(['mesa'], () => ordem.push('mostrar aba'));
+  assert.deepEqual(ordem, ['mostrar aba', 'rolar']);
+  a.destacar(['mesa'], () => ordem.push('de novo'));
+  assert.equal(ordem.length, 2, 'nada novo, nada acontece');
+});
+
+test('árvore: selecionar no desenho um objeto que a busca escondeu limpa a busca e mostra a linha', () => {
+  const { a, grupo } = montar();
+  const [busca] = a.raiz.children;
+  busca.value = 'gela'; busca.ouvintes.input();
+  a.destacar(['mesa']);
+  assert.equal(busca.value, '');
+  assert.equal(a.lista.children.length, 2);
+  const linha = grupo(1).linhas[0];
+  assert.deepEqual([linha.classList.contains('selecionado'), linha.rolou], [true, 1]);
+});

@@ -159,10 +159,14 @@
       chaveAtual = nova;
       desenhar();
     }
-    // devolve true quando entrou algum selecionado novo (a tela troca para a aba dos objetos)
-    function destacar(sel) {
+    // quando entra um selecionado novo: aoMostrar abre a aba (antes de rolar: escondida não rola) e devolve true
+    function destacar(sel, aoMostrar) {
       const novos = sel.filter(id => !marcados.includes(id));
       marcados = sel.slice();
+      if (novos.length) {
+        if (aoMostrar) aoMostrar();
+        if (novos.some(id => !linhas.has(id))) { busca.value = ''; desenhar(); } // a busca escondia a linha
+      }
       marcar();
       novos.forEach(id => {
         const l = linhas.get(id);

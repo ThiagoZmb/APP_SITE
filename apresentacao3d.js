@@ -622,7 +622,7 @@
       });
     }
     function mostrarSelecao() {
-      if (objetos.destacar(v.sel)) abasPainel.escolher('objetos');
+      objetos.destacar(v.sel, () => abasPainel.escolher('objetos'));
       contagem.textContent = v.sel.length ? `${v.sel.length} ${v.sel.length === 1 ? 'selecionado' : 'selecionados'}` : 'Nada selecionado';
       bApagar.hidden = bLimpar.hidden = !v.sel.length;
       const noImportado = !!(v.cena && v.cena.importado && escolhas.importado);
