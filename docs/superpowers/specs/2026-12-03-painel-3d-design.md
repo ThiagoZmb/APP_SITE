@@ -1,6 +1,6 @@
 # Painel da apresentação 3D: abas, árvore de objetos e barra de vista
 
-Desenho do projeto, 2026-12-03. Situação: **aprovado pelo dono em 2026-12-03**. Itens marcados "(proposta)" são escolhas de quem escreveu, ainda não discutidas.
+Desenho do projeto, 2026-12-03. Situação: **aprovado pelo dono em 2026-12-03 e construído** (a barra de vista ficou numa linha acima do desenho, para não cobrir cotas). Itens marcados "(proposta)" são escolhas de quem escreveu, ainda não discutidas.
 
 ## Para que serve
 

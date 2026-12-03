@@ -8,7 +8,8 @@ Projeto: `docs/superpowers/specs/2026-12-03-ambientes-importados-design.md` (eta
 - `calculo/ambiente_moveis.js`: biblioteca de móveis (tipos e tamanhos; medidas altura × largura × profundidade).
 - `calculo/ambiente_motor.js`: leva o ambiente ao encaixe, ajusta ao vão do item e às medidas digitadas, esconde o que não cabe.
 - `calculo/ambiente_passeio.js`: andar em primeira pessoa (colisão, ponto de partida, paredes que tapam a vista).
-- `apresentacao_importados.js`: lista na aba 3D, leitura com cache, controles de medidas, piso, móveis e passeio.
+- `apresentacao_importados.js`: lista na aba 3D, leitura com cache, controles de medidas, piso e passeio, regras de seleção e movimento.
+- `apresentacao_painel.js`: aba **Objetos** do painel do 3D (árvore dos móveis).
 - `ambientes.html/.js/.css`: tela "Ambientes do 3D" (subitem de Produtos).
 - `rotas/ambientes.js`, tabela `web_ambientes`, permissão `ambientes.gerir`.
 - `docs/modelo_ambiente_claude.md`: texto para colar no Claude desktop ao criar um ambiente.
@@ -32,13 +33,17 @@ Projeto: `docs/superpowers/specs/2026-12-03-ambientes-importados-design.md` (eta
 - Móvel não muda de altura em relação ao piso; só a luminária e o que está acima do vão acompanham. O passeio começa dentro do cômodo mesmo com ele encolhido.
 - Item que muda de frente e deixa de servir ao encaixe volta ao cenário padrão do sistema.
 
+## Aba Objetos
+
+Árvore por grupos, tirados do tipo do móvel: Cozinha (bancada, geladeira, torre), Mesa e cadeiras, Sala (sofá, poltrona, TV, tapete, estante), Quarto (cama, criado-mudo, guarda-roupa), Banheiro (vaso, pia, box), Área de serviço (máquina de lavar, tanque), Decoração (planta, luminária) e Outros (tipo novo ainda sem grupo). Grupo sem móvel não aparece; móveis repetidos são numerados. Busca por nome ou grupo, sem diferenciar acento e maiúscula. O olho do item ou do grupo mostra e esconde (cada clique é um passo do Desfazer); item que não coube fica apagado, com "(não coube)", e o grupo o ignora. Rodapé: quantos selecionados, Apagar, Limpar seleção, Desfazer, Voltar ao original.
+
 ## Selecionar móveis
 
-Ctrl + clique (ou ⌘ no Mac) num móvel, no desenho ou na linha da lista **Móveis**, seleciona só aquele; Ctrl + clique em outro soma, no mesmo desmarca. Selecionado = contorno laranja no desenho e linha destacada na lista (móveis repetidos são numerados). O clique atravessa porta, vidro e pessoa; parede e piso seguram. **Limpar seleção** ou o primeiro Esc limpam (o segundo Esc fecha). Móvel desligado ou que não coube sai da seleção; trocar de ambiente limpa. Selecionar não grava nada. Só os móveis da biblioteca (lista) são selecionáveis: peças soltas da estrutura (rack, mesa de centro da Torre 04) não. Sem teclado (celular, tablet) não há seleção.
+Na árvore, clicar no nome seleciona só aquele; Ctrl + clique (ou ⌘ no Mac) soma ou tira; clicar no nome do grupo seleciona os visíveis dele. No desenho continua o Ctrl + clique. Selecionado = contorno laranja no desenho e linha destacada na árvore; selecionar no desenho abre a aba Objetos, o grupo e mostra a linha. O clique atravessa porta, vidro e pessoa; parede e piso seguram. **Limpar seleção** ou o primeiro Esc limpam (o segundo Esc fecha). Móvel escondido ou que não coube sai da seleção; trocar de ambiente limpa. Selecionar não grava nada. Só os móveis da biblioteca são selecionáveis: peças soltas da estrutura (rack, mesa de centro da Torre 04) não. Sem teclado (celular, tablet) dá para selecionar pela árvore, não pelo desenho.
 
 ## Mover e apagar
 
-**Só enquanto o 3D está aberto** (decisão do dono, 2026-12-03; guardar junto do orçamento fica para depois): nada vai ao servidor nem ao navegador. Arrastar um móvel selecionado leva todos os selecionados pelo piso; param em parede, na passagem da porta e no limite do cômodo (um eixo de cada vez), mas **podem se sobrepor entre si** e às peças da estrutura. Delete, Backspace ou **Apagar** desligam o móvel (a caixa na lista o traz de volta). **Desfazer** (Ctrl+Z) volta um passo; **Voltar ao original** restaura tudo. Trocar para outro ambiente importado ou fechar o 3D perde as mudanças. Se o vão ou o cômodo mudar e o lugar mexido não couber, o móvel volta ao lugar do arquivo. No passeio não se arrasta móvel.
+**Só enquanto o 3D está aberto** (decisão do dono, 2026-12-03; guardar junto do orçamento fica para depois): nada vai ao servidor nem ao navegador. Arrastar um móvel selecionado leva todos os selecionados pelo piso; param em parede, na passagem da porta e no limite do cômodo (um eixo de cada vez), mas **podem se sobrepor entre si** e às peças da estrutura. Delete, Backspace ou **Apagar** escondem o móvel (o olho na árvore o traz de volta). **Desfazer** (Ctrl+Z) volta um passo; **Voltar ao original** restaura tudo. Trocar para outro ambiente importado ou fechar o 3D perde as mudanças. Se o vão ou o cômodo mudar e o lugar mexido não couber, o móvel volta ao lugar do arquivo. No passeio não se arrasta móvel.
 
 ## Passear
 

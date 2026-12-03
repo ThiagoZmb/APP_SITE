@@ -326,6 +326,17 @@ Padrão do sistema inteiro (pedido do dono, 2026-12-02): em toda exibição e di
 
 É só apresentação: nomes de campos, payloads, colunas do banco e fórmulas não mudam. Ficam fora do padrão: comprimento × largura (componente de produto pronto, item acrescentado), tamanho de etiqueta e papel (100 × 60 mm, A4) e resolução de imagem em pixels.
 
+## Painel de ferramentas do 3D (abas, seções e árvore)
+
+Padrão para painel lateral cheio (aba 3D de orçamentos, bloco da apresentação em `apresentacao3d.css`):
+
+- **Abas** em vez de uma coluna longa; a atual com sublinhado cobre.
+- **Seções** separadas por filete, sem cartões. Cabeçalho é botão: título 14px seminegrito sem caixa alta e, fechado ou aberto, resumo em `--text-mid` 13px.
+- **Árvore:** grupos 14px seminegrito, itens 13px; olho em cada linha; selecionado com borda laranja `#ff7a1a` (a mesma do contorno no desenho) e nome em negrito; ações da seleção num rodapé fixo.
+- **Ações de vista** ficam numa barra junto do desenho, não dentro do painel.
+- Linhas de 32px no computador, 44px com alvos de 40px no toque.
+- Laranja só no selecionado ou ligado.
+
 ## Do's and Don'ts
 
 ### Do:

@@ -7,6 +7,7 @@ Projeto: `docs/superpowers/specs/2026-12-02-apresentacao-3d-design.md`.
 - `apresentacao_regras.js` (puro): cenários por frente, raias, aberturas, movimento do correr, aparência do revestimento.
 - `apresentacao_cena.js` (puro): folhas (uma chamada de `Desenho3D.montarCaixas` por folha), poses, ambiente.
 - `apresentacao3d.js` / `.css` (navegador): camada em tela inteira, Three.js, controles.
+- `apresentacao_painel.js` (UMD `ApresentacaoPainel`): painel lateral (grupos dos objetos, busca, seleção, resumos; peças `secao`, `abas` e `arvore`). Sem DOM global, rede, armazenamento nem dinheiro.
 - `desenho3d.js`: `criarMalhas` e `carregarThree` são reaproveitados; o `criar` continua usado pelo editor de perfis.
 
 ## Regras
@@ -55,7 +56,14 @@ Projeto: `docs/superpowers/specs/2026-12-02-cozinha-medidas-design.md`.
 
 ## Tela
 
-Configurações no painel lateral (Cenário, Portas, Medidas, Aparência, Vista), que o botão "Painel" esconde; embaixo ficam só Abrir, a guia e a dica. Abaixo de 860 px o painel vai para baixo. O Abrir da mão amiga dura 3 s, para se ver uma porta puxar a outra.
+Desenho do painel: `docs/superpowers/specs/2026-12-03-painel-3d-design.md`.
+
+- **Barra de vista** numa linha acima do desenho: Frente, Perspectiva, Outro lado, Passear, Pessoa, Cotas, Tela cheia (quebra de linha em tela estreita).
+- **Painel lateral** (o botão "Painel" esconde), em duas abas. **Ambiente:** seções que abrem e fecham: Cenário (aberta ao entrar), Portas, Medidas (mm) e Aparência; fechadas, mostram um resumo (cenário, funcionamento, "Teto A × L" ou "Vão A × L", piso). Medidas só aparece nos cenários com medidas editáveis (divisória e importados). **Objetos:** só nos ambientes importados com móveis (ver `docs/regras/ambientes.md`); trocar para um cenário sem eles volta à aba Ambiente.
+- Aba e seções abertas não são guardadas.
+- Embaixo do desenho ficam Abrir, a guia e a dica. Até 860 px o painel vai para baixo do desenho e a tela inteira rola, para nada ficar coberto no telefone.
+- O Abrir da mão amiga dura 3 s, para se ver uma porta puxar a outra.
+- Visual do painel conferido só no Edge sem janela (1300, 800 e 390 px); não testado em celular, tablet nem toque real.
 
 ## Mouse
 
@@ -63,7 +71,7 @@ Botão esquerdo: segura a porta (fora dela, gira). Botão do meio: só câmera (
 
 ## Cotas (apresentacao_cotas.js)
 
-Portas: altura e largura das folhas, vão (A × L), transpasse (fechadas) e passagem livre (muda com a porta). Ambiente: teto, largura e os dois comprimentos (com o nome do ambiente: "Comprimento Cozinha", "comp. Sala"), **clicáveis** para digitar (teto só no portal); as portas não se editam (a apresentação não altera o item). Móveis sem cota. A caixa "Mostrar cotas", na seção Medidas do painel (visível em todos os cenários), liga e desliga.
+Portas: altura e largura das folhas, vão (A × L), transpasse (fechadas) e passagem livre (muda com a porta). Ambiente: teto, largura e os dois comprimentos (com o nome do ambiente: "Comprimento Cozinha", "comp. Sala"), **clicáveis** para digitar (teto só no portal); as portas não se editam (a apresentação não altera o item). Móveis sem cota. O botão "Cotas" da barra de vista (todos os cenários) liga e desliga.
 
 - Com transpasse, as folhas ficam em pelo menos 2 raias mesmo que o orçamento conte 1 trilho, para a sobreposição desenhada ser a digitada.
 
