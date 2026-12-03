@@ -54,6 +54,9 @@
 .ap3d-moveis .selecionado { border-color: #ff7a1a; background: rgba(255, 122, 26, .16); font-weight: 700; }
 .ap3d-secao > .ap3d-dica { font-size: .85rem; }
 .ap3d .ap3d-marcar input:disabled + span { color: var(--text-mid, #adb5c0); }
+.ap3d-mira { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55); pointer-events: none; z-index: 3; }
+.ap3d-ajuda-passeio { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 6px 12px; border-radius: 8px; background: rgba(18, 21, 27, 0.82); color: #fff; font-size: 13px; text-align: center; pointer-events: none; z-index: 3; }
+.ap3d-mira[hidden], .ap3d-ajuda-passeio[hidden] { display: none; }
 .ap3d-andar { position: absolute; left: 12px; bottom: 12px; display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 48px); gap: 6px; z-index: 3; }
 .ap3d .ap3d-andar .btn-mini { min-height: 48px; padding: 0; touch-action: none; user-select: none; }
 .ap3d-andar-frente { grid-column: 2; grid-row: 1; }

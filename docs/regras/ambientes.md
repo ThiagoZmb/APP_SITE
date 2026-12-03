@@ -42,7 +42,7 @@ Ctrl + clique (ou ⌘ no Mac) num móvel, no desenho ou na linha da lista **Móv
 
 ## Passear
 
-WASD ou setas, ou a cruzeta na tela; arrastar olha (±60° na vertical); toque curto na porta abre e fecha. Olhos a 1600 mm, raio de 170 mm. Paredes, móveis e folhas barram; começa livre mesmo se o ponto do arquivo estiver dentro de algo. As cotas ficam escondidas andando.
+WASD ou setas. No computador o mouse fica preso e a câmera acompanha, como num jogo em primeira pessoa (±60° na vertical): há uma mira no centro, o clique abre ou fecha a porta mirada, o primeiro Esc solta o mouse, o clique no desenho prende de novo e o Esc seguinte sai do passeio (não fecha o 3D). No celular, no tablet ou se o navegador recusar prender o mouse, arrastar olha e a cruzeta anda. Olhos a 1600 mm, raio de 170 mm. Paredes, móveis e folhas barram; começa livre mesmo se o ponto do arquivo estiver dentro de algo. As cotas ficam escondidas andando.
 
 ## Servidor e permissões
 

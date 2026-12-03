@@ -81,6 +81,12 @@
     return { ...p, ...Passeio.andar(p, (-s * f + c * l) * d, (-c * f - s * l) * d, obstaculos) };
   }
   const olharPasseio = (p, dx, dy) => ({ ...p, az: p.az + dx * GRAUS_POR_PIXEL, el: Math.max(-OLHAR_MAX, Math.min(OLHAR_MAX, p.el + dy * GRAUS_POR_PIXEL)) });
+  // mouse preso (passeio como num jogo): a vista vai para onde o mouse vai; saltos que alguns navegadores soltam são ignorados
+  const SALTO_DO_MOUSE = 300; // px num único evento
+  function olharComMouse(p, mx, my) {
+    if (![mx, my].every(n => Number.isFinite(n) && Math.abs(n) <= SALTO_DO_MOUSE)) return p;
+    return olharPasseio(p, -mx, -my);
+  }
   function mira(p) {
     const h = Math.cos(rad(p.el)), posicao = { x: p.x, y: Passeio.OLHOS, z: p.z };
     return { posicao, alvo: { x: p.x - Math.sin(rad(p.az)) * h * 1000, y: Passeio.OLHOS + Math.sin(rad(p.el)) * 1000, z: p.z - Math.cos(rad(p.az)) * h * 1000 } };
@@ -209,5 +215,5 @@
     return { medidas, piso, listaMoveis, cruzeta, mostrar, destacar };
   }
 
-  return { VELOCIDADE, FOV, alternarSelecao, selecaoValida, movelDoAcerto, rotulos, deslocar, apagar, mudou, historico, compativeis, leitor, listador, iniciarPasseio, andarPasseio, olharPasseio, mira, tecla, controles };
+  return { VELOCIDADE, FOV, alternarSelecao, selecaoValida, movelDoAcerto, rotulos, deslocar, apagar, mudou, historico, compativeis, leitor, listador, iniciarPasseio, andarPasseio, olharPasseio, olharComMouse, mira, tecla, controles };
 });

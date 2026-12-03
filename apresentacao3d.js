@@ -296,6 +296,37 @@
     camadaCotas.appendChild(riscos);
     palco.appendChild(camadaCotas);
     palco.appendChild(imp.cruzeta);
+    // passeio com o mouse preso: mira no centro e uma linha de ajuda
+    const alvoCentral = el('div', { classe: 'ap3d-mira', attrs: { 'aria-hidden': 'true' } });
+    const ajudaPasseio = el('div', { classe: 'ap3d-ajuda-passeio', attrs: { 'aria-live': 'polite' } });
+    alvoCentral.hidden = ajudaPasseio.hidden = true;
+    palco.append(alvoCentral, ajudaPasseio);
+    const travada = () => document.pointerLockElement === tela;
+    let semTrava = false; // o navegador recusou: arrastar continua olhando
+    function prenderMouse() {
+      if (leve || !tela.requestPointerLock) { semTrava = true; return; }
+      try { const r = tela.requestPointerLock(); if (r && r.catch) r.catch(() => { /* avisado por pointerlockerror */ }); }
+      catch (_) { semTrava = true; }
+    }
+    const soltarMouse = () => { if (travada() && document.exitPointerLock) document.exitPointerLock(); };
+    function atualizarPasseio() {
+      alvoCentral.hidden = !(v.passeio && travada());
+      imp.cruzeta.hidden = !v.passeio || travada();
+      ajudaPasseio.hidden = !v.passeio;
+      ajudaPasseio.textContent = travada() ? 'Mouse olha · WASD ou setas andam · clique abre a porta · Esc solta o mouse'
+        : leve || semTrava ? 'Arraste para olhar · WASD, setas ou os botões andam'
+          : 'Clique no desenho para olhar com o mouse · Esc sai do passeio';
+    }
+    const mudouATrava = () => { if (travada()) semTrava = false; else teclas.clear(); atualizarPasseio(); };
+    const falhouATrava = () => { semTrava = true; atualizarPasseio(); };
+    const olharMouse = e => {
+      if (!v.passeio || !travada()) return;
+      v.passeio = Importados.olharComMouse(v.passeio, e.movementX, e.movementY);
+      pedirQuadro();
+    };
+    const doMouse = [['pointerlockchange', mudouATrava], ['pointerlockerror', falhouATrava], ['mousemove', olharMouse]];
+    doMouse.forEach(([t, f]) => document.addEventListener(t, f));
+    s.limpar.push(() => { soltarMouse(); doMouse.forEach(([t, f]) => document.removeEventListener(t, f)); });
     const marcas = new Map(); // id -> { linha, rotulo, editando }
 
     function criarMarca() {
@@ -596,7 +627,7 @@
       mostrarSelecao();
       pedirQuadro();
     }
-    s.aoEsc = () => { if (!v.sel.length) return false; selecionar([]); return true; };
+    s.aoEsc = () => { if (v.passeio) { sairDoPasseio(); return true; } if (!v.sel.length) return false; selecionar([]); return true; };
 
     const ehCorrer = () => !!(v.cena && v.cena.plano);
     const fechado = () => (ehCorrer() ? Cena.posicoesFechadas(v.cena) : v.cena.folhas.map(() => 0));
@@ -735,14 +766,18 @@
       v.passeio = Importados.iniciarPasseio(v.cena.importado.passeio, obstaculos());
       v.tempo = null;
       marcar(bPassear, true);
-      imp.cruzeta.hidden = false;
+      const foco = document.activeElement; // senão Espaço e Enter acionariam o botão e sairiam do passeio
+      if (foco && foco.blur) foco.blur();
+      prenderMouse();
+      atualizarPasseio();
       pedirQuadro();
     }
     function sairDoPasseio() {
       teclas.clear();
       v.passeio = null;
       marcar(bPassear, false);
-      imp.cruzeta.hidden = true;
+      soltarMouse();
+      atualizarPasseio();
       pedirQuadro();
     }
     const teclaDoPasseio = e => {
@@ -886,7 +921,9 @@
     function acertos(e) {
       const r = tela.getBoundingClientRect();
       const raio = new T.Raycaster();
-      raio.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+      // com o mouse preso não há ponteiro: vale a mira, no centro
+      const x = travada() ? r.left + r.width / 2 : e.clientX, y = travada() ? r.top + r.height / 2 : e.clientY;
+      raio.setFromCamera(new T.Vector2((x - r.left) / r.width * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
       return raio.intersectObject(v.grupo, true);
     }
     function sobPonteiro(e) {
@@ -989,6 +1026,8 @@
     }
 
     tela.addEventListener('pointerdown', e => {
+      // no passeio o clique no desenho prende o mouse de novo (e só isso)
+      if (v.passeio && e.pointerType === 'mouse' && e.button === 0 && !travada()) { prenderMouse(); if (!semTrava) return; }
       dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const soCamera = e.button === 1; // o botão do meio é só da câmera: nunca pega uma porta
       if (soCamera) e.preventDefault();
