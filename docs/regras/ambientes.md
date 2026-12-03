@@ -1,0 +1,50 @@
+# Ambientes importados do 3D
+
+Projeto: `docs/superpowers/specs/2026-12-03-ambientes-importados-design.md` (etapa 1 feita em 2026-12-03; etapas 2, decorar e guardar, e 3, mais ambientes, ainda não).
+
+## Arquivos
+
+- `calculo/ambiente_formato.js` (puro, UMD): formato "elegance-ambiente" versão 1, limites, listas fixas e validação. A mesma validação roda na tela e no servidor.
+- `calculo/ambiente_moveis.js`: biblioteca de móveis (tipos e tamanhos; medidas altura × largura × profundidade).
+- `calculo/ambiente_motor.js`: leva o ambiente ao encaixe, ajusta ao vão do item e às medidas digitadas, esconde o que não cabe.
+- `calculo/ambiente_passeio.js`: andar em primeira pessoa (colisão, ponto de partida, paredes que tapam a vista).
+- `apresentacao_importados.js`: lista na aba 3D, leitura com cache, controles de medidas, piso, móveis e passeio.
+- `ambientes.html/.js/.css`: tela "Ambientes do 3D" (subitem de Produtos).
+- `rotas/ambientes.js`, tabela `web_ambientes`, permissão `ambientes.gerir`.
+- `docs/modelo_ambiente_claude.md`: texto para colar no Claude desktop ao criar um ambiente.
+- `ambientes_exemplo/`: `closet.json`, `sala-varanda.json`, `cozinha-servico.json`.
+
+## Formato (arquivo)
+
+- Só dados (JSON). Código, textura e imagem de artefato não entram; campo desconhecido é recusado.
+- mm; x à direita, y para cima, z na direção de quem olha.
+- Até 200 KB, 600 peças, nome até 80 caracteres, coordenadas até ±30000.
+- `encaixes` (no máximo um por tipo: `divisoria`, `armario`, `vao`), cada um com vão de referência, espessura de parede, cômodo, câmera e início do passeio, todos obrigatórios e no sistema local do encaixe (centro do vão no piso, parede em z = 0, frente em +z).
+- `estrutura`: caixas com classe (`piso`, `parede`, `forro`, `janela`, `detalhe`) e material de lista fechada. Em `divisoria` e `vao`, nada de parede, janela ou detalhe dentro do vão.
+- `moveis`: tipo e tamanho da biblioteca, posição e giro (0, 90, 180, 270). `id` único entre estrutura e móveis.
+
+## Ajuste ao item
+
+- O vão estica pela linha central: o que está de um lado anda junto; parede e piso que atravessam a linha esticam; móvel nunca estica. A altura segue a mesma ideia a partir do topo do vão, **então o teto acompanha a altura do vão** (porta 200 mm mais baixa que a referência = teto 200 mm mais baixo, ajustável no campo "Altura do teto").
+- Depois entram as medidas digitadas (altura do teto, largura, profundidade da frente e do fundo): a digitada é a final.
+- Móvel que atravessa parede (mais de 20 mm) ou entra na passagem (600 mm para cada lado em divisória e vão; 900 mm à frente no armário) some, com o aviso "Não coube: ...". Peças de até 30 mm de altura (tapete) não contam.
+- A câmera fica pelo menos a 1,4 × a largura do vão.
+- Item que muda de frente e deixa de servir ao encaixe volta ao cenário padrão do sistema.
+
+## Passear
+
+WASD ou setas, ou a cruzeta na tela; arrastar olha (±60° na vertical); toque curto na porta abre e fecha. Olhos a 1600 mm, raio de 170 mm. Paredes, móveis e folhas barram; começa livre mesmo se o ponto do arquivo estiver dentro de algo. As cotas ficam escondidas andando.
+
+## Servidor e permissões
+
+- `GET /ambientes[?todos=1]`, `GET /ambientes/:id`: quem tem `orcamentos.criar` ou `ambientes.gerir`. `POST /ambientes`, `PUT /ambientes/:id` (com `versao`; 409 `alterado`), `POST /ambientes/:id/renomear` e `/ativo`: `ambientes.gerir`. Nome repetido = 409 `nome_repetido` (a tela oferece substituir). Nada é apagado: só ativar e inativar. A auditoria não guarda a definição.
+- `ambientes.gerir` é só administrativa; "Interno completo" não a recebe.
+- Os arquivos do 3D não têm valores, preço nem `innerHTML`; textos de fora entram por `textContent`.
+
+## Importar
+
+Produtos → Ambientes do 3D: "Importar arquivo" ou "Colar o texto" (aceita a resposta do Claude com cercas e frases em volta), conferir, pré-visualizar com uma porta de teste e salvar. Os três de `ambientes_exemplo/` precisam ser importados uma vez por essa tela.
+
+## O que não foi testado
+
+Celular, tablet, aparelho fraco, API e MySQL reais. O visual foi conferido só no Edge sem janela, com API simulada.

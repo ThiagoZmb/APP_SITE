@@ -1,0 +1,43 @@
+{
+  "formato": "elegance-ambiente",
+  "versao": 1,
+  "nome": "Cozinha com área de serviço",
+  "encaixes": [
+    {"tipo":"divisoria","x":0,"z":0,"giro":0,"altura":2400,"largura":1800,"parede":120,"comodo":{"esq":-2300,"dir":2300,"frente":4200,"fundo":-2000,"teto":2700},"passeio":{"x":100,"z":3500,"olharX":0,"olharZ":0},"camera":{"az":-6,"el":8,"distancia":3500,"mira":1200}},
+    {"tipo":"vao","x":0,"z":0,"giro":0,"altura":2400,"largura":1800,"parede":120,"comodo":{"esq":-2300,"dir":2300,"frente":4200,"fundo":-2000,"teto":2700},"passeio":{"x":100,"z":3500,"olharX":0,"olharZ":0},"camera":{"az":-18,"el":7,"distancia":3500,"mira":1200}}
+  ],
+  "estrutura": [
+    {"id":"piso-cozinha","classe":"piso","material":"piso-porcelanato","x1":-2300,"x2":2300,"y1":0,"y2":0,"z1":0,"z2":4200},
+    {"id":"piso-servico","classe":"piso","material":"piso-porcelanato","x1":-2300,"x2":2300,"y1":0,"y2":0,"z1":-2000,"z2":0},
+    {"id":"forro","classe":"forro","material":"gesso","x1":-2300,"x2":2300,"y1":2700,"y2":2700,"z1":-2000,"z2":4200},
+    {"id":"div-esq","classe":"parede","material":"parede","x1":-2300,"x2":-900,"y1":0,"y2":2700,"z1":-60,"z2":60},
+    {"id":"div-dir","classe":"parede","material":"parede","x1":900,"x2":2300,"y1":0,"y2":2700,"z1":-60,"z2":60},
+    {"id":"verga","classe":"parede","material":"parede","x1":-900,"x2":900,"y1":2400,"y2":2700,"z1":-60,"z2":60},
+    {"id":"lat-esq","classe":"parede","material":"parede","x1":-2420,"x2":-2300,"y1":0,"y2":2700,"z1":-2000,"z2":4200},
+    {"id":"lat-dir","classe":"parede","material":"parede","x1":2300,"x2":2420,"y1":0,"y2":2700,"z1":-2000,"z2":4200},
+    {"id":"fundo","classe":"parede","material":"parede","x1":-2420,"x2":2420,"y1":0,"y2":2700,"z1":-2120,"z2":-2000},
+    {"id":"frente","classe":"parede","material":"parede","x1":-2420,"x2":2420,"y1":0,"y2":2700,"z1":4200,"z2":4320},
+    {"id":"azulejo","classe":"detalhe","material":"branco","x1":-2300,"x2":-2290,"y1":900,"y2":1500,"z1":600,"z2":3000},
+    {"id":"aereo","classe":"detalhe","material":"madeira-clara","x1":-2290,"x2":-1940,"y1":1500,"y2":2200,"z1":600,"z2":3000},
+    {"id":"janela-vista","classe":"detalhe","material":"ceu","x1":200,"x2":1600,"y1":1100,"y2":2000,"z1":-2000,"z2":-1992},
+    {"id":"janela-topo","classe":"detalhe","material":"branco","x1":150,"x2":1650,"y1":2000,"y2":2060,"z1":-2000,"z2":-1960},
+    {"id":"janela-peitoril","classe":"detalhe","material":"pedra","x1":150,"x2":1650,"y1":1040,"y2":1100,"z1":-2000,"z2":-1940},
+    {"id":"varal","classe":"detalhe","material":"inox","x1":-2300,"x2":2300,"y1":2300,"y2":2320,"z1":-1000,"z2":-980},
+    {"id":"luz1","classe":"detalhe","material":"luz","x1":-860,"x2":-740,"y1":2688,"y2":2698,"z1":1740,"z2":1860},
+    {"id":"luz2","classe":"detalhe","material":"luz","x1":740,"x2":860,"y1":2688,"y2":2698,"z1":1740,"z2":1860},
+    {"id":"luz3","classe":"detalhe","material":"luz","x1":-60,"x2":60,"y1":2688,"y2":2698,"z1":-1060,"z2":-940}
+  ],
+  "moveis": [
+    {"id":"bancada1","tipo":"bancada","tamanho":"g","x":-2000,"y":0,"z":1800,"giro":90},
+    {"id":"geladeira1","tipo":"geladeira","tamanho":"unica","x":-1950,"y":0,"z":3600,"giro":90},
+    {"id":"torre1","tipo":"torre","tamanho":"unica","x":2000,"y":0,"z":3500,"giro":270},
+    {"id":"mesa1","tipo":"mesa","tamanho":"redonda","x":1600,"y":0,"z":1300,"giro":0},
+    {"id":"cadeira1","tipo":"cadeira","tamanho":"unica","x":1600,"y":0,"z":500,"giro":0},
+    {"id":"cadeira2","tipo":"cadeira","tamanho":"unica","x":1600,"y":0,"z":2100,"giro":180},
+    {"id":"luminaria1","tipo":"luminaria","tamanho":"pendente","x":1600,"y":2100,"z":1300,"giro":0},
+    {"id":"tanque1","tipo":"tanque","tamanho":"unico","x":-1900,"y":0,"z":-1700,"giro":0},
+    {"id":"lavadora1","tipo":"maquina-lavar","tamanho":"unica","x":-1150,"y":0,"z":-1650,"giro":0},
+    {"id":"estante1","tipo":"estante","tamanho":"p","x":2100,"y":0,"z":-1100,"giro":270},
+    {"id":"planta1","tipo":"planta","tamanho":"p","x":2100,"y":0,"z":2500,"giro":0}
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "formato": "elegance-ambiente",
+  "versao": 1,
+  "nome": "Quarto com closet",
+  "encaixes": [
+    {"tipo":"divisoria","x":0,"z":0,"giro":0,"altura":2400,"largura":1800,"parede":120,"comodo":{"esq":-2500,"dir":2500,"frente":3800,"fundo":-2200,"teto":2700},"camera":{"az":20,"el":6,"distancia":3500,"mira":1200},"passeio":{"x":-1100,"z":3000,"olharX":0,"olharZ":0}},
+    {"tipo":"armario","x":-1900,"z":1900,"giro":90,"altura":2400,"largura":1800,"parede":120,"comodo":{"esq":-1900,"dir":1840,"frente":4400,"fundo":-600,"teto":2700},"camera":{"az":24,"el":8,"distancia":3200,"mira":1150},"passeio":{"x":0,"z":2000,"olharX":0,"olharZ":0}}
+  ],
+  "estrutura": [
+    {"id":"piso-quarto","classe":"piso","material":"piso-madeira","x1":-2500,"x2":2500,"y1":0,"y2":0,"z1":0,"z2":3800},
+    {"id":"piso-closet","classe":"piso","material":"piso-madeira","x1":-2500,"x2":2500,"y1":0,"y2":0,"z1":-2200,"z2":0},
+    {"id":"forro","classe":"forro","material":"gesso","x1":-2500,"x2":2500,"y1":2700,"y2":2700,"z1":-2200,"z2":3800},
+    {"id":"div-esq","classe":"parede","material":"parede","x1":-2500,"x2":-900,"y1":0,"y2":2700,"z1":-60,"z2":60},
+    {"id":"div-dir","classe":"parede","material":"parede","x1":900,"x2":2500,"y1":0,"y2":2700,"z1":-60,"z2":60},
+    {"id":"verga","classe":"parede","material":"parede","x1":-900,"x2":900,"y1":2400,"y2":2700,"z1":-60,"z2":60},
+    {"id":"lat-esq","classe":"parede","material":"parede","x1":-2620,"x2":-2500,"y1":0,"y2":2700,"z1":-2200,"z2":3800},
+    {"id":"lat-dir","classe":"parede","material":"parede","x1":2500,"x2":2620,"y1":0,"y2":2700,"z1":-2200,"z2":3800},
+    {"id":"fundo","classe":"parede","material":"parede","x1":-2620,"x2":2620,"y1":0,"y2":2700,"z1":-2320,"z2":-2200},
+    {"id":"frente","classe":"parede","material":"parede","x1":-2620,"x2":2620,"y1":0,"y2":2700,"z1":3800,"z2":3920},
+    {"id":"rodape-esq","classe":"detalhe","material":"branco","x1":-2500,"x2":-2488,"y1":0,"y2":80,"z1":-2200,"z2":-60},
+    {"id":"rodape-dir","classe":"detalhe","material":"branco","x1":2488,"x2":2500,"y1":0,"y2":80,"z1":60,"z2":3800},
+    {"id":"painel-cabeceira","classe":"detalhe","material":"madeira-clara","x1":2476,"x2":2500,"y1":0,"y2":1400,"z1":900,"z2":3300},
+    {"id":"quadro","classe":"detalhe","material":"preto","x1":2460,"x2":2476,"y1":1550,"y2":2150,"z1":1700,"z2":2500},
+    {"id":"luz1","classe":"detalhe","material":"luz","x1":-960,"x2":-840,"y1":2688,"y2":2698,"z1":1840,"z2":1960},
+    {"id":"luz2","classe":"detalhe","material":"luz","x1":840,"x2":960,"y1":2688,"y2":2698,"z1":1840,"z2":1960},
+    {"id":"luz3","classe":"detalhe","material":"luz","x1":-60,"x2":60,"y1":2688,"y2":2698,"z1":-1160,"z2":-1040}
+  ],
+  "moveis": [
+    {"id":"cama1","tipo":"cama","tamanho":"casal","x":1440,"y":0,"z":2100,"giro":270},
+    {"id":"criado1","tipo":"criado","tamanho":"unico","x":2250,"y":0,"z":1000,"giro":270},
+    {"id":"criado2","tipo":"criado","tamanho":"unico","x":2250,"y":0,"z":3200,"giro":270},
+    {"id":"tapete1","tipo":"tapete","tamanho":"m","x":200,"y":0,"z":2100,"giro":90},
+    {"id":"planta1","tipo":"planta","tamanho":"g","x":2200,"y":0,"z":400,"giro":0},
+    {"id":"roupa1","tipo":"guarda-roupa","tamanho":"m","x":-2200,"y":0,"z":-1130,"giro":90},
+    {"id":"estante1","tipo":"estante","tamanho":"g","x":600,"y":0,"z":-2020,"giro":0},
+    {"id":"poltrona1","tipo":"poltrona","tamanho":"unica","x":1900,"y":0,"z":-900,"giro":270},
+    {"id":"luminaria1","tipo":"luminaria","tamanho":"pendente","x":1500,"y":2100,"z":3300,"giro":0}
+  ]
+}
