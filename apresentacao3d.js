@@ -8,10 +8,12 @@
   const lib = fabrica(raiz, noNode ? require('./apresentacao_cena.js') : raiz.ApresentacaoCena,
     noNode ? require('./desenho3d.js') : raiz.Desenho3D,
     noNode ? require('./apresentacao_ambientes.js') : raiz.ApresentacaoAmbientes,
-    noNode ? require('./apresentacao_cotas.js') : raiz.ApresentacaoCotas);
+    noNode ? require('./apresentacao_cotas.js') : raiz.ApresentacaoCotas,
+    noNode ? require('./apresentacao_importados.js') : raiz.ApresentacaoImportados,
+    noNode ? require('./calculo/ambiente_passeio.js') : raiz.AmbientePasseio);
   if (noNode) module.exports = lib;
   else raiz.Apresentacao3D = lib;
-})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas) {
+})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas, Importados, Passeio) {
   'use strict';
 
   const CHAVE_CORES = 'apresentacao3d_cores';
@@ -62,7 +64,7 @@
   function abrir(dados, opcoes) {
     if (atual) return atual.pronto;
     const op = opcoes || {};
-    const s = { fechado: false, limpar: [], dados };
+    const s = { fechado: false, limpar: [], dados, op };
     atual = s;
     const antes = document.activeElement;
     const fecharBtn = botao('✕', () => fechar(), 'btn-mini ap3d-fechar');
@@ -126,7 +128,8 @@
     escolhas.lado = cores.lado;
     // largura vazia = automática (parede a parede ou com sobra); as demais medidas são lembradas no navegador
     escolhas.medidas = { peDireito: cores.medidas.peDireito, compFrente: cores.medidas.compFrente, compFundo: cores.medidas.compFundo };
-    const v = { cena: null, cotas: true, pan: [0, 0, 0], conjunto: false, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [] };
+    const v = { cena: null, cotas: true, pan: [0, 0, 0], conjunto: false, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [], porId: new Map(), passeio: null, tempo: null, pedido: 0, falha: '' };
+    const leitor = Importados.leitor(s.op.lerAmbiente), teclas = new Set();
 
     // ----- área do desenho e controles -----
     const palco = el('div', { classe: 'ap3d-palco' });
@@ -200,6 +203,16 @@
     };
 
     const coresPortal = bolinhas('Portal', PORTAIS.map(p => p[1]), 'portal');
+    // ----- ambiente importado: controles próprios -----
+    const mudarImportado = muda => { if (escolhas.importado) { escolhas.importado = { ...escolhas.importado, ...muda(escolhas.importado) }; reconstruir(); } };
+    const imp = Importados.controles({
+      el, botao, teclas, aoAndar: () => pedirQuadro(),
+      aoMedida: (chave, n) => mudarImportado(i => ({ medidas: { ...i.medidas, [chave]: n > 0 ? n : undefined } })),
+      aoPiso: id => mudarImportado(() => ({ piso: id })),
+      aoMovel: (id, ligado) => mudarImportado(i => ({ ocultos: i.ocultos.filter(x => x !== id).concat(ligado ? [] : [id]) }))
+    });
+    const secaoMoveis = el('section', { classe: 'ap3d-secao' }, [el('h3', { texto: 'Móveis' }), imp.listaMoveis]);
+    const bPassear = botao('Passear', () => { if (v.passeio) sairDoPasseio(); else passear(); });
 
     // barra de baixo: só o que se usa o tempo todo; as configurações ficam no painel lateral
     const controles = el('div', { classe: 'ap3d-controles' }, [
@@ -210,14 +223,15 @@
     marcaCotas['checked'] = v.cotas;
     marcaCotas.addEventListener('change', () => { v.cotas = !!marcaCotas['checked']; pedirQuadro(); });
     // a seção fica sempre à vista (as cotas das portas existem em todos os cenários); os campos são só do ambiente
-    const secaoMedidas = secao('Medidas (mm)', [el('label', { classe: 'ap3d-marcar' }, [marcaCotas, el('span', { texto: 'Mostrar cotas' })]), linhaMedidas]);
+    const secaoMedidas = secao('Medidas (mm)', [el('label', { classe: 'ap3d-marcar' }, [marcaCotas, el('span', { texto: 'Mostrar cotas' })]), linhaMedidas, imp.medidas]);
     const painel = el('aside', { classe: 'ap3d-painel', attrs: { 'aria-label': 'Configurações da apresentação' } }, [
       secao('Cenário', [grupoCenario, grupoInst, grupoLado, bParede, coresPortal]),
       secao('Portas', [grupoFunc, grupoAbertura, grupoFolha, bInverter]),
       secaoMedidas,
-      secao('Aparência', [bolinhas('Parede', PAREDES, 'parede'), bolinhas('Móvel', MOVEIS, 'movel')]),
+      secao('Aparência', [bolinhas('Parede', PAREDES, 'parede'), bolinhas('Móvel', MOVEIS, 'movel'), imp.piso]),
+      secaoMoveis,
       secao('Vista', [el('div', { classe: 'ap3d-linha' }, [
-        botao('Frente', () => vista(0, 4)), botao('Perspectiva', () => { if (v.cena.ok) vista(v.cena.vista.az, v.cena.vista.el); }), bOutro, bPessoa,
+        botao('Frente', () => vista(0, 4)), botao('Perspectiva', () => { if (v.cena.ok) vista(v.cena.vista.az, v.cena.vista.el); }), bOutro, bPessoa, bPassear,
         botao('Tela cheia', () => {
           if (document.fullscreenElement) document.exitFullscreen();
           else if (raizEl.requestFullscreen) raizEl.requestFullscreen().catch(() => { /* navegador recusou */ });
@@ -257,6 +271,7 @@
     const riscos = document.createElementNS(SVG, 'svg');
     camadaCotas.appendChild(riscos);
     palco.appendChild(camadaCotas);
+    palco.appendChild(imp.cruzeta);
     const marcas = new Map(); // id -> { linha, rotulo, editando }
 
     function criarMarca() {
@@ -289,7 +304,7 @@
       campo.focus(); campo.select();
     }
     function desenharCotas() {
-      const lista = v.cotas && v.cena && v.cena.ok ? Cotas.cotas(v.cena, v.cena.plano ? v.estado : null) : [];
+      const lista = v.cotas && !v.passeio && v.cena && v.cena.ok ? Cotas.cotas(v.cena, v.cena.plano ? v.estado : null) : [];
       const t = palco.getBoundingClientRect();
       const naTelaCota = p => {
         const q = new T.Vector3(p[0], p[1], p[2]).applyMatrix4(camera.matrixWorldInverse);
@@ -328,6 +343,7 @@
       v.grupo = null;
       v.folhas = [];
       v.guardas = [];
+      v.porId = new Map();
     }
     s.limpar.push(() => {
       if (v.raf) cancelAnimationFrame(v.raf);
@@ -460,8 +476,11 @@
         else if (sinal < 0) geom.rotateY(Math.PI);
       } else if (c.forma === 'cilindro') {
         const noZ = c.eixo === 'z';
-        geom = new T.CylinderGeometry(c.w / 2, c.w / 2, noZ ? c.d : c.h, 28);
+        const noX = c.eixo === 'x', diametro = noX ? c.d : c.w;
+        geom = new T.CylinderGeometry(diametro / 2, diametro / 2, noZ ? c.d : noX ? c.w : c.h, 28);
         if (noZ) geom.rotateX(Math.PI / 2);
+        else if (noX) geom.rotateZ(Math.PI / 2);
+        else if (v.cena.importado && c.movelId) geom.scale(1, 1, c.d / c.w); // móvel redondo achatado
       } else if (c.forma === 'esfera') {
         geom = new T.SphereGeometry(c.w / 2, 24, 16);
         geom.scale(1, c.h / c.w, c.d / c.w);
@@ -494,6 +513,7 @@
       v.cena.ambiente.filter(c => v.pessoa || c.papel !== 'pessoa').forEach(c => {
         const m = c.material ? pecaDoAmbiente(c) : caixaDoAmbiente(c);
         if (c.papel === 'guarda' || c.noFundo) v.guardas.push({ m, z: c.z });
+        v.porId.set(c.id, m);
         v.grupo.add(m);
       });
       v.cena.folhas.forEach((f, i) => {
@@ -548,13 +568,15 @@
         itens.splice(1, 0, el('optgroup', { attrs: { label: ROTULO_CENARIO.divisoria } },
           Ambientes.PARES.map(p => opcao(Ambientes.idCenario(p.id, ultimaInstalacao), p.rotulo))));
       }
+      const importados = Importados.compativeis(s.op.ambientes, c.cenarios);
+      if (importados.length) itens.push(el('optgroup', { attrs: { label: 'Ambientes importados' } }, importados.map(o => opcao(o.cenario, o.rotulo))));
       selCenario.replaceChildren(...itens);
       selCenario['value'] = c.cenario;
     }
 
     function reconstruir() {
       v.cena = Cena.montar(s.dados, escolhas);
-      avisos.textContent = v.cena.ok ? v.cena.avisos.join(' ') : v.cena.motivo;
+      avisos.textContent = [v.falha, v.cena.ok ? v.cena.avisos.join(' ') : v.cena.motivo].filter(Boolean).join(' ');
       if (!v.cena.ok) { soltarGrupo(); pedirQuadro(); return; }
       const c = v.cena, n = c.folhas.length;
       // mesma quantidade de folhas: mantém o que já estava aberto
@@ -593,22 +615,80 @@
       const giroSimples = s.dados.frente === 'Porta de giro' && n === 1;
       const correrSimples = s.dados.frente === 'Porta de Correr' && n === 1;
       bInverter.hidden = !(giroSimples || correrSimples);
-      bOutro.hidden = !(c.cenario === 'divisoria' || c.divisoria);
+      bOutro.hidden = !(c.cenario === 'divisoria' || c.divisoria || (c.importado && c.importado.tipo !== 'armario'));
+      imp.mostrar(c.importado, escolhas.importado || {});
+      secaoMoveis.hidden = !c.importado || !c.importado.moveis.length;
+      bPassear.hidden = !c.importado;
+      if (v.passeio && !c.importado) sairDoPasseio();
       const semMovimento = s.dados.frente === 'Porta de Correr' && !c.aberturas.length;
       bAbrir.disabled = guia.disabled = semMovimento;
       construir();
       atualizarControles();
+      if (v.passeio) v.passeio = { ...v.passeio, ...Passeio.partida(v.passeio, obstaculos()) }; // um móvel novo não prende a pessoa
       pedirQuadro();
     }
 
     function trocarCenario(id) {
+      sairDoPasseio();
       escolhas.cenario = id;
       v.pan = [0, 0, 0];
       reconstruir();
       if (v.cena.ok) { v.az = v.cena.vista.az; v.el = v.cena.vista.el; }
       enquadrar();
     }
-    selCenario.addEventListener('change', () => trocarCenario(selCenario['value']));
+    // ambiente importado: lê antes de trocar; se falhar, a cena que está na tela continua
+    async function escolherCenario(id) {
+      const pedido = ++v.pedido, importado = Importados.compativeis(s.op.ambientes, v.cena.cenarios || []).find(o => o.cenario === id);
+      if (!importado) { trocarCenario(id); return; }
+      const r = await leitor.carregar(importado.id);
+      if (s.fechado || pedido !== v.pedido) return;
+      if (!r.ok) {
+        v.falha = 'Não foi possível carregar o ambiente.';
+        selCenario['value'] = v.cena.cenario;
+        reconstruir();
+        v.falha = ''; // o aviso sai na próxima mudança
+        return;
+      }
+      escolhas.importado = { id: importado.id, ambiente: r.ambiente, medidas: {}, piso: '', ocultos: [] };
+      trocarCenario(id);
+    }
+    selCenario.addEventListener('change', () => escolherCenario(selCenario['value']));
+
+    // ----- passeio em primeira pessoa -----
+    const obstaculos = () => Passeio.obstaculos(v.cena.ambiente, Passeio.folhasPosadas(v.cena, posesAtuais(v.estado)));
+    function passear() {
+      if (!v.cena.ok || !v.cena.importado) return;
+      v.passeio = Importados.iniciarPasseio(v.cena.importado.passeio, obstaculos());
+      v.tempo = null;
+      marcar(bPassear, true);
+      imp.cruzeta.hidden = false;
+      pedirQuadro();
+    }
+    function sairDoPasseio() {
+      teclas.clear();
+      v.passeio = null;
+      marcar(bPassear, false);
+      imp.cruzeta.hidden = true;
+      pedirQuadro();
+    }
+    const teclaDoPasseio = e => {
+      const direcao = v.passeio ? Importados.tecla(e.code) : null;
+      if (!direcao) return;
+      if (e.type === 'keyup') { teclas.delete(direcao); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
+      e.preventDefault();
+      teclas.add(direcao);
+      pedirQuadro();
+    };
+    const soltarTeclas = () => teclas.clear();
+    document.addEventListener('keydown', teclaDoPasseio, true);
+    document.addEventListener('keyup', teclaDoPasseio, true);
+    if (raiz.addEventListener) raiz.addEventListener('blur', soltarTeclas);
+    s.limpar.push(() => {
+      document.removeEventListener('keydown', teclaDoPasseio, true);
+      document.removeEventListener('keyup', teclaDoPasseio, true);
+      if (raiz.removeEventListener) raiz.removeEventListener('blur', soltarTeclas);
+    });
     selInst.addEventListener('change', () => trocarCenario(Ambientes.idCenario(v.cena.divisoria.par, selInst['value'])));
 
     // quanto as portas estão abertas, em média (0 fechadas .. 1 abertas), para a guia acompanhar a mão e o botão
@@ -663,12 +743,13 @@
     }
     function enquadrar() {
       if (!v.cena || !v.cena.ok) return;
+      sairDoPasseio();
       const t = tamanho();
       v.distBase = v.cena.vista.dist || D3.distanciaEnquadrar(v.cena.limites, v.cena.vista.fov, t.w / t.h) * 1.08;
       v.dist = v.distBase;
       pedirQuadro();
     }
-    function vista(az, elevacao) { v.az = az; v.el = elevacao; v.dist = v.distBase; v.pan = [0, 0, 0]; pedirQuadro(); }
+    function vista(az, elevacao) { sairDoPasseio(); v.az = az; v.el = elevacao; v.dist = v.distBase; v.pan = [0, 0, 0]; pedirQuadro(); }
     function ajustar() {
       const t = tamanho();
       renderer.setPixelRatio(Math.min(raiz.devicePixelRatio || 1, 2));
@@ -691,26 +772,41 @@
         aplicarPoses();
         atualizarControles();
       }
-      if (v.cena && v.cena.ok) {
-        // armário e vão são vistos de um lado só da parede; a divisória, de qualquer lado
-        if (v.cena.cenario !== 'divisoria' && !v.cena.divisoria) v.az = limitar(v.az, -78, 78);
+      if (v.cena && v.cena.ok && v.passeio) {
+        if (teclas.size) {
+          const passou = v.tempo === null ? 1 / 60 : Math.min(0.05, (agora - v.tempo) / 1000);
+          v.passeio = Importados.andarPasseio(v.passeio, teclas, passou, obstaculos());
+        }
+        v.tempo = teclas.size ? agora : null;
+        const m = Importados.mira(v.passeio);
+        camera.position.set(m.posicao.x, m.posicao.y, m.posicao.z);
+        camera.lookAt(m.alvo.x, m.alvo.y, m.alvo.z);
+        v.porId.forEach(o => { o.visible = true; });
+        if (camera.fov !== Importados.FOV) { camera.fov = Importados.FOV; camera.updateProjectionMatrix(); }
+      } else if (v.cena && v.cena.ok) {
+        // armário e vão são vistos de um lado só da parede; a divisória e o ambiente importado, de qualquer lado
+        if (v.cena.cenario !== 'divisoria' && !v.cena.divisoria && !v.cena.importado) v.az = limitar(v.az, -78, 78);
         const olho = v.cena.vista.alvo, c = olho ? { x: olho[0], y: olho[1], z: olho[2] } : v.cena.limites.centro;
         const alvo = { x: c.x + v.pan[0], y: c.y + v.pan[1], z: c.z + v.pan[2] }, p = D3.posicaoCamera(alvo, v.az, v.el, v.dist);
         camera.position.set(p.x, Math.max(p.y, 150), p.z);
         camera.lookAt(alvo.x, alvo.y, alvo.z);
         // vistos de fora do cômodo, o guarda-corpo e o que está pendurado na parede do fundo somem
         v.guardas.forEach(g => { g.m.visible = g.z > 0 ? camera.position.z < g.z : camera.position.z > g.z; });
+        if (v.cena.importado) { // na vista de fora, some a parede que estiver entre quem olha e o vão
+          const tapam = Passeio.tapando(v.cena.ambiente, [camera.position.x, camera.position.y, camera.position.z], [alvo.x, alvo.y, alvo.z]);
+          v.porId.forEach((o, id) => { o.visible = !tapam.has(id); });
+        }
         if (camera.fov !== v.cena.vista.fov) { camera.fov = v.cena.vista.fov; camera.updateProjectionMatrix(); }
       }
       renderer.render(mundo, camera);
       desenharCotas();
-      if (v.anim) pedirQuadro();
+      if (v.anim || (v.passeio && teclas.size)) pedirQuadro();
     }
     function pedirQuadro() { if (!v.raf && !s.fechado) v.raf = requestAnimationFrame(desenhar); }
 
     // ----- ponteiro: segurar uma folha e arrastar move a folha (como com a mão); fora dela gira a vista; pinça/roda aproxima -----
     const dedos = new Map();
-    let toque = null, mao = null, doMeio = false;
+    let toque = null, mao = null, doMeio = false, dedoQueOlha = null;
     tela.style.touchAction = 'none';
 
     function sobPonteiro(e) {
@@ -718,7 +814,7 @@
       const r = tela.getBoundingClientRect();
       const raio = new T.Raycaster();
       raio.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-      const acerto = raio.intersectObject(v.grupo, true).find(h => h.object.isMesh);
+      const acerto = raio.intersectObject(v.grupo, true).find(h => h.object.isMesh && h.object.visible !== false);
       const i = acerto ? acerto.object.userData.folha : undefined;
       return i === undefined ? null : { i, ponto: [acerto.point.x, acerto.point.y, acerto.point.z] };
     }
@@ -779,6 +875,7 @@
       const soCamera = e.button === 1; // o botão do meio é só da câmera: nunca pega uma porta
       if (soCamera) e.preventDefault();
       mao = dedos.size !== 1 || soCamera ? null : segurar(e);
+      if (v.passeio && dedos.size === 1) dedoQueOlha = e.pointerId;
       toque = dedos.size === 1 && !soCamera ? { x: e.clientX, y: e.clientY, andou: 0 } : null;
       doMeio = soCamera;
       if (mao) tela.style.cursor = 'grabbing';
@@ -789,7 +886,10 @@
       if (!ant) { tela.style.cursor = !bAbrir.disabled && sobPonteiro(e) ? 'grab' : 'move'; return; }
       if (toque) toque.andou = Math.max(toque.andou, Math.hypot(e.clientX - toque.x, e.clientY - toque.y));
       const distancia = () => { const [a, b] = Array.from(dedos.values()); return Math.hypot(a.x - b.x, a.y - b.y); };
-      if (dedos.size === 2) {
+      if (v.passeio) { // arrastar olha em volta; o toque curto na porta continua valendo
+        dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (e.pointerId === dedoQueOlha) v.passeio = Importados.olharPasseio(v.passeio, e.clientX - ant.x, e.clientY - ant.y);
+      } else if (dedos.size === 2) {
         const antes = distancia();
         dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
         const depois = distancia();
@@ -818,6 +918,7 @@
     tela.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
     tela.addEventListener('wheel', e => {
       e.preventDefault();
+      if (v.passeio) return;
       v.dist = limitar(v.dist * (e.deltaY > 0 ? 1.1 : 0.9), v.distBase * 0.3, v.distBase * 2.5);
       pedirQuadro();
     }, { passive: false });
@@ -826,6 +927,7 @@
     if (v.cena.ok) { v.az = v.cena.vista.az; v.el = v.cena.vista.el; }
     ajustar();
     enquadrar();
+    if (s.op.cenarioInicial && v.cena.ok) escolherCenario(s.op.cenarioInicial);
     if (typeof ResizeObserver === 'function') {
       v.obs = new ResizeObserver(() => { ajustar(); pedirQuadro(); });
       v.obs.observe(palco);

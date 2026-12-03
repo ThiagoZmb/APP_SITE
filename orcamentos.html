@@ -1109,12 +1109,17 @@
     <script src="desenhos.js?v=202610272200"></script>
     <script src="calculo/perfil_secoes.js?v=202612071200"></script>
     <script src="desenho3d.js?v=202612031400"></script>
-    <link rel="stylesheet" href="apresentacao3d.css?v=202612031300">
-    <script src="apresentacao_regras.js?v=202612030800"></script>
+    <link rel="stylesheet" href="apresentacao3d.css?v=202612031800">
+    <script src="apresentacao_regras.js?v=202612031800"></script>
     <script src="apresentacao_ambientes.js?v=202612031300"></script>
-    <script src="apresentacao_cena.js?v=202612031400"></script>
+    <script src="calculo/ambiente_formato.js?v=202612031800"></script>
+    <script src="calculo/ambiente_moveis.js?v=202612031800"></script>
+    <script src="calculo/ambiente_motor.js?v=202612031800"></script>
+    <script src="calculo/ambiente_passeio.js?v=202612031800"></script>
+    <script src="apresentacao_cena.js?v=202612031800"></script>
     <script src="apresentacao_cotas.js?v=202612031300"></script>
-    <script src="apresentacao3d.js?v=202612031400"></script>
+    <script src="apresentacao_importados.js?v=202612031800"></script>
+    <script src="apresentacao3d.js?v=202612031800"></script>
     <script src="alteracao_valor.js?v=202611041200"></script>
     <script src="virar_pedido.js?v=202611231000"></script>
     <script src="impressao_pdf.js?v=202611231000"></script>
@@ -2687,14 +2692,26 @@
                 revestimento: val('f-revest'), corRevestimento: val('f-cor-revest')
             };
         }
+        // ambientes importados para a lista do 3D; sem resposta, a apresentação abre só com os cenários do sistema
+        async function listarAmbientes() {
+            try {
+                const d = await fetchAutenticado(`${API_BASE}/ambientes`);
+                return d && Array.isArray(d.ambientes) ? d.ambientes : [];
+            } catch (err) { console.warn('Ambientes importados indisponíveis:', err.message); return []; }
+        }
+        async function lerAmbiente(id) {
+            const d = await fetchAutenticado(`${API_BASE}/ambientes/${id}`);
+            return d && d.ambiente && d.ambiente.definicao;
+        }
         async function abrirApresentacao() {
             if (viz3d.abrindo) return;
             viz3d.abrindo = true;
             try {
                 await carregarSecoesPerfis(); // antes de montar: cada perfil usa a seção cadastrada
+                const ambientes = await listarAmbientes();
                 const dados = dadosApresentacao();
                 const medidas = dados.vao ? ` · Altura ${Math.round(dados.vao.altura)} × Largura ${Math.round(dados.vao.largura)}` : '';
-                await Apresentacao3D.abrir(dados, { titulo: dados.frente + medidas, aoErro: msg => { // sem WebGL ou biblioteca indisponível: o 2D segue normal
+                await Apresentacao3D.abrir(dados, { titulo: dados.frente + medidas, ambientes, lerAmbiente, aoErro: msg => { // sem WebGL ou biblioteca indisponível: o 2D segue normal
                     const aba = document.getElementById('aba-3d');
                     aba.disabled = true; aba.title = msg;
                     document.getElementById('viz-status').textContent = msg;

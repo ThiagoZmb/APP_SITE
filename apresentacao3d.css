@@ -48,4 +48,13 @@
   .ap3d-corpo { flex-direction: column; }
   .ap3d-painel { width: auto; max-height: 38vh; }
 }
+/* ambientes importados: lista de móveis e botões de andar do passeio */
+.ap3d-moveis { display: flex; flex-direction: column; }
+.ap3d .ap3d-marcar input:disabled + span { color: var(--text-mid, #adb5c0); }
+.ap3d-andar { position: absolute; left: 12px; bottom: 12px; display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 48px); gap: 6px; z-index: 3; }
+.ap3d .ap3d-andar .btn-mini { min-height: 48px; padding: 0; touch-action: none; user-select: none; }
+.ap3d-andar-frente { grid-column: 2; grid-row: 1; }
+.ap3d-andar-esquerda { grid-column: 1; grid-row: 2; }
+.ap3d-andar-tras { grid-column: 2; grid-row: 2; }
+.ap3d-andar-direita { grid-column: 3; grid-row: 2; }
 .ap3d-falta { margin: auto; font-size: 1.05rem; text-align: center; }
