@@ -64,6 +64,7 @@
         { href: 'produtos.html', texto: 'Produtos', icone: 'produtos' },
         { href: 'pesos.html', texto: 'Pesos', icone: 'produtos', sub: true },   // subitem de Produtos (peso por produto, para o peso das portas)
         { href: 'produtos_prontos.html', texto: 'Produtos prontos', icone: 'produtos', sub: true },   // subitem de Produtos (modelos parametrizados com Testar; produtos_prontos.gerir)
+        { href: 'ambientes.html', texto: 'Ambientes do 3D', icone: 'produtos', sub: true },   // subitem de Produtos (ambientes importados para a aba 3D do orçamento; ambientes.gerir)
         { href: 'fornecedores.html', texto: 'Fornecedores', icone: 'fornecedores' },
         { href: 'funcionarios.html', texto: 'Funcionários', icone: 'funcionarios' },
         { href: 'epis.html', texto: 'EPIs', icone: 'epis', sub: true },   // subitem de Funcionários (entrega de EPI, estoque e foto da ficha assinada; epi.ver)
@@ -122,6 +123,7 @@
         'notas_compra.html': ['compras_nfe.ver'],
         'pesos.html': ['pesos.ver'],
         'produtos_prontos.html': ['produtos_prontos.gerir'],
+        'ambientes.html': ['ambientes.gerir'],
         'funcionarios.html': ['funcionarios.ver'],
         'epis.html': ['epi.ver'],
         'orcamentos.html': ['orcamentos.criar', 'valores.ver'],

@@ -1,0 +1,54 @@
+/* Ambientes do 3D (ambientes.html). Cores e raios: variáveis do tema.css (DESIGN.md); tema.css carrega depois deste arquivo. */
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+[hidden] { display: none !important; }
+body { color: var(--text-dark); min-height: 100vh; padding: 20px; }
+.container {
+    display: grid; grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: 80px 1fr; grid-template-areas: "header header" "sidebar main";
+    min-height: calc(100vh - 40px); background: var(--white); border-radius: 20px; box-shadow: var(--shadow-heavy); overflow: hidden;
+}
+header { grid-area: header; background: var(--gradient-primary); color: var(--on-primary); display: flex; align-items: center; justify-content: space-between; padding: 0 40px; box-shadow: var(--shadow-medium); }
+.logo { font-size: 28px; font-weight: 700; letter-spacing: -0.5px; display: flex; align-items: center; gap: 10px; }
+.logo::before { content: "◆"; font-size: 24px; opacity: 0.8; }
+.user-profile { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 50px; background: var(--hover-linha); }
+.user-avatar { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 16px; }
+.user-info { display: flex; flex-direction: column; line-height: 1.2; }
+.user-cargo { font-size: 11px; opacity: 0.8; }
+.sidebar { grid-area: sidebar; padding: 30px 0; border-right: 1px solid var(--border-color); overflow-y: auto; }
+.menu-title { color: var(--text-light); margin: 0 30px 25px; font-size: 12px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+.menu-item { padding: 15px 30px; margin: 0 20px 8px; border-radius: 12px; display: flex; align-items: center; gap: 12px; font-weight: 500; color: var(--text-dark); text-decoration: none; }
+.menu-item.active { background: var(--gradient-primary); color: var(--on-primary); box-shadow: var(--shadow-medium); }
+main { grid-area: main; padding: 40px; overflow-y: auto; min-width: 0; }
+.welcome-title { font-size: 36px; margin-bottom: 8px; font-weight: 700; }
+.welcome-subtitle { font-size: 16px; color: var(--text-light); margin-bottom: 24px; max-width: 80ch; }
+#toasts { position: fixed; right: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 10px; z-index: 50; }
+
+.painel { background: var(--white); border: 1px solid var(--border-color); border-radius: 8px; padding: 20px; margin-bottom: 24px; min-width: 0; }
+.painel h2 { font-size: 17px; margin-bottom: 8px; }
+.amb-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.amb-linha { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.amb-rotulo { display: block; font-size: 12px; font-weight: 700; margin: 14px 0 6px; }
+#amb-texto, #amb-nome { width: 100%; padding: 10px 12px; font-size: 14px; color: var(--text-dark); background: var(--bg); border: 1px solid var(--border-control); border-radius: 6px; }
+#amb-texto { font-family: var(--font-mono), Consolas, monospace; font-size: 12.5px; resize: vertical; margin-bottom: 8px; }
+.amb-alvo { color: var(--warning-fg); font-weight: 700; margin-bottom: 8px; }
+.amb-alvo:empty { display: none; }
+.amb-erros { margin: 12px 0 8px 18px; color: var(--danger-fg); }
+.amb-conferido { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-color); }
+.amb-conferido p { margin-bottom: 10px; }
+table { width: 100%; border-collapse: collapse; }
+thead th { padding: 8px 10px; text-align: left; font-size: 11px; font-weight: 700; text-transform: uppercase; white-space: nowrap; }
+tbody td { padding: 8px 10px; border-bottom: 1px solid var(--border-color); font-size: 13.5px; vertical-align: middle; }
+/* os botões da linha quebram em vez de sumir com reticências (tema.css corta as células) */
+body #amb-lista tbody td.amb-acoes { text-align: right; white-space: normal; max-width: none; overflow: visible; }
+.amb-acoes .btn-mini { margin: 2px 0 2px 6px; }
+.vazio { text-align: center; padding: 32px; color: var(--text-light); }
+@media (max-width: 768px) {
+    body { padding: 0; }
+    .container { grid-template-columns: minmax(0, 1fr); grid-template-areas: "header" "main"; border-radius: 0; }
+    .sidebar { display: none; }
+    header { padding: 0 16px; }
+    .logo { font-size: 18px; }
+    .user-info { display: none; }
+    main { padding: 20px 16px; }
+    .welcome-title { font-size: 26px; }
+    body #amb-lista tbody td.amb-acoes { text-align: left; }
+}

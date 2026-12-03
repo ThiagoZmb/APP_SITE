@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://elegance-server-backend.onrender.com; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elegance Dashboard - Ambientes do 3D</title>
+    <link rel="stylesheet" href="apresentacao3d.css?v=202612031800">
+    <link rel="stylesheet" href="ambientes.css?v=202612031900">
+    <link rel="stylesheet" href="tema.css?v=202612061500">
+    <script src="layout.js?v=202612061300" defer></script>
+    <script src="entregas_comum.js?v=202611281000" defer></script>
+    <script src="calculo/perfil_secoes.js?v=202612071200" defer></script>
+    <script src="desenho3d.js?v=202612031400" defer></script>
+    <script src="apresentacao_regras.js?v=202612031800" defer></script>
+    <script src="apresentacao_ambientes.js?v=202612031300" defer></script>
+    <script src="calculo/ambiente_formato.js?v=202612031800" defer></script>
+    <script src="calculo/ambiente_moveis.js?v=202612031800" defer></script>
+    <script src="calculo/ambiente_motor.js?v=202612031800" defer></script>
+    <script src="calculo/ambiente_passeio.js?v=202612031800" defer></script>
+    <script src="apresentacao_cena.js?v=202612031800" defer></script>
+    <script src="apresentacao_cotas.js?v=202612031300" defer></script>
+    <script src="apresentacao_importados.js?v=202612031800" defer></script>
+    <script src="apresentacao3d.js?v=202612031800" defer></script>
+    <script src="ambientes.js?v=202612031900" defer></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo" id="user-empresa"></div>
+            <div class="user-profile">
+                <div class="user-avatar" id="user-avatar">E</div>
+                <div class="user-info">
+                    <span id="user-name">Usuário</span>
+                    <span class="user-cargo" id="user-cargo"></span>
+                </div>
+            </div>
+        </header>
+        <nav class="sidebar">
+            <div class="menu-title">Menu Principal</div>
+        </nav>
+        <main>
+            <h1 class="welcome-title">Ambientes do 3D</h1>
+            <p class="welcome-subtitle">Ambientes criados como artefato no Claude e importados como arquivo, para mostrar as portas do orçamento na aba 3D. O arquivo traz só dados (paredes, piso e móveis). Ambiente não se apaga: desative o que não deve mais aparecer.</p>
+
+            <section class="painel" id="amb-importar">
+                <h2>Importar ambiente</h2>
+                <p class="amb-alvo" id="amb-alvo" aria-live="polite"></p>
+                <div class="amb-linha">
+                    <button type="button" class="btn btn-secondary" id="amb-escolher">Importar arquivo</button>
+                    <input type="file" id="amb-arquivo" accept=".json,application/json" hidden>
+                    <button type="button" class="btn btn-secondary" id="amb-cancelar" hidden>Cancelar a substituição</button>
+                </div>
+                <label class="amb-rotulo" for="amb-texto">Colar o texto</label>
+                <textarea id="amb-texto" rows="6" spellcheck="false" placeholder="Cole aqui o texto do ambiente (JSON)"></textarea>
+                <div class="amb-linha">
+                    <button type="button" class="btn btn-secondary" id="amb-conferir">Conferir texto</button>
+                </div>
+                <ul class="amb-erros" id="amb-erros" role="alert" hidden></ul>
+                <button type="button" class="btn-mini" id="amb-outro" hidden>Substituir o existente</button>
+                <div class="amb-conferido" id="amb-conferido" hidden>
+                    <p id="amb-resumo"></p>
+                    <div class="amb-linha">
+                        <span class="amb-linha" id="amb-ver"></span>
+                        <button type="button" class="btn btn-primary" id="amb-salvar">Salvar ambiente</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="painel">
+                <div class="amb-cab">
+                    <h2>Ambientes importados</h2>
+                    <button type="button" class="btn btn-secondary" id="amb-atualizar">Atualizar</button>
+                </div>
+                <div class="tabela-wrap" id="amb-lista"><p class="vazio">Carregando…</p></div>
+            </section>
+        </main>
+    </div>
+
+    <dialog id="amb-dlg" class="dlg-padrao" aria-labelledby="amb-dlg-titulo">
+        <form id="amb-dlg-form">
+            <div class="dlg-cab"><h3 id="amb-dlg-titulo">Renomear ambiente</h3></div>
+            <div class="dlg-corpo">
+                <label class="amb-rotulo" for="amb-nome">Nome</label>
+                <input type="text" id="amb-nome" maxlength="80" autocomplete="off" required>
+            </div>
+            <div class="dlg-rodape">
+                <div class="msg erro" id="amb-nome-msg" role="alert"></div>
+                <button type="button" class="btn-mini" id="amb-nome-cancelar">Cancelar</button>
+                <button type="submit" class="btn-mini prim">Renomear</button>
+            </div>
+        </form>
+    </dialog>
+
+    <div id="toasts" aria-live="polite"></div>
+</body>
+</html>
