@@ -4,10 +4,11 @@
 // chave != null = medida do ambiente que pode ser digitada na própria cota.
 // ==========================================================================
 (function (raiz, fabrica) {
-  const lib = fabrica();
-  if (typeof module === 'object' && module.exports) module.exports = lib;
+  const noNode = typeof module === 'object' && module.exports;
+  const lib = fabrica(noNode ? require('./apresentacao_armario.js') : raiz.ApresentacaoArmario);
+  if (noNode) module.exports = lib;
   else raiz.ApresentacaoCotas = lib;
-})(typeof self !== 'undefined' ? self : this, function () {
+})(typeof self !== 'undefined' ? self : this, function (Armario) {
   'use strict';
   const n = x => Math.round(x);
 
@@ -57,7 +58,9 @@
       add('amb-compFrente', `comp. ${d.nomes.frente} ${n(m.compFrente)}`, [-meia + 90, 20, 0], [-meia + 90, 20, m.compFrente], 'compFrente', n(m.compFrente));
       add('amb-compFundo', `comp. ${d.nomes.fundo} ${n(m.compFundo)}`, [meia - 90, 20, -m.compFundo], [meia - 90, 20, 0], 'compFundo', n(m.compFundo));
     }
-    return lista;
+    // armário fora do lugar: as cotas vão com ele
+    const t = cena.armario && cena.armario.t;
+    return t ? lista.map(c => ({ ...c, de: Armario.paraMundo(t, c.de), ate: Armario.paraMundo(t, c.ate) })) : lista;
   }
 
   return { cotas };

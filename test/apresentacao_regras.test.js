@@ -180,3 +180,26 @@ test('Perfect Slim: alinhadas, todas correm juntas para um lado e para o outro',
   const c = plano('centro', 'sincronizado', 4);
   assert.equal(R.conjunto(c, c.map(x => x.xAberta), 'sincronizado'), null); // bilateral: duas pilhas
 });
+
+test('vidros: Reflecta 50/50, pintado opaco com pouco reflexo, espelho com reflexo total', () => {
+  for (const nome of ['Reflecta Incolor 4mm', 'Reflecta Bronze 4mm', 'Reflecta Fumê 4mm', 'Reflecta Bronze 6mm']) {
+    const v = R.aparencia(nome, '');
+    assert.deepEqual([v.tipo, v.opacidade, v.metal], ['reflecta', 0.5, 0.5], nome);
+  }
+  assert.equal(new Set(['Incolor', 'Bronze', 'Fumê'].map(t => R.aparencia(`Reflecta ${t} 4mm`, '').cor)).size, 3);
+  for (const nome of ['Reflecta Bronze Pintado Metálico 4mm', 'Reflecta Fumê Pintado Sólido 4mm', 'Pintado Sólido (Extra Clear) 4mm', 'Pintado Metálico (Comum) 4mm', 'Canelado 4mm Pintado Sólido']) {
+    const v = R.aparencia(nome, 'Preto');
+    assert.deepEqual([v.tipo, v.opacidade, v.metal], ['pintado', 1, 0], nome);
+    assert.ok(v.reflexo < 0.6, nome);
+  }
+  assert.equal(R.aparencia('Pintado Sólido (Extra Clear) 4mm', 'Preto').cor, '#1d1f21');
+  assert.equal(R.aparencia('Reflecta Bronze Pintado Sólido 4mm', '').cor, R.aparencia('Reflecta Bronze 4mm', '').cor);
+  assert.equal(R.aparencia('Canelado 4mm Pintado Sólido', '').listras, true);
+  for (const nome of ['Espelho Prata 4mm', 'Espelho Bronze 4mm', 'Espelho Fumê 4mm', 'Espelho Prata com Verniz 4mm']) {
+    const v = R.aparencia(nome, '');
+    assert.deepEqual([v.tipo, v.opacidade, v.metal], ['espelho', 1, 1], nome);
+    assert.ok(v.rugosidade <= 0.05 && v.reflexo > 1, nome);
+  }
+  // chapa e tela não são vidro
+  for (const nome of ['Chapa Perfurada (0,9mm) Pintado Sólido', 'Tela expandida (1,5mm) Pintado Metálico']) assert.equal(R.aparencia(nome, '').reflexo, undefined, nome);
+});

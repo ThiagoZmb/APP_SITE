@@ -166,9 +166,11 @@ test('vista inicial: o aéreo basculante é visto de baixo; os demais, um pouco 
   assert.ok(C.montar(dados(), {}).vista.el > 0);
 });
 
-test('espelho não fica preto: sem mapa de ambiente o metal precisa ser baixo', () => {
-  const v = C.montar(dados({ revestimento: 'Espelho Prata' }), {}).folhas[0].caixas.find(x => x.tipo === 'vidro');
-  assert.ok(v.metal <= 0.35, String(v.metal));
+test('a força do reflexo do vidro chega à caixa da folha', () => {
+  const vidro = nome => C.montar(dados({ revestimento: nome }), {}).folhas[0].caixas.find(x => x.tipo === 'vidro');
+  assert.deepEqual([vidro('Espelho Prata').metal, vidro('Espelho Prata').reflexo], [1, 1.4]);
+  assert.deepEqual([vidro('Reflecta Bronze 4mm').opacidade, vidro('Reflecta Bronze 4mm').reflexo], [0.5, 0.6]);
+  assert.equal(vidro('Vidro Incolor').reflexo, undefined);
 });
 
 const zDe = f => [Math.min(...f.caixas.map(c => f.origem[2] + c.z - c.d / 2)), Math.max(...f.caixas.map(c => f.origem[2] + c.z + c.d / 2))];

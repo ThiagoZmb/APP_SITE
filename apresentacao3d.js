@@ -14,10 +14,11 @@
     noNode ? require('./apresentacao_realismo.js') : raiz.ApresentacaoRealismo,
     noNode ? require('./calculo/ambiente_motor.js') : raiz.AmbienteMotor,
     noNode ? require('./apresentacao_painel.js') : raiz.ApresentacaoPainel,
-    noNode ? require('./apresentacao_pessoa.js') : raiz.ApresentacaoPessoa);
+    noNode ? require('./apresentacao_pessoa.js') : raiz.ApresentacaoPessoa,
+    noNode ? require('./apresentacao_armario.js') : raiz.ApresentacaoArmario);
   if (noNode) module.exports = lib;
   else raiz.Apresentacao3D = lib;
-})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas, Importados, Passeio, Realismo, Motor, Painel, Pessoa) {
+})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas, Importados, Passeio, Realismo, Motor, Painel, Pessoa, Armario) {
   'use strict';
 
   let baixarPessoa = null; // um carregador só por página: o arquivo da pessoa não é pedido duas vezes
@@ -38,6 +39,9 @@
   };
   const ROTULO_CENARIO = { armario: 'Armário', divisoria: 'Divisória de ambientes', vao: 'Vão na parede' };
   const COR_SELECAO = '#ff7a1a', BORDA_SELECAO = 22; // mm de contorno em volta do móvel selecionado
+  const DICA = 'Segure uma porta e arraste. Botão do meio gira a vista; Shift + botão do meio desloca.';
+  const DICA_ARMARIO = 'Segure uma porta e arraste. Ctrl + clique no armário (ou "Mover armário") para mudar o lugar dele. Botão do meio gira a vista; Shift + botão do meio desloca.';
+  const DICA_MOVENDO = 'Arraste o armário: passando do canto ele vai para a parede do lado; para cima, fica suspenso. Toque numa porta abre; Esc solta o armário. Botão do meio gira a vista.';
   const DURACAO_MS = 1200, DURACAO_ARRASTE_MS = 3000, FOV = 35; // mão amiga mais lenta: dá para ver uma porta puxar a outra
 
   const limitar = (v, a, b) => Math.min(Math.max(v, a), b);
@@ -137,7 +141,8 @@
     escolhas.lado = cores.lado;
     // largura vazia = automática (parede a parede ou com sobra); as demais medidas são lembradas no navegador
     escolhas.medidas = { peDireito: cores.medidas.peDireito, compFrente: cores.medidas.compFrente, compFundo: cores.medidas.compFundo };
-    const v = { cena: null, cotas: true, pan: [0, 0, 0], conjunto: false, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [], porId: new Map(), passeio: null, tempo: null, pedido: 0, falha: '', sel: [], contornos: [] };
+    const v = { cena: null, cotas: true, pan: [0, 0, 0], conjunto: false, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [], porId: new Map(), passeio: null, tempo: null, pedido: 0, falha: '', sel: [], contornos: [],
+      armarioSel: false, armarioG: null, pessoaG: null, sombraArmario: null, foco: null };
     const leitor = Importados.leitor(s.op.lerAmbiente), teclas = new Set(), historico = Importados.historico();
 
     // ----- área do desenho e controles -----
@@ -189,7 +194,7 @@
     selFunc.addEventListener('change', () => { escolhas.funcionamento = selFunc['value']; escolhas.abertura = null; v.estado = []; reconstruir(); });
     // Perfect Slim alinhado: com este botão ligado, a mão leva o conjunto inteiro de um lado para o outro
     const bConj = botao('Mover conjunto', () => { v.conjunto = !v.conjunto; atualizarControles(); });
-    const dica = el('span', { classe: 'ap3d-dica', texto: 'Segure uma porta e arraste. Botão do meio gira a vista; Shift + botão do meio desloca.' });
+    const dica = el('span', { classe: 'ap3d-dica', texto: DICA, attrs: { 'aria-live': 'polite' } });
     const bInverter = botao('Inverter lado', () => {
       escolhas.invertido = !escolhas.invertido; escolhas.abertura = null;
       if (s.dados.frente === 'Porta de Correr') v.estado = []; // outro lado: começa fechada
@@ -250,9 +255,13 @@
     const bPassear = botao('Passear', () => { if (v.passeio) sairDoPasseio(); else passear(); });
     const bCotas = botao('Cotas', () => { v.cotas = !v.cotas; marcar(bCotas, v.cotas); pedirQuadro(); });
     marcar(bCotas, v.cotas);
+    // cenário Armário: mudar o móvel de parede (o botão vale como o Ctrl + clique, para o toque)
+    const bMover = botao('Mover armário', () => selecionarArmario(!v.armarioSel));
+    const bVoltar = botao('Voltar ao lugar', () => { escolhas.armario = null; v.foco = null; reconstruir(); olharDeFrente(); });
+    bMover.hidden = bVoltar.hidden = true;
     // botões de vista: sempre à mão, junto do desenho
     const barra = el('div', { classe: 'ap3d-barra', attrs: { role: 'toolbar', 'aria-label': 'Vista' } }, [
-      botao('Frente', () => vista(0, 4)), botao('Perspectiva', () => { if (v.cena.ok) vista(v.cena.vista.az, v.cena.vista.el); }), bOutro, bPassear, bPessoa, bCotas,
+      botao('Frente', () => vista(naParede(0), 4)), botao('Perspectiva', () => { if (v.cena.ok) vista(naParede(v.cena.vista.az), v.cena.vista.el); }), bOutro, bPassear, bMover, bVoltar, bPessoa, bCotas,
       botao('Tela cheia', () => {
         if (document.fullscreenElement) document.exitFullscreen();
         else if (raizEl.requestFullscreen) raizEl.requestFullscreen().catch(() => { /* navegador recusou */ });
@@ -415,6 +424,7 @@
       v.guardas = [];
       v.porId = new Map();
       v.contornos = [];
+      v.armarioG = v.pessoaG = v.sombraArmario = null;
     }
     s.limpar.push(() => {
       if (v.raf) cancelAnimationFrame(v.raf);
@@ -627,35 +637,81 @@
       const g = Pessoa.montar(T, dados, { cache: desenhosDaPessoa.get(id), aoCarregar: () => pedirQuadro(), srgb: !!realismo });
       g.position.set(onde.x, onde.y, onde.z);
       v.grupo.add(g);
+      v.pessoaG = g;
     }
 
     function construir() {
       soltarGrupo();
       v.grupo = new T.Group();
       // sem o realismo não há o que refletir: metal alto ficaria preto
-      const contido = c => (!realismo && c.biblioteca ? { ...c, metal: Math.min(c.metal, 0.3) } : c);
+      const contido = c => (!realismo && (c.biblioteca || c.reflexo !== undefined) ? { ...c, metal: Math.min(c.metal, 0.3) } : c);
       const onde = Pessoa.posicao(v.cena.ambiente), modelo = v.pessoa && onde ? prontas.get(cores.pessoa) : null;
+      if (v.cena.armario) { v.armarioG = new T.Group(); v.grupo.add(v.armarioG); } // móvel, trilhos e folhas num grupo só
       if (v.pessoa && onde && !modelo) pedirPessoa(cores.pessoa);
       v.cena.ambiente.filter(c => c.papel !== 'pessoa' || (v.pessoa && !modelo)).forEach(c => {
         const m = c.material ? pecaDoAmbiente(c) : caixaDoAmbiente(contido(c));
         if (c.papel === 'guarda' || c.noFundo) v.guardas.push({ m, z: c.z });
         if (c.movelId || c.papel === 'pessoa') m.traverse(o => { if (c.movelId) o.userData.movel = c.movelId; else o.userData.pessoa = true; });
+        if (c.doArmario) m.traverse(o => { o.userData.armario = true; if (o.isMesh && c.id.startsWith('movel-')) o.userData.contornavel = true; });
         v.porId.set(c.id, m);
-        v.grupo.add(m);
+        (c.doArmario ? v.armarioG : v.grupo).add(m);
       });
       v.cena.folhas.forEach((f, i) => {
         const pivo = new T.Group();
         const dentro = D3.criarMalhas(T, f.caixas.map(c => (c.papel === 'movel' ? { ...c, cor: MOVEIS[cores.movel] } : contido(c))));
         dentro.traverse(o => { o.userData.folha = i; if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; if (o.userData.listras) o.material.map = estrias(o.userData.listras); if (o.userData.trama) o.material.map = tramaPalha(o.userData.trama.w, o.userData.trama.h); } });
+        if (v.armarioG) dentro.traverse(o => { o.userData.armario = true; });
         pivo.add(dentro);
-        v.grupo.add(pivo);
+        (v.armarioG || v.grupo).add(pivo);
         v.folhas.push({ pivo, dentro });
       });
       if (modelo) porPessoa(cores.pessoa, modelo, onde);
       if (realismo) realismo.construido({ grupo: v.grupo, pecas: v.cena.ambiente, porId: v.porId, folhas: v.folhas });
+      if (realismo && v.cena.armario) v.sombraArmario = realismo.apoio(v.grupo);
+      porArmario();
       mundo.add(v.grupo);
       aplicarPoses();
       contornar();
+    }
+
+    // ----- armário fora do lugar -----
+    function porArmario() {
+      const a = v.cena.armario;
+      if (!a || !v.armarioG) return;
+      v.armarioG.position.set(a.t.x, a.t.y, a.t.z);
+      v.armarioG.rotation.y = a.t.angulo * Math.PI / 180;
+      if (v.sombraArmario) v.sombraArmario(Armario.apoio(a.sala, a.estado));
+    }
+    function reposicionar() { // durante o arraste: refaz as contas e só muda de lugar o que já está montado
+      v.cena = Cena.montar(s.dados, escolhas);
+      porArmario();
+      v.cena.ambiente.filter(c => c.papel === 'pessoa').forEach(c => { const m = v.porId.get(c.id); if (m) m.position.set(c.x, c.y, c.z); });
+      const onde = Pessoa.posicao(v.cena.ambiente);
+      if (v.pessoaG && onde) v.pessoaG.position.set(onde.x, onde.y, onde.z);
+      aplicarPoses();
+    }
+    const noMundo = p => (v.cena.armario ? Armario.paraMundo(v.cena.armario.t, p) : p);
+    const noArmario = p => (v.cena.armario ? Armario.paraLocal(v.cena.armario.t, p) : p);
+    // az pensado para a parede do fundo, levado para a parede em que o armário está
+    const naParede = az => (v.cena.armario ? Armario.azimute(v.cena.armario.estado.parede, az) : az);
+    function olharDeFrente() { // só se a vista de agora mostraria as costas ou o lado do armário
+      const a = v.cena.armario;
+      if (!a || Armario.veDeFrente(a.estado.parede, v.az)) return;
+      vista(naParede(v.cena.vista.az), v.cena.vista.el);
+    }
+    function mostrarArmario() {
+      const a = v.cena && v.cena.ok ? v.cena.armario : null;
+      if (!a) v.armarioSel = false;
+      bMover.hidden = !a;
+      bVoltar.hidden = !a || Armario.noLugar(a.estado);
+      marcar(bMover, v.armarioSel);
+      dica.textContent = !a ? DICA : v.armarioSel ? DICA_MOVENDO : DICA_ARMARIO;
+    }
+    function selecionarArmario(sim) {
+      v.armarioSel = !!(sim && v.cena.ok && v.cena.armario);
+      mostrarArmario();
+      contornar();
+      pedirQuadro();
     }
 
     // contorno laranja: uma casca um pouco maior, vista só pelo avesso, em cada peça do móvel selecionado
@@ -666,8 +722,9 @@
         if (brilho) malha.material.emissive.copy(brilho);
       });
       v.contornos = [];
-      if (!v.grupo || !v.sel.length) return;
+      if (!v.grupo || !(v.sel.length || v.armarioSel)) return;
       const malhas = Array.from(v.porId.values()).filter(o => o.isMesh && v.sel.includes(o.userData.movel));
+      if (v.armarioSel && v.armarioG) v.armarioG.traverse(o => { if (o.userData.contornavel) malhas.push(o); });
       malhas.forEach(malha => {
         malha.geometry.computeBoundingBox();
         const t = malha.geometry.boundingBox.getSize(new T.Vector3());
@@ -696,7 +753,7 @@
       mostrarSelecao();
       pedirQuadro();
     }
-    s.aoEsc = () => { if (v.passeio) { sairDoPasseio(); return true; } if (!v.sel.length) return false; selecionar([]); return true; };
+    s.aoEsc = () => { if (v.passeio) { sairDoPasseio(); return true; } if (v.armarioSel) { selecionarArmario(false); return true; } if (!v.sel.length) return false; selecionar([]); return true; };
 
     const ehCorrer = () => !!(v.cena && v.cena.plano);
     const fechado = () => (ehCorrer() ? Cena.posicoesFechadas(v.cena) : v.cena.folhas.map(() => 0));
@@ -804,6 +861,7 @@
       resumirSecoes(c);
       v.sel = Importados.selecaoValida(v.sel, c.importado && c.importado.moveis);
       mostrarSelecao();
+      mostrarArmario();
       bPassear.hidden = !c.importado;
       if (v.passeio && !c.importado) sairDoPasseio();
       const semMovimento = s.dados.frente === 'Porta de Correr' && !c.aberturas.length;
@@ -817,10 +875,11 @@
     function trocarCenario(id) {
       sairDoPasseio();
       v.sel = [];
+      v.armarioSel = false; v.foco = null;
       escolhas.cenario = id;
       v.pan = [0, 0, 0];
       reconstruir();
-      if (v.cena.ok) { v.az = v.cena.vista.az; v.el = v.cena.vista.el; }
+      if (v.cena.ok) { v.az = naParede(v.cena.vista.az); v.el = v.cena.vista.el; }
       enquadrar();
     }
     // ambiente importado: lê antes de trocar; se falhar, a cena que está na tela continua
@@ -941,7 +1000,13 @@
       v.dist = v.distBase;
       pedirQuadro();
     }
-    function vista(az, elevacao) { sairDoPasseio(); v.az = az; v.el = elevacao; v.dist = v.distBase; v.pan = [0, 0, 0]; pedirQuadro(); }
+    function vista(az, elevacao) { sairDoPasseio(); v.az = az; v.el = elevacao; v.dist = v.distBase; v.pan = [0, 0, 0]; v.foco = null; pedirQuadro(); }
+    // ponto olhado; no cenário Armário fica parado até pedirem outra vista (senão a câmera fugiria do arraste)
+    function olhado() {
+      const a = v.cena.armario, olho = v.cena.vista.alvo;
+      if (a) { v.foco = v.foco || Armario.foco(a.sala, a.estado, v.cena.limites.centro); return { x: v.foco[0], y: v.foco[1], z: v.foco[2] }; }
+      return olho ? { x: olho[0], y: olho[1], z: olho[2] } : v.cena.limites.centro;
+    }
     function ajustar() {
       const t = tamanho();
       renderer.setPixelRatio(Math.min(raiz.devicePixelRatio || 1, 2));
@@ -977,11 +1042,16 @@
         if (camera.fov !== Importados.FOV) { camera.fov = Importados.FOV; camera.updateProjectionMatrix(); }
       } else if (v.cena && v.cena.ok) {
         // armário e vão são vistos de um lado só da parede; a divisória e o ambiente importado, de qualquer lado
-        if (v.cena.cenario !== 'divisoria' && !v.cena.divisoria && !v.cena.importado) v.az = limitar(v.az, -78, 78);
-        const olho = v.cena.vista.alvo, c = olho ? { x: olho[0], y: olho[1], z: olho[2] } : v.cena.limites.centro;
+        const maximo = v.cena.armario ? 95 : 78; // nas paredes laterais o armário é visto de frente a 90 graus
+        if (v.cena.cenario !== 'divisoria' && !v.cena.divisoria && !v.cena.importado) v.az = limitar(v.az, -maximo, maximo);
+        const c = olhado();
         const alvo = { x: c.x + v.pan[0], y: c.y + v.pan[1], z: c.z + v.pan[2] }, p = D3.posicaoCamera(alvo, v.az, v.el, v.dist);
         camera.position.set(p.x, Math.max(p.y, 150), p.z);
         camera.lookAt(alvo.x, alvo.y, alvo.z);
+        if (v.cena.armario) { // vista de fora, a parede lateral não esconde o armário
+          const fora = Armario.paredesEscondidas(v.cena.armario.sala, camera.position.x);
+          [['parede-lado-esq', fora.esquerda], ['parede-lado-dir', fora.direita]].forEach(([id, some]) => { const o = v.porId.get(id); if (o) o.traverse(m => { m.visible = !some; }); });
+        }
         // vistos de fora do cômodo, o guarda-corpo e o que está pendurado na parede do fundo somem
         v.guardas.forEach(g => { g.m.visible = g.z > 0 ? camera.position.z < g.z : camera.position.z > g.z; });
         if (v.cena.importado) { // na vista de fora, some a parede que estiver entre quem olha e o vão
@@ -1013,8 +1083,31 @@
       if (!v.grupo || !v.cena || !v.cena.ok) return null;
       const acerto = acertos(e).find(h => h.object.isMesh && h.object.visible !== false);
       const i = acerto ? acerto.object.userData.folha : undefined;
-      return i === undefined ? null : { i, ponto: [acerto.point.x, acerto.point.y, acerto.point.z] };
+      return i === undefined ? null : { i, ponto: noArmario([acerto.point.x, acerto.point.y, acerto.point.z]) };
     }
+    // ----- arrastar o armário selecionado pelas paredes -----
+    function raioDe(e) {
+      const r = tela.getBoundingClientRect(), raio = new T.Raycaster();
+      raio.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+      return [raio.ray.origin.toArray(), raio.ray.direction.toArray()];
+    }
+    function pegarArmario(e) {
+      const a = v.cena.ok && v.cena.armario;
+      if (!v.armarioSel || !a || !v.grupo || e.button !== 0) return null;
+      const lista = acertos(e).filter(h => h.object.isMesh && h.object.visible !== false);
+      if (!Armario.noAcerto(lista)) return null;
+      const ponto = lista.find(h => h.object.userData.armario).point.toArray();
+      return { armario: Armario.pegar(a.sala, a.estado, ...raioDe(e), ponto), antes: a.estado, pedido: escolhas.armario, mudou: false };
+    }
+    function arrastarArmario(e) {
+      const novo = Armario.arrastar(v.cena.armario.sala, movendo.armario, ...raioDe(e));
+      const agora = v.cena.armario.estado;
+      if (!novo || (novo.parede === agora.parede && novo.pos === agora.pos && novo.h === agora.h)) return;
+      escolhas.armario = novo;
+      movendo.mudou = true;
+      reposicionar();
+    }
+
     // ----- arrastar móvel selecionado pelo piso -----
     function pontoNoPlano(e, altura) {
       const r = tela.getBoundingClientRect(), raio = new T.Raycaster();
@@ -1035,6 +1128,7 @@
       v.grupo.children.forEach(o => { if (ids.includes(o.userData.sombraDe)) { o.position.x += dx; o.position.z += dz; } });
     }
     function arrastarMovel(e) {
+      if (movendo.armario) { arrastarArmario(e); return; }
       const p = pontoNoPlano(e, movendo.altura);
       if (!p) return;
       const r = Motor.arrastar(v.cena.importado, movendo.ids, p.x - movendo.inicio.x, p.z - movendo.inicio.z);
@@ -1044,6 +1138,13 @@
     function largarMovel(vale) {
       const m = movendo;
       movendo = null;
+      if (m && m.armario) {
+        if (!m.mudou) return;
+        if (!vale) escolhas.armario = m.pedido; // arraste cancelado: volta para onde estava
+        reconstruir();
+        if (vale && v.cena.armario.estado.parede !== m.antes.parede) olharDeFrente();
+        return;
+      }
       if (!m || (!m.dx && !m.dz)) return;
       if (vale) editar(e => Importados.deslocar(e, m.ids, m.dx, m.dz, v.cena.importado.moveis));
       else reconstruir();
@@ -1066,14 +1167,15 @@
       if (!h) return null;
       v.anim = null;
       const base = { i: h.i, x: e.clientX, y: e.clientY, de: v.estado[h.i], bloco: emBloco() ? alinhado() : null };
+      // h.ponto está no referencial do armário; na tela vai sempre pelo mundo
       if (ehCorrer()) { // quantos pixels valem 100 mm de trilho, no ponto segurado
-        const a = naTela(h.ponto), b = naTela([h.ponto[0] + 100, h.ponto[1], h.ponto[2]]);
+        const a = naTela(noMundo(h.ponto)), b = naTela(noMundo([h.ponto[0] + 100, h.ponto[1], h.ponto[2]]));
         return { ...base, eixo: [b[0] - a[0], b[1] - a[1]] };
       }
       const pose = posesAtuais(v.estado)[h.i];
       const desfeita = pose.tipo === 'girar' ? { ...pose, angulo: -pose.angulo } : { ...pose, dx: -pose.dx, dy: -pose.dy, dz: -pose.dz };
       const fechadoNoPonto = Cena.aplicarPose(h.ponto, desfeita);
-      const caminho = Array.from({ length: 41 }, (_, k) => naTela(Cena.aplicarPose(fechadoNoPonto, posesAtuais(v.estado.map(() => k / 40))[h.i])));
+      const caminho = Array.from({ length: 41 }, (_, k) => naTela(noMundo(Cena.aplicarPose(fechadoNoPonto, posesAtuais(v.estado.map(() => k / 40))[h.i]))));
       return { ...base, caminho };
     }
     function arrastarFolha(e) {
@@ -1115,10 +1217,10 @@
       const soCamera = e.button === 1; // o botão do meio é só da câmera: nunca pega uma porta
       if (soCamera) e.preventDefault();
       // Ctrl + clique escolhe móvel: não pega porta nem abre nada
-      const escolher = e.button === 0 && (e.ctrlKey || e.metaKey) && !!(v.grupo && v.cena.ok && v.cena.importado);
+      const escolher = e.button === 0 && (e.ctrlKey || e.metaKey) && !!(v.grupo && v.cena.ok && (v.cena.importado || v.cena.armario));
       mao = dedos.size !== 1 || escolher || soCamera ? null : segurar(e);
       if (dedos.size !== 1) largarMovel(false);
-      movendo = dedos.size !== 1 || escolher || soCamera ? null : pegarMovel(e);
+      movendo = dedos.size !== 1 || escolher || soCamera ? null : pegarMovel(e) || pegarArmario(e);
       if (v.passeio && dedos.size === 1) dedoQueOlha = e.pointerId;
       toque = dedos.size === 1 && !soCamera ? { x: e.clientX, y: e.clientY, andou: 0, escolher } : null;
       doMeio = soCamera;
@@ -1155,7 +1257,9 @@
     const soltar = e => {
       dedos.delete(e.pointerId);
       if (e.type === 'pointerup' && mao && toque && toque.andou < 6) tocarFolha(mao.i);
-      if (e.type === 'pointerup' && toque && toque.escolher && toque.andou < 6) {
+      if (e.type === 'pointerup' && toque && toque.escolher && toque.andou < 6 && v.cena.armario) {
+        if (Armario.noAcerto(acertos(e).filter(h => h.object.visible !== false))) selecionarArmario(!v.armarioSel);
+      } else if (e.type === 'pointerup' && toque && toque.escolher && toque.andou < 6) {
         const id = Importados.movelDoAcerto(acertos(e));
         if (id) selecionar(Importados.alternarSelecao(v.sel, id));
       }
@@ -1174,7 +1278,7 @@
     }, { passive: false });
 
     reconstruir();
-    if (v.cena.ok) { v.az = v.cena.vista.az; v.el = v.cena.vista.el; }
+    if (v.cena.ok) { v.az = naParede(v.cena.vista.az); v.el = v.cena.vista.el; }
     ajustar();
     enquadrar();
     if (s.op.cenarioInicial && v.cena.ok) escolherCenario(s.op.cenarioInicial);

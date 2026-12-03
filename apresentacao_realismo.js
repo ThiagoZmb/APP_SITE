@@ -111,7 +111,8 @@
   const PINTAR_PISO = { madeira: () => tabuas([28, 42, 46], 8), deck: () => tabuas([24, 30, 40], 10), porcelanato };
 
   // sala clara com janela e luminárias: é o que aparece refletido no alumínio e no vidro
-  function ambienteDeReflexo(T, renderer) {
+  // comJanela: lado de quem olha ganha janela, cortina e móvel, para espelho e Reflecta terem o que refletir
+  function ambienteDeReflexo(T, renderer, comJanela) {
     const c = new T.Scene(), cor = (hex, forca) => new T.Color(hex).convertSRGBToLinear().multiplyScalar(forca);
     c.add(new T.Mesh(new T.BoxGeometry(20, 8, 20), new T.MeshBasicMaterial({ color: cor('#77706a', 1), side: T.BackSide })));
     const painel = (w, h, x, y, z, hex, forca) => {
@@ -125,6 +126,14 @@
     painel(2.5, 2.5, -4, 3.95, 2, '#fff6e6', 3);
     painel(2.5, 2.5, 4, 3.95, -2, '#fff6e6', 3);
     painel(20, 20, 0, -3.9, 0, '#6b5a48', 1);
+    if (comJanela) {
+      painel(3.2, 5.6, -4.2, 0.2, 9.8, '#eef4ff', 2.6);                                   // janela
+      [-5.3, -4.2, -3.1].forEach(x => painel(0.22, 5.6, x, 0.2, 9.7, '#4a423c', 1));      // montantes
+      painel(1.5, 6.4, -1.7, 0.2, 9.8, '#e9e2d6', 1.1);                                   // cortina
+      painel(0.35, 6.4, 1.2, 0.2, 9.8, '#fff2dc', 1.8);                                   // faixa de luz
+      painel(3.4, 2.6, 4.6, -2.2, 9.8, '#3d2f25', 1);                                     // móvel escuro
+      painel(2.2, 1.8, 4.6, 0.9, 9.8, '#cdbfae', 1);                                      // quadro
+    }
     const gerador = new T.PMREMGenerator(renderer);
     const alvo = gerador.fromScene(c, 0.02);
     gerador.dispose();
@@ -140,6 +149,8 @@
     let alvo;
     try { alvo = ambienteDeReflexo(T, renderer); } catch (_) { return null; }
     const env = alvo.texture, sRGB = T.sRGBEncoding;
+    let alvoVidro = null; // criado só se algum vidro pedir reflexo
+    const envVidro = () => (alvoVidro || (alvoVidro = ambienteDeReflexo(T, renderer, true))).texture;
     renderer.outputEncoding = sRGB;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.02;
@@ -180,6 +191,18 @@
       p.raycast = () => {};
       if (deQuem) p.userData.sombraDe = deQuem; // anda junto quando o móvel é arrastado
       grupo.add(p);
+      return p;
+    }
+    // sombra de contato que muda de lugar (armário arrastado); sem contorno no chão (suspenso), some
+    function apoio(grupo) {
+      const p = sombra(grupo, -0.5, 0.5, -0.5, 0.5, 0.6);
+      converter(p, sRGB);
+      return onde => {
+        p.visible = !!onde;
+        if (!onde) return;
+        p.position.set((onde.x1 + onde.x2) / 2, 14, (onde.z1 + onde.z2) / 2);
+        p.scale.set(onde.x2 - onde.x1, onde.z2 - onde.z1, 1);
+      };
     }
 
     // madeira do cadastro: tábuas em tom neutro, multiplicadas pela cor (peça sem coordenada de desenho fica lisa)
@@ -198,7 +221,9 @@
         if (!o.isMesh) return;
         const m = o.material;
         if (o.userData.madeira) veios(o);
+        if (o.userData.reflexo !== undefined && !o.userData.biblioteca) m.envMap = envVidro();
         if (m.transparent) vidros.push(o);
+        else if (o.userData.reflexo !== undefined && !o.userData.biblioteca) m.envMapIntensity = o.userData.reflexo; // espelho e pintado
         else if (o.userData.biblioteca) m.envMapIntensity = reflexoDoCadastro(m, 0.8); // superfície do cadastro: não é substituída
         else if (m.metalness >= 0.25 && m.metalness <= 0.5) { m.metalness = 0.55; m.roughness = 0.38; m.envMapIntensity = 0.8; }
       });
@@ -206,9 +231,10 @@
         const m = o.material;
         if (!feitos.has(m)) {
           feitos.add(m); m.envMapIntensity = reflexoDoCadastro(m, 0.6);
-          if (!o.userData.biblioteca) { m.roughness = Math.min(m.roughness, 0.1); if (m.opacity < 0.5) m.opacity *= 0.78; }
+          if (!o.userData.biblioteca && o.userData.reflexo !== undefined) m.envMapIntensity = o.userData.reflexo; // Reflecta
+          else if (!o.userData.biblioteca) { m.roughness = Math.min(m.roughness, 0.1); if (m.opacity < 0.5) m.opacity *= 0.78; }
         }
-        const brilho = new T.Mesh(o.geometry, new T.MeshStandardMaterial({ color: 0x000000, roughness: 0.015, metalness: 0, envMap: env, envMapIntensity: 1.15,
+        const brilho = new T.Mesh(o.geometry, new T.MeshStandardMaterial({ color: 0x000000, roughness: 0.015, metalness: 0, envMap: o.userData.reflexo !== undefined && !o.userData.biblioteca ? envVidro() : env, envMapIntensity: o.userData.reflexo !== undefined && !o.userData.biblioteca ? 0.35 : 1.15,
           transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
         brilho.material.userData.linear = true;
         brilho.position.copy(o.position); brilho.quaternion.copy(o.quaternion); brilho.renderOrder = 4;
@@ -231,7 +257,7 @@
       folhas.forEach(porta);
     }
 
-    return { construido, converter: o => converter(o, sRGB), liberar: () => alvo.dispose() };
+    return { construido, apoio, converter: o => converter(o, sRGB), liberar: () => { alvo.dispose(); if (alvoVidro) alvoVidro.dispose(); } };
   }
 
   return { acabamento, sombras, converter, reflexoDoCadastro, criar };

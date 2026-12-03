@@ -87,3 +87,9 @@ test('o desenho obedece ao material, o realismo não o substitui e sem realismo 
   const tela = ler('apresentacao3d.js');
   assert.ok(tela.includes('Math.min(c.metal, 0.3)'));
 });
+
+test('o reflexo do vidro pelo nome vale no realismo e, sem ele, o metal é contido para não ficar preto', () => {
+  assert.ok(ler('desenho3d.js').includes('userData.reflexo = cx.reflexo'));
+  assert.ok(ler('apresentacao_realismo.js').includes('m.envMapIntensity = o.userData.reflexo'));
+  assert.ok(ler('apresentacao3d.js').includes('(c.biblioteca || c.reflexo !== undefined)'));
+});

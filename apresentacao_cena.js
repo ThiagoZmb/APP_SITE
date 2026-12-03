@@ -11,10 +11,11 @@
     noNode ? require('./desenho3d.js') : raiz.Desenho3D,
     noNode ? require('./apresentacao_ambientes.js') : raiz.ApresentacaoAmbientes,
     noNode ? require('./calculo/ambiente_motor.js') : raiz.AmbienteMotor,
-    noNode ? require('./calculo/aparencia.js') : raiz.Aparencia);
+    noNode ? require('./calculo/aparencia.js') : raiz.Aparencia,
+    noNode ? require('./apresentacao_armario.js') : raiz.ApresentacaoArmario);
   if (noNode) module.exports = lib;
   else raiz.ApresentacaoCena = lib;
-})(typeof self !== 'undefined' ? self : this, function (Regras, D3, Ambientes, Motor, Aparencia) {
+})(typeof self !== 'undefined' ? self : this, function (Regras, D3, Ambientes, Motor, Aparencia, Armario) {
   'use strict';
 
   const PAINEL = 18;            // chapa do móvel
@@ -24,7 +25,7 @@
   const ANG_GIRO = 100, ANG_BASC = 90;
 
   const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
-  const falha = motivo => ({ ok: false, motivo, cenario: null, cenarios: [], aberturas: [], abertura: null, folhasEscolhiveis: 0, folhas: [], ambiente: [], avisos: [], limites: null });
+  const falha = motivo => ({ ok: false, armario: null, motivo, cenario: null, cenarios: [], aberturas: [], abertura: null, folhasEscolhiveis: 0, folhas: [], ambiente: [], avisos: [], limites: null });
   const espelhar = p => String(p).toUpperCase().replace(/DIREITA/g, '#').replace(/ESQUERDA/g, 'DIREITA').replace(/#/g, 'ESQUERDA');
   const outroLado = l => ({ Esquerda: 'Direita', Direita: 'Esquerda' }[l] || l);
 
@@ -64,7 +65,7 @@
     const r = D3.montarCaixas({ ...dados.geo, correr: false, vidroNaFrente: dados.frente !== 'Porta de Correr', altura, largura: f.largura,
       folhas: [{ largura: f.largura, posicoes: f.posicoes, puxadorTotal: f.puxadorTotal, ladoFuro: '' }],
       gap: 0, sobraVao: 0, furos: { lista: [] }, trilhoSup: null, trilhoInf: null });
-    const caixas = r.caixas.map(c => (c.tipo === 'vidro' ? { ...c, cor: visual.cor, opacidade: visual.opacidade, metal: visual.metal, rugosidade: visual.rugosidade, listras: !!visual.listras, ...(visual.trama ? { trama: true, d: ESPESSURA_TRAMA } : {}) } : c))
+    const caixas = r.caixas.map(c => (c.tipo === 'vidro' ? { ...c, cor: visual.cor, opacidade: visual.opacidade, metal: visual.metal, rugosidade: visual.rugosidade, listras: !!visual.listras, ...(visual.reflexo !== undefined ? { reflexo: visual.reflexo } : {}), ...(visual.trama ? { trama: true, d: ESPESSURA_TRAMA } : {}) } : c))
       .map(c => vestir(c, mats[QUEM_VESTE[c.tipo]]));
     return { caixas, largura: f.largura, altura, espessura: r.espessuraPorta, origem: [0, 0, 0], mov: null };
   }
@@ -205,7 +206,12 @@
     }
     ambiente = ambiente.map(p => (p.papel === 'trilho' ? vestir(p, mats.perfil) : p)); // trilhos: mesmo acabamento do perfil
     const topo = base + A;
-    const prof = armario ? (basc ? PROF_AEREO : Math.max(PROF_ARMARIO, nRaias * passo + 150)) : PROF_PAREDE;
+    const prof = armario ? profundidade(basc, nRaias, passo) : PROF_PAREDE;
+    let movel = null; // só o cenário Armário do sistema: o móvel pode mudar de parede
+    if (!imp && cenario === 'armario') {
+      const m = comodoDoArmario({ ambiente, folhas, plano, V, prof, pedido: e.armario });
+      ambiente = m.ambiente; movel = m.armario;
+    }
     const folga = 800; // nos ambientes, o quadro pega os móveis ao lado
     const min = { x: -V / 2 - folga, y: 0, z: -prof }, max = { x: V / 2 + folga, y: Math.max(topo + 200, 2000), z: 500 };
     const limites = { min, max, centro: { x: 0, y: max.y / 2, z: (min.z + max.z) / 2 }, tamanho: { x: max.x - min.x, y: max.y - min.y, z: max.z - min.z } };
@@ -220,7 +226,7 @@
       const c = importado.camera;
       vista = { az: c.az, el: c.el, fov: 55, alvo: [0, c.mira, 0], dist: c.distancia };
     }
-    return { ok: true, importado, motivo: '', funcionamento, vista, divisoria: dentro ? { ...divisoria, forro: dentro.forro, paredeAParede: dentro.paredeAParede, podeParedeAParede: !porFora, medidas: dentro.medidas, nomes: dentro.nomes, lado: dentro.lado, cozinha: divisoria.par.startsWith('cozinha') } : null, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
+    return { ok: true, armario: movel, importado, motivo: '', funcionamento, vista, divisoria: dentro ? { ...divisoria, forro: dentro.forro, paredeAParede: dentro.paredeAParede, podeParedeAParede: !porFora, medidas: dentro.medidas, nomes: dentro.nomes, lado: dentro.lado, cozinha: divisoria.par.startsWith('cozinha') } : null, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
   }
 
   // figura humana de 1700 mm feita de elipsoides e troncos de cone; (px, pz) = centro. w/h/d = caixa de cada parte;
@@ -260,6 +266,38 @@
       .map(c => ({ ...c, papel: 'trilho' }));
   }
 
+  const profundidade = (basc, raias, passo) => (basc ? PROF_AEREO : Math.max(PROF_ARMARIO, raias * passo + 150)); // muitos trilhos: móvel mais fundo
+
+  // o armário muda de lugar: paredes laterais saindo das pontas da do fundo, o que é do móvel marcado (continua
+  // no referencial dele), a pessoa fora do caminho e a porta de giro sem entrar na parede do canto
+  function comodoDoArmario({ ambiente, folhas, plano, V, prof, pedido }) {
+    const doMovel = p => p.papel === 'movel' || p.papel === 'trilho' || p.id === 'cabideiro';
+    const pecas = ambiente.filter(p => p.papel !== 'pessoa').map(p => (doMovel(p) ? { ...p, doArmario: true } : p));
+    const fundo = pecas.find(p => p.id === 'parede-fundo');
+    // quanto o armário ocupa para cada lado; no correr que sai do vão, o curso da folha conta
+    const ext = { esq: V / 2 + PAINEL, dir: V / 2 + PAINEL };
+    (plano || []).forEach(f => {
+      ext.esq = Math.max(ext.esq, V / 2 - Math.min(f.xFechada, f.xAberta));
+      ext.dir = Math.max(ext.dir, Math.max(f.xFechada, f.xAberta) + f.largura - V / 2);
+    });
+    const alturas = pecas.filter(p => p.doArmario && Number.isFinite(p.h)).flatMap(p => [p.y - p.h / 2, p.y + p.h / 2])
+      .concat(folhas.flatMap(f => [f.origem[1], f.origem[1] + f.altura]));
+    const frente = Math.max(3000, ext.esq + ext.dir + 600 - prof);
+    const sala = { V, P: prof, painel: PAINEL, largura: fundo.w, frente, altura: fundo.h, ext, yMin: Math.min(...alturas), yMax: Math.max(...alturas) };
+    const estado = Armario.ajustar(sala, pedido || Armario.ORIGEM), t = Armario.transformacao(sala, estado);
+    folhas.forEach(f => {
+      if (f.mov.tipo !== 'giro') return;
+      const x = f.origem[0] + (f.mov.lado === 'Esquerda' ? -1 : 1) * f.largura / 2;
+      const saliencia = Math.max(0, ...f.caixas.map(c => c.z + c.d / 2 - f.espessura / 2).filter(Number.isFinite));
+      f.mov.maximo = Armario.anguloGiro(Armario.folgaDaDobradica(sala, estado, f.mov.lado, x), f.largura, saliencia);
+    });
+    const comprimento = frente + prof + PROF_PAREDE;
+    const lateral = (id, lado) => ({ id, papel: 'parede', x: lado * (sala.largura + PROF_PAREDE) / 2, y: sala.altura / 2, z: frente - comprimento / 2, w: PROF_PAREDE, h: sala.altura, d: comprimento });
+    const chao = pecas.map(p => (p.id === 'piso' ? { ...p, z: (frente - prof) / 2, d: frente + prof } : p));
+    const onde = Armario.posicaoPessoa(sala, estado);
+    return { ambiente: chao.concat(lateral('parede-lado-esq', -1), lateral('parede-lado-dir', 1), pessoa(onde.x, onde.z)), armario: { sala, estado, t } };
+  }
+
   function montarAmbiente({ cenario, frente, V, A, base, raias, passo, dados, zs }) {
     const lista = [];
     const add = (id, papel, x, y, z, w, h, d) => lista.push({ id, papel, x, y, z, w, h, d });
@@ -277,7 +315,7 @@
     const larguraParede = V + 2 * Math.max(1200, V);
 
     if (armario) {
-      const P = basc ? PROF_AEREO : Math.max(PROF_ARMARIO, raias * passo + 150); // muitos trilhos: móvel mais fundo
+      const P = profundidade(basc, raias, passo);
       add('piso', 'piso', 0, -10, -P / 2 + 1500, larguraParede, 20, P + 3000);
       add('parede-fundo', 'parede', 0, alturaParede / 2, -P - PROF_PAREDE / 2, larguraParede, alturaParede, PROF_PAREDE);
       const baixo = gaveta ? BASE_ARMARIO : base - excInf;
@@ -404,7 +442,7 @@
       if (m.tipo === 'gaveta') return { tipo: 'deslizar', dx: 0, dy: 0, dz: CURSO_GAVETA * t(i) };
       if (m.tipo === 'giro') {
         const esq = m.lado === 'Esquerda';
-        return { tipo: 'girar', eixo: 'y', pivo: [x + (esq ? -1 : 1) * f.largura / 2, y, frente], angulo: (esq ? -1 : 1) * ANG_GIRO * t(i) };
+        return { tipo: 'girar', eixo: 'y', pivo: [x + (esq ? -1 : 1) * f.largura / 2, y, frente], angulo: (esq ? -1 : 1) * (m.maximo || ANG_GIRO) * t(i) };
       }
       const cima = m.lado === 'Topo';
       return { tipo: 'girar', eixo: 'x', pivo: [x, cima ? y + f.altura : y, frente], angulo: (cima ? -1 : 1) * ANG_BASC * t(i) };

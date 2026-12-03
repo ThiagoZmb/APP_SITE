@@ -215,7 +215,18 @@
     const n = semAcento(revestimento);
     // palha (tela de palha indiana): trama opaca desenhada no 3D no lugar do vidro
     if (n.includes('palha')) return { ...ap('palha', tom(cor) || (n.includes('algodao') ? '#e6dcc6' : '#c8a672'), 1, 0, 0.85), trama: true };
-    if (n.includes('espelho')) return ap('espelho', n.includes('bronze') ? '#b79c80' : n.includes('fume') ? '#8b9096' : '#c9d1d8', 1, 0.3, 0.15); // sem mapa de ambiente, metal alto fica preto
+    // reflexo = força do ambiente refletido; sem o realismo a tela contém o metal para não ficar preto
+    const tomEspelhado = n.includes('bronze') ? '#b79c80' : n.includes('fume') ? '#8b9096' : '#c9d1d8';
+    if (n.includes('espelho')) return { ...ap('espelho', tomEspelhado, 1, 1, 0.02), reflexo: 1.4 };
+    const reflecta = n.includes('reflecta');
+    // Reflecta bronze/champagne: castanho quente, tirado da foto de referência do dono
+    const tomReflecta = n.includes('bronze') || n.includes('champagne') ? '#684422' : tomEspelhado;
+    // vidro pintado (chapa e tela não são vidro): opaco, com pouco reflexo; no Reflecta fica o tom do vidro
+    if (n.includes('pintado') && !n.includes('chapa') && !n.includes('tela')) {
+      const cor_ = reflecta ? tomReflecta : tom(cor) || tom(revestimento) || '#d8dbde';
+      return { ...ap('pintado', cor_, 1, 0, 0.15), reflexo: 0.4, ...(n.includes('canelado') ? { listras: true } : {}) };
+    }
+    if (reflecta) return { ...ap('reflecta', tomReflecta, 0.5, 0.5, 0.04), reflexo: 0.6 };
     if (n.includes('canelado')) return { ...ap('canelado', n.includes('fume') ? '#4a5055' : n.includes('bronze') ? '#8a6a48' : '#d3e2e6', 0.62, 0, 0.3), listras: true };
     if (n.includes('fume')) return ap('fume', '#3b3f44', 0.65, 0, 0.1);
     if (n.includes('bronze')) return ap('bronze', '#7a5634', 0.6, 0, 0.1);

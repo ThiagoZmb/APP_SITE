@@ -8,6 +8,7 @@ Projeto: `docs/superpowers/specs/2026-12-02-apresentacao-3d-design.md`.
 - `apresentacao_cena.js` (puro): folhas (uma chamada de `Desenho3D.montarCaixas` por folha), poses, ambiente.
 - `apresentacao3d.js` / `.css` (navegador): camada em tela inteira, Three.js, controles.
 - `apresentacao_painel.js` (UMD `ApresentacaoPainel`): painel lateral (grupos dos objetos, busca, seleção, resumos; peças `secao`, `abas` e `arvore`). Sem DOM global, rede, armazenamento nem dinheiro.
+- `apresentacao_armario.js` (UMD `ApresentacaoArmario`, puro): mover o armário (parede, posição, altura, cantos, raio do ponteiro, pessoa, vistas).
 - `desenho3d.js`: `criarMalhas` e `carregarThree` são reaproveitados; o `criar` continua usado pelo editor de perfis.
 
 ## Regras
@@ -24,6 +25,20 @@ Projeto: `docs/superpowers/specs/2026-12-02-apresentacao-3d-design.md`.
 - Ambiente: armário 600 mm (aéreo 350 mm a 1450 do piso; gaveteiro com gaveta a 400), divisória com móveis simples, vão na parede; pessoa de 1700 mm (ver "Pessoa").
 
 - Mover com a mão (pedido do dono; sem barra deslizante): segurar uma folha e arrastar. No correr qualquer folha corre no seu trilho dentro do vão (por fora: do fechado ao aberto), sem atravessar a do mesmo trilho; o botão "Abrir" e o seletor "Abertura" fazem o movimento pronto. Giro, basculante e gaveta seguem o ponteiro. Arrastar fora da folha gira a vista; toque curto abre ou fecha só aquela folha.
+
+## Mover o armário (cenário "Armário")
+
+Desenho: `docs/superpowers/specs/2026-12-03-armario-mover-3d-design.md`.
+
+- Só no cenário **Armário** do sistema (nunca em vão, divisória nem ambiente importado). O cômodo ganha as paredes esquerda e direita, saindo das pontas da do fundo (que mantém a largura).
+- **Ctrl + clique** no armário (móvel ou porta) ou o botão **Mover armário** (para toque) seleciona, com contorno laranja; arrastar move. Esc, o botão ou outro Ctrl + clique soltam. Selecionado, o toque curto numa porta continua abrindo; para puxar a porta com a mão, soltar o armário.
+- O armário fica sempre encostado numa parede e se vira sozinho de frente. Passa de uma parede à outra quando o ponteiro passa do canto, mesmo com a lateral escondida. Para no chão, nos cantos e no alto da parede.
+- Para cima fica suspenso; a até 80 mm da altura original assenta nela. O aéreo (basculante) desce até o chão. **Voltar ao lugar** restaura. Nada é gravado: fechar o 3D volta ao original.
+- Móvel, prateleiras, cabideiro, trilhos e folhas ficam num grupo único (uma transformação só); cotas, mão na porta, sombras e sombra de contato (só com o armário no chão) acompanham.
+- Junto ao canto a porta de giro abre menos de 100° para não entrar na parede; no correr que sai do vão, o curso da folha conta no espaço que o armário ocupa.
+- A pessoa fica no lugar de sempre e sai quando o armário o ocupa ou ela fica na frente dele (com armário muito largo pode ficar à frente, afastada); nunca fora do piso.
+- **Frente** e **Perspectiva** miram o armário na parede em que está; a lateral vista de fora some. A vista não anda durante o arraste; ao soltar noutra parede, só muda se fosse mostrar as costas ou o lado do armário.
+- Conferido só no Edge sem janela com dados de exemplo (mouse e toque simulados); não testado em tablet nem aparelho real.
 
 ## Pessoa (apresentacao_pessoa.js)
 
@@ -102,6 +117,8 @@ Testes: `test/apresentacao_*.test.js`. Visual conferido no Edge sem janela (WebG
 ## Aparência dos materiais
 
 Perfil, divisores, trilhos, puxador e vidro seguem a biblioteca de acabamentos (`docs/regras/acabamentos.md`) quando o nome do item tem receita; sem receita ou sem a biblioteca, vale o que está descrito acima.
+
+**Vidros:** Reflecta com 50% de transparência e 50% de reflexo (metal 0,5), no tom prata, bronze/champagne (castanho quente, pela foto de referência do dono) ou fumê. Espelho e Reflecta refletem um ambiente simulado próprio, com janela e cortina do lado de quem olha. Vidro pintado (inclusive Reflecta e canelado pintados; chapa e tela não contam) é opaco e com pouco reflexo; no Reflecta pintado fica o tom do vidro. Espelho tem reflexo total (metal 1, quase sem rugosidade). O reflexo é o do ambiente simulado do realismo, não o dos móveis da cena; sem o realismo o metal é contido a 0,3. Receita cadastrada no revestimento prevalece sobre estas regras.
 
 **Palha:** revestimento com "palha" no nome aparece como tela de palha indiana (sextavada) no lugar do vidro: folha opaca de 1,2 mm no meio do canal da seção, tom pela cor do item, "algodão" pelo nome ou natural; sem borda de vidro. A receita de acabamento troca só o tom. Para a palha ficar na frente da porta (perfil Aria), o canal do desenho do perfil fica na face da frente.
 

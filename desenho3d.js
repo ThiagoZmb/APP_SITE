@@ -474,6 +474,7 @@
       const malha = new T.Mesh(geom, mat);
       if (cx.biblioteca) malha.userData.biblioteca = true; // material escolhido no cadastro de acabamentos
       if (cx.madeira) malha.userData.madeira = true;
+      if (cx.reflexo !== undefined) malha.userData.reflexo = cx.reflexo; // vidro: força do reflexo pedida pelo revestimento
       if (cx.listras) malha.userData.listras = cx.w; // vidro canelado: a apresentação desenha as estrias
       if (cx.trama) malha.userData.trama = { w: cx.w, h: cx.h }; // palha: a apresentação desenha a trama
       if (cx.secao) malha.position.set(0, 0, 0); // a geometria já está na posição final
