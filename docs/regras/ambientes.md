@@ -47,6 +47,10 @@ WASD ou setas, ou a cruzeta na tela; arrastar olha (±60° na vertical); toque c
 
 Produtos → Ambientes do 3D: "Importar arquivo" ou "Colar o texto" (aceita a resposta do Claude com cercas e frases em volta), conferir, pré-visualizar com uma porta de teste e salvar. Os três de `ambientes_exemplo/` precisam ser importados uma vez por essa tela.
 
+## Editar
+
+Clicar na linha de um ambiente salvo (ou em **Editar**) traz o texto dele para o campo, uma peça por linha; alterar, **Conferir texto** e **Salvar alterações** grava por cima (com a versão lida: se outra pessoa gravou no meio, nada é sobrescrito e o texto fica na tela). Alterações não salvas só são descartadas com confirmação.
+
 ## O que não foi testado
 
 Celular, tablet, aparelho fraco, API e MySQL reais. O visual foi conferido só no Edge sem janela, com API simulada.

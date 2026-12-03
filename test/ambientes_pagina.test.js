@@ -72,3 +72,18 @@ test('o menu tem o subitem de Produtos com a permissão', () => {
   assert.match(l, /href: 'ambientes\.html', texto: 'Ambientes do 3D', icone: 'produtos', sub: true/);
   assert.match(l, /'ambientes\.html': \['ambientes\.gerir'\]/);
 });
+
+test('o texto de edição de um ambiente salvo é uma peça por linha e volta idêntico', () => {
+  const a = exemplo();
+  const texto = T.textoDoAmbiente(a);
+  assert.deepEqual(JSON.parse(texto), a);
+  for (const p of [...a.encaixes, ...a.estrutura, ...a.moveis]) assert.ok(texto.split('\n').some(l => l.trim().replace(/,$/, '') === JSON.stringify(p)));
+  assert.deepEqual(JSON.parse(T.textoDoAmbiente({ ...a, moveis: [] })).moveis, []);
+});
+
+test('clicar no ambiente salvo carrega o texto; alterações não somem sem perguntar', () => {
+  const js = ler('ambientes.js');
+  for (const t of ["botao('Editar'", 'textoDoAmbiente(', 'Salvar alterações', 'Descartar as alterações', "closest('button')"]) assert.ok(js.includes(t), t);
+  assert.doesNotMatch(js, /d\.erro === 'alterado'\) \{ substituir\(null\)/);
+  assert.ok(ler('ambientes.html').includes('ambientes.js?v=202612032000'));
+});
