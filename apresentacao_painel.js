@@ -51,5 +51,130 @@
     return c.vao ? `Vão A ${mm(c.vao.altura)} × L ${mm(c.vao.largura)}` : '';
   }
 
-  return { GRUPOS, agrupar, filtrar, selecionarNome, selecionarGrupo, visibilidadeDoGrupo, resumoMedidas };
+  // ----- peças de tela (el e botao vêm da apresentação) -----
+  const ligado = (b, atributo, v) => { b.classList.toggle('ativo', v); b.setAttribute(atributo, String(v)); };
+
+  function secao({ el, botao }, titulo, filhos, abertaNoInicio) {
+    const seta = el('span', { classe: 'ap3d-seta', attrs: { 'aria-hidden': 'true' } });
+    const resumo = el('span', { classe: 'ap3d-resumo' });
+    const corpo = el('div', { classe: 'ap3d-secao-corpo' }, filhos);
+    const topo = botao('', () => mudar(corpo.hidden), 'ap3d-secao-topo');
+    topo.append(seta, el('span', { classe: 'ap3d-titulo', texto: titulo }), resumo);
+    function mudar(abrir) { corpo.hidden = !abrir; topo.setAttribute('aria-expanded', String(abrir)); seta.textContent = abrir ? '▾' : '▸'; }
+    mudar(!!abertaNoInicio);
+    return { raiz: el('section', { classe: 'ap3d-secao' }, [topo, corpo]), resumo: t => { resumo.textContent = t || ''; }, aberta: () => !corpo.hidden };
+  }
+
+  function abas({ el, botao }, itens) {
+    let atual = itens[0].id;
+    const botoes = itens.map(i => { const b = botao(i.rotulo, () => escolher(i.id), 'ap3d-aba'); b.setAttribute('role', 'tab'); return b; });
+    itens.forEach(i => i.painel.setAttribute('role', 'tabpanel'));
+    function escolher(id) {
+      const n = itens.findIndex(i => i.id === id);
+      if (n < 0 || botoes[n].disabled) return;
+      atual = id;
+      itens.forEach((i, k) => { i.painel.hidden = k !== n; ligado(botoes[k], 'aria-selected', k === n); });
+    }
+    function ligar(id, ligada) {
+      botoes[itens.findIndex(i => i.id === id)].disabled = !ligada;
+      if (!ligada && atual === id) escolher(itens[0].id);
+    }
+    escolher(atual);
+    const lista = el('div', { classe: 'ap3d-abas', attrs: { role: 'tablist' } }, botoes);
+    return { raiz: el('div', { classe: 'ap3d-abas-bloco' }, [lista].concat(itens.map(i => i.painel))), escolher, ligar, atual: () => atual };
+  }
+
+  function arvore({ el, botao, aoSelecionar, aoVisivel }) {
+    const busca = el('input', { classe: 'ap3d-busca', attrs: { type: 'search', placeholder: 'Buscar objeto…', 'aria-label': 'Buscar objeto' } });
+    const lista = el('div', { classe: 'ap3d-moveis' });
+    const vazio = el('p', { classe: 'ap3d-vazio', texto: 'Nenhum objeto com esse nome.' });
+    vazio.hidden = true;
+    const fechados = new Set(); // grupos que a pessoa fechou
+    let grupos = [], montados = new Map(), linhas = new Map(), chaveAtual = '', marcados = [];
+
+    const grupoDe = id => grupos.find(g => g.id === id);
+    const somar = e => !!(e && (e.ctrlKey || e.metaKey));
+    function olho(aoClicar) { return botao('', aoClicar, 'ap3d-olho'); }
+    function pintarOlho(b, nome, aceso, podeMudar) {
+      ligado(b, 'aria-pressed', aceso);
+      b.setAttribute('aria-label', `${aceso ? 'Esconder' : 'Mostrar'} ${nome}`);
+      b.disabled = !podeMudar;
+    }
+    function abrirGrupo(id, aberto) {
+      const g = montados.get(id);
+      if (!g) return;
+      if (aberto) fechados.delete(id); else fechados.add(id);
+      g.corpo.hidden = !aberto;
+      g.seta.textContent = aberto ? '▾' : '▸';
+      g.seta.setAttribute('aria-expanded', String(aberto));
+    }
+    function desenhar() {
+      montados = new Map(); linhas = new Map();
+      const visiveis = filtrar(grupos, busca.value);
+      lista.replaceChildren(...visiveis.map(g => {
+        const seta = botao('', () => abrirGrupo(g.id, corpo.hidden), 'ap3d-seta');
+        seta.setAttribute('aria-label', `Abrir ou fechar ${g.rotulo}`);
+        const nome = botao(g.rotulo, e => aoSelecionar(sel => selecionarGrupo(sel, grupoDe(g.id), somar(e))), 'ap3d-grupo-nome');
+        const olhoGrupo = olho(() => { const v = visibilidadeDoGrupo(grupoDe(g.id)); if (v.ids.length) aoVisivel(v.ids, v.ligar); });
+        const corpo = el('div', { classe: 'ap3d-itens' }, g.itens.map(i => {
+          const texto = botao(i.nome, e => aoSelecionar(sel => selecionarNome(sel, i.id, somar(e))), 'ap3d-nome');
+          const aceso = olho(() => { const atual = grupoDe(g.id).itens.find(x => x.id === i.id); aoVisivel([i.id], !atual.visivel); });
+          const linha = el('div', { classe: 'ap3d-obj' }, [texto, aceso]);
+          linhas.set(i.id, { linha, texto, olho: aceso, grupo: g.id });
+          return linha;
+        }));
+        montados.set(g.id, { corpo, seta, olho: olhoGrupo });
+        const bloco = el('div', { classe: 'ap3d-grupo' }, [el('div', { classe: 'ap3d-cabeca' }, [seta, nome, olhoGrupo]), corpo]);
+        abrirGrupo(g.id, !!chave(busca.value) || !fechados.has(g.id));
+        return bloco;
+      }));
+      vazio.hidden = !!visiveis.length || !grupos.length;
+      atualizar();
+      marcar();
+    }
+    function atualizar() {
+      grupos.forEach(g => {
+        const m = montados.get(g.id);
+        if (m) { const v = visibilidadeDoGrupo(g); pintarOlho(m.olho, g.rotulo, !v.ligar, !!v.ids.length); }
+        g.itens.forEach(i => {
+          const l = linhas.get(i.id);
+          if (!l) return;
+          l.texto.textContent = i.coube ? i.nome : `${i.nome} (não coube)`;
+          l.linha.classList.toggle('escondido', !i.visivel);
+          pintarOlho(l.olho, i.nome, i.visivel, i.coube);
+        });
+      });
+    }
+    function marcar() {
+      linhas.forEach(({ linha }, id) => {
+        const sim = marcados.includes(id);
+        linha.classList.toggle('selecionado', sim);
+        if (sim) linha.setAttribute('aria-current', 'true'); else linha.removeAttribute('aria-current');
+      });
+    }
+    function mostrar(moveis, nomes) {
+      grupos = agrupar(moveis, nomes);
+      const nova = JSON.stringify(grupos.map(g => [g.id, g.itens.map(i => [i.id, i.nome])]));
+      if (nova === chaveAtual) { atualizar(); return; }
+      chaveAtual = nova;
+      desenhar();
+    }
+    // devolve true quando entrou algum selecionado novo (a tela troca para a aba dos objetos)
+    function destacar(sel) {
+      const novos = sel.filter(id => !marcados.includes(id));
+      marcados = sel.slice();
+      marcar();
+      novos.forEach(id => {
+        const l = linhas.get(id);
+        if (!l) return;
+        abrirGrupo(l.grupo, true);
+        if (l.linha.scrollIntoView) l.linha.scrollIntoView({ block: 'nearest' });
+      });
+      return novos.length > 0;
+    }
+    busca.addEventListener('input', desenhar);
+    return { raiz: el('div', { classe: 'ap3d-arvore' }, [busca, lista, vazio]), lista, mostrar, destacar };
+  }
+
+  return { GRUPOS, agrupar, filtrar, selecionarNome, selecionarGrupo, visibilidadeDoGrupo, resumoMedidas, secao, abas, arvore };
 });
