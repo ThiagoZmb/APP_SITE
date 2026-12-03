@@ -29,6 +29,7 @@ Projeto: `docs/superpowers/specs/2026-12-03-ambientes-importados-design.md` (eta
 - Depois entram as medidas digitadas (altura do teto, largura, profundidade da frente e do fundo): a digitada é a final.
 - Móvel que atravessa parede (mais de 20 mm) ou entra na passagem (600 mm para cada lado em divisória e vão; 900 mm à frente no armário) some, com o aviso "Não coube: ...". Peças de até 30 mm de altura (tapete) não contam.
 - A câmera fica pelo menos a 1,4 × a largura do vão.
+- Móvel não muda de altura em relação ao piso; só a luminária e o que está acima do vão acompanham. O passeio começa dentro do cômodo mesmo com ele encolhido.
 - Item que muda de frente e deixa de servir ao encaixe volta ao cenário padrão do sistema.
 
 ## Passear
@@ -38,7 +39,8 @@ WASD ou setas, ou a cruzeta na tela; arrastar olha (±60° na vertical); toque c
 ## Servidor e permissões
 
 - `GET /ambientes[?todos=1]`, `GET /ambientes/:id`: quem tem `orcamentos.criar` ou `ambientes.gerir`. `POST /ambientes`, `PUT /ambientes/:id` (com `versao`; 409 `alterado`), `POST /ambientes/:id/renomear` e `/ativo`: `ambientes.gerir`. Nome repetido = 409 `nome_repetido` (a tela oferece substituir). Nada é apagado: só ativar e inativar. A auditoria não guarda a definição.
-- `ambientes.gerir` é só administrativa; "Interno completo" não a recebe.
+- `ambientes.gerir` começa só no Administrador ("Interno completo" não a recebe), mas não é uma permissão "só administrativa": pode ser dada a outro perfil ou usuário.
+- A lista não lê as definições (os encaixes ficam na coluna `tipos`). Em `orcamentos.html` ela é pedida junto com as seções dos perfis e segura a abertura do 3D por no máximo 2,5 s; se o servidor demorar, os importados aparecem na abertura seguinte.
 - Os arquivos do 3D não têm valores, preço nem `innerHTML`; textos de fora entram por `textContent`.
 
 ## Importar

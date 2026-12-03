@@ -94,3 +94,31 @@ test('textos da tela e o que os arquivos não podem fazer', () => {
   }
   assert.doesNotMatch(js, /fetch\(|XMLHttpRequest|innerHTML|localStorage|eval\(|R\$|valor|preco|preço|desconto/i);
 });
+
+test('lista de ambientes: não segura a abertura do 3D e reaproveita a última boa', async () => {
+  const respostas = [];
+  const pedir = () => new Promise((ok, nao) => respostas.push({ ok, nao }));
+  const lista = I.listador(pedir, 20);
+  assert.deepEqual(await lista(), []);                 // servidor parado: abre sem os importados
+  const segundo = lista();                             // o pedido ainda pendente é o mesmo
+  assert.equal(respostas.length, 1);
+  respostas[0].ok(LISTA);
+  assert.deepEqual(await segundo, LISTA);
+  assert.deepEqual(await lista(), LISTA);              // já tem lista: devolve na hora e atualiza por trás
+  assert.equal(respostas.length, 2);
+  respostas[1].nao(new Error('rede'));
+  await new Promise(r => setTimeout(r, 5));
+  assert.deepEqual(await lista(), LISTA);              // falha não apaga a lista boa
+  respostas[2].ok([]);
+  await new Promise(r => setTimeout(r, 5));
+  assert.deepEqual(await lista(), []);
+  assert.deepEqual(await I.listador(() => { throw new Error('x'); }, 20)(), []);
+});
+
+test('orcamentos.html pede a lista junto com as seções dos perfis, sem esperar uma pela outra', () => {
+  const h = ler('orcamentos.html');
+  assert.ok(h.includes('ApresentacaoImportados.listador('));
+  const a = h.indexOf('async function abrirApresentacao');
+  assert.ok(h.indexOf('const pedidoAmbientes = listarAmbientes()', a) > a);
+  assert.ok(h.indexOf('const pedidoAmbientes = listarAmbientes()', a) < h.indexOf('await carregarSecoesPerfis()', a));
+});

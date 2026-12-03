@@ -2693,11 +2693,16 @@
             };
         }
         // ambientes importados para a lista do 3D; sem resposta, a apresentação abre só com os cenários do sistema
-        async function listarAmbientes() {
-            try {
-                const d = await fetchAutenticado(`${API_BASE}/ambientes`);
-                return d && Array.isArray(d.ambientes) ? d.ambientes : [];
-            } catch (err) { console.warn('Ambientes importados indisponíveis:', err.message); return []; }
+        let listaAmbientes;
+        function listarAmbientes() {
+            listaAmbientes = listaAmbientes || ApresentacaoImportados.listador(async () => {
+                try {
+                    const d = await fetchAutenticado(`${API_BASE}/ambientes`);
+                    if (!d || !Array.isArray(d.ambientes)) throw new Error('resposta sem a lista');
+                    return d.ambientes;
+                } catch (err) { console.warn('Ambientes importados indisponíveis:', err.message); throw err; }
+            });
+            return listaAmbientes();
         }
         async function lerAmbiente(id) {
             const d = await fetchAutenticado(`${API_BASE}/ambientes/${id}`);
@@ -2707,8 +2712,9 @@
             if (viz3d.abrindo) return;
             viz3d.abrindo = true;
             try {
+                const pedidoAmbientes = listarAmbientes(); // sai junto com o pedido das seções
                 await carregarSecoesPerfis(); // antes de montar: cada perfil usa a seção cadastrada
-                const ambientes = await listarAmbientes();
+                const ambientes = await pedidoAmbientes;
                 const dados = dadosApresentacao();
                 const medidas = dados.vao ? ` · Altura ${Math.round(dados.vao.altura)} × Largura ${Math.round(dados.vao.largura)}` : '';
                 await Apresentacao3D.abrir(dados, { titulo: dados.frente + medidas, ambientes, lerAmbiente, aoErro: msg => { // sem WebGL ou biblioteca indisponível: o 2D segue normal

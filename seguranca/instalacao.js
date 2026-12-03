@@ -752,6 +752,7 @@ const TABELAS = [
      ativo TINYINT(1) NOT NULL DEFAULT 1,
      versao INT NOT NULL DEFAULT 1,
      definicao MEDIUMTEXT NOT NULL,
+     tipos VARCHAR(60) NOT NULL,
      criado_em DATETIME NOT NULL,
      criado_por VARCHAR(190) NOT NULL,
      alterado_em DATETIME NULL,

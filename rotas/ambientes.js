@@ -16,13 +16,20 @@ function idValido(v) {
   const n = typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : NaN;
   return Number.isSafeInteger(n) && n > 0 ? n : null;
 }
-// lerTexto confere também o tamanho do arquivo
-const validar = definicao => Formato.lerTexto(JSON.stringify(definicao ?? null), CATALOGO);
+// lerTexto confere também o tamanho do arquivo; listas aninhadas demais estouram a pilha já no stringify
+function validar(definicao) {
+  let texto;
+  try { texto = JSON.stringify(definicao ?? null); }
+  catch { return { ok: false, erros: ['O ambiente tem listas aninhadas demais.'] }; }
+  return Formato.lerTexto(texto, CATALOGO);
+}
 const recusar = (res, erros) => res.status(400).json({ error: erros.join(' '), erros });
 const naoEncontrado = res => res.status(404).json({ error: 'Ambiente não encontrado.' });
 const nomeRepetido = (nome, outro) => new ErroUsuario(409, `Já existe um ambiente chamado "${nome}".`,
   { erro: 'nome_repetido', ...(outro ? { id: Number(outro.id), versao: Number(outro.versao) } : {}) });
-const tipos = texto => { try { return tiposDe(JSON.parse(texto)); } catch { return []; } };
+// a lista não lê as definições (até 200 KB cada): os encaixes ficam gravados na própria linha
+const LISTAR = 'SELECT id, nome, ativo, versao, tipos FROM web_ambientes';
+const tiposGravados = ambiente => tiposDe(ambiente).join(',');
 const resumo = l => ({ id: Number(l.id), nome: l.nome, ativo: !!Number(l.ativo), versao: Number(l.versao) });
 
 async function conferirNome(conn, nome, id) {
@@ -50,14 +57,14 @@ function registrarAmbientes({ rota, pool }) {
     if (!res.headersSent) res.status(500).json({ error: 'Erro de servidor' });
   };
   const atualizar = (conn, req, id, nome, versao, definicao) => gravarNome(conn, nome,
-    'UPDATE web_ambientes SET nome = ?, versao = ?, definicao = ?, alterado_em = ?, alterado_por = ? WHERE id = ?',
-    [nome, versao, JSON.stringify(definicao), agoraLocal(), quem(req), id]);
+    'UPDATE web_ambientes SET nome = ?, versao = ?, definicao = ?, tipos = ?, alterado_em = ?, alterado_por = ? WHERE id = ?',
+    [nome, versao, JSON.stringify(definicao), tiposGravados(definicao), agoraLocal(), quem(req), id]);
 
   rota('get', '/ambientes', VER, async (req, res) => {
     try {
       const where = req.query.todos === '1' && gere(req) ? '' : ' WHERE ativo = 1';
-      const [linhas] = await pool.execute(`${LER}${where} ORDER BY nome`);
-      res.json({ ambientes: linhas.map(l => ({ ...resumo(l), tipos: tipos(l.definicao) })) });
+      const [linhas] = await pool.execute(`${LISTAR}${where} ORDER BY nome`);
+      res.json({ ambientes: linhas.map(l => ({ ...resumo(l), tipos: String(l.tipos || '').split(',').filter(Boolean) })) });
     } catch (err) { falha(res, 'GET /ambientes', err); }
   });
 
@@ -78,8 +85,8 @@ function registrarAmbientes({ rota, pool }) {
     const r = await emTransacao(pool, res, 'POST /ambientes', async conn => {
       await conferirNome(conn, nome, 0);
       const { insertId } = await gravarNome(conn, nome,
-        'INSERT INTO web_ambientes (nome, ativo, versao, definicao, criado_em, criado_por) VALUES (?, ?, ?, ?, ?, ?)',
-        [nome, 1, 1, JSON.stringify(v.ambiente), agoraLocal(), quem(req)]);
+        'INSERT INTO web_ambientes (nome, ativo, versao, definicao, tipos, criado_em, criado_por) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [nome, 1, 1, JSON.stringify(v.ambiente), tiposGravados(v.ambiente), agoraLocal(), quem(req)]);
       await auditar(conn, req, 'ambiente_criado', nome, { id: insertId });
       return { id: insertId, versao: 1 };
     });

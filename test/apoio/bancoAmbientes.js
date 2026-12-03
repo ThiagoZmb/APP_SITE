@@ -20,17 +20,17 @@ function bancoAmbientes() {
   const regras = [
     [/INSERT INTO web_auditoria/, (sql, [quando, quem, acao, alvo, detalhe]) => { auditoria.push({ quem, acao, alvo, detalhe: JSON.parse(detalhe) }); return { affectedRows: 1 }; }],
     [/^SELECT id, nome, ativo, versao, definicao FROM web_ambientes WHERE id = \?/, (sql, [id]) => ambientes.filter(a => a.id === Number(id)).map(a => ({ ...a }))],
-    [/^SELECT id, nome, ativo, versao, definicao FROM web_ambientes/, sql => ambientes.filter(a => !/WHERE ativo = 1/.test(sql) || a.ativo === 1)
-      .map(a => ({ ...a })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))],
+    [/^SELECT id, nome, ativo, versao, tipos FROM web_ambientes/, sql => ambientes.filter(a => !/WHERE ativo = 1/.test(sql) || a.ativo === 1)
+      .map(({ definicao, ...a }) => a).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))],
     [/^SELECT id, versao FROM web_ambientes WHERE LOWER\(TRIM\(nome\)\) = LOWER\(\?\) AND id <> \?/, (sql, [nome, id]) =>
       ambientes.filter(a => a.id !== id && chave(a.nome) === chave(nome)).map(a => ({ id: a.id, versao: a.versao }))],
-    [/^INSERT INTO web_ambientes/, (sql, [nome, ativo, versao, definicao, criado_em, criado_por]) => {
+    [/^INSERT INTO web_ambientes/, (sql, [nome, ativo, versao, definicao, tipos, criado_em, criado_por]) => {
       nomeLivre(nome, 0);
       const id = ambientes.reduce((m, a) => Math.max(m, a.id), 0) + 1;
-      ambientes.push({ id, nome, ativo, versao, definicao, criado_em, criado_por });
+      ambientes.push({ id, nome, ativo, versao, definicao, tipos, criado_em, criado_por });
       return { insertId: id, affectedRows: 1 };
     }],
-    [/^UPDATE web_ambientes SET nome = \?, versao = \?, definicao = \?/, (sql, [nome, versao, definicao, em, por, id]) => { nomeLivre(nome, id); Object.assign(achar(id), { nome, versao, definicao }); return { affectedRows: 1 }; }],
+    [/^UPDATE web_ambientes SET nome = \?, versao = \?, definicao = \?/, (sql, [nome, versao, definicao, tipos, em, por, id]) => { nomeLivre(nome, id); Object.assign(achar(id), { nome, versao, definicao, tipos }); return { affectedRows: 1 }; }],
     [/^UPDATE web_ambientes SET ativo = \?/, (sql, [ativo, versao, em, por, id]) => { Object.assign(achar(id), { ativo, versao }); return { affectedRows: 1 }; }]
   ];
   const f = criarPoolFalso(regras);

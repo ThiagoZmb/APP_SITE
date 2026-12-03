@@ -126,3 +126,27 @@ test('permissão no catálogo, com descrição, e dada só ao Administrador', as
   const dadas = pool.chamadas.filter(c => /web_perfil_permissoes/.test(c.sql));
   assert.ok(dadas.length > 0 && dadas.every(c => c.params.includes('ambientes.gerir')));
 });
+
+test('a lista não lê as definições guardadas; os encaixes ficam na própria linha', async t => {
+  const { banco, chamar } = await prepararAmbientes(t);
+  await chamar('/ambientes', 'POST', { definicao: exemplo() });
+  assert.equal(banco.ambientes[0].tipos, 'divisoria');
+  const novo = exemplo();
+  novo.encaixes = [{ ...novo.encaixes[0], tipo: 'vao' }];
+  await chamar('/ambientes/1', 'PUT', { versao: 1, definicao: novo });
+  banco.f.chamadas.length = 0;
+  const { ambientes } = await (await chamar('/ambientes')).json();
+  assert.deepEqual(ambientes[0].tipos, ['vao']);
+  assert.equal(banco.f.chamadas.some(c => /definicao/.test(c.sql)), false);
+});
+
+test('corpo aninhado demais = 400, sem derrubar o servidor', async t => {
+  const { banco, chamar } = await prepararAmbientes(t);
+  const fundo = '{"definicao":' + '['.repeat(140000) + ']'.repeat(140000) + '}';
+  for (const [caminho, metodo] of [['/ambientes', 'POST'], ['/ambientes/1', 'PUT']]) {
+    const r = await chamar(caminho, metodo, fundo);
+    assert.equal(r.status, 400, metodo);
+    assert.ok((await r.json()).error);
+  }
+  assert.equal(banco.ambientes.length, 0);
+});

@@ -13,7 +13,7 @@
   'use strict';
 
   const PASSAGEM = { divisoria: [-600, 600], vao: [-600, 600], armario: [0, 900] };
-  const ENCOSTADO = 100, SOBRA = 20, MAXIMO = 15000;
+  const ENCOSTADO = 100, SOBRA = 20, MAXIMO = 15000, FOLGA = 300;
 
   const sinal = v => (v > 0 ? 1 : v < 0 ? -1 : 0);
   // afasta (d > 0) ou aproxima (d < 0) um valor do eixo central, sem nunca atravessá-lo
@@ -50,7 +50,8 @@
       let [x, z] = Formato.pontoLocal(m.x, m.z, enc);
       x = emX(x, sinal(x));
       if (Math.abs(x) < 1e-9) x = 0;
-      const y = m.y > enc.altura || m.y + tam.h > enc.altura ? m.y + dH : m.y;
+      // só o que pende do teto ou está acima do vão acompanha a altura; móvel alto de chão fica no piso
+      const y = m.tipo === 'luminaria' || m.y > enc.altura ? m.y + dH : m.y;
       return { ...m, x, y, z, giro, w: deLado ? tam.d : tam.w, d: deLado ? tam.w : tam.d, h: tam.h };
     });
 
@@ -117,7 +118,9 @@
 
     const camera = { ...enc.camera, distancia: Math.max(enc.camera.distancia, vao.largura * 1.4) };
     const p = enc.passeio;
-    const passeio = { x: emX(p.x, sinal(p.x)), z: p.z, olharX: emX(p.olharX, sinal(p.olharX)), olharZ: p.olharZ };
+    // o passeio começa dentro do cômodo, mesmo que ele tenha sido encolhido
+    const dentro = (v, de, ate) => Math.min(ate - FOLGA, Math.max(de + FOLGA, v));
+    const passeio = { x: dentro(emX(p.x, sinal(p.x)), novo.esq, novo.dir), z: dentro(p.z, novo.fundo, novo.frente), olharX: emX(p.olharX, sinal(p.olharX)), olharZ: p.olharZ };
     return {
       pecas, camera, passeio, moveis: lista,
       medidas: { teto: Math.round(novo.teto), largura: Math.round(novo.dir - novo.esq), frente: Math.round(novo.frente), fundo: Math.round(-novo.fundo) },

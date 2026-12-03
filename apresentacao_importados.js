@@ -12,7 +12,7 @@
 })(typeof self !== 'undefined' ? self : this, function (Formato, Moveis, Passeio) {
   'use strict';
 
-  const VELOCIDADE = 2000, FOV = 70, OLHAR_MAX = 60, GRAUS_POR_PIXEL = 0.2; // mm/s
+  const VELOCIDADE = 2000, FOV = 70, OLHAR_MAX = 60, GRAUS_POR_PIXEL = 0.2, PRAZO_LISTA = 2500; // mm/s; ms
   const ROTULO_TIPO = { armario: 'armário', divisoria: 'divisória', vao: 'vão' };
   const PISOS = [['', 'Do ambiente'], ['piso-madeira', 'Madeira'], ['piso-porcelanato', 'Porcelanato'], ['piso-deck', 'Deck']];
   const CAMPOS = [['teto', 'Altura do teto'], ['largura', 'Largura'], ['frente', 'Profundidade da frente'], ['fundo', 'Profundidade do fundo']];
@@ -43,6 +43,27 @@
         if (!guardados.has(id)) guardados.set(id, Promise.resolve().then(() => ler(id)));
         return guardados.get(id);
       }
+    };
+  }
+
+  // a lista não segura a abertura do 3D: espera no máximo o prazo e, já tendo uma boa, devolve na hora e atualiza por trás
+  function listador(listar, prazoMs = PRAZO_LISTA) {
+    let boa = null, pendente = null;
+    const pedir = () => {
+      pendente = pendente || Promise.resolve().then(listar)
+        .then(l => { if (Array.isArray(l)) boa = l; })
+        .catch(() => { /* fica a última boa */ })
+        .finally(() => { pendente = null; });
+      return pendente;
+    };
+    return async () => {
+      const pedido = pedir();
+      if (!boa) {
+        let relogio;
+        await Promise.race([pedido, new Promise(r => { relogio = setTimeout(r, prazoMs); })]);
+        clearTimeout(relogio);
+      }
+      return boa || [];
     };
   }
 
@@ -125,5 +146,5 @@
     return { medidas, piso, listaMoveis, cruzeta, mostrar };
   }
 
-  return { VELOCIDADE, FOV, compativeis, leitor, iniciarPasseio, andarPasseio, olharPasseio, mira, tecla, controles };
+  return { VELOCIDADE, FOV, compativeis, leitor, listador, iniciarPasseio, andarPasseio, olharPasseio, mira, tecla, controles };
 });

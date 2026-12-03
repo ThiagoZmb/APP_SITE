@@ -54,3 +54,14 @@ test('o modelo para o Claude desktop traz as listas do motor e um exemplo aceito
   assert.ok(md.includes('Exportar ambiente'));
   assert.ok(md.includes(String(Formato.LIMITES.pecas)) && md.includes('200 KB'));
 });
+
+test('exemplos com o cômodo no mínimo: o passeio continua começando dentro', () => {
+  for (const arquivo of Object.keys(EXEMPLOS)) {
+    const a = abrir(arquivo).ambiente;
+    for (const e of a.encaixes) for (const largura of [900, e.largura, 3000]) {
+      const m = Motor.montar(a, { tipo: e.tipo, vao: { altura: e.altura, largura }, base: e.tipo === 'armario' ? 60 : 0, medidas: { frente: 600, fundo: 600 } });
+      const p = Passeio.partida(m.passeio, Passeio.obstaculos(m.pecas, []));
+      assert.ok(p.z > 0 && p.z < 600 && Math.abs(p.x) < Math.max(m.medidas.largura, largura + 200), `${arquivo} ${e.tipo} ${largura}: ${p.x},${p.z}`);
+    }
+  }
+});

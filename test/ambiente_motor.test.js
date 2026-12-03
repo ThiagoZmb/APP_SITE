@@ -114,3 +114,27 @@ test('câmera e passeio acompanham o vão', () => {
   assert.equal(r.camera.mira, 1200);
   assert.equal(r.passeio.z, 2000);
 });
+
+test('referência baixa (2100): móvel alto de chão fica no piso; só a luminária e o que está acima do vão acompanham', () => {
+  const a = exemplo();
+  Object.assign(a.encaixes[0], { altura: 2100 });
+  a.moveis = [{ id: 'roupa', tipo: 'guarda-roupa', tamanho: 'p', x: -2200, y: 0, z: -1500, giro: 90 },
+    { id: 'luz', tipo: 'luminaria', tamanho: 'pendente', x: 0, y: 2080, z: 2000, giro: 0 }];
+  for (const altura of [1800, 2700]) {
+    const r = M.montar(a, { tipo: 'divisoria', vao: { altura, largura: 1800 } });
+    const base = id => Math.min(...r.pecas.filter(p => p.movelId === id).map(p => faixa(p, 'y')[0]));
+    assert.equal(Math.round(base('roupa')), 0, String(altura));
+    const luzRef = Math.min(...M.montar(a, { tipo: 'divisoria', vao: { altura: 2100, largura: 1800 } }).pecas.filter(p => p.movelId === 'luz').map(p => faixa(p, 'y')[0]));
+    assert.equal(Math.round(base('luz') - luzRef), altura - 2100);
+  }
+});
+
+test('cômodo encolhido: o passeio começa dentro dele', () => {
+  const P = require('../calculo/ambiente_passeio.js');
+  for (const medidas of [{ frente: 600, fundo: 600 }, { largura: 2000, frente: 900 }]) {
+    const r = monta({ medidas });
+    const p = P.partida(r.passeio, P.obstaculos(r.pecas, []));
+    assert.ok(p.z > 0 && p.z < r.medidas.frente, `z ${p.z} de ${r.medidas.frente}`);
+    assert.ok(Math.abs(p.x) < r.medidas.largura / 2, `x ${p.x}`);
+  }
+});
