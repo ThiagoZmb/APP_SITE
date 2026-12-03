@@ -13,11 +13,14 @@
     noNode ? require('./calculo/ambiente_passeio.js') : raiz.AmbientePasseio,
     noNode ? require('./apresentacao_realismo.js') : raiz.ApresentacaoRealismo,
     noNode ? require('./calculo/ambiente_motor.js') : raiz.AmbienteMotor,
-    noNode ? require('./apresentacao_painel.js') : raiz.ApresentacaoPainel);
+    noNode ? require('./apresentacao_painel.js') : raiz.ApresentacaoPainel,
+    noNode ? require('./apresentacao_pessoa.js') : raiz.ApresentacaoPessoa);
   if (noNode) module.exports = lib;
   else raiz.Apresentacao3D = lib;
-})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas, Importados, Passeio, Realismo, Motor, Painel) {
+})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas, Importados, Passeio, Realismo, Motor, Painel, Pessoa) {
   'use strict';
+
+  let baixarPessoa = null; // um carregador só por página: o arquivo da pessoa não é pedido duas vezes
 
   const CHAVE_CORES = 'apresentacao3d_cores';
   const PAREDES = ['#e8e4dc', '#c9d4d6', '#d9c7b4', '#5b626b'];
@@ -43,8 +46,8 @@
     try {
       const c = JSON.parse(raiz.localStorage.getItem(CHAVE_CORES));
       return { parede: limitar(c.parede | 0, 0, PAREDES.length - 1), movel: limitar(c.movel | 0, 0, MOVEIS.length - 1), portal: limitar(c.portal | 0, 0, PORTAIS.length - 1),
-        medidas: c.medidas && typeof c.medidas === 'object' ? c.medidas : {}, lado: String(c.lado || '') };
-    } catch (_) { return { parede: 0, movel: 0, portal: 0, medidas: {}, lado: '' }; }
+        medidas: c.medidas && typeof c.medidas === 'object' ? c.medidas : {}, lado: String(c.lado || ''), pessoa: Pessoa.escolhida(c.pessoa) };
+    } catch (_) { return { parede: 0, movel: 0, portal: 0, medidas: {}, lado: '', pessoa: Pessoa.escolhida() }; }
   }
   function guardarCores(c) {
     try { raiz.localStorage.setItem(CHAVE_CORES, JSON.stringify(c)); } catch (_) { /* navegador sem armazenamento */ }
@@ -195,6 +198,10 @@
     const bOutro = botao('Outro lado', () => { v.az += 180; pedirQuadro(); });
     const bPessoa = botao('Pessoa', () => { v.pessoa = !v.pessoa; marcar(bPessoa, v.pessoa); reconstruir(); });
     marcar(bPessoa, true);
+    const selPessoa = el('select', { attrs: { 'aria-label': 'Pessoa' } }, Pessoa.PESSOAS.map(p => el('option', { texto: p.rotulo, attrs: { value: p.id } })));
+    const grupoPessoa = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Pessoa' }), selPessoa]);
+    selPessoa['value'] = cores.pessoa;
+    selPessoa.addEventListener('change', () => { cores.pessoa = selPessoa['value']; guardarCores(cores); reconstruir(); });
 
     const bolinhas = (rotulo, lista, chave) => {
       const botoes = lista.map((cor, i) => {
@@ -260,7 +267,7 @@
     const sCenario = secao('Cenário', [grupoCenario, grupoInst, grupoLado, bParede, coresPortal], true);
     const sPortas = secao('Portas', [grupoFunc, grupoAbertura, grupoFolha, bInverter]);
     const sMedidas = secao('Medidas (mm)', [linhaMedidas, imp.medidas]);
-    const sAparencia = secao('Aparência', [bolinhas('Parede', PAREDES, 'parede'), bolinhas('Móvel', MOVEIS, 'movel'), imp.piso]);
+    const sAparencia = secao('Aparência', [bolinhas('Parede', PAREDES, 'parede'), bolinhas('Móvel', MOVEIS, 'movel'), imp.piso, grupoPessoa]);
     const abasPainel = Painel.abas({ el, botao }, [
       { id: 'ambiente', rotulo: 'Ambiente', painel: el('div', { classe: 'ap3d-aba-painel' }, [sCenario.raiz, sPortas.raiz, sMedidas.raiz, sAparencia.raiz]) },
       { id: 'objetos', rotulo: 'Objetos', painel: abaObjetos }
@@ -399,7 +406,8 @@
       if (!v.grupo) return;
       v.grupo.traverse(o => {
         if (o.geometry) o.geometry.dispose();
-        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
+        // as texturas da pessoa valem a apresentação inteira (userData.manter) e saem no fechamento
+        if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map && !(m.map.userData && m.map.userData.manter)) m.map.dispose(); m.dispose(); });
       });
       mundo.remove(v.grupo);
       v.grupo = null;
@@ -571,12 +579,36 @@
       return t;
     }
 
+    // pessoa realista: enquanto o arquivo não chega (ou se falhar) fica o boneco
+    const prontas = new Map(), pedidas = new Set(), desenhosDaPessoa = new Map();
+    const limparPessoa = () => desenhosDaPessoa.forEach(c => c.forEach(t => t.dispose()));
+    s.limpar.push(limparPessoa);
+    function pedirPessoa(id) {
+      if (pedidas.has(id)) return;
+      pedidas.add(id);
+      if (!baixarPessoa) baixarPessoa = Pessoa.carregador(document);
+      baixarPessoa(id).then(dados => {
+        pedidas.delete(id);
+        if (!dados || s.fechado) return;
+        prontas.set(id, dados);
+        if (v.pessoa && cores.pessoa === id && v.grupo) { construir(); pedirQuadro(); }
+      });
+    }
+    function porPessoa(id, dados, onde) {
+      if (!desenhosDaPessoa.has(id)) desenhosDaPessoa.set(id, new Map());
+      const g = Pessoa.montar(T, dados, { cache: desenhosDaPessoa.get(id), aoCarregar: () => pedirQuadro(), srgb: !!realismo });
+      g.position.set(onde.x, onde.y, onde.z);
+      v.grupo.add(g);
+    }
+
     function construir() {
       soltarGrupo();
       v.grupo = new T.Group();
       // sem o realismo não há o que refletir: metal alto ficaria preto
       const contido = c => (!realismo && c.biblioteca ? { ...c, metal: Math.min(c.metal, 0.3) } : c);
-      v.cena.ambiente.filter(c => v.pessoa || c.papel !== 'pessoa').forEach(c => {
+      const onde = Pessoa.posicao(v.cena.ambiente), modelo = v.pessoa && onde ? prontas.get(cores.pessoa) : null;
+      if (v.pessoa && onde && !modelo) pedirPessoa(cores.pessoa);
+      v.cena.ambiente.filter(c => c.papel !== 'pessoa' || (v.pessoa && !modelo)).forEach(c => {
         const m = c.material ? pecaDoAmbiente(c) : caixaDoAmbiente(contido(c));
         if (c.papel === 'guarda' || c.noFundo) v.guardas.push({ m, z: c.z });
         if (c.movelId || c.papel === 'pessoa') m.traverse(o => { if (c.movelId) o.userData.movel = c.movelId; else o.userData.pessoa = true; });
@@ -591,6 +623,7 @@
         v.grupo.add(pivo);
         v.folhas.push({ pivo, dentro });
       });
+      if (modelo) porPessoa(cores.pessoa, modelo, onde);
       if (realismo) realismo.construido({ grupo: v.grupo, pecas: v.cena.ambiente, porId: v.porId, folhas: v.folhas });
       mundo.add(v.grupo);
       aplicarPoses();

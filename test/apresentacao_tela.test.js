@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ler = nome => fs.readFileSync(path.join(__dirname, '..', nome), 'utf8');
-const NOVOS = ['apresentacao_painel.js', 'apresentacao_regras.js', 'apresentacao_ambientes.js', 'apresentacao_cena.js', 'apresentacao_realismo.js', 'apresentacao3d.js'];
+const NOVOS = ['apresentacao_pessoa.js', 'apresentacao_painel.js', 'apresentacao_regras.js', 'apresentacao_ambientes.js', 'apresentacao_cena.js', 'apresentacao_realismo.js', 'apresentacao3d.js'];
 
 test('orcamentos.html: a aba 3D abre a apresentação; o 3D pequeno saiu', () => {
   const h = ler('orcamentos.html');
@@ -165,4 +165,17 @@ test('as linhas das cotas são vermelho vivo, das portas e do ambiente', () => {
   assert.match(css, /\.ap3d-cotas path \{[^}]*stroke: #ff0000/);
   assert.match(css, /\.ap3d-cotas path\.ambiente \{ stroke: #ff0000/);
   assert.match(css, /\.ap3d \.ap3d-cota \{[^}]*border: 1\.5px solid #ff0000/);
+});
+
+test('pessoa realista: escolha na Aparência, guardada, e baixada só com o botão Pessoa ligado', () => {
+  const js = ler('apresentacao3d.js');
+  assert.match(js, /'aria-label': 'Pessoa'/); assert.match(js, /Pessoa\.PESSOAS\.map/);
+  assert.match(js, /cores\.pessoa = selPessoa/);
+  assert.match(js, /if \(v\.pessoa && onde && !modelo\) pedirPessoa\(/);
+  assert.match(js, /userData\.manter/);
+  for (const pagina of ['orcamentos.html', 'ambientes.html']) {
+    const h = ler(pagina), a = h.indexOf('<script src="apresentacao_pessoa.js');
+    assert.ok(a > 0 && a < h.indexOf('<script src="apresentacao3d.js'), pagina);
+    assert.doesNotMatch(h, /modelos3d\//, pagina);
+  }
 });

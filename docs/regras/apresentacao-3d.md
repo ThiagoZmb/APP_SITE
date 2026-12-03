@@ -21,9 +21,18 @@ Projeto: `docs/superpowers/specs/2026-12-02-apresentacao-3d-design.md`.
 - Aberturas: recolher à esquerda/direita (2+ portas, 2+ raias; parcial quando faltam raias); do centro para os lados (4+, par); afastar para fora do vão (2 portas num trilho); 1 porta corre para um dos lados; 3+ portas num trilho: sem movimento, com aviso. Folhas da mesma raia nunca se atravessam (teste de 1 a 12 folhas).
 - No correr o puxador é desenhado rente à folha e as raias se afastam o bastante para as folhas não se atravessarem; com muitos trilhos o armário fica mais fundo. Porta única menor que o vão corre dentro do trilho.
 - Porta única do tamanho do vão (ou 2 num trilho) sai do vão; o trilho continua do tamanho do vão.
-- Ambiente: armário 600 mm (aéreo 350 mm a 1450 do piso; gaveteiro com gaveta a 400), divisória com móveis simples, vão na parede; pessoa de 1700 mm (cabeça, cabelo, tronco, braços, mãos, pernas e sapatos, em formas arredondadas).
+- Ambiente: armário 600 mm (aéreo 350 mm a 1450 do piso; gaveteiro com gaveta a 400), divisória com móveis simples, vão na parede; pessoa de 1700 mm (ver "Pessoa").
 
 - Mover com a mão (pedido do dono; sem barra deslizante): segurar uma folha e arrastar. No correr qualquer folha corre no seu trilho dentro do vão (por fora: do fechado ao aberto), sem atravessar a do mesmo trilho; o botão "Abrir" e o seletor "Abertura" fazem o movimento pronto. Giro, basculante e gaveta seguem o ponteiro. Arrastar fora da folha gira a vista; toque curto abre ou fecha só aquela folha.
+
+## Pessoa (apresentacao_pessoa.js)
+
+Desenho: `docs/superpowers/specs/2026-12-03-pessoa-realista-design.md`.
+
+- Homem ou mulher realistas, escolhidos em **Aparência → Pessoa** e guardados no navegador junto das cores. O botão **Pessoa** mostra e esconde. As duas com 1700 mm, em pé, sem animação.
+- Modelos Microsoft Rocketbox (MIT; aviso em `modelos3d/LICENCA-Rocketbox.txt`), convertidos uma vez (`ferramentas/pessoa/`) para `modelos3d/pessoa-*.js`: geometria já na pose e texturas embutidas, até 700 KB cada.
+- O arquivo é um `<script>` carregado só com o 3D aberto e o botão ligado, e só o da pessoa escolhida. Carregando ou com falha, aparece o boneco de formas arredondadas (`pessoa()` em `apresentacao_cena.js`), que também continua definindo o lugar e o espaço ocupado.
+- Conferido só no Edge sem janela; não testado em celular, tablet nem aparelho fraco.
 
 ## Ambientes das divisórias de correr (apresentacao_ambientes.js)
 
