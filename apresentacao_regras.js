@@ -20,6 +20,17 @@
     return ['armario'];
   }
 
+  // ambiente importado: cenário "amb:<id>:<tipo de encaixe>"
+  function cenarioImportado(id) {
+    const m = /^amb:([1-9]\d*):(divisoria|armario|vao)$/.exec(String(id));
+    return m ? { id: Number(m[1]), tipo: m[2] } : null;
+  }
+  // o tipo de encaixe serve para esta frente? ('divisoria' vale também para as divisórias do correr)
+  function aceitaEncaixe(frente, pares, tipo) {
+    const lista = cenarios(frente, pares);
+    return tipo === 'divisoria' ? lista.some(c => c === 'divisoria' || c.includes(':')) : lista.includes(tipo);
+  }
+
   // trilho superior (classe/nome com "sup"; na falta, o primeiro que não seja "inf"); "Duplo" vale duas raias
   function raias(comSistema, trilhos) {
     const lista = comSistema && Array.isArray(trilhos) ? trilhos : [];
@@ -212,5 +223,5 @@
     return ap('incolor', '#5fc9e8', 0.5, 0, 0.1);
   }
 
-  return { FUNCIONAMENTOS, funcionamentoDe, cenarios, raias, aberturas, planoCorrer, posicoesCorrer, moverFolha, conjunto, moverConjunto, puxar, fracaoAberta, aparencia, semAcento };
+  return { cenarioImportado, aceitaEncaixe, FUNCIONAMENTOS, funcionamentoDe, cenarios, raias, aberturas, planoCorrer, posicoesCorrer, moverFolha, conjunto, moverConjunto, puxar, fracaoAberta, aparencia, semAcento };
 });

@@ -7,10 +7,11 @@
   const noNode = typeof module === 'object' && module.exports;
   const lib = fabrica(noNode ? require('./apresentacao_regras.js') : raiz.ApresentacaoRegras,
     noNode ? require('./desenho3d.js') : raiz.Desenho3D,
-    noNode ? require('./apresentacao_ambientes.js') : raiz.ApresentacaoAmbientes);
+    noNode ? require('./apresentacao_ambientes.js') : raiz.ApresentacaoAmbientes,
+    noNode ? require('./calculo/ambiente_motor.js') : raiz.AmbienteMotor);
   if (noNode) module.exports = lib;
   else raiz.ApresentacaoCena = lib;
-})(typeof self !== 'undefined' ? self : this, function (Regras, D3, Ambientes) {
+})(typeof self !== 'undefined' ? self : this, function (Regras, D3, Ambientes, Motor) {
   'use strict';
 
   const PAINEL = 18;            // chapa do móvel
@@ -65,8 +66,13 @@
     const basc = frente === 'Porta basculante', gaveta = frente === 'Frente de gaveta';
     const par = giro && !!dados.pares;
     const cenarios = Regras.cenarios(frente, par);
-    const cenario = cenarios.includes(e.cenario) ? e.cenario : cenarios[0];
-    const armario = cenario === 'armario';
+    // ambiente importado: só vale se for o enviado e tiver um encaixe que sirva para esta frente
+    const pedido = e.importado ? Regras.cenarioImportado(e.cenario) : null;
+    const imp = pedido && pedido.id === e.importado.id && Regras.aceitaEncaixe(frente, par, pedido.tipo)
+      && Motor.tiposDe(e.importado.ambiente).includes(pedido.tipo) ? pedido : null;
+    const encaixe = imp ? e.importado.ambiente.encaixes.find(x => x.tipo === imp.tipo) : null;
+    const cenario = imp || cenarios.includes(e.cenario) ? e.cenario : cenarios[0];
+    const armario = (imp ? imp.tipo : cenario) === 'armario';
     const divisoria = Ambientes.ler(cenario); // ambientes das divisórias de correr
     const visual = Regras.aparencia(dados.revestimento, dados.corRevestimento);
     const H = num(dados.geo.altura);
@@ -105,7 +111,7 @@
       folhas = lista.map((f, i) => {
         const m = montadas[i];
         const raia = plano[i].raia;
-        const z = porFora ? (armario ? 0 : divisoria ? Ambientes.face(divisoria.instalacao) : PROF_PAREDE / 2) + passo / 2 + raia * passo
+        const z = porFora ? (armario ? 0 : divisoria ? Ambientes.face(divisoria.instalacao) : encaixe ? encaixe.parede / 2 : PROF_PAREDE / 2) + passo / 2 + raia * passo
           : armario ? (raia - (nRaias - 1)) * passo - passo / 2 : (raia - (nRaias - 1) / 2) * passo;
         m.origem = [-V / 2 + plano[i].xFechada + f.largura / 2, base + (A - H) / 2, z];
         m.mov = { tipo: 'correr' };
@@ -145,7 +151,7 @@
     }
 
     const zs = folhas.map(f => f.origem[2]);
-    let ambiente = montarAmbiente({ cenario: divisoria ? 'vao' : cenario, frente, V, A, base, raias: nRaias, passo, dados, zs });
+    let ambiente = montarAmbiente({ cenario: imp ? (armario ? 'armario' : 'vao') : divisoria ? 'vao' : cenario, frente, V, A, base, raias: nRaias, passo, dados, zs });
     let dentro = null;
     if (divisoria) { // do 'vao' aproveita só a pessoa e o trilho inferior
       const medidas = e.medidas || {};
@@ -161,6 +167,15 @@
       }
       ambiente = dentro.pecas.concat(outros);
     }
+    let importado = null;
+    if (imp) { // o ambiente vem do arquivo; do sistema ficam a pessoa, os trilhos e, no armário, o móvel
+      const x = e.importado;
+      const m = Motor.montar(x.ambiente, { tipo: imp.tipo, vao: { altura: A, largura: V }, base, medidas: x.medidas, piso: x.piso, ocultos: x.ocultos });
+      const nossas = ambiente.filter(p => p.papel === 'pessoa' || p.papel === 'trilho' || (armario && (p.id.startsWith('movel-') || p.id === 'cabideiro')));
+      ambiente = m.pecas.concat(nossas);
+      avisos.push(...m.avisos);
+      importado = { id: imp.id, tipo: imp.tipo, nome: x.ambiente.nome, medidas: m.medidas, moveis: m.moveis, passeio: m.passeio, camera: m.camera };
+    }
     const topo = base + A;
     const prof = armario ? (basc ? PROF_AEREO : Math.max(PROF_ARMARIO, nRaias * passo + 150)) : PROF_PAREDE;
     const folga = 800; // nos ambientes, o quadro pega os móveis ao lado
@@ -173,7 +188,11 @@
       const dist = 3500, mira = 1200;
       vista = { az: dentro.paredeAParede ? 0 : 18, el: Math.asin((1500 - mira) / dist) * 180 / Math.PI, fov: 55, alvo: [0, mira, 0], dist };
     }
-    return { ok: true, motivo: '', funcionamento, vista, divisoria: dentro ? { ...divisoria, forro: dentro.forro, paredeAParede: dentro.paredeAParede, podeParedeAParede: !porFora, medidas: dentro.medidas, nomes: dentro.nomes, lado: dentro.lado, cozinha: divisoria.par.startsWith('cozinha') } : null, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
+    if (importado) {
+      const c = importado.camera;
+      vista = { az: c.az, el: c.el, fov: 55, alvo: [0, c.mira, 0], dist: c.distancia };
+    }
+    return { ok: true, importado, motivo: '', funcionamento, vista, divisoria: dentro ? { ...divisoria, forro: dentro.forro, paredeAParede: dentro.paredeAParede, podeParedeAParede: !porFora, medidas: dentro.medidas, nomes: dentro.nomes, lado: dentro.lado, cozinha: divisoria.par.startsWith('cozinha') } : null, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
   }
 
   // figura humana de 1700 mm feita de elipsoides e troncos de cone; (px, pz) = centro. w/h/d = caixa de cada parte;
