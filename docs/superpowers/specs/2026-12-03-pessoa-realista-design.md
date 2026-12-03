@@ -1,6 +1,6 @@
 # Pessoa realista na apresentação 3D
 
-Desenho do projeto, 2026-12-03. Situação: **aguardando aprovação do dono**. Itens marcados "(proposta)" são escolhas de quem escreveu, ainda não discutidas.
+Desenho do projeto, 2026-12-03. Situação: **aprovado pelo dono em 2026-12-03**. Itens marcados "(proposta)" são escolhas de quem escreveu, ainda não discutidas.
 
 ## Para que serve
 
