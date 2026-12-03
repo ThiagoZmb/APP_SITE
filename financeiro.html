@@ -1181,9 +1181,17 @@
 
         // ============ CATEGORIA (TreeView1: TIPO > CLASSE1 > CLASSE2 > CLASSE3) ============
         const NIVEIS = [['cat-tipo', 'tipo', 'Tipo'], ['cat-c1', 'classe1', 'Classe 1'], ['cat-c2', 'classe2', 'Classe 2'], ['cat-c3', 'classe3', 'Classe 3']];
-        async function carregarClassificacoes() {
-            try { classificacoes = await api('/fluxo/classificacoes'); }
-            catch (e) { classificacoes = []; toast(e.message, 'erro'); }
+        // Se a leitura falhar (servidor iniciando, banco lento), a próxima chamada tenta de novo: sem a árvore os quatro selects ficam vazios
+        let lendoClassificacoes = null;
+        const SEM_ARVORE = 'Não foi possível carregar as categorias — clique num dos campos para tentar de novo.';
+        function carregarClassificacoes() {
+            if (classificacoes.length) return Promise.resolve();
+            if (!lendoClassificacoes) lendoClassificacoes = (async () => {
+                try { classificacoes = await api('/fluxo/classificacoes'); }
+                catch (e) { toast(e.message, 'erro'); }
+                finally { lendoClassificacoes = null; }
+            })();
+            return lendoClassificacoes;
         }
         // preenche os 4 níveis a partir dos valores escolhidos até o nível "ate"
         function montarCategoria(escolhas) {
@@ -1209,12 +1217,20 @@
             NIVEIS.forEach(([sid]) => $(sid).disabled = travado);
             const st = $('cat-status');
             st.className = 'cat-status ' + (travado ? 'travado' : 'livre');
-            st.textContent = motivo;
+            st.textContent = !travado && !classificacoes.length ? SEM_ARVORE : motivo;
         }
-        NIVEIS.forEach(([id], i) => $(id).addEventListener('change', () => {
-            montarCategoria(NIVEIS.slice(0, i + 1).map(([sid]) => $(sid).value));
-            marcarAlterado();
-        }));
+        async function recarregarSeVazia() {
+            if (classificacoes.length) return;
+            await carregarClassificacoes();
+            if (classificacoes.length) definirCategoria(idClassificacao, false, 'Categorias carregadas — escolha os 4 níveis.');
+        }
+        NIVEIS.forEach(([id], i) => {
+            $(id).addEventListener('focus', recarregarSeVazia);
+            $(id).addEventListener('change', () => {
+                montarCategoria(NIVEIS.slice(0, i + 1).map(([sid]) => $(sid).value));
+                marcarAlterado();
+            });
+        });
         // cmb_Entrada_SelectedIndexChanged → BuscarClassificacaoFornecedor / BuscarClassificacaoCliente
         async function sugerirCategoria(manterAtual) {
             const nome = $('f-nome').value.trim();
@@ -1224,8 +1240,10 @@
                 return;
             }
             const minha = ++buscaClassif;
+            const arvore = carregarClassificacoes();   // não faz nada se já estiver carregada
             try {
                 const r = await api(`/fluxo/classificacao_sugerida?movimento=${encodeURIComponent(movimento)}&nome=${encodeURIComponent(nome)}`);
+                await arvore;
                 if (minha !== buscaClassif) return;
                 if (r.travado) definirCategoria(r.id, true, movimento === 'Saída' ? '🔒 Definida pelo cadastro do fornecedor (CF/CV).' : '🔒 Cliente cadastrado: categoria de venda.');
                 else definirCategoria(manterAtual ? atual : null, false, 'Sem categoria automática — escolha os 4 níveis.');
