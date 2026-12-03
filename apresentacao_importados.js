@@ -87,8 +87,32 @@
   }
   const tecla = codigo => TECLAS[codigo] || null;
 
+  // ----- seleção de móveis (Ctrl + clique) -----
+  const alternarSelecao = (sel, id) => (!id ? sel : sel.includes(id) ? sel.filter(x => x !== id) : sel.concat(id));
+  const selecaoValida = (sel, moveis) => sel.filter(id => (moveis || []).some(m => m.id === id && m.visivel));
+  // acertos do raio, do mais perto ao mais longe: porta, vidro e pessoa não atrapalham; parede e piso seguram o clique
+  function movelDoAcerto(acertos) {
+    for (const { object: o } of acertos) {
+      if (!o.isMesh || o.visible === false) continue;
+      const d = o.userData || {};
+      if (d.movel) return d.movel;
+      if (d.folha !== undefined || d.pessoa || d.contorno || (o.material && o.material.transparent)) continue;
+      return null;
+    }
+    return null;
+  }
+  function rotulos(moveis) {
+    const total = new Map(), vez = new Map();
+    moveis.forEach(m => total.set(m.rotulo, (total.get(m.rotulo) || 0) + 1));
+    return moveis.map(m => {
+      if (total.get(m.rotulo) < 2) return m.rotulo;
+      vez.set(m.rotulo, (vez.get(m.rotulo) || 0) + 1);
+      return `${m.rotulo} ${vez.get(m.rotulo)}`;
+    });
+  }
+
   // ----- controles (só no navegador); el/botao vêm da apresentação -----
-  function controles({ el, botao, aoMedida, aoPiso, aoMovel, teclas, aoAndar }) {
+  function controles({ el, botao, aoMedida, aoPiso, aoMovel, aoSelecionar, teclas, aoAndar }) {
     const campos = {};
     const medidas = el('div', { classe: 'ap3d-medidas' }, CAMPOS.map(([chave, rotulo]) => {
       const i = el('input', { attrs: { type: 'number', step: '50', min: '0', inputmode: 'numeric', 'aria-label': `${rotulo} (mm)` } });
@@ -100,8 +124,8 @@
     selPiso.addEventListener('change', () => aoPiso(selPiso['value']));
     const piso = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Piso' }), selPiso]);
     const listaMoveis = el('div', { classe: 'ap3d-moveis' });
-    const caixas = new Map(); // id -> { caixa, nome }; refeitas só quando a lista muda (o foco do teclado fica)
-    let chaveLista = '';
+    const caixas = new Map(); // id -> { linha, caixa, nome }; refeitas só quando a lista muda (o foco do teclado fica)
+    let chaveLista = '', marcados = [];
 
     // botões de andar: valem enquanto segurados
     const andar = [['frente', '▲', 'Andar para a frente'], ['esquerda', '◀', 'Andar para a esquerda'], ['tras', '▼', 'Andar para trás'], ['direita', '▶', 'Andar para a direita']]
@@ -131,20 +155,37 @@
         listaMoveis.replaceChildren(...importado.moveis.map(m => {
           const caixa = el('input', { attrs: { type: 'checkbox' } }), nome = el('span');
           caixa.addEventListener('change', () => aoMovel(m.id, !!caixa['checked']));
-          caixas.set(m.id, { caixa, nome });
-          return el('label', { classe: 'ap3d-marcar' }, [caixa, nome]);
+          const linha = el('label', { classe: 'ap3d-marcar' }, [caixa, nome]);
+          linha.addEventListener('click', e => { // com Ctrl, a linha seleciona; sem Ctrl, continua ligando e desligando
+            if (!e.ctrlKey && !e.metaKey) return;
+            e.preventDefault();
+            aoSelecionar(m.id);
+          });
+          caixas.set(m.id, { linha, caixa, nome });
+          return linha;
         }));
       }
-      importado.moveis.forEach(m => {
+      const nomes = rotulos(importado.moveis);
+      importado.moveis.forEach((m, i) => {
         const c = caixas.get(m.id);
         c.caixa['checked'] = m.visivel;
         c.caixa.disabled = !m.coube;
-        c.nome.textContent = m.coube ? m.rotulo : `${m.rotulo} (não coube)`;
+        c.nome.textContent = m.coube ? nomes[i] : `${nomes[i]} (não coube)`;
       });
     }
 
-    return { medidas, piso, listaMoveis, cruzeta, mostrar };
+    function destacar(sel) {
+      caixas.forEach(({ linha }, id) => {
+        const ligado = sel.includes(id);
+        linha.classList.toggle('selecionado', ligado);
+        if (ligado) linha.setAttribute('aria-current', 'true'); else linha.removeAttribute('aria-current');
+        if (ligado && !marcados.includes(id) && linha.scrollIntoView) linha.scrollIntoView({ block: 'nearest' });
+      });
+      marcados = sel.slice();
+    }
+
+    return { medidas, piso, listaMoveis, cruzeta, mostrar, destacar };
   }
 
-  return { VELOCIDADE, FOV, compativeis, leitor, listador, iniciarPasseio, andarPasseio, olharPasseio, mira, tecla, controles };
+  return { VELOCIDADE, FOV, alternarSelecao, selecaoValida, movelDoAcerto, rotulos, compativeis, leitor, listador, iniciarPasseio, andarPasseio, olharPasseio, mira, tecla, controles };
 });

@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ler = nome => fs.readFileSync(path.join(__dirname, '..', nome), 'utf8');
-const NOVOS = ['apresentacao_regras.js', 'apresentacao_ambientes.js', 'apresentacao_cena.js', 'apresentacao3d.js'];
+const NOVOS = ['apresentacao_regras.js', 'apresentacao_ambientes.js', 'apresentacao_cena.js', 'apresentacao_realismo.js', 'apresentacao3d.js'];
 
 test('orcamentos.html: a aba 3D abre a apresentação; o 3D pequeno saiu', () => {
   const h = ler('orcamentos.html');

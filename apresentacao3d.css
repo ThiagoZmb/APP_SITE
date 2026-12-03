@@ -49,7 +49,10 @@
   .ap3d-painel { width: auto; max-height: 38vh; }
 }
 /* ambientes importados: lista de móveis e botões de andar do passeio */
-.ap3d-moveis { display: flex; flex-direction: column; }
+.ap3d-moveis { display: flex; flex-direction: column; gap: 2px; }
+.ap3d-moveis .ap3d-marcar { padding: 0 8px; border: 2px solid transparent; border-radius: 8px; flex: none; }
+.ap3d-moveis .selecionado { border-color: #ff7a1a; background: rgba(255, 122, 26, .16); font-weight: 700; }
+.ap3d-secao > .ap3d-dica { font-size: .85rem; }
 .ap3d .ap3d-marcar input:disabled + span { color: var(--text-mid, #adb5c0); }
 .ap3d-andar { position: absolute; left: 12px; bottom: 12px; display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(2, 48px); gap: 6px; z-index: 3; }
 .ap3d .ap3d-andar .btn-mini { min-height: 48px; padding: 0; touch-action: none; user-select: none; }

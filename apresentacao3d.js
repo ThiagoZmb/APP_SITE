@@ -10,10 +10,11 @@
     noNode ? require('./apresentacao_ambientes.js') : raiz.ApresentacaoAmbientes,
     noNode ? require('./apresentacao_cotas.js') : raiz.ApresentacaoCotas,
     noNode ? require('./apresentacao_importados.js') : raiz.ApresentacaoImportados,
-    noNode ? require('./calculo/ambiente_passeio.js') : raiz.AmbientePasseio);
+    noNode ? require('./calculo/ambiente_passeio.js') : raiz.AmbientePasseio,
+    noNode ? require('./apresentacao_realismo.js') : raiz.ApresentacaoRealismo);
   if (noNode) module.exports = lib;
   else raiz.Apresentacao3D = lib;
-})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas, Importados, Passeio) {
+})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas, Importados, Passeio, Realismo) {
   'use strict';
 
   const CHAVE_CORES = 'apresentacao3d_cores';
@@ -31,6 +32,7 @@
     tapete: ['#a99f90', 1], planta: ['#55764a', 0.95], 'vidro-guarda': ['#a9cdd6', 0.1, 0, 0.3], ceu: ['#bcd8ef', 1], rasgo: ['#2b2d31', 0.8], trilho: ['#5f6670', 0.5, 0.35]
   };
   const ROTULO_CENARIO = { armario: 'Armário', divisoria: 'Divisória de ambientes', vao: 'Vão na parede' };
+  const COR_SELECAO = '#ff7a1a', BORDA_SELECAO = 22; // mm de contorno em volta do móvel selecionado
   const DURACAO_MS = 1200, DURACAO_ARRASTE_MS = 3000, FOV = 35; // mão amiga mais lenta: dá para ver uma porta puxar a outra
 
   const limitar = (v, a, b) => Math.min(Math.max(v, a), b);
@@ -86,7 +88,9 @@
     });
     const tecla = e => {
       if (e.key !== 'Escape' || (e.target && e.target.className === 'ap3d-cota-campo')) return; // no campo da cota, o Esc só cancela a digitação
-      e.stopPropagation(); fechar();
+      e.stopPropagation();
+      if (s.aoEsc && s.aoEsc()) return; // com móvel selecionado, o primeiro Esc só limpa a seleção
+      fechar();
     };
     document.addEventListener('keydown', tecla, true);
     s.limpar.push(() => {
@@ -128,7 +132,7 @@
     escolhas.lado = cores.lado;
     // largura vazia = automática (parede a parede ou com sobra); as demais medidas são lembradas no navegador
     escolhas.medidas = { peDireito: cores.medidas.peDireito, compFrente: cores.medidas.compFrente, compFundo: cores.medidas.compFundo };
-    const v = { cena: null, cotas: true, pan: [0, 0, 0], conjunto: false, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [], porId: new Map(), passeio: null, tempo: null, pedido: 0, falha: '' };
+    const v = { cena: null, cotas: true, pan: [0, 0, 0], conjunto: false, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [], porId: new Map(), passeio: null, tempo: null, pedido: 0, falha: '', sel: [], contornos: [] };
     const leitor = Importados.leitor(s.op.lerAmbiente), teclas = new Set();
 
     // ----- área do desenho e controles -----
@@ -209,9 +213,12 @@
       el, botao, teclas, aoAndar: () => pedirQuadro(),
       aoMedida: (chave, n) => mudarImportado(i => ({ medidas: { ...i.medidas, [chave]: n > 0 ? n : undefined } })),
       aoPiso: id => mudarImportado(() => ({ piso: id })),
-      aoMovel: (id, ligado) => mudarImportado(i => ({ ocultos: i.ocultos.filter(x => x !== id).concat(ligado ? [] : [id]) }))
+      aoMovel: (id, ligado) => mudarImportado(i => ({ ocultos: i.ocultos.filter(x => x !== id).concat(ligado ? [] : [id]) })),
+      aoSelecionar: id => selecionar(Importados.selecaoValida(Importados.alternarSelecao(v.sel, id), v.cena.importado && v.cena.importado.moveis))
     });
-    const secaoMoveis = el('section', { classe: 'ap3d-secao' }, [el('h3', { texto: 'Móveis' }), imp.listaMoveis]);
+    const bLimpar = botao('Limpar seleção', () => selecionar([]));
+    const dicaSelecao = el('span', { classe: 'ap3d-dica', texto: 'Ctrl + clique num móvel, no desenho ou na lista, para selecionar.' });
+    const secaoMoveis = el('section', { classe: 'ap3d-secao' }, [el('h3', { texto: 'Móveis' }), dicaSelecao, bLimpar, imp.listaMoveis]);
     const bPassear = botao('Passear', () => { if (v.passeio) sairDoPasseio(); else passear(); });
 
     // barra de baixo: só o que se usa o tempo todo; as configurações ficam no painel lateral
@@ -264,6 +271,9 @@
     mundo.add(lado);
     const tela = renderer.domElement;
     palco.appendChild(tela);
+    const leve = !!(raiz.matchMedia && raiz.matchMedia('(pointer: coarse)').matches); // celular e tablet: sombra menor
+    const realismo = Realismo.criar(T, { renderer, mundo, sol, lado, leve });
+    if (realismo) s.limpar.push(() => realismo.liberar());
 
     // ----- cotas: linhas e textos por cima do desenho, projetados a cada quadro -----
     const SVG = 'http://www.w3.org/2000/svg';
@@ -344,6 +354,7 @@
       v.folhas = [];
       v.guardas = [];
       v.porId = new Map();
+      v.contornos = [];
     }
     s.limpar.push(() => {
       if (v.raf) cancelAnimationFrame(v.raf);
@@ -513,6 +524,7 @@
       v.cena.ambiente.filter(c => v.pessoa || c.papel !== 'pessoa').forEach(c => {
         const m = c.material ? pecaDoAmbiente(c) : caixaDoAmbiente(c);
         if (c.papel === 'guarda' || c.noFundo) v.guardas.push({ m, z: c.z });
+        if (c.movelId || c.papel === 'pessoa') m.traverse(o => { if (c.movelId) o.userData.movel = c.movelId; else o.userData.pessoa = true; });
         v.porId.set(c.id, m);
         v.grupo.add(m);
       });
@@ -524,9 +536,47 @@
         v.grupo.add(pivo);
         v.folhas.push({ pivo, dentro });
       });
+      if (realismo) realismo.construido({ grupo: v.grupo, pecas: v.cena.ambiente, porId: v.porId, folhas: v.folhas });
       mundo.add(v.grupo);
       aplicarPoses();
+      contornar();
     }
+
+    // contorno laranja: uma casca um pouco maior, vista só pelo avesso, em cada peça do móvel selecionado
+    function contornar() {
+      v.contornos.forEach(({ malha, casca, linhas, brilho }) => {
+        malha.remove(casca, linhas);
+        casca.material.dispose(); linhas.geometry.dispose(); linhas.material.dispose();
+        if (brilho) malha.material.emissive.copy(brilho);
+      });
+      v.contornos = [];
+      if (!v.grupo || !v.sel.length) return;
+      const malhas = Array.from(v.porId.values()).filter(o => o.isMesh && v.sel.includes(o.userData.movel));
+      malhas.forEach(malha => {
+        malha.geometry.computeBoundingBox();
+        const t = malha.geometry.boundingBox.getSize(new T.Vector3());
+        const casca = new T.Mesh(malha.geometry, new T.MeshBasicMaterial({ color: new T.Color(COR_SELECAO), side: T.BackSide, toneMapped: false }));
+        casca.scale.set(...[t.x, t.y, t.z].map(m => (Math.max(m, 1) + 2 * BORDA_SELECAO) / Math.max(m, 1)));
+        const linhas = new T.LineSegments(new T.EdgesGeometry(malha.geometry, 30), new T.LineBasicMaterial({ color: new T.Color(COR_SELECAO), toneMapped: false }));
+        [casca, linhas].forEach(o => { o.userData.contorno = true; o.raycast = () => {}; });
+        malha.add(casca, linhas);
+        if (realismo) { realismo.converter(casca); realismo.converter(linhas); }
+        const emissivo = malha.material.emissive, brilho = emissivo ? emissivo.clone() : null;
+        if (emissivo) { emissivo.set(COR_SELECAO); if (realismo) emissivo.convertSRGBToLinear(); emissivo.multiplyScalar(0.22); }
+        v.contornos.push({ malha, casca, linhas, brilho });
+      });
+    }
+    function mostrarSelecao() {
+      imp.destacar(v.sel);
+      bLimpar.hidden = !v.sel.length;
+    }
+    function selecionar(sel) {
+      v.sel = sel;
+      contornar();
+      mostrarSelecao();
+      pedirQuadro();
+    }
+    s.aoEsc = () => { if (!v.sel.length) return false; selecionar([]); return true; };
 
     const ehCorrer = () => !!(v.cena && v.cena.plano);
     const fechado = () => (ehCorrer() ? Cena.posicoesFechadas(v.cena) : v.cena.folhas.map(() => 0));
@@ -617,6 +667,8 @@
       bInverter.hidden = !(giroSimples || correrSimples);
       bOutro.hidden = !(c.cenario === 'divisoria' || c.divisoria || (c.importado && c.importado.tipo !== 'armario'));
       imp.mostrar(c.importado, escolhas.importado || {});
+      v.sel = Importados.selecaoValida(v.sel, c.importado && c.importado.moveis);
+      mostrarSelecao();
       secaoMoveis.hidden = !c.importado || !c.importado.moveis.length;
       bPassear.hidden = !c.importado;
       if (v.passeio && !c.importado) sairDoPasseio();
@@ -630,6 +682,7 @@
 
     function trocarCenario(id) {
       sairDoPasseio();
+      v.sel = [];
       escolhas.cenario = id;
       v.pan = [0, 0, 0];
       reconstruir();
@@ -809,12 +862,15 @@
     let toque = null, mao = null, doMeio = false, dedoQueOlha = null;
     tela.style.touchAction = 'none';
 
-    function sobPonteiro(e) {
-      if (!v.grupo || !v.cena || !v.cena.ok) return null;
+    function acertos(e) {
       const r = tela.getBoundingClientRect();
       const raio = new T.Raycaster();
       raio.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-      const acerto = raio.intersectObject(v.grupo, true).find(h => h.object.isMesh && h.object.visible !== false);
+      return raio.intersectObject(v.grupo, true);
+    }
+    function sobPonteiro(e) {
+      if (!v.grupo || !v.cena || !v.cena.ok) return null;
+      const acerto = acertos(e).find(h => h.object.isMesh && h.object.visible !== false);
       const i = acerto ? acerto.object.userData.folha : undefined;
       return i === undefined ? null : { i, ponto: [acerto.point.x, acerto.point.y, acerto.point.z] };
     }
@@ -874,9 +930,11 @@
       dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const soCamera = e.button === 1; // o botão do meio é só da câmera: nunca pega uma porta
       if (soCamera) e.preventDefault();
-      mao = dedos.size !== 1 || soCamera ? null : segurar(e);
+      // Ctrl + clique escolhe móvel: não pega porta nem abre nada
+      const escolher = e.button === 0 && (e.ctrlKey || e.metaKey) && !!(v.grupo && v.cena.ok && v.cena.importado);
+      mao = dedos.size !== 1 || escolher || soCamera ? null : segurar(e);
       if (v.passeio && dedos.size === 1) dedoQueOlha = e.pointerId;
-      toque = dedos.size === 1 && !soCamera ? { x: e.clientX, y: e.clientY, andou: 0 } : null;
+      toque = dedos.size === 1 && !soCamera ? { x: e.clientX, y: e.clientY, andou: 0, escolher } : null;
       doMeio = soCamera;
       if (mao) tela.style.cursor = 'grabbing';
       try { tela.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
@@ -910,6 +968,10 @@
     const soltar = e => {
       dedos.delete(e.pointerId);
       if (e.type === 'pointerup' && mao && toque && toque.andou < 6) tocarFolha(mao.i);
+      if (e.type === 'pointerup' && toque && toque.escolher && toque.andou < 6) {
+        const id = Importados.movelDoAcerto(acertos(e));
+        if (id) selecionar(Importados.alternarSelecao(v.sel, id));
+      }
       mao = null; toque = null; doMeio = false;
       tela.style.cursor = 'grab';
     };

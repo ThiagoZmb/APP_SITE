@@ -32,6 +32,10 @@ Projeto: `docs/superpowers/specs/2026-12-03-ambientes-importados-design.md` (eta
 - Móvel não muda de altura em relação ao piso; só a luminária e o que está acima do vão acompanham. O passeio começa dentro do cômodo mesmo com ele encolhido.
 - Item que muda de frente e deixa de servir ao encaixe volta ao cenário padrão do sistema.
 
+## Selecionar móveis
+
+Ctrl + clique (ou ⌘ no Mac) num móvel, no desenho ou na linha da lista **Móveis**, seleciona só aquele; Ctrl + clique em outro soma, no mesmo desmarca. Selecionado = contorno laranja no desenho e linha destacada na lista (móveis repetidos são numerados). O clique atravessa porta, vidro e pessoa; parede e piso seguram. **Limpar seleção** ou o primeiro Esc limpam (o segundo Esc fecha). Móvel desligado ou que não coube sai da seleção; trocar de ambiente limpa. Selecionar não move nem grava nada. Só os móveis da biblioteca (lista) são selecionáveis: peças soltas da estrutura (rack, mesa de centro da Torre 04) não. Sem teclado (celular, tablet) não há seleção.
+
 ## Passear
 
 WASD ou setas, ou a cruzeta na tela; arrastar olha (±60° na vertical); toque curto na porta abre e fecha. Olhos a 1600 mm, raio de 170 mm. Paredes, móveis e folhas barram; começa livre mesmo se o ponto do arquivo estiver dentro de algo. As cotas ficam escondidas andando.
