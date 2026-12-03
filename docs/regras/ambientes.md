@@ -49,7 +49,7 @@ Produtos → Ambientes do 3D: "Importar arquivo" ou "Colar o texto" (aceita a re
 
 ## Editar
 
-Clicar na linha de um ambiente salvo (ou em **Editar**) traz o texto dele para o campo, uma peça por linha; alterar, **Conferir texto** e **Salvar alterações** grava por cima (com a versão lida: se outra pessoa gravou no meio, nada é sobrescrito e o texto fica na tela). Alterações não salvas só são descartadas com confirmação.
+Clicar na linha de um ambiente salvo (ou em **Editar**) traz o texto dele para o campo, uma peça por linha; alterar, **Conferir texto** e **Salvar alterações** grava por cima (com a versão lida: se outra pessoa gravou no meio, nada é sobrescrito e o texto fica na tela). Alterações não salvas só são descartadas com confirmação. O quadro "Como editar o texto" da página (abre sozinho ao editar) diz o que mudar em qual campo; material novo no formato precisa entrar nele (o teste cobra).
 
 ## O que não foi testado
 

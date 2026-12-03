@@ -132,6 +132,7 @@
         substituir({ id: a.id, versao: ambiente.versao, nome: ambiente.nome, editando: true });
         $('amb-texto').value = textoDoAmbiente(ambiente.definicao);
         conferir($('amb-texto').value);
+        $('amb-ajuda').open = true;
       });
     }
     async function salvar() {

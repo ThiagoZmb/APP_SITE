@@ -41,6 +41,14 @@ tbody td { padding: 8px 10px; border-bottom: 1px solid var(--border-color); font
 body #amb-lista tbody td.amb-acoes { text-align: right; white-space: normal; max-width: none; overflow: visible; }
 .amb-acoes .btn-mini { margin: 2px 0 2px 6px; }
 #amb-lista tbody tr.amb-item { cursor: pointer; }
+.amb-ajuda { margin-top: 14px; border: 1px solid var(--border-color); border-radius: 6px; padding: 10px 12px; }
+.amb-ajuda summary { cursor: pointer; font-weight: 700; font-size: 13.5px; }
+.amb-ajuda p { margin-top: 10px; font-size: 13.5px; }
+.amb-ajuda table { margin-top: 10px; }
+/* texto de ajuda quebra a linha (tema.css corta as células) */
+body .amb-ajuda tbody td { white-space: normal; max-width: none; overflow: visible; }
+.amb-ajuda tbody td:first-child { font-weight: 700; width: 30%; }
+.amb-ajuda code { font-family: var(--font-mono), Consolas, monospace; font-size: 12.5px; background: var(--bg); border-radius: 4px; padding: 1px 5px; }
 .vazio { text-align: center; padding: 32px; color: var(--text-light); }
 @media (max-width: 768px) {
     body { padding: 0; }

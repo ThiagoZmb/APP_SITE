@@ -85,5 +85,13 @@ test('clicar no ambiente salvo carrega o texto; alterações não somem sem perg
   const js = ler('ambientes.js');
   for (const t of ["botao('Editar'", 'textoDoAmbiente(', 'Salvar alterações', 'Descartar as alterações', "closest('button')"]) assert.ok(js.includes(t), t);
   assert.doesNotMatch(js, /d\.erro === 'alterado'\) \{ substituir\(null\)/);
-  assert.ok(ler('ambientes.html').includes('ambientes.js?v=202612032000'));
+  assert.ok(ler('ambientes.html').includes('ambientes.js?v=202612032100'));
+});
+
+test('a página traz o guia de edição: o que mudar, em qual campo, e todos os materiais', () => {
+  const h = ler('ambientes.html');
+  const guia = h.slice(h.indexOf('<details class="amb-ajuda"'), h.indexOf('</details>'));
+  for (const t of ['Como editar o texto', 'Altura e largura do vão', 'Tamanho do cômodo', 'Posição de um móvel', 'Tamanho de uma parede ou peça', 'Piso ou acabamento', 'a conferência recusa', 'milímetros']) assert.ok(guia.includes(t), t);
+  for (const campo of ['altura', 'largura', 'encaixes', 'comodo', 'teto', 'esq', 'dir', 'frente', 'fundo', 'x', 'z', 'giro', 'moveis', 'y1', 'y2', 'x1', 'x2', 'z1', 'z2', 'estrutura', 'material', ...Formato.MATERIAIS]) assert.ok(guia.includes(`<code>${campo}</code>`), campo);
+  assert.ok(ler('ambientes.js').includes("$('amb-ajuda').open = true"));
 });

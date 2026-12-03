@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Elegance Dashboard - Ambientes do 3D</title>
     <link rel="stylesheet" href="apresentacao3d.css?v=202612031800">
-    <link rel="stylesheet" href="ambientes.css?v=202612032000">
+    <link rel="stylesheet" href="ambientes.css?v=202612032100">
     <link rel="stylesheet" href="tema.css?v=202612061500">
     <script src="layout.js?v=202612061300" defer></script>
     <script src="entregas_comum.js?v=202611281000" defer></script>
@@ -22,7 +22,7 @@
     <script src="apresentacao_cotas.js?v=202612031300" defer></script>
     <script src="apresentacao_importados.js?v=202612031800" defer></script>
     <script src="apresentacao3d.js?v=202612031800" defer></script>
-    <script src="ambientes.js?v=202612032000" defer></script>
+    <script src="ambientes.js?v=202612032100" defer></script>
 </head>
 <body>
     <div class="container">
@@ -51,6 +51,21 @@
                     <input type="file" id="amb-arquivo" accept=".json,application/json" hidden>
                     <button type="button" class="btn btn-secondary" id="amb-cancelar" hidden>Cancelar a substituição</button>
                 </div>
+                <details class="amb-ajuda" id="amb-ajuda">
+                    <summary>Como editar o texto</summary>
+                    <p>Clique em um ambiente salvo (ou em <b>Editar</b>), altere o texto, clique em <b>Conferir texto</b>, pré-visualize e salve. Todas as medidas são em milímetros.</p>
+                    <table>
+                        <thead><tr><th>Para mudar</th><th>Campo</th></tr></thead>
+                        <tbody>
+                            <tr><td>Altura e largura do vão</td><td><code>altura</code> e <code>largura</code>, em <code>encaixes</code></td></tr>
+                            <tr><td>Tamanho do cômodo</td><td><code>comodo</code>: <code>teto</code> (altura), <code>esq</code> e <code>dir</code> (laterais), <code>frente</code> e <code>fundo</code></td></tr>
+                            <tr><td>Posição de um móvel</td><td><code>x</code> (esquerda e direita), <code>z</code> (frente e fundo) e <code>giro</code> (0, 90, 180 ou 270), em <code>moveis</code></td></tr>
+                            <tr><td>Tamanho de uma parede ou peça</td><td><code>y1</code> e <code>y2</code> (altura), <code>x1</code> e <code>x2</code> (largura), <code>z1</code> e <code>z2</code> (profundidade), em <code>estrutura</code></td></tr>
+                            <tr><td>Piso ou acabamento</td><td><code>material</code>: <code>gesso</code>, <code>parede</code>, <code>piso-madeira</code>, <code>piso-porcelanato</code>, <code>piso-deck</code>, <code>madeira</code>, <code>madeira-clara</code>, <code>madeira-escura</code>, <code>branco</code>, <code>cinza</code>, <code>pedra</code>, <code>preto</code>, <code>inox</code>, <code>tecido</code>, <code>almofada</code>, <code>luz</code>, <code>tapete</code>, <code>planta</code>, <code>vidro-guarda</code>, <code>ceu</code></td></tr>
+                        </tbody>
+                    </table>
+                    <p>Ao mudar o vão em <code>encaixes</code>, ajuste também as paredes ao redor dele. Se ficar parede dentro do vão, a conferência recusa.</p>
+                </details>
                 <label class="amb-rotulo" for="amb-texto">Colar o texto</label>
                 <textarea id="amb-texto" rows="6" spellcheck="false" placeholder="Cole aqui o texto do ambiente (JSON)"></textarea>
                 <div class="amb-linha">
