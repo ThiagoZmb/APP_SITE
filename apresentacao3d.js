@@ -11,10 +11,11 @@
     noNode ? require('./apresentacao_cotas.js') : raiz.ApresentacaoCotas,
     noNode ? require('./apresentacao_importados.js') : raiz.ApresentacaoImportados,
     noNode ? require('./calculo/ambiente_passeio.js') : raiz.AmbientePasseio,
-    noNode ? require('./apresentacao_realismo.js') : raiz.ApresentacaoRealismo);
+    noNode ? require('./apresentacao_realismo.js') : raiz.ApresentacaoRealismo,
+    noNode ? require('./calculo/ambiente_motor.js') : raiz.AmbienteMotor);
   if (noNode) module.exports = lib;
   else raiz.Apresentacao3D = lib;
-})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas, Importados, Passeio, Realismo) {
+})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas, Importados, Passeio, Realismo, Motor) {
   'use strict';
 
   const CHAVE_CORES = 'apresentacao3d_cores';
@@ -133,7 +134,7 @@
     // largura vazia = automática (parede a parede ou com sobra); as demais medidas são lembradas no navegador
     escolhas.medidas = { peDireito: cores.medidas.peDireito, compFrente: cores.medidas.compFrente, compFundo: cores.medidas.compFundo };
     const v = { cena: null, cotas: true, pan: [0, 0, 0], conjunto: false, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [], porId: new Map(), passeio: null, tempo: null, pedido: 0, falha: '', sel: [], contornos: [] };
-    const leitor = Importados.leitor(s.op.lerAmbiente), teclas = new Set();
+    const leitor = Importados.leitor(s.op.lerAmbiente), teclas = new Set(), historico = Importados.historico();
 
     // ----- área do desenho e controles -----
     const palco = el('div', { classe: 'ap3d-palco' });
@@ -213,12 +214,25 @@
       el, botao, teclas, aoAndar: () => pedirQuadro(),
       aoMedida: (chave, n) => mudarImportado(i => ({ medidas: { ...i.medidas, [chave]: n > 0 ? n : undefined } })),
       aoPiso: id => mudarImportado(() => ({ piso: id })),
-      aoMovel: (id, ligado) => mudarImportado(i => ({ ocultos: i.ocultos.filter(x => x !== id).concat(ligado ? [] : [id]) })),
+      aoMovel: (id, ligado) => editar(e => (ligado ? { ...e, ocultos: e.ocultos.filter(x => x !== id) } : Importados.apagar(e, [id]))),
       aoSelecionar: id => selecionar(Importados.selecaoValida(Importados.alternarSelecao(v.sel, id), v.cena.importado && v.cena.importado.moveis))
     });
+    // mover e apagar valem só enquanto a apresentação está aberta; cada mudança entra no histórico
+    const estadoDosMoveis = () => ({ deslocados: escolhas.importado.deslocados || {}, ocultos: escolhas.importado.ocultos });
+    function editar(muda) {
+      if (!escolhas.importado) return;
+      const antes = estadoDosMoveis();
+      historico.guardar(antes);
+      mudarImportado(() => muda(antes));
+    }
+    const apagarSelecao = () => { if (v.sel.length) editar(e => Importados.apagar(e, v.sel)); };
+    const desfazer = () => { const e = historico.desfazer(); if (e) mudarImportado(() => e); };
+    const bApagar = botao('Apagar', apagarSelecao);
     const bLimpar = botao('Limpar seleção', () => selecionar([]));
-    const dicaSelecao = el('span', { classe: 'ap3d-dica', texto: 'Ctrl + clique num móvel, no desenho ou na lista, para selecionar.' });
-    const secaoMoveis = el('section', { classe: 'ap3d-secao' }, [el('h3', { texto: 'Móveis' }), dicaSelecao, bLimpar, imp.listaMoveis]);
+    const bDesfazer = botao('Desfazer', desfazer);
+    const bOriginal = botao('Voltar ao original', () => editar(() => ({ deslocados: {}, ocultos: [] })));
+    const dicaSelecao = el('span', { classe: 'ap3d-dica', texto: 'Ctrl + clique num móvel, no desenho ou na lista, para selecionar. Arraste o selecionado para mover; Delete apaga. As mudanças valem até fechar o 3D.' });
+    const secaoMoveis = el('section', { classe: 'ap3d-secao' }, [el('h3', { texto: 'Móveis' }), dicaSelecao, el('div', { classe: 'ap3d-linha' }, [bApagar, bLimpar, bDesfazer, bOriginal]), imp.listaMoveis]);
     const bPassear = botao('Passear', () => { if (v.passeio) sairDoPasseio(); else passear(); });
 
     // barra de baixo: só o que se usa o tempo todo; as configurações ficam no painel lateral
@@ -568,7 +582,10 @@
     }
     function mostrarSelecao() {
       imp.destacar(v.sel);
-      bLimpar.hidden = !v.sel.length;
+      bApagar.hidden = bLimpar.hidden = !v.sel.length;
+      const noImportado = !!(v.cena && v.cena.importado && escolhas.importado);
+      bDesfazer.hidden = !noImportado || historico.vazio();
+      bOriginal.hidden = !noImportado || !Importados.mudou(estadoDosMoveis());
     }
     function selecionar(sel) {
       v.sel = sel;
@@ -702,7 +719,8 @@
         v.falha = ''; // o aviso sai na próxima mudança
         return;
       }
-      escolhas.importado = { id: importado.id, ambiente: r.ambiente, medidas: {}, piso: '', ocultos: [] };
+      historico.limpar();
+      escolhas.importado = { id: importado.id, ambiente: r.ambiente, medidas: {}, piso: '', ocultos: [], deslocados: {} };
       trocarCenario(id);
     }
     selCenario.addEventListener('change', () => escolherCenario(selCenario['value']));
@@ -859,7 +877,7 @@
 
     // ----- ponteiro: segurar uma folha e arrastar move a folha (como com a mão); fora dela gira a vista; pinça/roda aproxima -----
     const dedos = new Map();
-    let toque = null, mao = null, doMeio = false, dedoQueOlha = null;
+    let toque = null, mao = null, movendo = null, doMeio = false, dedoQueOlha = null;
     tela.style.touchAction = 'none';
 
     function acertos(e) {
@@ -874,6 +892,47 @@
       const i = acerto ? acerto.object.userData.folha : undefined;
       return i === undefined ? null : { i, ponto: [acerto.point.x, acerto.point.y, acerto.point.z] };
     }
+    // ----- arrastar móvel selecionado pelo piso -----
+    function pontoNoPlano(e, altura) {
+      const r = tela.getBoundingClientRect(), raio = new T.Raycaster();
+      raio.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+      if (Math.abs(raio.ray.direction.y) < 0.05) return null; // olhando quase na horizontal, o ponto foge
+      return raio.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -altura), new T.Vector3());
+    }
+    function pegarMovel(e) {
+      if (!v.sel.length || v.passeio || !v.grupo || !v.cena.ok || !v.cena.importado) return null;
+      const lista = acertos(e), id = Importados.movelDoAcerto(lista);
+      if (!v.sel.includes(id)) return null;
+      const ponto = lista.find(h => h.object.userData.movel === id).point;
+      const inicio = pontoNoPlano(e, ponto.y);
+      return inicio ? { ids: v.sel.slice(), altura: ponto.y, inicio, dx: 0, dz: 0 } : null;
+    }
+    function empurrar(ids, dx, dz) { // durante o arraste só as malhas andam; a cena é refeita ao soltar
+      v.porId.forEach(o => { if (ids.includes(o.userData.movel)) { o.position.x += dx; o.position.z += dz; } });
+      v.grupo.children.forEach(o => { if (ids.includes(o.userData.sombraDe)) { o.position.x += dx; o.position.z += dz; } });
+    }
+    function arrastarMovel(e) {
+      const p = pontoNoPlano(e, movendo.altura);
+      if (!p) return;
+      const r = Motor.arrastar(v.cena.importado, movendo.ids, p.x - movendo.inicio.x, p.z - movendo.inicio.z);
+      empurrar(movendo.ids, r.dx - movendo.dx, r.dz - movendo.dz);
+      movendo.dx = r.dx; movendo.dz = r.dz;
+    }
+    function largarMovel(vale) {
+      const m = movendo;
+      movendo = null;
+      if (!m || (!m.dx && !m.dz)) return;
+      if (vale) editar(e => Importados.deslocar(e, m.ids, m.dx, m.dz, v.cena.importado.moveis));
+      else reconstruir();
+    }
+    const teclaDosMoveis = e => {
+      const alvo = e.target || {};
+      if (/^(SELECT|TEXTAREA)$/.test(alvo.tagName || '') || (alvo.tagName === 'INPUT' && alvo.type !== 'checkbox') || movendo) return;
+      if (v.sel.length && (e.code === 'Delete' || e.code === 'Backspace')) { e.preventDefault(); e.stopPropagation(); apagarSelecao(); }
+      else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && !historico.vazio()) { e.preventDefault(); e.stopPropagation(); desfazer(); }
+    };
+    document.addEventListener('keydown', teclaDosMoveis, true);
+    s.limpar.push(() => document.removeEventListener('keydown', teclaDosMoveis, true));
     function naTela(p) {
       const q = new T.Vector3(p[0], p[1], p[2]).project(camera), r = tela.getBoundingClientRect();
       return [(q.x + 1) / 2 * r.width, (1 - q.y) / 2 * r.height];
@@ -933,10 +992,12 @@
       // Ctrl + clique escolhe móvel: não pega porta nem abre nada
       const escolher = e.button === 0 && (e.ctrlKey || e.metaKey) && !!(v.grupo && v.cena.ok && v.cena.importado);
       mao = dedos.size !== 1 || escolher || soCamera ? null : segurar(e);
+      if (dedos.size !== 1) largarMovel(false);
+      movendo = dedos.size !== 1 || escolher || soCamera ? null : pegarMovel(e);
       if (v.passeio && dedos.size === 1) dedoQueOlha = e.pointerId;
       toque = dedos.size === 1 && !soCamera ? { x: e.clientX, y: e.clientY, andou: 0, escolher } : null;
       doMeio = soCamera;
-      if (mao) tela.style.cursor = 'grabbing';
+      if (mao || movendo) tela.style.cursor = 'grabbing';
       try { tela.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
     });
     tela.addEventListener('pointermove', e => {
@@ -954,7 +1015,8 @@
         if (antes > 0 && depois > 0) v.dist = limitar(v.dist * antes / depois, v.distBase * 0.3, v.distBase * 2.5);
       } else {
         dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        if (mao) { if (toque && toque.andou >= 6) arrastarFolha(e); }
+        if (movendo) { if (toque && toque.andou >= 6) arrastarMovel(e); }
+        else if (mao) { if (toque && toque.andou >= 6) arrastarFolha(e); }
         else if (doMeio && e.shiftKey) { // como no 3ds Max e no SketchUp: desloca a vista sem girar
           const d = Cena.deslocarVista(v.az, v.el, v.dist, camera.fov, tamanho().h, e.clientX - ant.x, e.clientY - ant.y);
           v.pan = v.pan.map((x, i) => limitar(x + d[i], -8000, 8000));
@@ -973,6 +1035,7 @@
         if (id) selecionar(Importados.alternarSelecao(v.sel, id));
       }
       mao = null; toque = null; doMeio = false;
+      largarMovel(e.type === 'pointerup');
       tela.style.cursor = 'grab';
     };
     tela.addEventListener('pointerup', soltar);

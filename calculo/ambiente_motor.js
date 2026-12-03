@@ -13,7 +13,7 @@
   'use strict';
 
   const PASSAGEM = { divisoria: [-600, 600], vao: [-600, 600], armario: [0, 900] };
-  const ENCOSTADO = 100, SOBRA = 20, MAXIMO = 15000, FOLGA = 300;
+  const ENCOSTADO = 100, SOBRA = 20, MAXIMO = 15000, FOLGA = 300, PASSO = 20; // mm
 
   const sinal = v => (v > 0 ? 1 : v < 0 ? -1 : 0);
   // afasta (d > 0) ou aproxima (d < 0) um valor do eixo central, sem nunca atravessá-lo
@@ -26,9 +26,39 @@
   };
 
   const tiposDe = ambiente => ambiente.encaixes.map(e => e.tipo);
+  const cruza = (a1, a2, b1, b2) => Math.min(a2, b2) - Math.max(a1, b1) > SOBRA;
+  const caixaDe = (m, dx = 0, dz = 0) => ({ x1: m.x + dx - m.w / 2, x2: m.x + dx + m.w / 2, y1: m.y, y2: m.y + m.h, z1: m.z + dz - m.d / 2, z2: m.z + dz + m.d / 2 });
+  const toca = (b, p) => cruza(b.x1, b.x2, p.x1, p.x2) && cruza(b.y1, b.y2, p.y1, p.y2) && cruza(b.z1, b.z2, p.z1, p.z2);
+  const naPassagem = (b, p) => cruza(b.x1, b.x2, p.x1, p.x2) && cruza(b.z1, b.z2, p.z1, p.z2) && b.y1 < p.y2;
+
+  // Quanto os móveis escolhidos podem andar no piso, juntos, na direção pedida: um eixo de cada vez (encostou num, segue
+  // deslizando no outro). Não entram em parede nem na passagem, nem saem do cômodo; o que já estava assim não piora.
+  function arrastar(montagem, ids, dx, dz) {
+    const { paredes, passagem, sala } = montagem.limites;
+    const escolhidos = montagem.moveis.filter(m => m.visivel && ids.includes(m.id));
+    const pode = (x, z) => escolhidos.every(m => {
+      const de = caixaDe(m), b = caixaDe(m, x, z);
+      if (b.x1 < Math.min(sala.esq, de.x1) - SOBRA || b.x2 > Math.max(sala.dir, de.x2) + SOBRA) return false;
+      if (b.z1 < Math.min(sala.fundo, de.z1) - SOBRA || b.z2 > Math.max(sala.frente, de.z2) + SOBRA) return false;
+      if (paredes.some(p => toca(b, p) && !toca(de, p))) return false;
+      return !(m.h > 30 && naPassagem(b, passagem) && !naPassagem(de, passagem));
+    });
+    const ate = (alvo, livre) => {
+      const total = Math.max(-MAXIMO, Math.min(MAXIMO, Number(alvo) || 0));
+      let feito = 0;
+      while (feito !== total) {
+        const prox = Math.abs(total - feito) <= PASSO ? total : feito + sinal(total) * PASSO;
+        if (!livre(prox)) break;
+        feito = prox;
+      }
+      return Math.round(feito);
+    };
+    const x = ate(dx, v => pode(v, 0));
+    return { dx: x, dz: ate(dz, v => pode(x, v)) };
+  }
 
   function montar(ambiente, opcoes) {
-    const { tipo, vao, base = 0, medidas = {}, piso = '', ocultos = [] } = opcoes;
+    const { tipo, vao, base = 0, medidas = {}, piso = '', ocultos = [], deslocados = {} } = opcoes;
     const enc = ambiente.encaixes.find(e => e.tipo === tipo);
     if (!enc) return null;
     const topo = base + vao.altura, dW = (vao.largura - enc.largura) / 2, dH = topo - enc.altura;
@@ -91,14 +121,18 @@
     });
 
     // 5: móveis; o que atravessa parede ou entra na passagem some
-    const cruza = (a1, a2, b1, b2) => Math.min(a2, b2) - Math.max(a1, b1) > SOBRA;
+    const passagem = { x1: -vao.largura / 2, x2: vao.largura / 2, y2: topo, z1: PASSAGEM[tipo][0], z2: PASSAGEM[tipo][1] };
+    const batendo = m => { const b = caixaDe(m); return m.h > 30 && (paredes.some(p => toca(b, p)) || naPassagem(b, passagem)); };
     const naoCouberam = [];
-    const lista = moveis.map(m => {
-      const b = { x1: m.x - m.w / 2, x2: m.x + m.w / 2, y1: m.y, y2: m.y + m.h, z1: m.z - m.d / 2, z2: m.z + m.d / 2 };
-      const [z1, z2] = PASSAGEM[tipo];
-      const bate = m.h > 30 && (
-        paredes.some(p => cruza(b.x1, b.x2, p.x1, p.x2) && cruza(b.y1, b.y2, p.y1, p.y2) && cruza(b.z1, b.z2, p.z1, p.z2))
-        || (cruza(b.x1, b.x2, -vao.largura / 2, vao.largura / 2) && cruza(b.z1, b.z2, z1, z2) && b.y1 < topo));
+    const lista = moveis.map(original => {
+      // lugar mexido pelo usuário; se o vão ou o cômodo mudou e ali não cabe mais, volta ao lugar do arquivo
+      let m = original, desloc = { dx: 0, dz: 0 };
+      const pedido = deslocados[original.id];
+      if (pedido) {
+        const mexido = { ...original, x: original.x + pedido.dx, z: original.z + pedido.dz };
+        if (!batendo(mexido) || batendo(original)) { m = mexido; desloc = { dx: pedido.dx, dz: pedido.dz }; }
+      }
+      const bate = batendo(m);
       const rotulo = Moveis.CATALOGO[m.tipo].rotulo;
       const ligado = !ocultos.includes(m.id);
       if (bate && ligado) naoCouberam.push(rotulo);
@@ -113,7 +147,7 @@
           pecas.push(q);
         });
       }
-      return { id: m.id, tipo: m.tipo, rotulo, coube: !bate, visivel: !bate && ligado };
+      return { id: m.id, tipo: m.tipo, rotulo, coube: !bate, visivel: !bate && ligado, x: m.x, y: m.y, z: m.z, w: m.w, h: m.h, d: m.d, desloc };
     });
 
     const camera = { ...enc.camera, distancia: Math.max(enc.camera.distancia, vao.largura * 1.4) };
@@ -123,10 +157,11 @@
     const passeio = { x: dentro(emPonto(p.x), novo.esq, novo.dir), z: dentro(p.z, novo.fundo, novo.frente), olharX: emPonto(p.olharX), olharZ: p.olharZ };
     return {
       pecas, camera, passeio, moveis: lista,
+      limites: { paredes, passagem, sala: { esq: novo.esq, dir: novo.dir, fundo: novo.fundo, frente: novo.frente } },
       medidas: { teto: Math.round(novo.teto), largura: Math.round(novo.dir - novo.esq), frente: Math.round(novo.frente), fundo: Math.round(-novo.fundo) },
       avisos: naoCouberam.length ? [`Não coube: ${Array.from(new Set(naoCouberam)).join(', ')}.`] : []
     };
   }
 
-  return { tiposDe, montar };
+  return { tiposDe, montar, arrastar };
 });

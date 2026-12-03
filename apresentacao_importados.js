@@ -111,6 +111,28 @@
     });
   }
 
+  // ----- mover e apagar: só enquanto a apresentação está aberta; estado = { deslocados: { id: { dx, dz } }, ocultos: [id] } -----
+  function deslocar(estado, ids, dx, dz, moveis) {
+    const deslocados = { ...estado.deslocados };
+    ids.forEach(id => {
+      const m = (moveis || []).find(x => x.id === id);
+      const de = (m && m.desloc) || deslocados[id] || { dx: 0, dz: 0 }; // parte de onde o móvel está de fato
+      deslocados[id] = { dx: de.dx + dx, dz: de.dz + dz };
+    });
+    return { deslocados, ocultos: estado.ocultos.slice() };
+  }
+  const apagar = (estado, ids) => ({ deslocados: { ...estado.deslocados }, ocultos: estado.ocultos.concat(ids.filter(id => !estado.ocultos.includes(id))) });
+  const mudou = estado => !!(estado && (estado.ocultos.length || Object.keys(estado.deslocados || {}).length));
+  function historico(maximo = 50) {
+    const passos = [];
+    return {
+      guardar(e) { passos.push({ deslocados: { ...e.deslocados }, ocultos: e.ocultos.slice() }); if (passos.length > maximo) passos.shift(); },
+      desfazer: () => passos.pop() || null,
+      vazio: () => !passos.length,
+      limpar: () => { passos.length = 0; }
+    };
+  }
+
   // ----- controles (só no navegador); el/botao vêm da apresentação -----
   function controles({ el, botao, aoMedida, aoPiso, aoMovel, aoSelecionar, teclas, aoAndar }) {
     const campos = {};
@@ -187,5 +209,5 @@
     return { medidas, piso, listaMoveis, cruzeta, mostrar, destacar };
   }
 
-  return { VELOCIDADE, FOV, alternarSelecao, selecaoValida, movelDoAcerto, rotulos, compativeis, leitor, listador, iniciarPasseio, andarPasseio, olharPasseio, mira, tecla, controles };
+  return { VELOCIDADE, FOV, alternarSelecao, selecaoValida, movelDoAcerto, rotulos, deslocar, apagar, mudou, historico, compativeis, leitor, listador, iniciarPasseio, andarPasseio, olharPasseio, mira, tecla, controles };
 });

@@ -170,11 +170,11 @@
     let importado = null;
     if (imp) { // o ambiente vem do arquivo; do sistema ficam a pessoa, os trilhos e, no armário, o móvel
       const x = e.importado;
-      const m = Motor.montar(x.ambiente, { tipo: imp.tipo, vao: { altura: A, largura: V }, base, medidas: x.medidas, piso: x.piso, ocultos: x.ocultos });
+      const m = Motor.montar(x.ambiente, { tipo: imp.tipo, vao: { altura: A, largura: V }, base, medidas: x.medidas, piso: x.piso, ocultos: x.ocultos, deslocados: x.deslocados });
       const nossas = ambiente.filter(p => p.papel === 'pessoa' || p.papel === 'trilho' || (armario && (p.id.startsWith('movel-') || p.id === 'cabideiro')));
       ambiente = m.pecas.concat(nossas);
       avisos.push(...m.avisos);
-      importado = { id: imp.id, tipo: imp.tipo, nome: x.ambiente.nome, medidas: m.medidas, moveis: m.moveis, passeio: m.passeio, camera: m.camera };
+      importado = { id: imp.id, tipo: imp.tipo, nome: x.ambiente.nome, medidas: m.medidas, moveis: m.moveis, limites: m.limites, passeio: m.passeio, camera: m.camera };
     }
     const topo = base + A;
     const prof = armario ? (basc ? PROF_AEREO : Math.max(PROF_ARMARIO, nRaias * passo + 150)) : PROF_PAREDE;

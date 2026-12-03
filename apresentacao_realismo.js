@@ -34,7 +34,7 @@
     const grupos = new Map();
     pecas.forEach(c => {
       if (!c.movelId) return;
-      const g = grupos.get(c.movelId) || { x1: Infinity, x2: -Infinity, y1: Infinity, y2: -Infinity, z1: Infinity, z2: -Infinity };
+      const g = grupos.get(c.movelId) || { movelId: c.movelId, x1: Infinity, x2: -Infinity, y1: Infinity, y2: -Infinity, z1: Infinity, z2: -Infinity };
       g.x1 = Math.min(g.x1, c.x - c.w / 2); g.x2 = Math.max(g.x2, c.x + c.w / 2);
       g.y1 = Math.min(g.y1, c.y - c.h / 2); g.y2 = Math.max(g.y2, c.y + c.h / 2);
       g.z1 = Math.min(g.z1, c.z - c.d / 2); g.z2 = Math.max(g.z2, c.z + c.d / 2);
@@ -170,11 +170,12 @@
       m.needsUpdate = true;
     }
 
-    function sombra(grupo, x1, x2, z1, z2, forca) {
+    function sombra(grupo, x1, x2, z1, z2, forca, deQuem) {
       const p = new T.Mesh(new T.PlaneGeometry((x2 - x1) * 1.25, (z2 - z1) * 1.25),
         new T.MeshBasicMaterial({ map: new T.CanvasTexture(mancha()), transparent: true, opacity: forca, depthWrite: false }));
       p.rotation.x = -Math.PI / 2; p.position.set((x1 + x2) / 2, 14, (z1 + z2) / 2);
       p.raycast = () => {};
+      if (deQuem) p.userData.sombraDe = deQuem; // anda junto quando o móvel é arrastado
       grupo.add(p);
     }
 
@@ -207,7 +208,7 @@
         const o = porId.get(c.id);
         if (o && o.isMesh && c.material) peca(c, o);
       });
-      sombras(pecas).forEach(g => sombra(grupo, g.x1, g.x2, g.z1, g.z2, 0.72));
+      sombras(pecas).forEach(g => sombra(grupo, g.x1, g.x2, g.z1, g.z2, 0.72, g.movelId));
       pecas.filter(c => c.papel === 'detalhe' && c.y - c.h / 2 < 20 && c.h > 100 && c.w < 2000)
         .forEach(c => sombra(grupo, c.x - c.w / 2, c.x + c.w / 2, c.z - c.d / 2, c.z + c.d / 2, 0.6));
       folhas.forEach(porta);

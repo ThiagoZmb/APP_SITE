@@ -34,7 +34,11 @@ Projeto: `docs/superpowers/specs/2026-12-03-ambientes-importados-design.md` (eta
 
 ## Selecionar móveis
 
-Ctrl + clique (ou ⌘ no Mac) num móvel, no desenho ou na linha da lista **Móveis**, seleciona só aquele; Ctrl + clique em outro soma, no mesmo desmarca. Selecionado = contorno laranja no desenho e linha destacada na lista (móveis repetidos são numerados). O clique atravessa porta, vidro e pessoa; parede e piso seguram. **Limpar seleção** ou o primeiro Esc limpam (o segundo Esc fecha). Móvel desligado ou que não coube sai da seleção; trocar de ambiente limpa. Selecionar não move nem grava nada. Só os móveis da biblioteca (lista) são selecionáveis: peças soltas da estrutura (rack, mesa de centro da Torre 04) não. Sem teclado (celular, tablet) não há seleção.
+Ctrl + clique (ou ⌘ no Mac) num móvel, no desenho ou na linha da lista **Móveis**, seleciona só aquele; Ctrl + clique em outro soma, no mesmo desmarca. Selecionado = contorno laranja no desenho e linha destacada na lista (móveis repetidos são numerados). O clique atravessa porta, vidro e pessoa; parede e piso seguram. **Limpar seleção** ou o primeiro Esc limpam (o segundo Esc fecha). Móvel desligado ou que não coube sai da seleção; trocar de ambiente limpa. Selecionar não grava nada. Só os móveis da biblioteca (lista) são selecionáveis: peças soltas da estrutura (rack, mesa de centro da Torre 04) não. Sem teclado (celular, tablet) não há seleção.
+
+## Mover e apagar
+
+**Só enquanto o 3D está aberto** (decisão do dono, 2026-12-03; guardar junto do orçamento fica para depois): nada vai ao servidor nem ao navegador. Arrastar um móvel selecionado leva todos os selecionados pelo piso; param em parede, na passagem da porta e no limite do cômodo (um eixo de cada vez), mas **podem se sobrepor entre si** e às peças da estrutura. Delete, Backspace ou **Apagar** desligam o móvel (a caixa na lista o traz de volta). **Desfazer** (Ctrl+Z) volta um passo; **Voltar ao original** restaura tudo. Trocar para outro ambiente importado ou fechar o 3D perde as mudanças. Se o vão ou o cômodo mudar e o lugar mexido não couber, o móvel volta ao lugar do arquivo. No passeio não se arrasta móvel.
 
 ## Passear
 
