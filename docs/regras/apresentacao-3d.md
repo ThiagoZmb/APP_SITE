@@ -78,6 +78,10 @@ Testes: `test/apresentacao_*.test.js`. Visual conferido no Edge sem janela (WebG
 
 **NÃO testado:** item real na tela publicada, tablet/toque (pinça e toque numa folha), tela cheia do navegador, desempenho em aparelho fraco.
 
+## Aparência dos materiais
+
+Perfil, divisores, trilhos, puxador e vidro seguem a biblioteca de acabamentos (`docs/regras/acabamentos.md`) quando o nome do item tem receita; sem receita ou sem a biblioteca, vale o que está descrito acima.
+
 ## Realismo (nível 1)
 
 `apresentacao_realismo.js`: saída sRGB com tom filmico, ambiente de reflexo desenhado na hora, pisos e madeiras com textura detalhada, sombra de contato sob os móveis, reflexo no alumínio e no vidro. Vale para todos os cenários e só muda acabamento (nunca medida, posição ou movimento). A conversão de cor é feita só nos materiais da apresentação: **não ligar `ColorManagement` no Three**, que é compartilhado com o outro 3D da tela. Aparelho de toque usa sombra menor; se o ambiente de reflexo não puder ser criado, o 3D abre como antes. Conferido só no Edge sem janela; velocidade e visual em celular, tablet e placa de vídeo real não testados.

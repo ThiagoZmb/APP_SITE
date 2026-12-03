@@ -1,6 +1,6 @@
 # Biblioteca de acabamentos (aparência dos materiais)
 
-Desenho do projeto, 2026-12-03. Situação: **aprovado pelo dono em 2026-12-03**. Itens marcados "(proposta)" são escolhas de quem escreveu, ainda não discutidas.
+Desenho do projeto, 2026-12-03. Situação: **aprovado e construído (etapas 1 e 2) em 2026-12-03**. Itens marcados "(proposta)" são escolhas de quem escreveu, ainda não discutidas.
 
 ## Para que serve
 
