@@ -759,6 +759,23 @@ const TABELAS = [
      alterado_por VARCHAR(190) NULL,
      UNIQUE KEY uq_ambiente_nome (nome)
    ) ${OPCOES}`,
+  // biblioteca de acabamentos: a aparência de cada acabamento e revestimento (o tom vem da tabela `cores`, só lida)
+  `CREATE TABLE IF NOT EXISTS \`web_acabamentos\` (
+     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+     lista VARCHAR(12) NOT NULL,
+     nome VARCHAR(100) NOT NULL,
+     tipo VARCHAR(20) NOT NULL,
+     cor CHAR(7) NULL,
+     brilho TINYINT UNSIGNED NULL,
+     transparencia TINYINT UNSIGNED NULL,
+     ativo TINYINT(1) NOT NULL DEFAULT 1,
+     versao INT NOT NULL DEFAULT 1,
+     criado_em DATETIME NOT NULL,
+     criado_por VARCHAR(190) NOT NULL,
+     alterado_em DATETIME NULL,
+     alterado_por VARCHAR(190) NULL,
+     UNIQUE KEY uq_acabamento_lista_nome (lista, nome)
+   ) ${OPCOES}`,
   // TIPO, NUMERO e ITEM em maiúsculas de propósito: mesmos nomes das tabelas de itens, para a cópia e a exclusão do documento
   `CREATE TABLE IF NOT EXISTS \`web_pp_itens\` (
      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -1137,6 +1154,9 @@ const acrescentarPermissoesKitsCorrer = pool => darAoAdministrador(pool, 'permis
 
 // Ambientes do 3D: importar e gerenciar começa só no perfil Administrador
 const acrescentarPermissoesAmbientes = pool => darAoAdministrador(pool, 'permissoes_ambientes', ['ambientes.gerir']);
+
+// Biblioteca de acabamentos: cadastrar a aparência começa só no perfil Administrador
+const acrescentarPermissoesAcabamentos = pool => darAoAdministrador(pool, 'permissoes_acabamentos', ['acabamentos.gerir']);
 
 const acrescentarPermissoesPrecos = pool => darAoAdministrador(pool, 'permissoes_precos', ['precos.ver', 'precos.editar']);
 const acrescentarPermissoesPrecosGravar = pool => darAoAdministrador(pool, 'permissoes_precos_gravar', ['precos.gravar']);
@@ -1664,4 +1684,4 @@ const acrescentarPermissoesPedidosAcoes = pool => desdobrarPermissoes(pool, 'per
 const REGRAS_COMPRAS = [{ de: 'estoque.editar', para: ['compras.ver', 'compras.criar'] }];
 const acrescentarPermissoesCompras = pool => desdobrarPermissoes(pool, 'permissoes_compras', REGRAS_COMPRAS);
 
-module.exports = { acrescentarPermissoesAmbientes, acrescentarPermissoesKitsCorrer, acrescentarPermissoesProdutosProntos, acrescentarPermissoesEpi, acrescentarPermissoesCompras, acrescentarPermissoesTarefasAdmin, unificarCategoriasAgendas, MARCADOR_CATEGORIAS, desdobrarPermissoes, REGRAS_ENTREGAS_ACOES, REGRAS_PEDIDOS_ACOES, acrescentarPermissoesEntregasAcoes, acrescentarPermissoesPedidosAcoes, acrescentarPermissoesProdutosDependencias, acrescentarPermissoesChecklistEntregas, acrescentarPermissoesAdministrativo, acrescentarPermissoesIndicadores, acrescentarPermissoesEtapas, acrescentarPermissoesPerfisDesenho, semearPerfilSecoes, acrescentarPermissoesChecklist, acrescentarPermissoesPortal, acrescentarPermissoesOrcSituacao, instalarTabelas, acrescentarPermissoesNotas, acrescentarPermissoesComprasNfe,acrescentarPermissoesPesos, acrescentarPermissoesDanfe, acrescentarPermissoesAtendimento, acrescentarPermissoesCorte, acrescentarPermissoesGestao, acrescentarPermissoesTintas, acrescentarPermissoesSituacao, acrescentarPermissoesCadastros, migrarAcessos, garantirAdministrador, acrescentarPermissoesEstoque, acrescentarPermissoesEntregas, acrescentarPermissoesPedOrc, acrescentarPermissoesPrecos, acrescentarPermissoesPrecosGravar, acrescentarPermissoesCancelarExcluir };
+module.exports = { acrescentarPermissoesAcabamentos, acrescentarPermissoesAmbientes, acrescentarPermissoesKitsCorrer, acrescentarPermissoesProdutosProntos, acrescentarPermissoesEpi, acrescentarPermissoesCompras, acrescentarPermissoesTarefasAdmin, unificarCategoriasAgendas, MARCADOR_CATEGORIAS, desdobrarPermissoes, REGRAS_ENTREGAS_ACOES, REGRAS_PEDIDOS_ACOES, acrescentarPermissoesEntregasAcoes, acrescentarPermissoesPedidosAcoes, acrescentarPermissoesProdutosDependencias, acrescentarPermissoesChecklistEntregas, acrescentarPermissoesAdministrativo, acrescentarPermissoesIndicadores, acrescentarPermissoesEtapas, acrescentarPermissoesPerfisDesenho, semearPerfilSecoes, acrescentarPermissoesChecklist, acrescentarPermissoesPortal, acrescentarPermissoesOrcSituacao, instalarTabelas, acrescentarPermissoesNotas, acrescentarPermissoesComprasNfe,acrescentarPermissoesPesos, acrescentarPermissoesDanfe, acrescentarPermissoesAtendimento, acrescentarPermissoesCorte, acrescentarPermissoesGestao, acrescentarPermissoesTintas, acrescentarPermissoesSituacao, acrescentarPermissoesCadastros, migrarAcessos, garantirAdministrador, acrescentarPermissoesEstoque, acrescentarPermissoesEntregas, acrescentarPermissoesPedOrc, acrescentarPermissoesPrecos, acrescentarPermissoesPrecosGravar, acrescentarPermissoesCancelarExcluir };
