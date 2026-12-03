@@ -392,9 +392,10 @@
     }
     function caixaDoAmbiente(c) {
       if (c.papel === 'pessoa') return parteDaPessoa(c);
-      const cor = c.papel === 'parede' ? PAREDES[cores.parede] : c.papel === 'movel' ? MOVEIS[cores.movel] : CORES_FIXAS[c.papel];
+      const cor = c.biblioteca && c.cor ? c.cor : c.papel === 'parede' ? PAREDES[cores.parede] : c.papel === 'movel' ? MOVEIS[cores.movel] : CORES_FIXAS[c.papel];
       const geom = new T.BoxGeometry(c.w, c.h, c.d);
-      const m = new T.Mesh(geom, new T.MeshStandardMaterial({ color: new T.Color(cor), roughness: 0.9, metalness: c.papel === 'trilho' ? 0.35 : 0 }));
+      const m = new T.Mesh(geom, new T.MeshStandardMaterial({ color: new T.Color(cor),
+        roughness: c.biblioteca ? c.rugosidade : 0.9, metalness: c.biblioteca ? c.metal : c.papel === 'trilho' ? 0.35 : 0 }));
       m.position.set(c.x, c.y, c.z);
       m.receiveShadow = true;
       m.castShadow = c.papel !== 'parede' && c.papel !== 'piso';
@@ -535,8 +536,10 @@
     function construir() {
       soltarGrupo();
       v.grupo = new T.Group();
+      // sem o realismo não há o que refletir: metal alto ficaria preto
+      const contido = c => (!realismo && c.biblioteca ? { ...c, metal: Math.min(c.metal, 0.3) } : c);
       v.cena.ambiente.filter(c => v.pessoa || c.papel !== 'pessoa').forEach(c => {
-        const m = c.material ? pecaDoAmbiente(c) : caixaDoAmbiente(c);
+        const m = c.material ? pecaDoAmbiente(c) : caixaDoAmbiente(contido(c));
         if (c.papel === 'guarda' || c.noFundo) v.guardas.push({ m, z: c.z });
         if (c.movelId || c.papel === 'pessoa') m.traverse(o => { if (c.movelId) o.userData.movel = c.movelId; else o.userData.pessoa = true; });
         v.porId.set(c.id, m);
@@ -544,7 +547,7 @@
       });
       v.cena.folhas.forEach((f, i) => {
         const pivo = new T.Group();
-        const dentro = D3.criarMalhas(T, f.caixas.map(c => (c.papel === 'movel' ? { ...c, cor: MOVEIS[cores.movel] } : c)));
+        const dentro = D3.criarMalhas(T, f.caixas.map(c => (c.papel === 'movel' ? { ...c, cor: MOVEIS[cores.movel] } : contido(c))));
         dentro.traverse(o => { o.userData.folha = i; if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; if (o.userData.listras) o.material.map = estrias(o.userData.listras); } });
         pivo.add(dentro);
         v.grupo.add(pivo);

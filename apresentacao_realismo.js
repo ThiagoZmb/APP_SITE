@@ -132,6 +132,9 @@
     return alvo;
   }
 
+  // superfície do cadastro: o espelho precisa de reflexo forte, senão a sala refletida o escurece como um vidro fumê
+  const reflexoDoCadastro = (m, padrao) => (m.metalness >= 0.95 && m.roughness <= 0.2 ? 2.2 : padrao);
+
   // prepara renderizador e luzes; null = aparelho não dá conta, e a cena fica como sempre foi
   function criar(T, { renderer, mundo, sol, lado, leve } = {}) {
     let alvo;
@@ -179,18 +182,32 @@
       grupo.add(p);
     }
 
+    // madeira do cadastro: tábuas em tom neutro, multiplicadas pela cor (peça sem coordenada de desenho fica lisa)
+    function veios(o) {
+      const g = o.geometry;
+      if (!g.attributes.uv) return;
+      const p = g.parameters || {};
+      o.material.map = textura(tabuas([30, 6, 86], 3), Math.max(1, (p.width || 900) / 900), Math.max(1, (p.height || 600) / 600));
+      o.material.needsUpdate = true;
+    }
+
     // alumínio com reflexo contido (a cor do acabamento manda) e vidro com reflexo por cima da transparência
     function porta(folha) {
       const vidros = [], feitos = new Set();
       folha.dentro.traverse(o => {
         if (!o.isMesh) return;
         const m = o.material;
+        if (o.userData.madeira) veios(o);
         if (m.transparent) vidros.push(o);
+        else if (o.userData.biblioteca) m.envMapIntensity = reflexoDoCadastro(m, 0.8); // superfície do cadastro: não é substituída
         else if (m.metalness >= 0.25 && m.metalness <= 0.5) { m.metalness = 0.55; m.roughness = 0.38; m.envMapIntensity = 0.8; }
       });
       vidros.forEach(o => {
         const m = o.material;
-        if (!feitos.has(m)) { feitos.add(m); m.envMapIntensity = 0.6; m.roughness = Math.min(m.roughness, 0.1); if (m.opacity < 0.5) m.opacity *= 0.78; }
+        if (!feitos.has(m)) {
+          feitos.add(m); m.envMapIntensity = reflexoDoCadastro(m, 0.6);
+          if (!o.userData.biblioteca) { m.roughness = Math.min(m.roughness, 0.1); if (m.opacity < 0.5) m.opacity *= 0.78; }
+        }
         const brilho = new T.Mesh(o.geometry, new T.MeshStandardMaterial({ color: 0x000000, roughness: 0.015, metalness: 0, envMap: env, envMapIntensity: 1.15,
           transparent: true, blending: T.AdditiveBlending, depthWrite: false }));
         brilho.material.userData.linear = true;
@@ -217,5 +234,5 @@
     return { construido, converter: o => converter(o, sRGB), liberar: () => alvo.dispose() };
   }
 
-  return { acabamento, sombras, converter, criar };
+  return { acabamento, sombras, converter, reflexoDoCadastro, criar };
 });

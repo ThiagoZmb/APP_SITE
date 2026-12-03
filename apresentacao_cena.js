@@ -8,10 +8,11 @@
   const lib = fabrica(noNode ? require('./apresentacao_regras.js') : raiz.ApresentacaoRegras,
     noNode ? require('./desenho3d.js') : raiz.Desenho3D,
     noNode ? require('./apresentacao_ambientes.js') : raiz.ApresentacaoAmbientes,
-    noNode ? require('./calculo/ambiente_motor.js') : raiz.AmbienteMotor);
+    noNode ? require('./calculo/ambiente_motor.js') : raiz.AmbienteMotor,
+    noNode ? require('./calculo/aparencia.js') : raiz.Aparencia);
   if (noNode) module.exports = lib;
   else raiz.ApresentacaoCena = lib;
-})(typeof self !== 'undefined' ? self : this, function (Regras, D3, Ambientes, Motor) {
+})(typeof self !== 'undefined' ? self : this, function (Regras, D3, Ambientes, Motor, Aparencia) {
   'use strict';
 
   const PAINEL = 18;            // chapa do móvel
@@ -36,13 +37,31 @@
   };
   const virar = f => ({ ...f, lado: outroLado(f.lado), posicoes: f.posicoes.map(espelhar) });
 
+  // ----- biblioteca de acabamentos: sem receita, material null e a peça fica como sempre -----
+  function materiais(dados) {
+    const b = Aparencia.criarBiblioteca(dados.aparencias);
+    return {
+      perfil: b.material('acabamento', dados.geo.acabamento, dados.corPerfil),
+      // puxador sem acabamento próprio na tela segue o perfil, com a cor dele
+      puxador: dados.acabPux ? b.material('acabamento', dados.acabPux, dados.corPux) : b.material('acabamento', dados.geo.acabamento, dados.corPux || dados.corPerfil),
+      vidro: b.material('revestimento', dados.revestimento, dados.corRevestimento)
+    };
+  }
+  function vestir(c, m) {
+    if (!m) return c;
+    return { ...c, ...(m.cor ? { cor: m.cor } : {}), metal: m.metal, rugosidade: m.rugosidade,
+      ...(c.tipo === 'vidro' ? { opacidade: m.opacidade } : {}), ...(m.madeira ? { madeira: true } : {}), biblioteca: true };
+  }
+  const QUEM_VESTE = { perfil: 'perfil', divisor: 'perfil', puxador: 'puxador', vidro: 'vidro' };
+
   // caixas de uma folha, centrada em x = 0, base em y = 0, z = 0 no meio da espessura
-  function montarFolha(dados, f, altura, visual) {
+  function montarFolha(dados, f, altura, visual, mats) {
     // porta de armário (giro, basculante, gaveta): vidro por fora e a face larga por dentro, onde vai o caneco da dobradiça
     const r = D3.montarCaixas({ ...dados.geo, correr: false, vidroNaFrente: dados.frente !== 'Porta de Correr', altura, largura: f.largura,
       folhas: [{ largura: f.largura, posicoes: f.posicoes, puxadorTotal: f.puxadorTotal, ladoFuro: '' }],
       gap: 0, sobraVao: 0, furos: { lista: [] }, trilhoSup: null, trilhoInf: null });
-    const caixas = r.caixas.map(c => (c.tipo === 'vidro' ? { ...c, cor: visual.cor, opacidade: visual.opacidade, metal: visual.metal, rugosidade: visual.rugosidade, listras: !!visual.listras } : c));
+    const caixas = r.caixas.map(c => (c.tipo === 'vidro' ? { ...c, cor: visual.cor, opacidade: visual.opacidade, metal: visual.metal, rugosidade: visual.rugosidade, listras: !!visual.listras } : c))
+      .map(c => vestir(c, mats[QUEM_VESTE[c.tipo]]));
     return { caixas, largura: f.largura, altura, espessura: r.espessuraPorta, origem: [0, 0, 0], mov: null };
   }
 
@@ -75,6 +94,7 @@
     const armario = (imp ? imp.tipo : cenario) === 'armario';
     const divisoria = Ambientes.ler(cenario); // ambientes das divisórias de correr
     const visual = Regras.aparencia(dados.revestimento, dados.corRevestimento);
+    const mats = materiais(dados);
     const H = num(dados.geo.altura);
     const base = !armario ? 0 : basc ? BASE_AEREO : gaveta ? BASE_GAVETA : BASE_ARMARIO;
     const avisos = [];
@@ -103,7 +123,7 @@
       nRaias = Math.min(r, n);
       // porta única menor que o vão fica dentro do trilho
       porFora = abertura === 'afastar' || (String(abertura).startsWith('fora') && !(n === 1 && V - larguras[0] > 1));
-      const montadas = lista.map(f => montarFolha(dados, f, H, visual));
+      const montadas = lista.map(f => montarFolha(dados, f, H, visual, mats));
       // no correr o puxador não passa da espessura da folha (senão atravessaria a folha da raia vizinha)
       // nem passa da lateral da folha (entraria no batente)
       montadas.forEach(m => { m.caixas = m.caixas.map(c => (c.tipo === 'puxador' ? { ...c, d: Math.min(c.d, m.espessura + 2), x: Math.max(-(m.largura - c.w) / 2, Math.min((m.largura - c.w) / 2, c.x)) } : c)); });
@@ -141,7 +161,7 @@
       A = H;
       let x = -V / 2;
       folhas = lista.map(f => {
-        const m = montarFolha(dados, f, H, visual);
+        const m = montarFolha(dados, f, H, visual, mats);
         m.origem = [x + f.largura / 2, base, m.espessura / 2];
         x += f.largura + FOLGA_PAR;
         if (gaveta) { m.caixas = m.caixas.concat(caixaGaveta(f.largura, H, m.espessura)); m.mov = { tipo: 'gaveta' }; }
@@ -176,6 +196,7 @@
       avisos.push(...m.avisos);
       importado = { id: imp.id, tipo: imp.tipo, nome: x.ambiente.nome, medidas: m.medidas, moveis: m.moveis, limites: m.limites, passeio: m.passeio, camera: m.camera };
     }
+    ambiente = ambiente.map(p => (p.papel === 'trilho' ? vestir(p, mats.perfil) : p)); // trilhos: mesmo acabamento do perfil
     const topo = base + A;
     const prof = armario ? (basc ? PROF_AEREO : Math.max(PROF_ARMARIO, nRaias * passo + 150)) : PROF_PAREDE;
     const folga = 800; // nos ambientes, o quadro pega os móveis ao lado

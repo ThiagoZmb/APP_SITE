@@ -373,7 +373,7 @@
         const m = new T.Matrix4().makeBasis(new T.Vector3(...e.sx), new T.Vector3(...e.sy), new T.Vector3(...e.sz));
         m.setPosition(cx.origem[0], cx.origem[1], cx.origem[2]);
         geom.applyMatrix4(m);
-        mat = new T.MeshStandardMaterial({ color: cor, roughness: 0.55, metalness: 0.45 });
+        mat = new T.MeshStandardMaterial({ color: cor, roughness: num(cx.rugosidade, 0.55), metalness: num(cx.metal, 0.45) });
       } else if (cx.tipo === 'furo') {
         geom = new T.CylinderGeometry(cx.raio, cx.raio, cx.d, 20);
         geom.rotateX(Math.PI / 2); // eixo do furo ao longo de z
@@ -382,9 +382,11 @@
         geom = new T.BoxGeometry(Math.max(cx.w, 0.1), Math.max(cx.h, 0.1), Math.max(cx.d, 0.1));
         mat = cx.tipo === 'vidro'
           ? new T.MeshStandardMaterial({ color: cor, roughness: num(cx.rugosidade, 0.1), metalness: num(cx.metal, 0), transparent: cx.opacidade < 1, opacity: cx.opacidade, depthWrite: !(cx.opacidade < 1) })
-          : new T.MeshStandardMaterial({ color: cor, roughness: cx.tipo === 'puxador' ? 0.5 : 0.55, metalness: cx.tipo === 'puxador' ? 0.3 : 0.45 });
+          : new T.MeshStandardMaterial({ color: cor, roughness: num(cx.rugosidade, cx.tipo === 'puxador' ? 0.5 : 0.55), metalness: num(cx.metal, cx.tipo === 'puxador' ? 0.3 : 0.45) });
       }
       const malha = new T.Mesh(geom, mat);
+      if (cx.biblioteca) malha.userData.biblioteca = true; // material escolhido no cadastro de acabamentos
+      if (cx.madeira) malha.userData.madeira = true;
       if (cx.listras) malha.userData.listras = cx.w; // vidro canelado: a apresentação desenha as estrias
       if (cx.secao) malha.position.set(0, 0, 0); // a geometria já está na posição final
       else malha.position.set(cx.x, cx.y, cx.z);

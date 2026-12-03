@@ -1108,7 +1108,7 @@
     <script src="importar_itens.js?v=202610261800"></script>
     <script src="desenhos.js?v=202610272200"></script>
     <script src="calculo/perfil_secoes.js?v=202612071200"></script>
-    <script src="desenho3d.js?v=202612031400"></script>
+    <script src="desenho3d.js?v=202612040100"></script>
     <link rel="stylesheet" href="apresentacao3d.css?v=202612032345">
     <script src="apresentacao_regras.js?v=202612031800"></script>
     <script src="apresentacao_ambientes.js?v=202612031300"></script>
@@ -1116,11 +1116,12 @@
     <script src="calculo/ambiente_moveis.js?v=202612031800"></script>
     <script src="calculo/ambiente_motor.js?v=202612040030"></script>
     <script src="calculo/ambiente_passeio.js?v=202612031800"></script>
-    <script src="apresentacao_cena.js?v=202612040030"></script>
+    <script src="calculo/aparencia.js?v=202612040100"></script>
+    <script src="apresentacao_cena.js?v=202612040100"></script>
     <script src="apresentacao_cotas.js?v=202612031300"></script>
     <script src="apresentacao_importados.js?v=202612040030"></script>
-    <script src="apresentacao_realismo.js?v=202612040030"></script>
-    <script src="apresentacao3d.js?v=202612040030"></script>
+    <script src="apresentacao_realismo.js?v=202612040100"></script>
+    <script src="apresentacao3d.js?v=202612040100"></script>
     <script src="alteracao_valor.js?v=202611041200"></script>
     <script src="virar_pedido.js?v=202611231000"></script>
     <script src="impressao_pdf.js?v=202611231000"></script>
@@ -2690,7 +2691,8 @@
                 lados: geo.folhas.map((_, i) => ladoFuroDaFolha(i)),
                 correr: { comSistema, trilhos: [trilhoSup, trilhoInf].filter(Boolean).map(t => ({ nome: t.nome, qtd: t.qtd, classe: t.classe || '' })),
                     sistema: ehCorrer() ? val('f-sistema') : '', acessorios: ehCorrer() ? acessoriosItem.map(a => a.nome) : [] }, // só nomes: dizem se é mão amiga ou Perfect Slim
-                revestimento: val('f-revest'), corRevestimento: val('f-cor-revest')
+                revestimento: val('f-revest'), corRevestimento: val('f-cor-revest'),
+                corPerfil: val('f-cor'), acabPux: val('f-acab-pux'), corPux: val('f-cor-pux') // nomes escolhidos, para a biblioteca de acabamentos
             };
         }
         // ambientes importados para a lista do 3D; sem resposta, a apresentação abre só com os cenários do sistema
@@ -2709,14 +2711,19 @@
             const d = await fetchAutenticado(`${API_BASE}/ambientes/${id}`);
             return d && d.ambiente && d.ambiente.definicao;
         }
+        // aparência de acabamentos e revestimentos; sem resposta, o 3D abre como antes (lida a cada abertura: o cadastro pode ter mudado)
+        async function lerAparencias() {
+            try { return await fetchAutenticado(`${API_BASE}/aparencias`); }
+            catch (err) { console.warn('Biblioteca de acabamentos indisponível:', err.message); return null; }
+        }
         async function abrirApresentacao() {
             if (viz3d.abrindo) return;
             viz3d.abrindo = true;
             try {
-                const pedidoAmbientes = listarAmbientes(); // sai junto com o pedido das seções
+                const pedidoAmbientes = listarAmbientes(), pedidoAparencias = lerAparencias(); // saem junto com o pedido das seções
                 await carregarSecoesPerfis(); // antes de montar: cada perfil usa a seção cadastrada
                 const ambientes = await pedidoAmbientes;
-                const dados = dadosApresentacao();
+                const dados = { ...dadosApresentacao(), aparencias: await pedidoAparencias };
                 const medidas = dados.vao ? ` · Altura ${Math.round(dados.vao.altura)} × Largura ${Math.round(dados.vao.largura)}` : '';
                 await Apresentacao3D.abrir(dados, { titulo: dados.frente + medidas, ambientes, lerAmbiente, aoErro: msg => { // sem WebGL ou biblioteca indisponível: o 2D segue normal
                     const aba = document.getElementById('aba-3d');
