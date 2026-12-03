@@ -1,0 +1,15 @@
+Conversão das pessoas da apresentação 3D (modelos3d/pessoa-*.js).
+
+Origem: https://github.com/microsoft/Microsoft-Rocketbox (MIT), Assets/Avatars/Adults/<nome>:
+  Export/<nome>.fbx e Textures/*_body_color.tga, *_head_color.tga, *_opacity_color.tga
+  homem = Male_Adult_08, mulher = Female_Adult_05
+
+Como refazer: numa página de um servidor local, carregar do three@0.147.0 (cdn.jsdelivr.net/npm):
+build/three.min.js, examples/js/libs/fflate.min.js, examples/js/curves/NURBSUtils.js e NURBSCurve.js,
+examples/js/loaders/TGALoader.js e FBXLoader.js; depois converter.js. Chamar
+  converterPessoa({ id, origem, fbx: ArrayBuffer, texturas: { corpo, cabeca, recorte: ArrayBuffer },
+                    lados: { corpo: 1024, cabeca: 1024, recorte: 512 }, qualidade: 0.85 })
+e gravar o texto devolvido em modelos3d/pessoa-<id>.js. Teste: test/apresentacao_pessoa_modelos.test.js
+(limite de 700 KB por pessoa: se passar, baixar a qualidade ou o lado das texturas).
+
+Estas bibliotecas servem só à conversão; o site não as carrega.
