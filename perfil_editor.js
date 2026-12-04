@@ -1,6 +1,7 @@
 // ==========================================================================
 // Editor do desenho 3D do perfil (aba "Desenho 3D" de produtos.html). Parte 2 da biblioteca de seções.
 // Também desenha os TRILHOS (classe Trilhos): a mesma tela, sem canal do vidro, vidro nem junta (classe .pe-trilho em #pe-raiz).
+// E os PUXADORES (classe .pe-pux): Total com canal do vidro; Sobreposto/Embutido (.pe-apoio) com o ponto de apoio e os botões de virar.
 // Traçado sobre a imagem do perfil (calibração em mm, origem no canto inferior esquerdo externo, y para cima), tabela de pontos,
 // configurações (parede, junta, canal do vidro, cores) e prévia 3D ao vivo (Desenho3D). Salva em PUT /perfil_secoes/:codigo.
 // A lógica pura (calibração, ímã, cliques, validação) está em calculo/perfil_traco.js e é testada no Node; aqui só tela.
@@ -20,7 +21,7 @@
   if (!S && typeof require === 'function') { try { S = require('./calculo/perfil_secoes.js'); } catch (_) { S = null; } }
 
   const ROTULO_JUNTA = { reta: 'Reta (esquadro)', meia_esquadria: 'Meia-esquadria (45°)' };
-  const MODOS = ['contorno', 'vazado', 'canal'];
+  const MODOS = ['contorno', 'vazado', 'canal', 'apoio'];
 
   // estado do módulo (um editor por página)
   let ctx = null;                 // { api, toast, confirmar, pode }
@@ -28,6 +29,7 @@
   let paleta = {};
   let produto = null;             // { codigo, modelo, classe, classeSalva, salvo, temImagem, acabamentos }
   let tokenCarga = 0;
+  let trocouEncaixe = false;       // o desenho gravado do puxador tem o outro encaixe (o Tipo de puxador mudou)
   let carregado = false;          // a seção do produto atual foi lida do servidor (ou confirmada inexistente)
   let existe = false;             // já existe seção salva
   let somenteLeitura = true;
@@ -56,6 +58,12 @@
   // ----------------------------------------------------------------------------------------------------------------
   const tipoDe = classe => (S ? S.tipoDaClasse(classe) : null);
   const ehTrilho = () => !!produto && tipoDe(produto.classe) === 'trilho';
+  const ehPux = () => !!produto && tipoDe(produto.classe) === 'puxador';
+  const especiePux = () => (ehPux() && S ? S.especieDoDesenho(produto.classe, produto.tipoPuxadorSalvo) : null);
+  const noApoio = () => especiePux() === 'pux-apoio';
+  const encaixe = () => (noApoio() ? 'apoio' : especiePux() === 'pux-total' ? 'canal' : null);
+  const palavra = () => (ehPux() ? 'puxador' : ehTrilho() ? 'trilho' : 'perfil');
+  const TXT_TROCOU = 'O Tipo de puxador mudou: marque o encaixe de novo e salve. Até lá o 3D mostra o bloco.';
 
   const abaBotao = () => document.querySelector('.aba[data-aba="desenho3d"]');
   const abaAtiva = () => { const a = document.querySelector('.aba.ativa'); return !!a && a.dataset.aba === 'desenho3d'; };
@@ -76,30 +84,33 @@
     estado = T.novoEstado();
     config = T.configPadrao();
     hist = T.criarHistorico(estado);
-    sujo = false; sel = null; modo = 'contorno'; calEtapa = null; calP1 = calP2 = null;
+    sujo = false; sel = null; modo = 'contorno'; calEtapa = null; calP1 = calP2 = null; trocouEncaixe = false;
     descartarImagem();
     cal = T.calibracaoPadrao();
     imagemTentada = false;
   }
 
   // Chamado pelo produtos.html quando o produto da ficha muda (abrir, novo, trocar a classe no select).
-  // info: { codigo, modelo, classe (valor do select), classeSalva (classe gravada), salvo, temImagem, acabamentos, recarregar }
+  // info: { codigo, modelo, classe (valor do select), classeSalva (classe gravada), tipoPuxador (select), tipoPuxadorSalvo, salvo, temImagem,
+  //         acabamentos, recarregar }
   async function produtoMudou(info) {
     if (!ctx) return;
     const tk = ++tokenCarga;
     const anterior = produto;
     produto = info;
     const editor = ctx.pode('perfis.desenho');
-    const tipo = tipoDe(info.classe), trilho = tipo === 'trilho';
+    const tipo = tipoDe(info.classe), trilho = tipo === 'trilho', pux = tipo === 'puxador';
     $('pe-raiz')?.classList.toggle('pe-trilho', trilho);
-    if (info.classe !== 'Perfil' && !trilho) { mostrarAba(false); return; }
-    const classe = trilho ? 'Trilhos' : 'Perfil';
+    $('pe-raiz')?.classList.toggle('pe-pux', pux);
+    $('pe-raiz')?.classList.toggle('pe-apoio', noApoio());
+    if (info.classe !== 'Perfil' && !trilho && !pux) { mostrarAba(false); return; }
+    const classe = pux ? 'Puxador' : trilho ? 'Trilhos' : 'Perfil';
     if (!info.salvo) {
       carregado = false; existe = false;
       if (!anterior || anterior.salvo || anterior.codigo !== info.codigo || info.recarregar) reiniciarEditor();
       somenteLeitura = true;
       mostrarAba(editor);
-      aviso(trilho ? 'Salve o produto (classe Trilhos) antes de cadastrar o desenho dele.' : 'Salve o produto (classe Perfil) antes de cadastrar o desenho dele.');
+      aviso(pux ? 'Salve o produto (classe Puxador) antes de cadastrar o desenho dele.' : trilho ? 'Salve o produto (classe Trilhos) antes de cadastrar o desenho dele.' : 'Salve o produto (classe Perfil) antes de cadastrar o desenho dele.');
       return;
     }
     if (tipoDe(info.classeSalva) !== tipo) {
@@ -108,8 +119,15 @@
       aviso(`Este produto ainda não está gravado como classe ${classe}. Salve o produto com a classe ${classe} e volte aqui.`);
       return;
     }
+    if (pux) { // o encaixe vem do Tipo de puxador GRAVADO; mexer só no select não recarrega nem descarta o desenho em edição
+      const norm = t => String(t || '').trim().toUpperCase();
+      const falta = especiePux() === 'pux-sem-tipo' ? 'Escolha o Tipo de puxador no cadastro, salve o produto e volte aqui.'
+        : norm(info.tipoPuxador) !== norm(info.tipoPuxadorSalvo) ? 'Salve o produto com o novo Tipo de puxador e volte aqui.' : '';
+      if (falta) { mostrarAba(editor); aviso(falta); return; }
+    }
     const mesmo = anterior && anterior.codigo === info.codigo && anterior.salvo && !info.recarregar && carregado;
-    if (mesmo) { // só o select de classe mudou de volta: nada a recarregar
+    if (mesmo) { // só o select de classe ou de tipo mudou de volta: nada a recarregar
+      somenteLeitura = !editor;
       mostrarAba(editor || existe);
       aviso('');
       return;
@@ -135,6 +153,10 @@
       existe = true;
       estado = T.estadoDaSecao(r.secao);
       config = T.configDaSecao(r.secao);
+      if (pux) { // desenho gravado com o outro encaixe (o Tipo de puxador mudou): fica o contorno, o encaixe se marca de novo
+        trocouEncaixe = noApoio() ? !estado.apoio : !estado.canal;
+        if (noApoio()) estado.canal = null; else estado.apoio = null;
+      }
       hist = T.criarHistorico(estado);
       info.__atualizado = r.atualizadoEm ? `${r.atualizadoEm}${r.atualizadoPor ? ' por ' + r.atualizadoPor : ''}` : '';
     }
@@ -281,6 +303,7 @@
     if (calOk()) {
       desenharEixos(c, W, H);
       desenharCanal(c);
+      desenharApoio(c);
       desenharPoligono(c, estado.contorno, { tipo: 'contorno' }, paleta.acento);
       estado.vazados.forEach((v, i) => desenharPoligono(c, v, { tipo: 'vazado', i }, paleta.info));
       if (estado.canalPendente) { const p = mmParaTela(estado.canalPendente[0], estado.canalPendente[1]); ponto(c, p.x, p.y, 5, paleta.ok); }
@@ -334,6 +357,12 @@
     c.beginPath(); c.moveTo(a2.x, a2.y); c.lineTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineTo(b2.x, b2.y); c.stroke(); c.restore();
     c.fillStyle = paleta.ok; c.font = '11px sans-serif'; c.fillText('canal do vidro (4 mm)', a.x + 4, a.y + 14);
   }
+  function desenharApoio(c) {
+    if (!noApoio() || !estado.apoio) return;
+    const p = mmParaTela(estado.apoio[0], estado.apoio[1]);
+    ponto(c, p.x, p.y, 6, paleta.ok, true);
+    c.fillStyle = paleta.ok; c.font = '11px sans-serif'; c.fillText('ponto de apoio', p.x + 11, p.y + 4);
+  }
   function desenharMarcasCalibracao(c) {
     if (!img) return;
     const marca = (p, rotulo) => { const t = mundoParaTela(p.px, p.py); ponto(c, t.x, t.y, 5, paleta.aviso, true); c.fillStyle = paleta.aviso; c.font = '11px sans-serif'; c.fillText(rotulo, t.x + 8, t.y - 8); };
@@ -363,6 +392,7 @@
     if (modo === 'vazado') return !estado.contorno.fechado
       ? 'Feche o contorno externo antes de traçar os vazados.'
       : 'Vazado: clique os vértices do oco principal ou de uma nervura; feche no primeiro ponto. Cada novo polígono é outro vazado.';
+    if (modo === 'apoio') return 'Ponto de apoio: clique no ponto do desenho que encosta no canto da porta, onde a face da frente encontra a borda. Perto de um vértice, ele gruda no vértice.';
     return estado.canalPendente ? 'Canal do vidro (2/2): clique na outra lateral do canal.' : 'Canal do vidro: clique na lateral esquerda do canal, na altura onde o vidro começa (x0 e y0); depois na lateral direita (x1).';
   }
 
@@ -460,8 +490,9 @@
     el.origem.classList.toggle('ativo', calEtapa === 'origem');
     el.palco.classList.toggle('pe-sem-escala', !!img && !calOk());
     el.corpo.classList.toggle('pe-leitura', somenteLeitura);
-    el.info.textContent = existe
+    el.info.textContent = trocouEncaixe ? TXT_TROCOU : existe
       ? `Desenho cadastrado${produto && produto.__atualizado ? ' · atualizado em ' + produto.__atualizado : ''}.`
+      : ehPux() ? 'Este puxador ainda não tem desenho cadastrado: no 3D dos orçamentos ele aparece como bloco.'
       : ehTrilho()
         ? 'Este trilho ainda não tem desenho cadastrado: no 3D dos orçamentos ele aparece como bloco. O desenho vale para o trilho superior e inferior do sistema de correr.'
         : 'Este perfil ainda não tem desenho cadastrado: no 3D dos orçamentos ele aparece como bloco liso.';
@@ -517,6 +548,10 @@
     el.corPadrao.value = config.corPadrao || T.COR_PADRAO_INICIAL;
     const cv = estado.canal || {};
     [['x0', el.canalX0], ['x1', el.canalX1], ['y0', el.canalY0]].forEach(([k, inp]) => { if (document.activeElement !== inp) inp.value = Number.isFinite(cv[k]) ? T.formatarMm(cv[k]) : ''; });
+    const ap = estado.apoio || [];
+    [el.apoioX, el.apoioY].forEach((inp, i) => { if (document.activeElement !== inp) inp.value = Number.isFinite(ap[i]) ? T.formatarMm(ap[i]) : ''; });
+    const ea = ultimaValidacao ? T.errosDe(ultimaValidacao.erros, 'apoio') : [];
+    el.apoioErro.textContent = ea.length ? '⚠ ' + ea[0] : '';
     // lista de cores por acabamento (não é refeita enquanto o usuário digita nela, para não perder o foco)
     if (!(opcoes && opcoes.semCores)) el.cores.textContent = '';
     if (!(opcoes && opcoes.semCores)) config.cores.forEach((cr, i) => {
@@ -551,11 +586,11 @@
     el.listaAcab.textContent = '';
     ((produto && produto.acabamentos) || []).forEach(n => el.listaAcab.appendChild(h('option', { value: n })));
     if (somenteLeitura) el.corpo.querySelectorAll('#pe-config input, #pe-config select').forEach(i => { i.disabled = true; });
-    else { [el.parede, el.junta, el.usarCor, el.canalX0, el.canalX1, el.canalY0].forEach(i => { i.disabled = false; }); }
+    else { [el.parede, el.junta, el.usarCor, el.canalX0, el.canalX1, el.canalY0, el.apoioX, el.apoioY].forEach(i => { i.disabled = false; }); }
   }
 
   function renderErros() {
-    const meta = { codigo: produto && Number(produto.codigo), modelo: produto && produto.modelo, ...(ehTrilho() ? { tipo: 'trilho' } : {}) };
+    const meta = { codigo: produto && Number(produto.codigo), modelo: produto && produto.modelo, ...(ehTrilho() ? { tipo: 'trilho' } : {}), ...(ehPux() ? { tipo: 'puxador', encaixe: encaixe() } : {}) };
     ultimaValidacao = T.validarEditor(estado, config, meta);
     const erros = ultimaValidacao.erros;
     el.erros.textContent = '';
@@ -581,7 +616,7 @@
     const ok = await ctl3d.mostrar();
     if (!ok) return;
     if (ultimaValidacao.erros.length) { el.prevStatus.textContent = 'Prévia parada: corrija os problemas do desenho para atualizá-la.'; return; }
-    el.prevStatus.textContent = (ehTrilho() ? 'Um trecho do trilho' : 'Moldura de 150 mm com cantos' + (config.junta === 'meia_esquadria' ? ' em meia-esquadria (45°)' : ' retos') + ' e vidro de 4 mm') + '. Arraste para girar; roda do mouse dá zoom.';
+    el.prevStatus.textContent = (ehPux() ? 'Um pedaço de porta com o puxador na lateral esquerda' : ehTrilho() ? 'Um trecho do trilho' : 'Moldura de 150 mm com cantos' + (config.junta === 'meia_esquadria' ? ' em meia-esquadria (45°)' : ' retos') + ' e vidro de 4 mm') + '. Arraste para girar; roda do mouse dá zoom.' + (noApoio() ? ' Se o puxador estiver virado, use os botões Virar e Girar.' : '');
     ctl3d.atualizar(T.geometriaPrevia(ultimaValidacao.secao, { acabamento: el.prevAcab.value }));
   }
   function aoAtivarAba() {
@@ -609,12 +644,12 @@
     el.salvar.disabled = true; const txt = el.salvar.textContent; el.salvar.textContent = 'Salvando...';
     try {
       const r = await ctx.api('/perfil_secoes/' + encodeURIComponent(produto.codigo), { method: 'PUT', body: JSON.stringify(ultimaValidacao.secao) });
-      existe = true; sujo = false;
+      existe = true; sujo = false; trocouEncaixe = false;
       if (r && r.secao) config = T.configDaSecao(r.secao);
       produto.__atualizado = r && r.atualizadoEm ? `${r.atualizadoEm}${r.atualizadoPor ? ' por ' + r.atualizadoPor : ''}` : '';
       gravou = true;
       el.erroApi.hidden = true;
-      ctx.toast(`Desenho do ${ehTrilho() ? 'trilho' : 'perfil'} salvo. O 3D dos orçamentos já usa esta seção.`, 'ok');
+      ctx.toast(`Desenho do ${palavra()} salvo. O 3D dos orçamentos já usa esta seção.`, 'ok');
     } catch (e) {
       ctx.toast(e.message || 'Não foi possível salvar o desenho.', 'erro');
       el.erroApi.textContent = e.message || '';
@@ -627,13 +662,15 @@
   }
   async function remover() {
     if (somenteLeitura || !existe) return;
-    const [titulo, texto] = ehTrilho()
+    const [titulo, texto] = ehPux()
+      ? ['Remover o desenho deste puxador?', 'O desenho cadastrado será apagado e o puxador volta a aparecer como bloco no 3D dos orçamentos. Isso não pode ser desfeito.']
+      : ehTrilho()
       ? ['Remover o desenho deste trilho?', 'O desenho cadastrado será apagado e o trilho volta a aparecer como bloco no 3D dos orçamentos. Isso não pode ser desfeito.']
       : ['Remover o desenho deste perfil?', 'O desenho cadastrado será apagado e o perfil volta a aparecer como bloco liso no 3D dos orçamentos. Isso não pode ser desfeito.'];
     if (!(await ctx.confirmar(titulo, texto))) return;
     try {
       await ctx.api('/perfil_secoes/' + encodeURIComponent(produto.codigo), { method: 'DELETE' });
-      existe = false;
+      existe = false; trocouEncaixe = false;
       estado = T.novoEstado(); config = T.configPadrao(); hist = T.criarHistorico(estado); sujo = false; sel = null;
       ctx.toast('Desenho removido.', 'ok');
       el.erroApi.hidden = true;
@@ -682,7 +719,7 @@
         if (p.hit) { hist.registrar(estado); sujo = true; renderTudo(); }
         return;
       }
-      if (p.hit && modo !== 'canal') { // (no modo canal o clique num vértice vale como ponto do canal: cai no cliqueNoPalco)
+      if (p.hit && modo !== 'canal' && modo !== 'apoio') { // (no modo canal ou apoio o clique num vértice vale como ponto marcado: cai no cliqueNoPalco)
         // clicar no 1º ponto de um polígono ainda aberto (com 3 ou mais pontos) FECHA o polígono em vez de só selecionar
         const poli = p.hit.alvo.tipo === 'contorno' ? estado.contorno : estado.vazados[p.hit.alvo.i];
         if (poli && p.hit.idx === 0 && !poli.fechado && poli.pontos.length >= 3) {
@@ -760,6 +797,13 @@
       else if (acao === 'apagar') { sel = null; mudar(T.apagarPonto(estado, a, Number(linha.dataset.idx))); }
     });
 
+    [['x', el.apoioX], ['y', el.apoioY]].forEach(([eixo, inp]) => inp.addEventListener('change', () => {
+      const novo = T.editarApoio(estado, eixo, inp.value);
+      if (!novo) { msg('Valor inválido. Use números em mm.'); renderTudo(); return; }
+      mudar(novo);
+    }));
+    [['horizontal', el.virarH], ['vertical', el.virarV], ['girar', el.girar]].forEach(([op, b]) => b.addEventListener('click', () => { if (!somenteLeitura && noApoio()) { sel = null; mudar(T.orientar(estado, op)); ajustarVista(); } }));
+
     // configurações
     const marcar = () => { sujo = true; renderTudo(); };
     el.parede.addEventListener('change', () => {
@@ -811,6 +855,7 @@
     zoomMais: 'pe-zoom-mais', zoomMenos: 'pe-zoom-menos', ajustar: 'pe-ajustar',
     tabelas: 'pe-tabelas', largura: 'pe-largura', altura: 'pe-altura', parede: 'pe-parede', paredeErro: 'pe-parede-erro', junta: 'pe-junta',
     usarCor: 'pe-usar-cor', corPadrao: 'pe-cor-padrao', canalX0: 'pe-canal-x0', canalX1: 'pe-canal-x1', canalY0: 'pe-canal-y0', limparCanalBtn: 'pe-canal-limpar', canalErro: 'pe-canal-erro',
+    apoioX: 'pe-apoio-x', apoioY: 'pe-apoio-y', apoioErro: 'pe-apoio-erro', virarH: 'pe-virar-h', virarV: 'pe-virar-v', girar: 'pe-girar',
     cores: 'pe-cores', addCor: 'pe-add-cor', addTodas: 'pe-add-todas', listaAcab: 'pe-lista-acab', estimada: 'pe-estimada', estimadaBox: 'pe-estimada-box',
     manual: 'pe-manual', cena: 'pe-cena', prevAcab: 'pe-prev-acab', prevStatus: 'pe-prev-status', erros: 'pe-erros', erroApi: 'pe-erro-api', salvar: 'pe-salvar', remover: 'pe-remover'
   };
@@ -827,7 +872,7 @@
     lerPaleta();
     reiniciarEditor();
     ligarEventos();
-    aviso('Abra um produto da classe Perfil ou Trilhos para cadastrar o desenho.');
+    aviso('Abra um produto da classe Perfil, Trilhos ou Puxador para cadastrar o desenho.');
   }
 
   // ----------------------------------------------------------------------------------------------------------------
@@ -851,7 +896,7 @@
   }
   // a pergunta "corte a 45° ou reto?" da conferência; escolher tira a marca de estimado da junta
   function definirJunta(junta) {
-    if (somenteLeitura || !estado || ehTrilho() || (junta !== 'reta' && junta !== 'meia_esquadria')) return false;
+    if (somenteLeitura || !estado || ehTrilho() || ehPux() || (junta !== 'reta' && junta !== 'meia_esquadria')) return false;
     config.junta = junta;
     config.estimada = config.estimada.filter(t => t !== 'junta');
     sujo = true;
@@ -860,7 +905,7 @@
   }
   const juntaAtual = () => (config ? config.junta : 'reta');
   // retrato do que está no editor: o perfil_auto.js compara para saber se a pessoa mexeu depois da extração
-  const assinatura = () => JSON.stringify([estado && estado.contorno, estado && estado.vazados, estado && estado.canal, config]);
+  const assinatura = () => JSON.stringify([estado && estado.contorno, estado && estado.vazados, estado && estado.canal, estado && estado.apoio, config]);
   const abrirManual = () => { if (el.manual) { el.manual.open = true; el.manual.scrollIntoView?.({ block: 'start' }); } };
 
   return { iniciar, produtoMudou, temAlteracao, carregarProposta, definirJunta, juntaAtual, assinatura, salvar, abrirManual };

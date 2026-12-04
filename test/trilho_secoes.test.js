@@ -58,7 +58,7 @@ test('seção de trilho: válida sem canal do vidro e sem junta; junta sempre re
 test('tipo pela classe do cadastro: Perfil e Trilhos; as outras não têm desenho', () => {
   assert.equal(PS.tipoDaClasse('Perfil'), 'perfil');
   assert.equal(PS.tipoDaClasse(' trilhos '), 'trilho');
-  assert.equal(PS.tipoDaClasse('Puxador'), null);
+  assert.equal(PS.tipoDaClasse('Puxador'), 'puxador');
   assert.equal(PS.tipoDaClasse('Perfil Composto'), null);
 });
 
@@ -276,7 +276,7 @@ async function montarRotas(t, resposta) {
   const registro = criarRegistro(app, { autenticado });
   const gravadas = new Map(), chamadas = [];
   const pool = criarPoolFalso([
-    [/^SELECT CODIGO, MODELO, CLASSE FROM cadastro_de_produtos/, (sql, [c]) => (PRODUTOS[c] ? [PRODUTOS[c]] : [])],
+    [/^SELECT CODIGO, MODELO, CLASSE(, TIPO_PUXADOR)? FROM cadastro_de_produtos/, (sql, [c]) => (PRODUTOS[c] ? [PRODUTOS[c]] : [])],
     [/^INSERT INTO web_perfil_secoes/, (sql, [codigo, modelo, secao]) => { gravadas.set(codigo, { modelo, secao: JSON.parse(secao) }); return { affectedRows: 1 }; }],
     [/INSERT INTO web_auditoria/, { affectedRows: 1 }]
   ]);
@@ -337,19 +337,13 @@ test('orcamentos.html passa o modelo e a quantidade do trilho ao 3D', () => {
 });
 
 test('todas as páginas que carregam os scripts alterados usam a versão nova', () => {
-  for (const [pagina, scripts, v = '202612100100'] of [
-    ['orcamentos.html', ['calculo/perfil_secoes.js']],
+  for (const [pagina, scripts, v = '202612120100'] of [
+    ['orcamentos.html', ['calculo/perfil_secoes.js', 'desenho3d.js', 'apresentacao_cena.js']],
     ['orcamentos.html', ['apresentacao_armario.js'], '202612110300'],
-    ['orcamentos.html', ['apresentacao_cena.js'], '202612040900'],
     ['orcamentos.html', ['apresentacao3d.js'], '202612110400'],
-    ['orcamentos.html', ['desenho3d.js'], '202612100700'],
-    ['ambientes.html', ['calculo/perfil_secoes.js']],
+    ['ambientes.html', ['calculo/perfil_secoes.js', 'desenho3d.js', 'apresentacao_cena.js']],
     ['ambientes.html', ['apresentacao_armario.js'], '202612110300'],
-    ['ambientes.html', ['apresentacao_cena.js'], '202612040900'],
     ['ambientes.html', ['apresentacao3d.js'], '202612110400'],
-    ['ambientes.html', ['desenho3d.js'], '202612100700'],
-    ['produtos.html', ['calculo/perfil_secoes.js', 'calculo/perfil_traco.js']],
-    ['produtos.html', ['desenho3d.js'], '202612100700'],
-    ['produtos.html', ['calculo/perfil_imagem.js', 'calculo/perfil_pixels.js', 'perfil_editor.js', 'perfil_auto.js'], '202612110100']
+    ['produtos.html', ['calculo/perfil_secoes.js', 'calculo/perfil_traco.js', 'desenho3d.js', 'calculo/perfil_imagem.js', 'calculo/perfil_pixels.js', 'perfil_editor.js', 'perfil_auto.js']]
   ]) for (const s of scripts) assert.ok(ler(pagina).includes(`src="${s}?v=${v}"`), `${pagina}: ${s}`);
 });

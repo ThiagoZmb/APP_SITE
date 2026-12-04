@@ -193,14 +193,30 @@ const r1 = v => Math.round(v * 10) / 10;
 // leitura: saída de normalizarResposta (pixels). meta: { codigo, modelo, largura, altura, tipo? } (largura/altura = a imagem em pixels)
 // A extração por pixels também manda: tolAgrupar (mm; menor, para não colar parede fina e nervuras), parede (mm, medida pela espessura
 // do traço) e origemPixels (troca o texto do aviso da parede). Sem canal do vidro, a falha traz `rascunho` (a seção sem o canal).
+const AVISO_APOIO = 'Clique no ponto de apoio: o ponto do desenho que encosta no canto da porta, onde a face da frente encontra a borda.';
+const RAIO_APOIO = 0.03; // fração do maior lado do desenho (px): clique até aqui de um vértice vira o próprio vértice
+// clique (px da imagem) -> ponto de apoio em mm, sempre dentro da caixa da seção
+function pontoDeApoio(clique, contornoMm, contornoPx, calibracao, largura, altura) {
+  const xs = contornoPx.map(p => p[0]), ys = contornoPx.map(p => p[1]);
+  const raio = RAIO_APOIO * Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  let perto = -1, dist = raio;
+  contornoPx.forEach((p, i) => { const d = Math.hypot(p[0] - clique[0], p[1] - clique[1]); if (d <= dist) { dist = d; perto = i; } });
+  if (perto >= 0) return [contornoMm[perto][0], contornoMm[perto][1]];
+  const prender = (v, max) => Math.round(Math.min(max, Math.max(0, v)) * 100) / 100;
+  return [prender((clique[0] - calibracao.origem.px) * calibracao.mmPorPx, largura), prender((calibracao.origem.py - clique[1]) * calibracao.mmPorPx, altura)];
+}
+
 function montarProposta(leitura, meta) {
-  const trilho = meta.tipo === 'trilho';
+  const trilho = meta.tipo === 'trilho', puxador = meta.tipo === 'puxador';
+  const apoio = puxador && meta.encaixe === 'apoio';     // puxador sobreposto/embutido: sem canal, com ponto de apoio
+  const semCanal = trilho || apoio;
+  const peca = trilho ? 'trilho' : puxador ? 'puxador' : 'perfil';
   const avisos = []; // { texto, grave }
   const av = (texto, grave = false) => avisos.push({ texto, grave });
-  const achado = { ...resumoAchado(leitura), ...(trilho ? { tipo: 'trilho' } : {}) };
+  const achado = { ...resumoAchado(leitura), ...(trilho || puxador ? { tipo: meta.tipo } : {}) };
   const imagem = { largura: meta.largura, altura: meta.altura };
   const falha = (erros, sobreposicao) => ({ ok: false, erros, achado, imagem, ...(sobreposicao ? { sobreposicao } : {}), avisos: avisos.map(a => a.texto), observacoes: leitura.observacoes || '' });
-  if (leitura.naoEncontrada) return falha([`A imagem não parece ter uma seção transversal legível do ${trilho ? 'trilho' : 'perfil'}. Envie a seção limpa (vista de corte), com as cotas.`]);
+  if (leitura.naoEncontrada) return falha([`A imagem não parece ter uma seção transversal legível do ${peca}. Envie a seção limpa (vista de corte), com as cotas.`]);
 
   // calibração
   const cotas = leitura.cotas.map(c => ({ ...c }));
@@ -211,7 +227,7 @@ function montarProposta(leitura, meta) {
   // origem: canto inferior esquerdo do contorno lido
   const ox = Math.min(...leitura.contorno.map(p => p[0])), oy = Math.max(...leitura.contorno.map(p => p[1]));
   const extX = (Math.max(...leitura.contorno.map(p => p[0])) - ox) * kx, extY = (oy - Math.min(...leitura.contorno.map(p => p[1]))) * ky;
-  if (!(extX > 0.5 && extY > 0.5)) return falha([`O contorno lido é pequeno demais para ser uma seção de ${trilho ? 'trilho' : 'perfil'}.`]);
+  if (!(extX > 0.5 && extY > 0.5)) return falha([`O contorno lido é pequeno demais para ser uma seção de ${peca}.`]);
 
   // estica cada eixo para a cota que representa a medida total, se ela bater (até 6%)
   for (const eixo of ['x', 'y']) {
@@ -227,8 +243,8 @@ function montarProposta(leitura, meta) {
   const contorno = leitura.contorno.map(aMm);
   const vazados = leitura.vazados.map(v => v.map(aMm));
   let canalPts = null;
-  if (!trilho && leitura.canal) canalPts = [aMm([leitura.canal.x0, leitura.canal.y1]), aMm([leitura.canal.x1, leitura.canal.y1])];
-  else if (!trilho) av('O canal do vidro não foi encontrado na imagem.', true);
+  if (!semCanal && leitura.canal) canalPts = [aMm([leitura.canal.x0, leitura.canal.y1]), aMm([leitura.canal.x1, leitura.canal.y1])];
+  else if (!semCanal) av('O canal do vidro não foi encontrado na imagem.', true);
   const todos = () => [...contorno, ...vazados.flat(), ...(canalPts || [])];
 
   // ângulos retos: coordenadas quase iguais viram uma só
@@ -293,10 +309,10 @@ function montarProposta(leitura, meta) {
   if (!(parede > 0 && parede <= Math.min(largura, altura) / 2)) parede = Math.min(PAREDE_PADRAO, grade(Math.min(largura, altura) / 2));
   estimada.push('parede');
   av(`Espessura da parede (${fmt(parede)} mm) é uma ESTIMATIVA (${meta.origemPixels ? 'espessura do traço no desenho' : 'menor espessura entre o contorno e o oco'}): confira e corrija se preciso.`);
-  let junta = trilho ? 'reta' : leitura.junta;
+  let junta = trilho || puxador ? 'reta' : leitura.junta;
   if (!junta) { junta = 'reta'; estimada.push('junta'); av('A imagem não diz como as peças se encontram nos cantos: marquei junta reta. Informe se o corte é a 45° ou reto.'); }
 
-  const secao = { versao: 2, ...(trilho ? { tipo: 'trilho' } : {}), codigo: meta.codigo, modelo: meta.modelo, largura, altura, contorno: c0, vazados: v0, canalVidro, parede, junta, cores: { padrao: COR_PADRAO, porAcabamento: {} }, estimada };
+  const secao = { versao: 2, ...(trilho || puxador ? { tipo: meta.tipo } : {}), codigo: meta.codigo, modelo: meta.modelo, largura, altura, contorno: c0, vazados: v0, canalVidro, parede, junta, cores: { padrao: COR_PADRAO, porAcabamento: {} }, estimada };
 
   // conversões para desenhar por cima da imagem e para a conferência
   const paraPx = (x, y) => [r1(ox + (x + tx) / kx), r1(oy - (y + ty) / ky)];
@@ -322,7 +338,17 @@ function montarProposta(leitura, meta) {
     cotas: cotasLidas.map(c => ({ texto: c.texto, p1: c.p1, p2: c.p2, bate: c.bate }))
   };
 
-  if (!trilho && !canalVidro) return { ...falha(['Não foi possível definir o canal do vidro (faixa onde o vidro encaixa).'], sobreposicao), rascunho: PS.normalizar(secao), calibracao: { mmPorPx: (kx + ky) / 2, origem: { px: paraPx(0, 0)[0], py: paraPx(0, 0)[1] } } };
+  const calibracao = { mmPorPx: (kx + ky) / 2, origem: { px: paraPx(0, 0)[0], py: paraPx(0, 0)[1] } };
+  if (apoio) {
+    // a geometria é conferida antes (com um apoio qualquer): contorno ruim não vira "clique no apoio"
+    const ruins = PS.validar(PS.normalizar({ ...secao, apoio: [0, 0] }));
+    if (ruins.length) return falha(ruins, sobreposicao);
+    const clique = meta.cliqueApoio;
+    if (!clique) return { ...falha([AVISO_APOIO], sobreposicao), rascunho: PS.normalizar(secao), calibracao };
+    secao.apoio = pontoDeApoio(clique, c0, sobreposicao.contorno, calibracao, largura, altura);
+    sobreposicao.apoio = paraPx(secao.apoio[0], secao.apoio[1]);
+  }
+  if (!semCanal && !canalVidro) return { ...falha(['Não foi possível definir o canal do vidro (faixa onde o vidro encaixa).'], sobreposicao), rascunho: PS.normalizar(secao), calibracao };
   const erros = PS.validar(PS.normalizar(secao));
   if (erros.length) return falha(erros, sobreposicao);
 
@@ -337,7 +363,7 @@ function montarProposta(leitura, meta) {
 
   return {
     ok: true, secao: PS.normalizar(secao), sobreposicao, cotasLidas, avisos: avisos.map(a => a.texto), confianca, imagem,
-    calibracao: { mmPorPx: (kx + ky) / 2, origem: { px: paraPx(0, 0)[0], py: paraPx(0, 0)[1] } },
+    calibracao,
     observacoes: leitura.observacoes || '', incertezas: leitura.incertezas
   };
 }

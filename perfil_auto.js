@@ -1,5 +1,6 @@
 // ==========================================================================
-// Desenho do perfil EXTRAÍDO DA IMAGEM (topo da aba "Desenho 3D" de produtos.html). Vale também para os trilhos.
+// Desenho do perfil EXTRAÍDO DA IMAGEM (topo da aba "Desenho 3D" de produtos.html). Vale também para os trilhos e puxadores
+// (puxador Total: canal do vidro, como o perfil; Sobreposto/Embutido: clique no ponto de apoio no lugar do canal).
 // Três passos: (1) imagem do corte (a do produto, um arquivo, arrastada ou colada); (2) digitar ALTURA e LARGURA da seção e
 // "Extrair da imagem"; (3) conferir: clicar dentro do canal do vidro (se não for detectado sozinho), ver o desenho por cima da
 // imagem e a prévia 3D, e "Aceitar e salvar" (o salvar do editor = PUT /perfil_secoes/:codigo) ou "Ajustar manualmente".
@@ -15,6 +16,9 @@
 
   let PP = raiz.PerfilPixels || null;
   if (!PP && typeof require === 'function') { try { PP = require('./calculo/perfil_pixels.js'); } catch (_) { PP = null; } }
+
+  let S = raiz.PerfilSecoes || null;
+  if (!S && typeof require === 'function') { try { S = require('./calculo/perfil_secoes.js'); } catch (_) { S = null; } }
 
   const MAX_BYTES = 3 * 1024 * 1024;
   const TIPOS = ['image/png', 'image/jpeg'];
@@ -36,6 +40,7 @@
   function linhasMedidas(s) {
     if (!s) return [];
     const l = [['Altura', `${fmtMm(s.altura)} mm`], ['Largura', `${fmtMm(s.largura)} mm`]];
+    if (s.apoio) l.push(['Ponto de apoio (x; y)', `${fmtMm(s.apoio[0])}; ${fmtMm(s.apoio[1])} mm`]);
     if (s.canalVidro) l.push(['Canal do vidro (largura)', `${fmtMm(s.canalVidro.x1 - s.canalVidro.x0)} mm`], ['Fundo do canal (a partir de baixo)', `${fmtMm(s.canalVidro.y0)} mm`]);
     l.push(['Parede (estimada)', `${fmtMm(s.parede)} mm`], ['Vazados', String((s.vazados || []).length)]);
     return l;
@@ -53,13 +58,14 @@
     };
   }
   // resultado da extração -> o que dizer: { situacao (passo 3), erro (caixa vermelha) }
-  function textoResultado(r, trilho) {
+  // especie: 'perfil' (padrão) | 'trilho' (ou true) | 'pux-total' | 'pux-apoio'
+  function textoResultado(r, especie) {
     if (!r) return { situacao: '', erro: '' };
     if (r.ok) {
-      const canal = trilho ? 'Desenho extraído.' : r.canalAuto ? 'Canal do vidro detectado sozinho. Se estiver errado, clique dentro do canal certo.' : 'Canal do vidro marcado. Para refazer, clique de novo dentro do canal.';
+      const canal = especie === true || especie === 'trilho' ? 'Desenho extraído.' : especie === 'pux-apoio' ? 'Ponto de apoio marcado. Para refazer, clique de novo no desenho.' : r.canalAuto ? 'Canal do vidro detectado sozinho. Se estiver errado, clique dentro do canal certo.' : 'Canal do vidro marcado. Para refazer, clique de novo dentro do canal.';
       return { situacao: canal + ' Nada foi salvo ainda.', erro: '' };
     }
-    if (r.etapa === 'canal') return { situacao: r.erros[0], erro: '' };
+    if (r.etapa === 'canal' || r.etapa === 'apoio') return { situacao: r.erros[0], erro: '' };
     if (r.componente !== undefined) return { situacao: 'Nada foi proposto. Se o desenho marcado não é o perfil, clique no perfil na imagem.', erro: r.erros.join(' ') };
     return { situacao: '', erro: r.erros.join(' ') };
   }
@@ -92,7 +98,10 @@
     return e;
   }
   const podeEditar = () => !!(ctx && ctx.pode('perfis.desenho'));
-  const ehTrilho = () => !!produto && produto.classe === 'Trilhos';
+  // o que se desenha para o produto aberto, pelo Tipo de puxador SALVO: 'perfil' | 'trilho' | 'pux-total' | 'pux-apoio' | 'pux-sem-tipo'
+  const especie = () => (produto && S ? S.especieDoDesenho(produto.classe, produto.tipoPuxadorSalvo) : null) || 'perfil';
+  const ehTrilho = () => especie() === 'trilho';
+  const noApoio = () => especie() === 'pux-apoio';
 
   function atualizarControles() {
     if (!el.extrair) return;
@@ -172,12 +181,12 @@
   }
   async function carregarNoEditor(secao, calibracao) {
     await ed.carregarProposta(secao, { blob: imagem.blob, calibracao: calibracaoOriginal(calibracao, imagem.pixels.fator || 1) });
-    if (juntaEscolhida && !ehTrilho()) ed.definirJunta(juntaEscolhida);
+    if (juntaEscolhida && especie() === 'perfil') ed.definirJunta(juntaEscolhida);
     assinatura = ed.assinatura();
   }
   // roda a extração com as escolhas dadas; só troca o que está na tela se a pessoa aceitar substituir o que editou
   async function rodar(nova, refazerAnalise) {
-    if (ocupado || !imagem || !produto || !podeEditar()) return;
+    if (ocupado || !imagem || !produto || !podeEditar() || especie() === 'pux-sem-tipo') return;
     const origem = imagem;
     ocupado = true; atualizarControles();
     try {
@@ -190,7 +199,9 @@
       if (refazerAnalise) { const c = an.ok && nova.ponto ? PP.componenteNoPonto(an, nova.ponto) : null; componente = c ? c.id : null; }   // os números dos desenhos mudam a cada análise
       const r = PP.extrair(an, {
         alturaMm: el.altura.value, larguraMm: el.largura.value, codigo: Number(produto.codigo), modelo: produto.modelo,
-        ...(ehTrilho() ? { tipo: 'trilho' } : {}), componente, cliqueCanal: nova.clique
+        ...(ehTrilho() ? { tipo: 'trilho' } : {}),
+        ...(especie().startsWith('pux-') ? { tipo: 'puxador', encaixe: noApoio() ? 'apoio' : 'canal' } : {}),
+        componente, ...(noApoio() ? { cliqueApoio: nova.clique } : { cliqueCanal: nova.clique })
       });
       if (r.ok && !(await podeSubstituir())) return;
       if (imagem !== origem) return;
@@ -248,10 +259,11 @@
     poli(s.contorno, P.contorno);
     (s.vazados || []).forEach(v => poli(v, P.vazado));
     if (s.canal) poli([[s.canal.x0, s.canal.y0], [s.canal.x1, s.canal.y0], [s.canal.x1, s.canal.y1], [s.canal.x0, s.canal.y1]], P.ok, true);
+    if (s.apoio) { c.beginPath(); c.arc(s.apoio[0] * f, s.apoio[1] * f, lw * 2.5, 0, Math.PI * 2); c.fillStyle = P.ok; c.fill(); c.beginPath(); c.arc(s.apoio[0] * f, s.apoio[1] * f, lw * 5, 0, Math.PI * 2); c.strokeStyle = P.ok; c.lineWidth = lw; c.stroke(); }
     if (!resultado.ok && escolha.clique) { c.beginPath(); c.arc(escolha.clique[0] * f, escolha.clique[1] * f, lw * 2.5, 0, Math.PI * 2); c.strokeStyle = P.aviso; c.lineWidth = lw; c.stroke(); }
   }
   function render() {
-    const t = textoResultado(resultado, ehTrilho());
+    const t = textoResultado(resultado, especie());
     erro(t.erro);
     el.situacao.textContent = t.situacao;
     el.situacao.className = 'pa-situacao ' + (resultado && resultado.ok ? 'ok' : 'pendente');
@@ -284,7 +296,7 @@
 
   async function aceitar() {
     if (!resultado || !resultado.ok || ocupado) return;
-    if (!ehTrilho() && !juntaEscolhida && !(await ctx.confirmar('Salvar com a junta sem confirmar?', 'A imagem não diz se o corte é a 45° ou reto: o desenho vai com junta reta. Se não tiver certeza, volte e escolha. Salvar assim mesmo?'))) return;
+    if (especie() === 'perfil' && !juntaEscolhida && !(await ctx.confirmar('Salvar com a junta sem confirmar?', 'A imagem não diz se o corte é a 45° ou reto: o desenho vai com junta reta. Se não tiver certeza, volte e escolha. Salvar assim mesmo?'))) return;
     el.aceitar.disabled = true;
     const ok = await ed.salvar();
     if (ok) { assinatura = null; limparResultado(); ctx.toast('Desenho aceito e salvo.', 'ok'); }
@@ -292,7 +304,7 @@
   }
   async function ajustar() {
     if (!resultado || ocupado || !podeEditar()) return;
-    if (!resultado.ok) { // sem o canal: leva o contorno e os vazados para o traçador, onde o canal pode ser marcado à mão
+    if (!resultado.ok) { // sem o canal (ou sem o ponto de apoio): leva o contorno e os vazados para o traçador, onde o canal pode ser marcado à mão
       if (!resultado.rascunho || !(await podeSubstituir())) return;
       await carregarNoEditor(resultado.rascunho, resultado.calibracao);
     }
@@ -352,7 +364,7 @@
       soltarImagem(); limparResultado();
     }
     atualizarControles();
-    if (outro && info.salvo && (info.classeSalva === 'Perfil' || info.classeSalva === 'Trilhos') && podeAba()) aoAtivarAba();
+    if (outro && info.salvo && ['Perfil', 'Trilhos', 'Puxador'].includes(info.classeSalva) && podeAba()) aoAtivarAba();
   }
   const podeAba = () => { const a = document.querySelector('.aba.ativa'); return !!a && a.dataset.aba === 'desenho3d'; };
 

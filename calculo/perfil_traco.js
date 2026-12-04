@@ -9,6 +9,7 @@
 // Estado do traçado: { contorno:{pontos,fechado}, vazados:[{pontos,fechado}], canal:{x0,x1,y0}|null, canalPendente:[x,y]|null }
 // Config (campos que não são desenho): { parede, junta, corPadrao:'#rrggbb'|'', cores:[{nome,cor}], estimada:[] }
 // Trilho (meta.tipo = 'trilho'): a seção sai sem canal do vidro, com junta reta, e a prévia 3D é o trilho sozinho.
+// Puxador (meta.tipo = 'puxador'): meta.encaixe 'canal' (Total, como o perfil) ou 'apoio' (estado.apoio, sem canal); junta reta.
 // Todas as operações devolvem um estado NOVO (nada é alterado no lugar), o que torna desfazer/refazer trivial.
 // ==========================================================================
 (function (raiz, fabrica) {
@@ -84,7 +85,7 @@
 
   // ----- estado -----
   const poligonoVazio = () => ({ pontos: [], fechado: false });
-  const novoEstado = () => ({ contorno: poligonoVazio(), vazados: [], canal: null, canalPendente: null });
+  const novoEstado = () => ({ contorno: poligonoVazio(), vazados: [], canal: null, canalPendente: null, apoio: null });
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const igual = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
   const poligonoDe = (est, alvo) => (alvo.tipo === 'contorno' ? est.contorno : est.vazados[alvo.i]);
@@ -93,7 +94,7 @@
   const pertoDoPrimeiro = (pontos, pt, tolMm) => pontos.length >= 3 && dist(pontos[0], pt) <= tolMm;
 
   // Conversão de um clique (já em mm) conforme o modo. Devolve { estado, aviso?, fechou? }.
-  // modo: 'contorno' | 'vazado' | 'canal'. opcoes: { tolMm (tolerância de fechar/alinhar), ima }
+  // modo: 'contorno' | 'vazado' | 'canal' | 'apoio'. opcoes: { tolMm (tolerância de fechar/alinhar), ima }
   function aplicarClique(estado, modo, ptMm, opcoes) {
     const o = opcoes || {};
     const tolMm = ehNum(o.tolMm) ? o.tolMm : 1;
@@ -116,6 +117,13 @@
       if (poli.pontos.length && igual(poli.pontos[poli.pontos.length - 1], p)) return { estado: estado ? clone(estado) : est, aviso: 'Esse ponto repete o anterior.' };
       poli.pontos.push(p);
       return { estado: est };
+    }
+    if (modo === 'apoio') { // gruda no vértice do contorno ou de um vazado que estiver perto
+      const refs = est.contorno.pontos.concat(...est.vazados.map(v => v.pontos));
+      let alvo = null, d = tolMm;
+      for (const r of refs) { const dd = dist(r, ptMm); if (dd <= d) { d = dd; alvo = r; } }
+      est.apoio = alvo ? [alvo[0], alvo[1]] : [arred(ptMm[0]), arred(ptMm[1])];
+      return { estado: est, apoioDefinido: true };
     }
     if (modo === 'canal') {
       const refs = est.contorno.pontos.concat(...est.vazados.map(v => v.pontos));
@@ -195,6 +203,29 @@
     return est;
   }
   const limparCanal = estado => { const e = clone(estado); e.canal = null; e.canalPendente = null; return e; };
+  function editarApoio(estado, eixo, valor) {
+    const v = lerMm(valor);
+    if (!Number.isFinite(v)) return null;
+    const est = clone(estado);
+    est.apoio = est.apoio ? est.apoio.slice() : [0, 0];
+    est.apoio[eixo === 'y' ? 1 : 0] = arred(v);
+    return est;
+  }
+  // puxador sobreposto/embutido: 'horizontal' | 'vertical' (espelha) | 'girar' (90° no sentido horário); o apoio vai junto
+  function orientar(estado, operacao) {
+    const est = clone(estado);
+    const pts = est.contorno.pontos;
+    if (!pts.length) return est;
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const mv = operacao === 'horizontal' ? p => [arred(x0 + x1 - p[0]), p[1]]
+      : operacao === 'vertical' ? p => [p[0], arred(y0 + y1 - p[1])]
+        : p => [arred(p[1] - y0), arred(x1 - p[0])];
+    est.contorno.pontos = pts.map(mv);
+    est.vazados.forEach(v => { v.pontos = v.pontos.map(mv); });
+    if (est.apoio) est.apoio = mv(est.apoio);
+    return est;
+  }
 
   // desloca tudo para que o menor x e o menor y do contorno fiquem em 0 (corrige origem clicada um pouco fora)
   function encostarNaOrigem(estado) {
@@ -206,6 +237,7 @@
     est.contorno.pontos = pts.map(mv);
     est.vazados.forEach(v => { v.pontos = v.pontos.map(mv); });
     if (est.canal) est.canal = { x0: arred(est.canal.x0 - dx), x1: arred(est.canal.x1 - dx), y0: arred(est.canal.y0 - dy) };
+    if (est.apoio) est.apoio = mv(est.apoio);
     return est;
   }
 
@@ -248,6 +280,7 @@
     est.contorno = { pontos: clone(secao.contorno || []), fechado: Array.isArray(secao.contorno) && secao.contorno.length >= 3 };
     est.vazados = (Array.isArray(secao.vazados) ? secao.vazados : []).map(v => ({ pontos: clone(v), fechado: Array.isArray(v) && v.length >= 3 }));
     est.canal = secao.canalVidro && typeof secao.canalVidro === 'object' ? { x0: secao.canalVidro.x0, x1: secao.canalVidro.x1, y0: secao.canalVidro.y0 } : null;
+    est.apoio = Array.isArray(secao.apoio) ? clone(secao.apoio) : null;
     return est;
   }
   function configPadrao() {
@@ -284,6 +317,12 @@
     if (m.tipo === 'trilho') {
       secao.tipo = 'trilho';
       delete secao.canalVidro;
+      secao.junta = 'reta';
+      secao.estimada = secao.estimada.filter(t => t !== 'junta');
+    }
+    if (m.tipo === 'puxador') {
+      secao.tipo = 'puxador';
+      if (m.encaixe === 'apoio') { delete secao.canalVidro; if (estado.apoio) secao.apoio = clone(estado.apoio); }
       secao.junta = 'reta';
       secao.estimada = secao.estimada.filter(t => t !== 'junta');
     }
@@ -346,6 +385,12 @@
         add('vazado', `Vazado ${Number(m[1]) + 1} ${m[2]}`, Number(m[1])); continue;
       }
       if (/^contorno /.test(e)) { add('contorno', e[0].toUpperCase() + e.slice(1)); continue; }
+      if (/^puxador precisa/.test(e)) {
+        if (meta && meta.encaixe === 'apoio') add('apoio', 'Marque o ponto de apoio: o ponto do desenho que encosta no canto da porta, onde a face da frente encontra a borda.');
+        else add('canal', 'Canal do vidro inválido: o puxador Total precisa do canal (x0, x1 e y0).');
+        continue;
+      }
+      if (/^ponto de apoio/.test(e)) { add('apoio', 'Ponto de apoio inválido: precisa estar dentro da seção.'); continue; }
       if (/canal do vidro/.test(e)) { add('canal', 'Canal do vidro inválido: defina x0, x1 (maior que x0) e y0 dentro da seção.'); continue; }
       if (/^parede/.test(e)) { add('parede', 'Parede inválida: informe um valor maior que 0 e até a metade do menor lado.'); continue; }
       if (/^junta/.test(e)) { add('junta', 'Junta inválida.'); continue; }
@@ -363,6 +408,15 @@
   // Geometria de uma moldura pequena (quatro peças de ~150 mm, com cantos e vidro de 4 mm) para o Desenho3D.montarCaixas/criar.
   function geometriaPrevia(secao, opcoes) {
     const o = opcoes || {};
+    if (secao.tipo === 'puxador') { // um pedaço de porta (perfil em bloco) com o puxador desenhado na lateral esquerda
+      const total = !!secao.canalVidro, lado = Math.max(2 * PREVIA_MIN_MM, 4 * secao.altura);
+      return {
+        perfil: '', acabamento: '', correr: false, altura: lado, largura: lado,
+        folhas: [{ largura: lado, posicoes: [total ? 'LATERAL ESQUERDA TOTAL' : 'LATERAL ESQUERDA CENTRO'], puxadorTotal: total, ladoFuro: '' }],
+        gap: 0, sobraVao: 0, divH: 0, divV: 0, furos: { lista: [], referenciaInvertida: false }, trilhoSup: null, trilhoInf: null,
+        puxador: { tem: true, tipo: total ? 'outro' : 'sobreposto', tamanho: lado * 0.6, total, acabamento: String(o.acabamento || ''), secao }
+      };
+    }
     if (secao.tipo === 'trilho') {
       const comprimento = Math.max(2 * PREVIA_MIN_MM, 5 * Math.max(secao.largura, secao.altura));
       return { perfil: '', acabamento: String(o.acabamento || ''), trilhoAvulso: { secao, comprimento, acabamento: String(o.acabamento || '') } };
@@ -381,7 +435,7 @@
     lerMm, formatarMm, arred,
     calibrar, calibracaoPadrao, calibracaoCompleta, pxParaMm, mmParaPx,
     encaixar, pertoDoPrimeiro, aplicarClique, pontoMaisProximo,
-    novoEstado, fecharPoligono, limparPoligono, novoVazado, moverPonto, editarCoordenada, apagarPonto, inserirDepois, editarCanal, limparCanal, encostarNaOrigem,
+    novoEstado, fecharPoligono, limparPoligono, novoVazado, moverPonto, editarCoordenada, apagarPonto, inserirDepois, editarCanal, limparCanal, editarApoio, orientar, encostarNaOrigem,
     criarHistorico, estadoDaSecao, configPadrao, configDaSecao, caixaDoContorno, secaoDoEditor, validarEditor, errosDe, geometriaPrevia
   };
 });

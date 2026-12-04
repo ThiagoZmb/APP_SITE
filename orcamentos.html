@@ -1114,8 +1114,8 @@
     <script src="situacoes.js?v=202612051000"></script>
     <script src="importar_itens.js?v=202610261800"></script>
     <script src="desenhos.js?v=202610272200"></script>
-    <script src="calculo/perfil_secoes.js?v=202612100100"></script>
-    <script src="desenho3d.js?v=202612100700"></script>
+    <script src="calculo/perfil_secoes.js?v=202612120100"></script>
+    <script src="desenho3d.js?v=202612120100"></script>
     <link rel="stylesheet" href="apresentacao3d.css?v=202612040500">
     <script src="apresentacao_regras.js?v=202612100700"></script>
     <script src="apresentacao_ambientes.js?v=202612031300"></script>
@@ -1125,7 +1125,7 @@
     <script src="calculo/ambiente_passeio.js?v=202612031800"></script>
     <script src="calculo/aparencia.js?v=202612040100"></script>
     <script src="apresentacao_armario.js?v=202612110300"></script>
-    <script src="apresentacao_cena.js?v=202612040900"></script>
+    <script src="apresentacao_cena.js?v=202612120100"></script>
     <link rel="stylesheet" href="porta3d_quadro.css?v=202612041000">
     <script src="porta3d_regras.js?v=202612040900"></script>
     <script src="porta3d_quadro.js?v=202612040900"></script>
@@ -2677,7 +2677,9 @@
                 sobraVao: correrSis && n === 1 ? Math.max(0, vaoL - lfs[0]) : 0,
                 divH: parseInt(val('f-div-h')) || 0,
                 divV: parseInt(val('f-div-v')) || 0,
-                puxador: { tem, tipo: emb ? 'embutido' : sob ? 'sobreposto' : 'outro', tamanho: parseFloat(val('f-tamanho-pux')) || 0 },
+                puxador: { tem, tipo: emb ? 'embutido' : sob ? 'sobreposto' : 'outro', tamanho: parseFloat(val('f-tamanho-pux')) || 0,
+                    // desenho do puxador (aba Desenho 3D de Produtos): achado pelo modelo; Total e sobreposto/embutido não se misturam
+                    modelo: val('f-puxador'), acabamento: val('f-acab-pux'), total: nativoTotal() },
                 furos: { lista: comFuros ? furosLista.slice() : [], referenciaInvertida: isReferenciaInvertida },
                 trilhoSup: correrSis ? trilho3D(trilhoSup, 'Trilho superior') : null,
                 trilhoInf: correrSis && trilhoInf ? trilho3D(trilhoInf, 'Trilho inferior') : null

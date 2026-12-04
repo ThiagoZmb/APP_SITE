@@ -138,7 +138,8 @@
       geo: {
         perfil: String(geo.perfil || ''),
         acabamento: String(geo.acabamento || ''), // acabamento do perfil: define a cor (cores.porAcabamento da seção)
-        secao: geo.secao && typeof geo.secao === 'object' && geo.secao.tipo !== 'trilho' ? geo.secao : null, // injeção direta (teste/futuro traçador); senão busca pelo perfil. Trilho nunca é perfil de porta
+        secao: geo.secao && typeof geo.secao === 'object' && geo.secao.tipo !== 'trilho' && geo.secao.tipo !== 'puxador' ? geo.secao : null, // injeção direta (teste/futuro traçador); senão busca pelo perfil. Trilho e puxador nunca são perfil de porta
+        salienciaMax: num(geo.salienciaMax) > 0 ? num(geo.salienciaMax) : null,
         correr: !!geo.correr,
         vidroNaFrente: !!geo.vidroNaFrente, // seção virada: vidro na face +z, alumínio largo atrás
         altura, largura,
@@ -150,7 +151,10 @@
         puxador: {
           tem: !!pux.tem,
           tipo: pux.tipo === 'embutido' || pux.tipo === 'sobreposto' ? pux.tipo : 'outro',
-          tamanho: num(pux.tamanho) > 0 ? num(pux.tamanho) : PUX_TAM_PADRAO_MM
+          tamanho: num(pux.tamanho) > 0 ? num(pux.tamanho) : PUX_TAM_PADRAO_MM,
+          // desenho do puxador: pelo modelo (biblioteca) ou injetado (prévia do editor); total = o cadastro é puxador Total
+          modelo: String(pux.modelo || ''), acabamento: String(pux.acabamento || ''), total: !!pux.total,
+          secao: pux.secao && typeof pux.secao === 'object' && pux.secao.tipo === 'puxador' ? pux.secao : null
         },
         furos: {
           lista: Array.isArray(furos.lista) ? furos.lista.map(Number).filter(Number.isFinite) : [],
@@ -160,6 +164,21 @@
         trilhoInf: geo.trilhoInf ? dadosTrilho(geo.trilhoInf, 'Trilho inferior') : null
       }
     };
+  }
+
+  // lado da folha ocupado por uma posição de puxador ('esq' | 'dir' | 'topo' | 'base' | null)
+  function ladoDaPosicao(nome) {
+    const u = String(nome || '').toUpperCase();
+    if (u.startsWith('LATERAL')) return u.includes('ESQUERD') ? 'esq' : 'dir';
+    return u.startsWith('TOPO') ? 'topo' : u.startsWith('BASE') ? 'base' : null;
+  }
+
+  // puxador de apoio no correr: o que passa da face da porta é achatado até `max` mm (senão atravessaria a folha vizinha)
+  function achatarSaliencia(s, max) {
+    const ax = s.apoio[0], sai = s.largura - ax;
+    if (!(sai > max)) return s;
+    const anel = a => a.map(p => [p[0] <= ax ? p[0] : ax + (p[0] - ax) * max / sai, p[1]]);
+    return { ...s, largura: ax + max, contorno: anel(s.contorno), vazados: (s.vazados || []).map(anel) };
   }
 
   // a mesma seção espelhada na espessura (x -> largura - x): troca a face da frente com a de trás
@@ -191,6 +210,13 @@
     const caixas = [];
     const add = c => { caixas.push(c); return c; };
 
+    // desenho do puxador (calculo/perfil_secoes.js): só vale se o encaixe combina com o tipo atual (Total <-> canal do vidro)
+    const desenhoPux = g.puxador.tem ? g.puxador.secao || (SECOES && SECOES.puxadorPorModelo && g.puxador.modelo ? SECOES.puxadorPorModelo(g.puxador.modelo) : null) : null;
+    const puxVale = !!desenhoPux && (desenhoPux.canalVidro ? g.puxador.total : !!desenhoPux.apoio && !g.puxador.total);
+    const puxTotal = puxVale && desenhoPux.canalVidro ? (g.vidroNaFrente ? virarSecao(desenhoPux) : desenhoPux) : null;
+    const puxApoio = puxVale && !puxTotal ? (g.salienciaMax ? achatarSaliencia(desenhoPux, g.salienciaMax) : desenhoPux) : null;
+    const corPux = (puxVale && SECOES && SECOES.corDoPerfil(desenhoPux, g.puxador.acabamento)) || CORES.puxador;
+
     const somaL = g.folhas.reduce((a, f) => a + f.largura, 0);
     const totalW = somaL + g.gap * (n - 1) + g.sobraVao;
     const xIni = -totalW / 2; // centraliza em x = 0
@@ -202,58 +228,77 @@
       xCursor += L + g.gap;
       const zc = g.correr && n > 1 ? (i % 2 === 0 ? -AFASTO_CORRER_MM : AFASTO_CORRER_MM) : 0;
       const idf = `f${i + 1}`;
+      // lados em que o puxador Total desenhado ocupa o lugar da barra do perfil: lado -> nome da posição
+      const doPux = {};
+      if (puxTotal) f.posicoes.forEach(nome => { const l = ladoDaPosicao(nome); if (l && !doPux[l]) doPux[l] = nome; });
+      const porLado = fn => ({ esq: fn('esq'), dir: fn('dir'), topo: fn('topo'), base: fn('base') });
+      const larg = porLado(l => (doPux[l] ? puxTotal.altura : P));                                      // largura visível da barra
+      const rec = porLado(l => (doPux[l] ? puxTotal.canalVidro.y0 : sec ? sec.canalVidro.y0 : P));      // onde o vidro começa
       // perfis: 2 montantes inteiros + travessas entre eles (esquadro simples)
-      const gw = Math.max(0, L - 2 * P), gh = Math.max(0, H - 2 * P);
-      if (sec) {
-        // extrusão da seção: sx = espessura -> z da cena (y=0 da seção na borda externa), sy = para dentro da folha, sz = ao longo do comprimento.
-        // Os três eixos formam rotação própria (sem espelhamento); o pé (x = 0) fica sempre do lado -z, nos quatro lados.
-        const zIni = zc - T / 2, ez = [0, 0, 1];
-        const peca = (sufixo, comp, origem, sy, sz) => {
-          const c = {
-            id: `${idf}-perfil-${sufixo}`, tipo: 'perfil', folha: i, cor: corPerfil,
-            secao: sec, comprimento: comp, origem, eixos: { sx: ez, sy, sz }, junta: miter ? 'meia_esquadria' : 'reta'
-          };
-          c.x = origem[0] + sy[0] * P / 2 + sz[0] * comp / 2;
-          c.y = origem[1] + sy[1] * P / 2 + sz[1] * comp / 2;
-          c.z = zIni + T / 2;
-          c.w = Math.abs(sy[0]) * P + Math.abs(sz[0]) * comp;
-          c.h = Math.abs(sy[1]) * P + Math.abs(sz[1]) * comp;
-          c.d = T;
-          return add(c);
+      const gw = Math.max(0, L - larg.esq - larg.dir), gh = Math.max(0, H - larg.topo - larg.base);
+      const meioX = x0 + (larg.esq + L - larg.dir) / 2, meioY = (larg.base + H - larg.topo) / 2;
+      const zPerfil = zc - T / 2;
+      const zVidro = sec ? zPerfil + (sec.canalVidro.x0 + sec.canalVidro.x1) / 2 : zc;
+      // extrusão da seção: sx = espessura -> z da cena (y=0 da seção na borda externa), sy = para dentro da folha, sz = ao longo do comprimento.
+      // Os três eixos formam rotação própria (sem espelhamento); o pé (x = 0) fica sempre do lado -z, nos quatro lados.
+      // No lado do puxador Total, o meio do canal dele cai no plano do vidro e os cantos seguem a junta do perfil.
+      const barra = (lado, comp, origemXY, sy, sz) => {
+        const nome = doPux[lado];
+        const s = nome ? { ...puxTotal, junta: miter ? 'meia_esquadria' : 'reta' } : sec;
+        const zIni = nome ? zVidro - (s.canalVidro.x0 + s.canalVidro.x1) / 2 : zPerfil;
+        const origem = [origemXY[0], origemXY[1], zIni], Ps = larg[lado];
+        const c = {
+          ...(nome ? { id: `${idf}-pux${f.posicoes.indexOf(nome) + 1}`, tipo: 'puxador', posicao: nome, cor: corPux }
+            : { id: `${idf}-perfil-${lado}`, tipo: 'perfil', cor: corPerfil }),
+          folha: i, secao: s, comprimento: comp, origem, eixos: { sx: [0, 0, 1], sy, sz }, junta: miter ? 'meia_esquadria' : 'reta'
         };
-        peca('esq', H, [x0, 0, zIni], [1, 0, 0], [0, 1, 0]);
-        peca('dir', H, [x0 + L, H, zIni], [-1, 0, 0], [0, -1, 0]);
-        if (miter) {
-          // meia-esquadria: as 4 peças têm o comprimento EXTERNO (L nas travessas) e as pontas cortadas a 45°
-          // (ver PerfilSecoes.pontasPeca); o contorno externo da moldura fecha limpo nos cantos
-          peca('topo', L, [x0, H, zIni], [0, -1, 0], [1, 0, 0]);
-          peca('base', L, [x0 + L, 0, zIni], [0, 1, 0], [-1, 0, 0]);
-        } else {
-          peca('topo', gw, [x0 + P, H, zIni], [0, -1, 0], [1, 0, 0]);
-          peca('base', gw, [x0 + L - P, 0, zIni], [0, 1, 0], [-1, 0, 0]);
-        }
-        // vidro no canal: espessura = largura do canal; começa a y0 da borda externa em cada lado
-        const cv = sec.canalVidro;
-        add({ id: `${idf}-vidro`, tipo: 'vidro', folha: i, x: x0 + L / 2, y: H / 2, z: zIni + (cv.x0 + cv.x1) / 2, w: Math.max(0, L - 2 * cv.y0), h: Math.max(0, H - 2 * cv.y0), d: ESP_VIDRO_MM, cor: CORES.vidro, opacidade: OPACIDADE_VIDRO });
-      } else {
-        add({ id: `${idf}-perfil-esq`, tipo: 'perfil', folha: i, x: x0 + P / 2, y: H / 2, z: zc, w: P, h: H, d: T, cor: CORES.perfil });
-        add({ id: `${idf}-perfil-dir`, tipo: 'perfil', folha: i, x: x0 + L - P / 2, y: H / 2, z: zc, w: P, h: H, d: T, cor: CORES.perfil });
-        add({ id: `${idf}-perfil-topo`, tipo: 'perfil', folha: i, x: x0 + L / 2, y: H - P / 2, z: zc, w: gw, h: P, d: T, cor: CORES.perfil });
-        add({ id: `${idf}-perfil-base`, tipo: 'perfil', folha: i, x: x0 + L / 2, y: P / 2, z: zc, w: gw, h: P, d: T, cor: CORES.perfil });
-        // vidro (translúcido)
-        add({ id: `${idf}-vidro`, tipo: 'vidro', folha: i, x: x0 + L / 2, y: H / 2, z: zc, w: gw, h: gh, d: ESP_VIDRO_MM, cor: CORES.vidro, opacidade: OPACIDADE_VIDRO });
-      }
+        c.x = origem[0] + sy[0] * Ps / 2 + sz[0] * comp / 2;
+        c.y = origem[1] + sy[1] * Ps / 2 + sz[1] * comp / 2;
+        c.z = zIni + s.largura / 2;
+        c.w = Math.abs(sy[0]) * Ps + Math.abs(sz[0]) * comp;
+        c.h = Math.abs(sy[1]) * Ps + Math.abs(sz[1]) * comp;
+        c.d = s.largura;
+        return add(c);
+      };
+      const bloco = (lado, x, y, w, h) => add({ id: `${idf}-perfil-${lado}`, tipo: 'perfil', folha: i, x, y, z: zc, w, h, d: T, cor: CORES.perfil });
+      const comSecao = lado => !!(sec || doPux[lado]);
+      if (comSecao('esq')) barra('esq', H, [x0, 0], [1, 0, 0], [0, 1, 0]); else bloco('esq', x0 + P / 2, H / 2, P, H);
+      if (comSecao('dir')) barra('dir', H, [x0 + L, H], [-1, 0, 0], [0, -1, 0]); else bloco('dir', x0 + L - P / 2, H / 2, P, H);
+      // meia-esquadria: as 4 peças têm o comprimento EXTERNO (L nas travessas) e as pontas cortadas a 45°
+      // (ver PerfilSecoes.pontasPeca); o contorno externo da moldura fecha limpo nos cantos
+      if (comSecao('topo')) barra('topo', miter ? L : gw, [miter ? x0 : x0 + larg.esq, H], [0, -1, 0], [1, 0, 0]); else bloco('topo', meioX, H - P / 2, gw, P);
+      if (comSecao('base')) barra('base', miter ? L : gw, [miter ? x0 + L : x0 + L - larg.dir, 0], [0, 1, 0], [-1, 0, 0]); else bloco('base', meioX, P / 2, gw, P);
+      // vidro (translúcido): no canal; começa a rec da borda externa em cada lado
+      add({ id: `${idf}-vidro`, tipo: 'vidro', folha: i, x: x0 + (rec.esq + L - rec.dir) / 2, y: (rec.base + H - rec.topo) / 2, z: zVidro, w: Math.max(0, L - rec.esq - rec.dir), h: Math.max(0, H - rec.topo - rec.base), d: ESP_VIDRO_MM, cor: CORES.vidro, opacidade: OPACIDADE_VIDRO });
       // divisores (15 mm), igualmente espaçados na área do vidro
       for (let d = 1; d <= g.divH; d++) {
-        const yDown = P + gh / (g.divH + 1) * d;
-        add({ id: `${idf}-divh${d}`, tipo: 'divisor', folha: i, x: x0 + L / 2, y: H - yDown, z: zc, w: gw, h: DIVISOR_MM, d: T / 2, cor: CORES.perfil });
+        const yDown = larg.topo + gh / (g.divH + 1) * d;
+        add({ id: `${idf}-divh${d}`, tipo: 'divisor', folha: i, x: meioX, y: H - yDown, z: zc, w: gw, h: DIVISOR_MM, d: T / 2, cor: CORES.perfil });
       }
       for (let d = 1; d <= g.divV; d++) {
-        const xx = x0 + P + gw / (g.divV + 1) * d;
-        add({ id: `${idf}-divv${d}`, tipo: 'divisor', folha: i, x: xx, y: H / 2, z: zc, w: DIVISOR_MM, h: gh, d: T / 2, cor: CORES.perfil });
+        const xx = x0 + larg.esq + gw / (g.divV + 1) * d;
+        add({ id: `${idf}-divv${d}`, tipo: 'divisor', folha: i, x: xx, y: meioY, z: zc, w: DIVISOR_MM, h: gh, d: T / 2, cor: CORES.perfil });
       }
       // puxador: um sólido por posição escolhida na folha
-      if (g.puxador.tem) {
+      if (puxApoio) {
+        // sobreposto/embutido desenhado: o ponto de apoio encosta no canto onde a face da frente (+z) encontra a borda
+        const [ax, ay] = puxApoio.apoio, z = zc + T / 2 - ax;
+        f.posicoes.forEach((nome, k) => {
+          const lado = ladoDaPosicao(nome), r = lado && retanguloPuxador(nome, L, H, 0, 0, g.puxador.tamanho);
+          if (!r) return;
+          const emPe = lado === 'esq' || lado === 'dir', comp = emPe ? r[3] : r[2];
+          const yb = H - (r[1] + r[3]), xl = x0 + r[0];
+          const [origem, sy, sz] = lado === 'esq' ? [[x0 - ay, yb, z], [1, 0, 0], [0, 1, 0]]
+            : lado === 'dir' ? [[x0 + L + ay, yb + comp, z], [-1, 0, 0], [0, -1, 0]]
+              : lado === 'topo' ? [[xl, H + ay, z], [0, -1, 0], [1, 0, 0]]
+                : [[xl + comp, -ay, z], [0, 1, 0], [-1, 0, 0]];
+          add({
+            id: `${idf}-pux${k + 1}`, tipo: 'puxador', folha: i, posicao: nome, cor: corPux, secao: puxApoio, comprimento: comp, origem, eixos: { sx: [0, 0, 1], sy, sz }, junta: 'reta',
+            x: origem[0] + sy[0] * puxApoio.altura / 2 + sz[0] * comp / 2, y: origem[1] + sy[1] * puxApoio.altura / 2 + sz[1] * comp / 2, z: z + puxApoio.largura / 2,
+            w: Math.abs(sy[0]) * puxApoio.altura + Math.abs(sz[0]) * comp, h: Math.abs(sy[1]) * puxApoio.altura + Math.abs(sz[1]) * comp, d: puxApoio.largura
+          });
+        });
+      } else if (g.puxador.tem && !puxTotal) {
         const tipo = g.puxador.tipo;
         const esp = espessuraPuxador(tipo);
         const recuo = (tipo === 'embutido' || f.puxadorTotal) ? 0 : esp / 2;
@@ -271,12 +316,12 @@
           let cx, cy;
           if (lado === 'Topo' || lado === 'Base') {
             if (m < 0 || m > L) return;
-            cx = x0 + m; cy = lado === 'Topo' ? H - P / 2 : P / 2;
+            cx = x0 + m; cy = lado === 'Topo' ? H - larg.topo / 2 : larg.base / 2;
           } else {
             if (m < 0 || m > H) return;
             const yDown = g.furos.referenciaInvertida ? H - m : m;
             cy = H - yDown;
-            cx = lado === 'Direita' ? x0 + L - P / 2 : x0 + P / 2;
+            cx = lado === 'Direita' ? x0 + L - larg.dir / 2 : x0 + larg.esq / 2;
           }
           add({ id: `${idf}-furo${k + 1}`, tipo: 'furo', folha: i, x: cx, y: cy, z: zc, raio: FURO_DIAM_MM / 2, d: T + 1, cor: CORES.furo });
         });

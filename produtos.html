@@ -400,12 +400,19 @@
         details.pe-manual[open] > summary { margin-bottom: 10px; color: var(--text-dark); }
         .btn.btn-perigo { color: var(--danger-color); border-color: var(--danger-color); }
         .pe-raiz-btn:disabled, #pe-raiz .btn:disabled { opacity: .5; cursor: not-allowed; }
+        #pe-raiz .btn[hidden] { display: none; }
         @media (prefers-reduced-motion: reduce) { .pe-palco canvas { transition: none; } }
         /* trilho (classe Trilhos): sem canal do vidro, vidro nem junta */
         [data-pe-so-trilho] { display: none !important; }
         .pe-trilho p[data-pe-so-trilho] { display: block !important; }
         .pe-trilho span[data-pe-so-trilho] { display: inline !important; }
         .pe-trilho [data-pe-so-perfil] { display: none !important; }
+        /* puxador (classe Puxador): Total usa o canal, como o perfil; Sobreposto/Embutido (.pe-apoio) usa o ponto de apoio; nenhum pergunta a junta */
+        #pe-raiz:not(.pe-apoio) [data-pe-so-apoio] { display: none !important; }
+        #pe-raiz:not(.pe-pux) [data-pe-so-pux] { display: none !important; }
+        .pe-apoio [data-pe-so-perfil] { display: none !important; }
+        .pe-pux [data-pe-junta] { display: none !important; }
+        .pe-pux [data-pe-nao-pux] { display: none !important; }
     </style>
     <link rel="stylesheet" href="tema.css?v=202612061500">
     <script src="layout.js?v=202612061600" defer></script>
@@ -560,7 +567,7 @@
                                                 <input type="file" id="pa-arq" accept="image/png,image/jpeg" hidden>
                                             </div>
                                             <div class="pa-solta" id="pa-solta" tabindex="0" role="button" aria-label="Arraste uma imagem PNG ou JPEG até aqui, cole, ou clique para escolher o arquivo">Arraste ou cole a imagem aqui (PNG ou JPEG, até 3 MB) ou clique para escolher</div>
-                                            <p class="dica">Use o desenho do corte em linhas escuras sobre fundo claro, sem foto inclinada e na mesma orientação do cadastro<span data-pe-so-perfil> (canal do vidro aberto para cima)</span>. Linhas de cota não podem encostar no desenho. A imagem é lida no seu computador e não é enviada.</p>
+                                            <p class="dica">Use o desenho do corte em linhas escuras sobre fundo claro, sem foto inclinada e na mesma orientação do cadastro<span data-pe-so-perfil> (canal do vidro aberto para cima)</span><span data-pe-so-apoio> (depois dá para virar o puxador na prévia 3D)</span>. Linhas de cota não podem encostar no desenho. A imagem é lida no seu computador e não é enviada.</p>
                                         </div>
                                     </div>
                                 </div>
@@ -581,7 +588,7 @@
                                 <div class="pa-passo" id="pa-passo3" hidden>
                                     <div class="pa-passo-cab"><span class="pa-num">3</span> Conferir</div>
                                     <div class="pa-situacao" id="pa-situacao" role="status" aria-live="polite"></div>
-                                    <p class="dica">Por cima da imagem estão o contorno (laranja) e os vazados (azul)<span data-pe-so-perfil>, além do canal do vidro (verde tracejado). Clique dentro do canal do vidro para marcá-lo ou refazer</span>. Se o desenho marcado não for o certo, clique no certo. A prévia 3D e as configurações (parede, cores) estão logo abaixo.</p>
+                                    <p class="dica">Por cima da imagem estão o contorno (laranja) e os vazados (azul)<span data-pe-so-perfil>, além do canal do vidro (verde tracejado). Clique dentro do canal do vidro para marcá-lo ou refazer</span><span data-pe-so-apoio>, além do ponto de apoio (verde). Clique no ponto do desenho que encosta no canto da porta, onde a face da frente encontra a borda, para marcá-lo ou refazer</span>. Se o desenho marcado não for o certo, clique no certo. A prévia 3D e as configurações (parede, cores) estão logo abaixo.</p>
                                     <div class="pa-conferir">
                                         <div class="pa-palco" id="pa-palco"><canvas id="pa-canvas" aria-label="Imagem do perfil com o desenho extraído por cima; clique no canal do vidro"></canvas></div>
                                         <div class="pa-lado">
@@ -593,7 +600,7 @@
                                                 <h5>Avisos</h5>
                                                 <ul class="pa-avisos" id="pa-avisos"></ul>
                                             </div>
-                                            <div class="pa-junta" id="pa-junta-box" role="group" aria-labelledby="pa-junta-pergunta" data-pe-so-perfil>
+                                            <div class="pa-junta" id="pa-junta-box" role="group" aria-labelledby="pa-junta-pergunta" data-pe-junta data-pe-so-perfil>
                                                 <div class="pa-junta-pergunta" id="pa-junta-pergunta">Corte a 45° ou reto?</div>
                                                 <p class="dica" id="pa-junta-dica">O corte da seção não mostra como as peças se encontram nos cantos: confirme.</p>
                                                 <div class="pa-grupo">
@@ -637,6 +644,7 @@
                                     <button type="button" class="btn btn-mini ativo" data-modo="contorno">Contorno externo</button>
                                     <button type="button" class="btn btn-mini" data-modo="vazado">Vazado</button>
                                     <button type="button" class="btn btn-mini" data-modo="canal" data-pe-so-perfil>Canal do vidro</button>
+                                    <button type="button" class="btn btn-mini" data-modo="apoio" data-pe-so-apoio>Ponto de apoio</button>
                                 </div>
                                 <div class="pe-grupo" data-pe-edita>
                                     <label class="pe-check"><input type="checkbox" id="pe-ima" checked> Ímã</label>
@@ -666,12 +674,12 @@
                             <div class="pe-grade">
                                 <div>
                                     <div class="pe-secao" id="pe-config">
-                                        <h4>Configurações <span data-pe-so-perfil>do perfil</span><span data-pe-so-trilho>do trilho</span></h4>
+                                        <h4>Configurações <span data-pe-so-pux>do puxador</span><span data-pe-so-perfil data-pe-nao-pux>do perfil</span><span data-pe-so-trilho>do trilho</span></h4>
                                         <div class="pe-campos">
                                             <div class="form-group"><label for="pe-altura">Altura (mm)</label><input id="pe-altura" class="num" readonly></div>
                                             <div class="form-group"><label for="pe-largura">Largura (mm)</label><input id="pe-largura" class="num" readonly></div>
                                             <div class="form-group"><label for="pe-parede">Parede (mm)</label><input id="pe-parede" class="num" inputmode="decimal"></div>
-                                            <div class="form-group dobro" data-pe-so-perfil><label for="pe-junta">Junta nos cantos</label><select id="pe-junta"></select></div>
+                                            <div class="form-group dobro" data-pe-junta data-pe-so-perfil><label for="pe-junta">Junta nos cantos</label><select id="pe-junta"></select></div>
                                             <div class="form-group" data-pe-so-perfil><label for="pe-vidro">Vidro</label><input id="pe-vidro" class="num" value="4 mm (fixo)" readonly></div>
                                         </div>
                                         <div class="pe-erro-linha" id="pe-parede-erro"></div>
@@ -684,6 +692,15 @@
                                         </div>
                                         <div class="pe-erro-linha" id="pe-canal-erro"></div>
                                         <button type="button" class="btn btn-mini" id="pe-canal-limpar" data-pe-edita>Limpar canal</button>
+                                        </div>
+                                        <div id="pe-apoio-bloco" data-pe-so-apoio>
+                                        <h4 style="margin-top:14px">Ponto de apoio (mm)</h4>
+                                        <p class="dica">O ponto do desenho que encosta no canto da porta, onde a face da frente encontra a borda.</p>
+                                        <div class="pe-campos">
+                                            <div class="form-group"><label for="pe-apoio-x">x (da esquerda)</label><input id="pe-apoio-x" class="num" inputmode="decimal"></div>
+                                            <div class="form-group"><label for="pe-apoio-y">y (de baixo)</label><input id="pe-apoio-y" class="num" inputmode="decimal"></div>
+                                        </div>
+                                        <div class="pe-erro-linha" id="pe-apoio-erro"></div>
                                         </div>
                                         <div id="pe-estimada-box" hidden>
                                             <h4 style="margin-top:14px">Valores estimados (confira e marque)</h4>
@@ -707,6 +724,11 @@
                                     <div class="pe-secao">
                                         <h4>Prévia 3D</h4>
                                         <div class="form-group" style="margin-bottom:10px"><label for="pe-prev-acab">Acabamento da prévia</label><select id="pe-prev-acab"></select></div>
+                                        <div class="pe-grupo" data-pe-so-apoio data-pe-edita role="group" aria-label="Virar o puxador" style="margin-bottom:10px">
+                                            <button type="button" class="btn btn-mini" id="pe-virar-h">Virar na horizontal</button>
+                                            <button type="button" class="btn btn-mini" id="pe-virar-v">Virar na vertical</button>
+                                            <button type="button" class="btn btn-mini" id="pe-girar">Girar 90°</button>
+                                        </div>
                                         <div class="pe-cena" id="pe-cena"></div>
                                         <div class="pe-prev-status" id="pe-prev-status" role="status"></div>
                                     </div>
@@ -746,13 +768,13 @@
         </div>
     </div>
 
-    <script src="calculo/perfil_secoes.js?v=202612100100"></script>
-    <script src="calculo/perfil_imagem.js?v=202612110100"></script>
-    <script src="calculo/perfil_pixels.js?v=202612110100"></script>
-    <script src="desenho3d.js?v=202612100700"></script>
-    <script src="calculo/perfil_traco.js?v=202612100100"></script>
-    <script src="perfil_editor.js?v=202612110100"></script>
-    <script src="perfil_auto.js?v=202612110100"></script>
+    <script src="calculo/perfil_secoes.js?v=202612120100"></script>
+    <script src="calculo/perfil_imagem.js?v=202612120100"></script>
+    <script src="calculo/perfil_pixels.js?v=202612120100"></script>
+    <script src="desenho3d.js?v=202612120100"></script>
+    <script src="calculo/perfil_traco.js?v=202612120100"></script>
+    <script src="perfil_editor.js?v=202612120100"></script>
+    <script src="perfil_auto.js?v=202612120100"></script>
     <script src="produtos_dependencias_tela.js?v=202611111200"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';
@@ -826,6 +848,7 @@
         let alterado = false;
         let classeSalva = '';      // classe GRAVADA do produto aberto (o select pode estar adiante); o desenho do perfil só vale para Perfil gravado
         let temImagemSalva = false;
+        let tipoPuxSalvo = '';     // Tipo de puxador GRAVADO do produto aberto: decide o encaixe do desenho 3D
         let acabamentosDoProduto = [];
         let fotoPendente = null;   // Blob comprimido aguardando o Salvar
         let fotoUrl = null;
@@ -959,10 +982,12 @@
             $('regra-classe').classList.toggle('visivel', !!regra);
         }
         $('f-classe').addEventListener('change', () => { aplicarRegrasClasse(true); avisarEditorPerfil(false); });
+        $('f-tipo-pux').addEventListener('change', () => avisarEditorPerfil(false));
         // Aba "Desenho 3D" (perfil_editor.js): avisa o editor de qual produto está na ficha
         function avisarEditorPerfil(recarregar) {
             const info = {
                 codigo: selecionado, modelo: $('f-modelo').value.trim(), classe: $('f-classe').value, classeSalva,
+                tipoPuxador: $('f-tipo-pux').value, tipoPuxadorSalvo: tipoPuxSalvo,
                 salvo: selecionado !== null && selecionado !== undefined, temImagem: temImagemSalva, acabamentos: acabamentosDoProduto, recarregar: !!recarregar
             };
             if (window.PerfilEditor) PerfilEditor.produtoMudou(info);
@@ -1249,7 +1274,7 @@
             aplicarRegrasClasse(false);
             atualizarResumo();
             marcarAlterado(false);
-            classeSalva = ''; temImagemSalva = false; acabamentosDoProduto = [];
+            classeSalva = ''; tipoPuxSalvo = ''; temImagemSalva = false; acabamentosDoProduto = [];
             avisarEditorPerfil(true);
         }
         async function abrirProduto(codigo) {
@@ -1276,7 +1301,7 @@
                 document.querySelectorAll('.prod-linha').forEach(l => l.classList.toggle('selecionado', l.dataset.codigo === String(p.codigo)));
                 renderPermissoes(p.permitidos); iniciarEditorDependencias(p.codigo);
                 marcarAlterado(false);
-                classeSalva = p.classe || ''; temImagemSalva = !!p.temImagem; acabamentosDoProduto = (p.permitidos && p.permitidos.acabamentos) || [];
+                classeSalva = p.classe || ''; tipoPuxSalvo = p.tipoPuxador && p.tipoPuxador !== '0' ? p.tipoPuxador : ''; temImagemSalva = !!p.temImagem; acabamentosDoProduto = (p.permitidos && p.permitidos.acabamentos) || [];
                 avisarEditorPerfil(true);
                 if (p.temImagem) carregarFoto(p.codigo); else mostrarFoto(null);
             } catch (e) {

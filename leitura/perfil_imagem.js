@@ -216,7 +216,7 @@ function registrarLeituraImagemPerfil({ rota, pool, opcoes = {} }) {
       catch (e) { console.error('[perfil_imagem] erro ao ler o produto:', e.code || e.message); return res.status(500).json({ error: 'Erro de servidor' }); }
       if (!prod) return res.status(404).json({ error: 'Produto não encontrado.' });
       const tipoSecao = tipoDaClasse(prod.CLASSE);
-      if (!tipoSecao) return res.status(422).json({ error: 'Só produtos da classe Perfil ou Trilhos têm desenho de seção.' });
+      if (!tipoSecao || tipoSecao === 'puxador') return res.status(422).json({ error: 'Só produtos da classe Perfil ou Trilhos têm desenho de seção.' });
       const modelo = String(prod.MODELO || '').trim();
       if (!modelo) return res.status(422).json({ error: 'O produto não tem modelo cadastrado.' });
 

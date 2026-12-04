@@ -360,7 +360,8 @@
     const altura = lerMm(o.alturaMm), largura = lerMm(o.larguraMm);
     if (!(altura > 0) || !(largura > 0)) return falha('medidas', 'Digite a altura e a largura da seção em mm (entre 1 e 300).');
     if (!an || !an.ok) return an || falha('imagem', 'Escolha uma imagem.');
-    const trilho = o.tipo === 'trilho';
+    const trilho = o.tipo === 'trilho', puxador = o.tipo === 'puxador';
+    const apoio = puxador && o.encaixe === 'apoio', semCanal = trilho || apoio;
     const escolhido = Number.isInteger(o.componente) && an.lista[o.componente] ? o.componente : an.candidatos[0].id;
     const rec = recortar(an, escolhido), f = an.f;
     const emPx = p => [(p[0] + rec.ox) / f, (p[1] + rec.oy) / f];
@@ -390,7 +391,7 @@
     const mmPorPxOriginal = (kx + ky) / 2;
     const parede = espessura(rec) / f * mmPorPxOriginal;
     let canal = null, canalAuto = false, erroCanal = '';
-    if (!trilho) {
+    if (!semCanal) {
       if (o.cliqueCanal) {
         const c = medirCanal(rec, o.cliqueCanal[0] * f - rec.ox, o.cliqueCanal[1] * f - rec.oy);
         if (c.erro) erroCanal = c.erro; else canal = c;
@@ -418,15 +419,19 @@
         ]
       };
       resultado = PI.montarProposta(leitura, {
-        codigo: o.codigo, modelo: o.modelo, largura: an.W, altura: an.H, ...(trilho ? { tipo: 'trilho' } : {}),
+        codigo: o.codigo, modelo: o.modelo, largura: an.W, altura: an.H, ...(trilho || puxador ? { tipo: o.tipo } : {}),
+        ...(puxador ? { encaixe: o.encaixe, cliqueApoio: o.cliqueApoio || undefined } : {}),
         parede, tolAgrupar: Math.min(0.35, Math.max(0.1, mmPorPxOriginal)), origemPixels: true
       });
-      if (resultado.ok || (!trilho && !canal && resultado.rascunho)) break;
+      if (resultado.ok || (!trilho && (apoio || !canal) && resultado.rascunho)) break;
     }
 
     const sobre = resultado.sobreposicao ? { ...resultado.sobreposicao, caixa: cantos, cotas: [] } : { caixa: cantos, contorno: [], vazados: [], canal: null };
     const avisos = (resultado.avisos || []).slice();
-    if (!trilho && !canal) {
+    if (apoio && !resultado.ok && resultado.rascunho) {
+      return { ...base, ok: false, etapa: 'apoio', sobreposicao: sobre, rascunho: resultado.rascunho, divergencia: div, calibracao: resultado.calibracao || null, erros: resultado.erros, avisos };
+    }
+    if (!semCanal && !canal) {
       return {
         ...base, ok: false, etapa: 'canal', sobreposicao: sobre, rascunho: resultado.rascunho || null, divergencia: div,
         calibracao: resultado.calibracao || null,
@@ -437,7 +442,7 @@
     if (!resultado.ok) return { ...base, ok: false, etapa: 'geometria', sobreposicao: sobre, erros: resultado.erros, avisos, divergencia: div };
     const s = resultado.secao;
     if (canalAuto) avisos.unshift('Canal do vidro detectado sozinho: confira e, se estiver errado, clique dentro do canal certo.');
-    if (!trilho && s.canalVidro.x1 - s.canalVidro.x0 < VIDRO_MM) avisos.unshift(`O canal marcado tem ${fmt(s.canalVidro.x1 - s.canalVidro.x0)} mm, menos que o vidro de ${VIDRO_MM} mm: confira o ponto clicado e a largura digitada.`);
+    if (!semCanal && s.canalVidro.x1 - s.canalVidro.x0 < VIDRO_MM) avisos.unshift(`O canal marcado tem ${fmt(s.canalVidro.x1 - s.canalVidro.x0)} mm, menos que o vidro de ${VIDRO_MM} mm: confira o ponto clicado e a largura digitada.`);
     return { ...base, ok: true, etapa: 'pronto', secao: s, sobreposicao: sobre, calibracao: resultado.calibracao, avisos, canalAuto, divergencia: div, erros: [] };
   }
 

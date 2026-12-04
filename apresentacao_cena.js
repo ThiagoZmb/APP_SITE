@@ -21,7 +21,7 @@
   const PAINEL = 18;            // chapa do móvel
   const PROF_ARMARIO = 600, PROF_AEREO = 350, PROF_PAREDE = 120;
   const BASE_ARMARIO = 60, BASE_AEREO = 1450, BASE_GAVETA = 400;
-  const PASSO_RAIA = 44, FOLGA_PAR = 3, CURSO_GAVETA = 400, PROF_GAVETA = 450;
+  const PASSO_RAIA = 44, FOLGA_PAR = 3, CURSO_GAVETA = 400, PROF_GAVETA = 450, SALIENCIA_CORRER = 6;
   const ANG_GIRO = 100, ANG_BASC = 90;
 
   const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -63,6 +63,8 @@
   function montarFolha(dados, f, altura, visual, mats, comFuros) {
     // porta de armário (giro, basculante, gaveta): vidro por fora e a face larga por dentro, onde vai o caneco da dobradiça
     const r = D3.montarCaixas({ ...dados.geo, correr: false, vidroNaFrente: dados.frente !== 'Porta de Correr', altura, largura: f.largura,
+      // folhas de correr lado a lado: o puxador desenhado sai no máximo isto da face (o vão entre as raias é de 8 mm ou mais)
+      salienciaMax: dados.frente === 'Porta de Correr' && dados.geo.folhas.length > 1 ? SALIENCIA_CORRER : null,
       folhas: [{ largura: f.largura, posicoes: f.posicoes, puxadorTotal: f.puxadorTotal, ladoFuro: comFuros && f.temFuro ? f.lado : '' }],
       gap: 0, sobraVao: 0, furos: comFuros ? dados.geo.furos : { lista: [] }, trilhoSup: null, trilhoInf: null }); // furos: só no 3D do quadro
     const caixas = r.caixas.map(c => (c.tipo === 'vidro' ? { ...c, cor: visual.cor, opacidade: visual.opacidade, metal: visual.metal, rugosidade: visual.rugosidade, listras: !!visual.listras, ...(visual.reflexo !== undefined ? { reflexo: visual.reflexo } : {}), ...(visual.trama ? { trama: true, d: ESPESSURA_TRAMA } : {}) } : c))
@@ -131,7 +133,7 @@
       const montadas = lista.map(f => montarFolha(dados, f, H, visual, mats, !!e.comFuros));
       // no correr o puxador não passa da espessura da folha (senão atravessaria a folha da raia vizinha)
       // nem passa da lateral da folha (entraria no batente)
-      montadas.forEach(m => { m.caixas = m.caixas.map(c => (c.tipo === 'puxador' ? { ...c, d: Math.min(c.d, m.espessura + 2), x: Math.max(-(m.largura - c.w) / 2, Math.min((m.largura - c.w) / 2, c.x)) } : c)); });
+      montadas.forEach(m => { m.caixas = m.caixas.map(c => (c.tipo === 'puxador' && !c.secao ? { ...c, d: Math.min(c.d, m.espessura + 2), x: Math.max(-(m.largura - c.w) / 2, Math.min((m.largura - c.w) / 2, c.x)) } : c)); });
       passo = Math.max(PASSO_RAIA, Math.max(...montadas.map(m => m.espessura)) + 8);
       folhas = lista.map((f, i) => {
         const m = montadas[i];

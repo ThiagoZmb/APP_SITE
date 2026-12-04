@@ -20,7 +20,9 @@ const PERFIS = {
   Vendedor: ['orcamentos.criar'],
   'Sem acesso': ['pedidos.ver']
 };
-const PRODUTOS = { 13: { CODIGO: 13, MODELO: '1036', CLASSE: 'Perfil' }, 14: { CODIGO: 14, MODELO: 'P-14', CLASSE: 'Perfil' }, 80: { CODIGO: 80, MODELO: 'PUX', CLASSE: 'Puxador' } };
+const PRODUTOS = { 13: { CODIGO: 13, MODELO: '1036', CLASSE: 'Perfil' }, 14: { CODIGO: 14, MODELO: 'P-14', CLASSE: 'Perfil' }, 80: { CODIGO: 80, MODELO: 'PUX', CLASSE: 'Puxador', TIPO_PUXADOR: 'Total' },
+  81: { CODIGO: 81, MODELO: 'SOB', CLASSE: 'Puxador', TIPO_PUXADOR: 'Sobreposto' }, 82: { CODIGO: 82, MODELO: 'SEM', CLASSE: 'Puxador', TIPO_PUXADOR: '' },
+  83: { CODIGO: 83, MODELO: 'ZERO', CLASSE: 'Puxador', TIPO_PUXADOR: '0' }, 90: { CODIGO: 90, MODELO: 'VID', CLASSE: 'Revestimento' } };
 const clone = o => JSON.parse(JSON.stringify(o));
 const secaoBoa = (extra = {}) => ({
   versao: 2, largura: 20, altura: 40, parede: 1.5,
@@ -38,7 +40,7 @@ async function preparar(t, perfil = 'Editor') {
     [/INSERT INTO web_auditoria/, (sql, [quando, quem, acao, alvo, detalhe]) => { estado.auditoria.push({ quem, acao, alvo, detalhe: JSON.parse(detalhe) }); return { affectedRows: 1 }; }],
     [/^SELECT codigo, modelo, secao FROM web_perfil_secoes/, () => [...estado.linhas.values()].sort((a, b) => a.codigo - b.codigo)],
     [/^SELECT codigo, modelo, secao, atualizado_em, atualizado_por FROM web_perfil_secoes/, (sql, [c]) => (estado.linhas.has(c) ? [estado.linhas.get(c)] : [])],
-    [/^SELECT CODIGO, MODELO, CLASSE FROM cadastro_de_produtos/, (sql, [c]) => (PRODUTOS[c] ? [PRODUTOS[c]] : [])],
+    [/^SELECT CODIGO, MODELO, CLASSE, TIPO_PUXADOR FROM cadastro_de_produtos/, (sql, [c]) => (PRODUTOS[c] ? [PRODUTOS[c]] : [])],
     [/^INSERT INTO web_perfil_secoes/, (sql, [codigo, modelo, secao, versao_esquema, atualizado_em, atualizado_por]) => {
       assert.match(sql, /ON DUPLICATE KEY UPDATE/);
       estado.linhas.set(codigo, { codigo, modelo, secao, versao_esquema, atualizado_em, atualizado_por }); return { affectedRows: 1 };
@@ -126,7 +128,7 @@ test('PUT /perfil_secoes/:codigo: recusa seção quebrada, produto que não é P
   assert.equal((await put('/perfil_secoes/14', { contorno: 'x' })).status, 400);
   assert.equal((await put('/perfil_secoes/14', [1, 2])).status, 400);
   assert.equal((await put('/perfil_secoes/14', secaoBoa({ codigo: 99 }))).status, 400);
-  assert.equal((await put('/perfil_secoes/80', secaoBoa())).status, 422);    // puxador
+  assert.equal((await put('/perfil_secoes/90', secaoBoa())).status, 422);    // classe sem desenho
   assert.equal((await put('/perfil_secoes/999', secaoBoa())).status, 404);   // não existe
   assert.equal((await put('/perfil_secoes/xx', secaoBoa())).status, 400);
   assert.equal(estado.linhas.size, 1); assert.equal(estado.auditoria.length, 0);
@@ -244,4 +246,25 @@ test('instalarTabelas acrescenta semente_rev em web_perfil_secoes quando falta',
   const f = criarPoolFalso([]);
   await instalarTabelas(f);
   assert.ok(f.chamadas.some(c => /ALTER TABLE web_perfil_secoes ADD COLUMN semente_rev INT NULL/.test(c.sql)));
+});
+
+test('PUT puxador: o cadastro decide o encaixe', async t => {
+  const { put } = await preparar(t);
+  const semCanal = secaoBoa({ canalVidro: undefined, apoio: [2, 3] });
+  let r = await put('/perfil_secoes/80', secaoBoa({ junta: 'meia_esquadria' }));
+  assert.equal(r.status, 200);
+  let s = (await r.json()).secao;
+  assert.equal(s.tipo, 'puxador'); assert.equal(s.junta, 'reta'); assert.ok(s.canalVidro && !s.apoio);
+  assert.equal((await put('/perfil_secoes/80', semCanal)).status, 400);        // Total pede canal
+  r = await put('/perfil_secoes/81', semCanal);
+  assert.equal(r.status, 200); assert.deepEqual((await r.json()).secao.apoio, [2, 3]);
+  assert.equal((await put('/perfil_secoes/81', secaoBoa())).status, 400);      // Sobreposto pede apoio
+  assert.equal((await put('/perfil_secoes/81', secaoBoa({ apoio: [2, 3] }))).status, 400); // os dois
+  for (const c of [82, 83]) {
+    r = await put('/perfil_secoes/' + c, semCanal);
+    assert.equal(r.status, 422); assert.match((await r.json()).error, /Tipo de puxador/);
+  }
+  r = await put('/perfil_secoes/14', secaoBoa({ tipo: 'puxador', apoio: [1, 1] })); // o tipo do corpo não vale
+  assert.equal(r.status, 200); s = (await r.json()).secao;
+  assert.equal(s.tipo, undefined); assert.equal(s.apoio, undefined);
 });

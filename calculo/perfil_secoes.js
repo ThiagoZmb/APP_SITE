@@ -20,6 +20,11 @@
 // Sem o campo tipo a seção é de perfil (todas as gravadas antes). x = profundidade do trilho (0 = lado de trás),
 // y = altura como no corte do cadastro (y = 0 embaixo). Trilho duplo é um contorno só. As duas bibliotecas são separadas:
 // porModelo/porCodigo/lista só veem perfis; trilhoPorModelo/listaTrilhos só trilhos.
+//
+// SEÇÃO DE PUXADOR (classe Puxador): tipo:'puxador', junta sempre 'reta' e UM dos dois encaixes, conforme o Tipo de puxador:
+//   Total: canalVidro (a barra do puxador é aquele lado da porta);
+//   Sobreposto/Embutido: apoio:[x,y] (o ponto que encosta no canto onde a face da frente encontra a borda da porta).
+// Biblioteca própria: puxadorPorModelo/listaPuxadores.
 // ==========================================================================
 (function (raiz, fabrica) {
   const lib = fabrica();
@@ -35,7 +40,7 @@
   const REGEX_COR = /^#[0-9a-fA-F]{6}$/;
   const EPS = 1e-9;
 
-  const TIPOS_DA_CLASSE = { PERFIL: 'perfil', TRILHOS: 'trilho' };
+  const TIPOS_DA_CLASSE = { PERFIL: 'perfil', TRILHOS: 'trilho', PUXADOR: 'puxador' };
   const norm = s => String(s == null ? '' : s).trim().toUpperCase();
   // chave de acabamento: sem acento, maiúscula, espaços unificados ("Anodizado Fosco" == "ANODIZADO  FOSCO")
   const chaveAcabamento = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
@@ -126,6 +131,19 @@
   // Tipo de seção pela CLASSE do cadastro: 'perfil', 'trilho' ou null (classe sem desenho).
   function tipoDaClasse(classe) { return TIPOS_DA_CLASSE[norm(classe)] || null; }
   const ehTrilho = s => !!s && s.tipo === 'trilho';
+  const ehPuxador = s => !!s && s.tipo === 'puxador';
+  // Encaixe exigido pelo Tipo de puxador do cadastro: 'canal' (Total), 'apoio' (Sobreposto/Embutido) ou null (sem tipo).
+  function encaixeDoTipo(tipoPuxador) {
+    const t = norm(tipoPuxador);
+    return t.includes('TOTAL') ? 'canal' : t.includes('EMBUTIDO') || t.includes('SOBREPOSTO') ? 'apoio' : null;
+  }
+  // O que a aba "Desenho 3D" desenha para um produto: 'perfil' | 'trilho' | 'pux-total' | 'pux-apoio' | 'pux-sem-tipo' | null
+  function especieDoDesenho(classe, tipoPuxador) {
+    const t = tipoDaClasse(classe);
+    if (t !== 'puxador') return t;
+    const e = encaixeDoTipo(tipoPuxador);
+    return e === 'canal' ? 'pux-total' : e === 'apoio' ? 'pux-apoio' : 'pux-sem-tipo';
+  }
 
   const ehPonto = q => Array.isArray(q) && q.length === 2 && q.every(v => typeof v === 'number' && Number.isFinite(v));
   const poliOk = p => Array.isArray(p) && p.length >= 3 && p.every(ehPonto);
@@ -187,11 +205,19 @@
       }
     }
 
-    if (s.tipo !== undefined && s.tipo !== 'perfil' && s.tipo !== 'trilho') erros.push('tipo de seção inválido');
+    if (s.tipo !== undefined && s.tipo !== 'perfil' && s.tipo !== 'trilho' && s.tipo !== 'puxador') erros.push('tipo de seção inválido');
     const c = s.canalVidro;
+    const temApoio = ehPuxador(s) && s.apoio !== undefined;
+    if (ehPuxador(s)) {
+      if ((c === undefined) === !temApoio) erros.push('puxador precisa do canal do vidro ou do ponto de apoio (um dos dois)');
+      if (temApoio && !(ehPonto(s.apoio) && s.apoio[0] >= 0 && s.apoio[1] >= 0 && s.apoio[0] <= s.largura && s.apoio[1] <= s.altura)) erros.push('ponto de apoio inválido (dentro da seção)');
+      if (s.junta !== undefined && s.junta !== 'reta') erros.push('no puxador o corte é sempre reto');
+    }
     if (ehTrilho(s)) {
       if (c !== undefined) erros.push('trilho não tem canal do vidro');
       if (s.junta !== undefined && s.junta !== 'reta') erros.push('no trilho o corte é sempre reto');
+    } else if (ehPuxador(s) && c === undefined) {
+      // puxador sobreposto/embutido: sem canal (o encaixe é o apoio, conferido acima)
     } else if (!c || typeof c !== 'object' || ![c.x0, c.x1, c.y0].every(v => typeof v === 'number' && Number.isFinite(v))
       || !(c.x1 > c.x0) || c.x0 < 0 || c.x1 > s.largura || !(c.y0 >= 0) || c.y0 > s.altura) erros.push('canal do vidro inválido (dentro da seção, x1 > x0)');
     if (!(typeof s.parede === 'number' && s.parede > 0 && s.parede <= Math.min(s.largura, s.altura) / 2)) erros.push('parede inválida');
@@ -244,6 +270,11 @@
     r.estimada = s.estimada === undefined ? [] : copia(s.estimada);
     if (s.tipo !== undefined && s.tipo !== 'perfil') r.tipo = s.tipo; // valor desconhecido fica para validar() recusar
     if (r.tipo === 'trilho') { delete r.canalVidro; r.junta = 'reta'; }
+    if (r.tipo === 'puxador') {
+      r.junta = 'reta';
+      if (r.canalVidro === undefined) delete r.canalVidro;
+      if (s.apoio !== undefined) r.apoio = copia(s.apoio);
+    }
     return r;
   }
 
@@ -270,30 +301,34 @@
 
   const secoes = new Map();   // perfis; chave = modelo normalizado
   const trilhos = new Map();  // trilhos: nunca se misturam com os perfis
+  const puxadores = new Map(); // puxadores: idem
+  const mapaDe = s => (ehTrilho(s) ? 'trilho' : ehPuxador(s) ? 'puxador' : 'perfil');
   function registrar(s) {
     const normal = normalizar(s);
     const erros = validar(normal);
     if (erros.length) throw new Error(`Seção do perfil ${s && s.modelo} inválida: ${erros.join('; ')}`);
-    (ehTrilho(normal) ? trilhos : secoes).set(norm(normal.modelo), normal);
+    ({ perfil: secoes, trilho: trilhos, puxador: puxadores })[mapaDe(normal)].set(norm(normal.modelo), normal);
     return normal;
   }
   // Troca TODO o conteúdo pela lista vinda do servidor (a biblioteca é a fonte da verdade: seção apagada sai daqui).
   // Seções inválidas são ignoradas (não derrubam as outras). Devolve { registradas, ignoradas:[{modelo, erros}] }.
   function substituirTodas(lista) {
-    const novas = new Map(), novosTrilhos = new Map(), ignoradas = [];
+    const novos = { perfil: new Map(), trilho: new Map(), puxador: new Map() }, ignoradas = [];
     for (const s of Array.isArray(lista) ? lista : []) {
       const normal = normalizar(s), erros = validar(normal);
-      if (erros.length) ignoradas.push({ modelo: s && s.modelo, erros }); else (ehTrilho(normal) ? novosTrilhos : novas).set(norm(normal.modelo), normal);
+      if (erros.length) ignoradas.push({ modelo: s && s.modelo, erros }); else novos[mapaDe(normal)].set(norm(normal.modelo), normal);
     }
-    secoes.clear();
-    novas.forEach((v, k) => secoes.set(k, v));
-    trilhos.clear();
-    novosTrilhos.forEach((v, k) => trilhos.set(k, v));
-    return { registradas: novas.size + novosTrilhos.size, ignoradas };
+    for (const [mapa, novo] of [[secoes, novos.perfil], [trilhos, novos.trilho], [puxadores, novos.puxador]]) {
+      mapa.clear();
+      novo.forEach((v, k) => mapa.set(k, v));
+    }
+    return { registradas: novos.perfil.size + novos.trilho.size + novos.puxador.size, ignoradas };
   }
   function lista() { return Array.from(secoes.values()); }
   function listaTrilhos() { return Array.from(trilhos.values()); }
   function trilhoPorModelo(modelo) { return trilhos.get(norm(modelo)) || null; }
+  function listaPuxadores() { return Array.from(puxadores.values()); }
+  function puxadorPorModelo(modelo) { return puxadores.get(norm(modelo)) || null; }
 
   // Busca pelo MODELO escolhido no formulário (valor de f-perfil, que é cadastro_de_produtos.MODELO) ou pelo código do produto.
   function porModelo(modelo) { return secoes.get(norm(modelo)) || null; }
@@ -324,5 +359,5 @@
   const semente1036 = () => JSON.parse(JSON.stringify(SEMENTE_1036));
   registrar(SEMENTE_1036);
 
-  return { VERSAO, JUNTAS, LIMITES, areaPoligono, areaSolida, validar, normalizar, registrar, substituirTodas, lista, porModelo, porCodigo, listaTrilhos, trilhoPorModelo, tipoDaClasse, pontasPeca, corDoPerfil, chaveAcabamento, semente1036 };
+  return { VERSAO, JUNTAS, LIMITES, areaPoligono, areaSolida, validar, normalizar, registrar, substituirTodas, lista, porModelo, porCodigo, listaTrilhos, trilhoPorModelo, listaPuxadores, puxadorPorModelo, ehPuxador, encaixeDoTipo, especieDoDesenho, tipoDaClasse, pontasPeca, corDoPerfil, chaveAcabamento, semente1036 };
 });
