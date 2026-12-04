@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const PDFDocument = require('pdfkit');
 const { qtdInfladaVB } = require('../calculo/engenharia');
+const Distancia = require('../calculo/puxador_distancia');
 
 const LOGO_PADRAO = path.join(__dirname, '..', 'imagens', 'logo_elegance.png');
 const MARGEM = 10, PAD = 2, BORDA = 0.5;
@@ -120,6 +121,13 @@ function descricaoProdutoPronto({ descricao, pp, producao }) {
   return L;
 }
 
+// Posição do puxador com a distância informada (puxador em posição livre); sem distância, o texto gravado como está.
+function textoPosicao(posicao, distancias) {
+  if (!Distancia.temDistancia(distancias)) return posicao;
+  return Distancia.nomesDaPosicao(posicao).map((nome, k) => (distancias[k] === null || distancias[k] === undefined ? nome
+    : `${nome}, a ${distancias[k]} mm ${Distancia.deitado(nome) ? 'da esquerda' : 'do topo'}`)).join(' + ');
+}
+
 // Texto da coluna Descrição de um item (bloco 11 do VB), linha a linha.
 // estilo: 'negrito' (fonteCelula), 'normal' (fonteNormal), 'sublinhado' (fonteSublinhada); todas Arial 7.
 // grupos = { v4, complementos, serralheria, compSerralheria, furos } já filtrados para o item.
@@ -140,7 +148,8 @@ function descricaoItem(tipoProduto, grupos = {}) {
       const perfil = c('PERFIL'), acabPerfil = c('ACABAMENTO_PERFIL'), corPerfil = c('COR_PERFIL');
       const revestimento = c('REVESTIMENTO'), corRevest = c('COR_REVESTIMENTO');
       let puxador = c('PUXADOR'); const acabPuxador = c('ACABAMENTO_PUXADOR'), corPuxador = c('COR_PUXADOR');
-      const qtdPuxador = c('QTD_PUXADOR'), posPuxador = c('POSICAO_PUXADOR'), tamPuxador = c('TAM_PUXADOR');
+      const qtdPuxador = c('QTD_PUXADOR'), tamPuxador = c('TAM_PUXADOR');
+      const posPuxador = textoPosicao(c('POSICAO_PUXADOR'), grupos.distancias?.[idxFolha - 1]); // uma lista por linha do item
       const altura = c('ALTURA'), largura = c('LARGURA'), porta = c('PORTA');
       // VB: puxador <> Nothing And qtdPuxador <> Nothing → as duas colunas não vazias (sem Trim)
       // Puxador sem produto próprio (tipo "Sobreposto": o perfil faz o papel de puxador) também precisa sair no PDF,
@@ -505,10 +514,12 @@ function desenharPedOrc(doc, dados, { verValores = false, producao = false, logo
   }
   const linhas = (dados.itens || []).map(it => {
     const id = String(it.ITEM ?? '').trim();
+    const distancias = Distancia.lerDoItem({ lista: dados.itens, dist: dados.dist }, Number(id));
     const { qtd: qtdLinha, unitario: unitLinha } = qtdUnitarioPdf(it, g.v4[id]);
     const desc = descricaoItem(textoVB(it.TIPO_PRODUTO), {
       v4: g.v4[id], complementos: g.complementos[id], serralheria: g.serralheria[id],
       compSerralheria: g.compSerralheria[id], furos: g.furos[id],
+      distancias: distancias && distancias.length === (g.v4[id] || []).length ? distancias : null,
       descricao: it.DESCRICAO, pp: pp[id], producao,
       qtdInflada: textoVB(it.TIPO_PRODUTO) === 'Porta de correr' && qtdInfladaVB(g.v4[id], it.DESCRICAO)
     });

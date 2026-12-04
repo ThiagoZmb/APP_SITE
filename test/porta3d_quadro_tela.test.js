@@ -184,3 +184,51 @@ test('de frente o furo escondido não é pego; de trás, sim', () => {
   assert.strictEqual(R.pecaSobPonteiro([h('perfil', 900), h('fantasma', 940)]).tipo, 'fantasma');
   assert.strictEqual(R.pecaSobPonteiro([]), null);
 });
+
+test('no quadro o puxador sai no comprimento verdadeiro e na distância informada, inclusive no par e no correr', () => {
+  const com = (n, extra) => {
+    const d = dados(n, extra);
+    d.geo.puxador = { tem: true, tipo: 'sobreposto', tamanho: 50 }; d.geo.furos = { lista: [] };
+    d.geo.folhas = d.geo.folhas.map(f => ({ ...f, posicoes: ['Lateral Direita Superior'], distancias: [300], ladoFuro: '' }));
+    return Q.montarQuadro(d).folhas.map(f => f.caixas.find(c => c.tipo === 'puxador'));
+  };
+  for (const p of [...com(1), ...com(2, { pares: true, lados: ['Esquerda', 'Direita'] }), ...com(2, { frente: 'Porta de Correr', correr: { comSistema: false, trilhos: [] }, vao: { altura: 1000, largura: 800 } })]) {
+    assert.strictEqual(p.h, 50);
+    assert.strictEqual(p.y, 1000 - 300 - 25);
+  }
+});
+
+test('clicando no puxador, as posições oferecidas são as dos outros lados (no mesmo lado ele é arrastado)', () => {
+  const R = require('../porta3d_regras.js');
+  const permitidas = ['Lateral Direita Superior', 'Lateral Direita Centro', 'Topo Centro', 'Lateral Esquerda Centro'];
+  assert.deepStrictEqual(R.posicoesDeTroca({ nome: 'LATERAL DIREITA SUPERIOR', movel: true, permitidas, usados: ['Lateral Direita Superior'] }), ['Topo Centro', 'Lateral Esquerda Centro']);
+  assert.deepStrictEqual(R.posicoesDeTroca({ nome: 'Lateral Direita Superior', movel: false, permitidas, usados: ['Lateral Direita Superior', 'Lateral Esquerda Centro'] }), ['Lateral Direita Centro', 'Topo Centro']);
+});
+
+test('cursor no puxador: dedo para clicar; escolhido ou pego, seta no sentido em que ele corre', () => {
+  const folha = {};
+  assert.strictEqual(Q.cursorSobre({ tipo: 'puxador', folha, nome: 'Lateral Direita Centro', movel: true }, false, false, false), 'pointer');
+  assert.strictEqual(Q.cursorSobre({ tipo: 'puxador', folha, nome: 'Lateral Direita Centro', movel: true }, false, false, true), 'ns-resize');
+  assert.strictEqual(Q.cursorSobre({ tipo: 'puxador', folha, nome: 'Topo Centro', movel: true }, false, true, false), 'ew-resize');
+  assert.strictEqual(Q.cursorSobre({ tipo: 'puxador', folha, nome: 'Lateral Direita Total', movel: false }, false, true, true), 'pointer');
+});
+
+test('a página liga o puxador do 3D: mover e trocar liberam o recálculo e o preço só sai ao soltar', () => {
+  const h = ler('orcamentos.html');
+  const trecho = (de, ate) => h.slice(h.indexOf(de), h.indexOf(ate, h.indexOf(de)));
+  assert.match(h, /aoMoverPuxador: moverPuxadorNo3D, aoSoltarPuxador: soltarPuxadorNo3D/);
+  assert.match(trecho('function moverPuxadorNo3D', 'function soltarPuxadorNo3D'), /liberarRecalculoEdicao\(\)/);
+  assert.doesNotMatch(trecho('function moverPuxadorNo3D', 'function soltarPuxadorNo3D'), /calcularPrecoAutomatico/);
+  assert.match(h, /id="pux-distancias"/);
+  assert.match(h, /id="quadro-3d-dica">[^<]*Clique no puxador para ver as cotas/);
+  assert.match(trecho('function coletarForm', 'function preencherForm'), /distanciasDoItem()/);
+  assert.match(trecho('function geometria3D', 'function agendar3D'), /distancias:/);
+});
+
+test('as cotas são rótulos com texto puro, que se digitam', () => {
+  const js = ler('porta3d_quadro.js');
+  assert.match(js, /R\.linhasDeCota\(/);
+  assert.match(js, /R\.inicioDaCota\(/);
+  assert.match(js, /e\.key === 'Escape'/);
+  assert.match(ler('porta3d_quadro.css'), /\.q3d-cota/);
+});

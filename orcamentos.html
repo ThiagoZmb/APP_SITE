@@ -143,6 +143,8 @@
         .viz-linha { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
         .viz-check { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-light); }
         .viz-status { font-size: 13px; color: var(--primary-color); font-weight: 600; min-height: 18px; margin-top: 6px; }
+        .pux-dist { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; font-size: 12.5px; color: var(--text-light); }
+        html body .pux-dist input { width: 90px; margin: 0; }
         /* ===== ETAPA 2 EM DUAS COLUNAS: dados à esquerda, desenho à direita ===== */
         .item-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 1fr); gap: 22px; align-items: start; }
         .item-dados { min-width: 0; }
@@ -931,13 +933,14 @@
                             <button type="button" class="btn-mini" id="btn-3d-frente">Frente</button>
                             <button type="button" class="btn-mini" id="btn-3d-perspectiva">Perspectiva</button>
                             <button type="button" class="btn-mini" id="btn-ambiente" title="Abre a porta num ambiente, em tela inteira">Ver no ambiente</button>
-                            <span id="quadro-3d-dica">Arraste para girar, role para aproximar, toque numa folha para abrir. O furo fica atrás da porta: gire para vê-lo e arraste para mudar a medida. Botão do meio gira a vista; Shift + botão do meio desloca.</span>
+                            <span id="quadro-3d-dica">Arraste para girar, role para aproximar, toque numa folha para abrir. Clique no puxador para ver as cotas: arraste-o ou clique numa cota e digite. O furo fica atrás da porta: gire para vê-lo e arraste para mudar a medida. Botão do meio gira a vista; Shift + botão do meio desloca.</span>
                         </div>
                         <div class="viz-linha">
                             <button class="btn-mini" id="btn-modo-pux" title="A posição do puxador é definida aqui, folha por folha: clique no botão e depois nas posições em laranja de cada folha no desenho">🎯 Posicionar puxador (clique no desenho)</button>
                         </div>
                         <div class="viz-status" id="viz-status"></div>
                         <div class="viz-status" id="pux-resumo" aria-live="polite"></div>
+                        <div id="pux-distancias"></div>
                     </div>
                     <!-- 📝 OBSERVAÇÃO DO ITEM (abaixo do desenho, em todas as frentes) -->
                     <div class="secao-item secao-obs-item">
@@ -1115,7 +1118,7 @@
     <script src="importar_itens.js?v=202610261800"></script>
     <script src="desenhos.js?v=202610272200"></script>
     <script src="calculo/perfil_secoes.js?v=202612120100"></script>
-    <script src="desenho3d.js?v=202612120700"></script>
+    <script src="desenho3d.js?v=202612120800"></script>
     <link rel="stylesheet" href="apresentacao3d.css?v=202612040500">
     <script src="apresentacao_regras.js?v=202612100700"></script>
     <script src="apresentacao_ambientes.js?v=202612031300"></script>
@@ -1126,10 +1129,10 @@
     <script src="calculo/aparencia.js?v=202612040100"></script>
     <script src="apresentacao_armario.js?v=202612110300"></script>
     <script src="apresentacao_decoracao.js?v=202612120500"></script>
-    <script src="apresentacao_cena.js?v=202612120500"></script>
-    <link rel="stylesheet" href="porta3d_quadro.css?v=202612120200">
-    <script src="porta3d_regras.js?v=202612120700"></script>
-    <script src="porta3d_quadro.js?v=202612120700"></script>
+    <script src="apresentacao_cena.js?v=202612120800"></script>
+    <link rel="stylesheet" href="porta3d_quadro.css?v=202612120800">
+    <script src="porta3d_regras.js?v=202612120800"></script>
+    <script src="porta3d_quadro.js?v=202612120800"></script>
     <script src="apresentacao_cotas.js?v=202612110300"></script>
     <script src="apresentacao_importados.js?v=202612040300"></script>
     <script src="apresentacao_realismo.js?v=202612120500"></script>
@@ -1233,6 +1236,7 @@
         let pesoFormTexto = '';            // peso do item em montagem, escrito no desenho (declarado aqui no alto: o desenho pode rodar antes do cálculo)
         let largurasFolhas = [];           // porta de correr: largura própria de cada folha (0/vazio = automática), como a LarguraEditada do VB
         let posicoesFolhas = [''];         // PosicaoPuxador de CADA folha
+        let distanciasPux = [];            // por folha: { 'NOME DA POSIÇÃO': mm } só do puxador fora das três posições (porta3d_regras.js)
         let furosLista = [];               // ListaFuros (mesma lista em todas as folhas)
         let ladosFuros = ['Esquerdo'];     // PosicaoFuros de cada folha
         const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
@@ -2246,22 +2250,27 @@
             if (!paresAtivo()) return;
             const base = properCase(posicoesFolhas[0] || '');
             if (!base) return;
+            const daPrimeira = Porta3DRegras.distanciasAlinhadas(posicoesFolhas, distanciasPux)[0];
             posicoesFolhas = posicoesFolhas.map((_, i) => i % 2 === 0 ? base : inverterLadoPux(base));
+            distanciasPux = Porta3DRegras.mapasDeAlinhadas(posicoesFolhas, posicoesFolhas.map((_, i) => i % 2 === 0 ? daPrimeira
+                : listaPos(base).map((n, k) => daPrimeira[k] === null ? null : espelharPuxador(n, daPrimeira[k]).distancia)));
         }
         // depois de qualquer mudança de posição: nomenclatura → regras → espelho → furos → preço
         function aposMudarPosicao() {
             sincronizarNomenclaturaPuxador();
             const aviso = aplicarRegrasPuxador();
             aplicarEspelhamentoPuxadorNaMemoria();
+            const avisoDistancia = ajustarDistancias();
             sincronizarFurosComMemoria();
             desenharVisualizacao();
             calcularPrecoAutomatico();
-            if (aviso) document.getElementById('calc-status').textContent = '⚠️ ' + aviso;
+            if (aviso || avisoDistancia) document.getElementById('calc-status').textContent = '⚠️ ' + (aviso || avisoDistancia);
         }
         // picDesenho_MouseClick (giro/basculante): grava na folha clicada; no par espelha nas outras
         function definirPosicaoPuxador(idx, pos) {
             garantirFolhas();
             pos = properCase(pos);
+            if (paresAtivo()) distanciasPux = []; else distanciasPux[idx] = {}; // posição escolhida de novo: sem distância
             if (paresAtivo()) posicoesFolhas = posicoesFolhas.map((p, i) => i % 2 === idx % 2 ? pos : inverterLadoPux(pos));
             else posicoesFolhas[idx] = pos;
             const faltam = posicoesFolhas.filter(p => !p).length;
@@ -2274,6 +2283,7 @@
             garantirFolhas();
             const lista = listaPos(posicoesFolhas[idx]).map(s => s.toUpperCase());
             const alvo = nome.toUpperCase();
+            if (distanciasPux[idx]) delete distanciasPux[idx][alvo];
             if (lista.includes(alvo)) lista.splice(lista.indexOf(alvo), 1);
             else if (lista.length < 2) lista.push(alvo);
             else { alert('Limite atingido: o sistema permite no máximo 2 puxadores por porta.'); return; }
@@ -2405,6 +2415,7 @@
         function atualizarResumoPuxador() {
             const el = document.getElementById('pux-resumo');
             if (!el) return;
+            atualizarCamposDistancia();
             if (!temPuxador() || frenteAtual === 'Serralheria' || frenteAtual === 'Avulso' || frenteAtual === 'Produto pronto') { el.textContent = ''; return; }
             const lista = Array.from({ length: qtdFolhasAtual() }, (_, i) => posicoesFolhas[i] || '');
             const faltam = lista.filter(p => !p).length;
@@ -2412,7 +2423,100 @@
                 el.textContent = '⚠️ Puxador sem posição: clique em 🎯 e depois no desenho, em cada folha.';
                 return;
             }
-            el.textContent = 'Puxador — ' + lista.map((p, i) => `F${i + 1}: ${p || (ehCorrer() ? 'sem puxador' : 'falta posicionar')}`).join(' · ');
+            const dist = Porta3DRegras.distanciasAlinhadas(lista, distanciasPux);
+            const comDistancia = (p, i) => listaPos(p).map((n, k) => dist[i][k] === null ? n : `${n}, a ${dist[i][k]} mm ${ehDeitado(n) ? 'da esquerda' : 'do topo'}`).join(' + ');
+            el.textContent = 'Puxador — ' + lista.map((p, i) => `F${i + 1}: ${p ? comDistancia(p, i) : (ehCorrer() ? 'sem puxador' : 'falta posicionar')}`).join(' · ');
+        }
+        // ============ PUXADOR EM POSIÇÃO LIVRE: distância (mm) do topo da folha, ou da esquerda no topo/base, até o começo dele ============
+        const ehDeitado = nome => /^(TOPO|BASE)/i.test(nome);
+        function medidasDaFolhaPux(f) {
+            const mp = ehCorrer() && temSistemaCorrer() && !!sistemaCorrer ? medidasPortasCorrer() : null;
+            return { altura: (mp ? mp.altura : parseFloat(val('f-altura'))) || 0,
+                largura: (ehCorrer() && larguraEditadaDe(f)) || (mp ? mp.largura : parseFloat(val('f-largura'))) || 0 };
+        }
+        // { lado, comp } do puxador que corre pelo lado; null = não se move (total ou do tamanho do lado); undefined = faltam medidas
+        function medidasDoPuxador(f, nome) {
+            if (!temPuxador() || puxadorTotalNaFolha(f) || /total/i.test(nome)) return null;
+            const tam = parseFloat(val('f-tamanho-pux')) || 0, m = medidasDaFolhaPux(f), lado = ehDeitado(nome) ? m.largura : m.altura;
+            if (!(lado > 0) || !(tam > 0)) return undefined;
+            return tam < lado ? { lado, comp: tam } : null;
+        }
+        // porta ou puxador mudou de tamanho: a distância que não cabe mais é ajustada; devolve o aviso
+        function ajustarDistancias() {
+            const r = Porta3DRegras.ajustarMapas(posicoesFolhas, distanciasPux, medidasDoPuxador);
+            distanciasPux = r.mapas;
+            return r.ajustada === null ? '' : `Distância do puxador ajustada para ${r.ajustada} mm — não cabe na porta.`;
+        }
+        // par: a folha espelhada leva o puxador do outro lado (no topo/base a distância, contada da esquerda, também vira)
+        function espelharPuxador(nome, distancia) {
+            if (distancia !== null && ehDeitado(nome)) {
+                distancia = Math.max(0, Math.round(medidasDaFolhaPux(0).largura - (parseFloat(val('f-tamanho-pux')) || 0)) - distancia);
+            }
+            return { nome: inverterLadoPux(nome), distancia };
+        }
+        function moverPuxadorNo3D(folha, k, nome, distancia) {
+            liberarRecalculoEdicao();
+            garantirFolhas();
+            const r = Porta3DRegras.moverPuxador({ posicoes: posicoesFolhas, mapas: distanciasPux, folha, k, nome, distancia, pares: paresAtivo(), espelhar: espelharPuxador });
+            posicoesFolhas = r.posicoes; distanciasPux = r.mapas;
+            sincronizarFurosComMemoria();
+            desenharVisualizacao();
+        }
+        function soltarPuxadorNo3D() { // o preço só é pedido ao soltar
+            if (window.AuditoriaCalculo) window.AuditoriaCalculo.gatilho('desenho: puxador movido');
+            aposMudarPosicao();
+        }
+        function trocarPuxadorNo3D(folha, k, nome) { // clique numa das posições em laranja do puxador escolhido
+            moverPuxadorNo3D(folha, k, nome, null);
+            soltarPuxadorNo3D();
+        }
+        // valor digitado no campo: fica exato (sem encaixe); vazio volta à posição do nome
+        function definirDistanciaPuxador(folha, k, texto) {
+            const nomes = listaPos(posicoesFolhas[folha]), nome = nomes[k], m = nome && medidasDoPuxador(folha, nome);
+            if (!m) return;
+            const r = texto === '' ? { nome, distancia: null }
+                : Porta3DRegras.posicaoDaDistancia(nome, Number(texto), m.lado, m.comp, nomes.filter((_, i) => i !== k), 0);
+            const pedido = Math.round(Number(texto)), coube = texto === '' || pedido <= Math.round(m.lado - m.comp);
+            moverPuxadorNo3D(folha, k, r.nome, r.distancia);
+            soltarPuxadorNo3D();
+            if (!coube) document.getElementById('viz-status').textContent = `Distância do puxador ajustada para ${Math.round(m.lado - m.comp)} mm — não cabe na porta.`;
+        }
+        function atualizarCamposDistancia() {
+            const caixa = document.getElementById('pux-distancias');
+            if (!caixa) return;
+            const campos = [];
+            if (temPuxador() && Desenhos.FRENTES_COM_DESENHO.includes(frenteAtual)) {
+                const folhas = paresAtivo() ? 1 : qtdFolhasAtual(); // no par a outra folha é espelhada
+                for (let f = 0; f < folhas; f++) listaPos(posicoesFolhas[f] || '').forEach((nome, k) => {
+                    const m = medidasDoPuxador(f, nome);
+                    if (m) campos.push({ f, k, nome, m });
+                });
+            }
+            const assinatura = campos.map(c => `${c.f}|${c.k}|${c.nome}`).join(';');
+            if (caixa.dataset.assinatura !== assinatura) {
+                caixa.dataset.assinatura = assinatura;
+                caixa.textContent = '';
+                campos.forEach(c => {
+                    const linha = document.createElement('label'), texto = document.createElement('span'), inp = document.createElement('input');
+                    linha.className = 'pux-dist';
+                    texto.textContent = `${paresAtivo() ? 'Par' : 'F' + (c.f + 1)} · ${properCase(c.nome)}: distância ${ehDeitado(c.nome) ? 'da esquerda' : 'do topo'} (mm)`;
+                    inp.type = 'text'; inp.inputMode = 'numeric'; inp.setAttribute('data-inteiro', '');
+                    inp.addEventListener('change', () => definirDistanciaPuxador(c.f, c.k, inp.value.replace(/\D/g, '')));
+                    linha.append(texto, inp);
+                    caixa.appendChild(linha);
+                });
+            }
+            const dist = Porta3DRegras.distanciasAlinhadas(posicoesFolhas, distanciasPux);
+            [...caixa.querySelectorAll('input')].forEach((inp, i) => {
+                const c = campos[i];
+                inp.placeholder = String(Porta3DRegras.distanciaPadrao(c.nome, c.m.lado, c.m.comp));
+                if (document.activeElement !== inp) inp.value = dist[c.f][c.k] === null ? '' : dist[c.f][c.k];
+            });
+        }
+        function distanciasDoItem() {
+            if (!temPuxador()) return {};
+            const alinhadas = Porta3DRegras.distanciasAlinhadas(posicoesFolhas, distanciasPux);
+            return Porta3DRegras.temDistancia(alinhadas) ? { distanciasPux: alinhadas } : {}; // item sem distância fica como sempre
         }
         // trilhos do sistema de correr (usado pelo 2D e pelo 3D): "sup"/"inf" na classe ou no nome (regra do VB)
         function trilhosCorrer(correrSis) {
@@ -2553,25 +2657,26 @@
                         return Math.min(Math.max(tamMm * esc, Math.max(28 * esc, ladoPx * .1)), ladoPx);
                     };
                     const compV = comp(tamReal, altura, altPx), compH = comp(tamReal, largura, largPx);
-                    const geo = nome => {
-                        const u = nome.toUpperCase();
+                    const geo = (nome, dist) => {
+                        const u = nome.toUpperCase(), livre = Number.isFinite(dist);
                         if (u.startsWith('LATERAL')) {
                             const x = u.includes('ESQUERD') ? ox - recuo : ox + largPx - esp + recuo;
                             if (u.includes('TOTAL')) return [x, oy, esp, altPx];
-                            const y = u.includes('SUPERIOR') ? oy : u.includes('INFERIOR') ? oy + altPx - compV : oy + (altPx - compV) / 2;
+                            const y = livre ? oy + Math.min(dist * esc, altPx - compV) : u.includes('SUPERIOR') ? oy : u.includes('INFERIOR') ? oy + altPx - compV : oy + (altPx - compV) / 2;
                             return [x, y, esp, compV];
                         }
                         const y = u.startsWith('TOPO') ? oy - recuo : oy + altPx - esp + recuo;
                         if (u.includes('TOTAL')) return [ox, y, largPx, esp];
-                        const x = u.includes('ESQUERD') ? ox : u.includes('DIREIT') ? ox + largPx - compH : ox + (largPx - compH) / 2;
+                        const x = livre ? ox + Math.min(dist * esc, largPx - compH) : u.includes('ESQUERD') ? ox : u.includes('DIREIT') ? ox + largPx - compH : ox + (largPx - compH) / 2;
                         return [x, y, compH, esp];
                     };
                     const escolhidos = listaPos(posicoesFolhas[f]).map(p => normalizarPosicao(p, false).toUpperCase());
                     const nomes = posicoesPermitidas(f);
                     escolhidos.forEach(n => { if (!nomes.some(x => x.toUpperCase() === n)) nomes.push(properCase(n)); });
                     const mostraFantasma = configAtivo && (!ehCorrer() || escolhidos.length < 2);
+                    const distancias = Porta3DRegras.distanciasAlinhadas(posicoesFolhas, distanciasPux)[f] || [];
                     nomes.forEach(nome => {
-                        const r = geo(nome);
+                        const r = geo(nome, distancias[escolhidos.indexOf(nome.toUpperCase())]);
                         if (escolhidos.includes(nome.toUpperCase())) {
                             ctx.fillStyle = '#ff8c00'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
                         } else if (mostraFantasma) {
@@ -2671,6 +2776,7 @@
                 folhas: lfs.map((l, i) => ({
                     largura: l,
                     posicoes: tem ? listaPos(posicoesFolhas[i]).map(p => normalizarPosicao(p, false)) : [],
+                    distancias: tem ? Porta3DRegras.distanciasAlinhadas(posicoesFolhas, distanciasPux)[i] : [],
                     puxadorTotal: tem ? puxadorTotalNaFolha(i) : false,
                     ladoFuro: comFuros ? ladoFuroDaFolha(i) : ''
                 })),
@@ -2704,7 +2810,8 @@
         function atualizarQuadro3D() {
             viz3d.pendente = 0;
             if (!viz3d.ativo || !viz3d.quadro) return;
-            const motivo = viz3d.quadro.atualizar({ dados: { ...dadosApresentacao(), aparencias: viz3d.aparencias }, fantasmas: fantasmas3D() });
+            const permitidas = temPuxador() ? Array.from({ length: qtdFolhasAtual() }, (_, f) => posicoesPermitidas(f)) : []; // para o puxador clicado
+            const motivo = viz3d.quadro.atualizar({ dados: { ...dadosApresentacao(), aparencias: viz3d.aparencias }, fantasmas: fantasmas3D(), permitidas });
             if (motivo) document.getElementById('viz-status').textContent = motivo;
         }
         function semQuadro3D(msg) {
@@ -2723,7 +2830,9 @@
             }
             if (!ligado) { viz3d.quadro?.esconder(); desenharVisualizacao(); return; }
             viz3d.quadro = viz3d.quadro || Porta3DQuadro.criar(document.getElementById('quadro-3d'), {
-                aoMoverFuro: moverFuroNo3D, aoSoltarFuro: soltarFuroNo3D, aoEscolherPosicao: escolherPosicao, aoErro: semQuadro3D });
+                aoMoverFuro: moverFuroNo3D, aoSoltarFuro: soltarFuroNo3D, aoEscolherPosicao: escolherPosicao, aoErro: semQuadro3D,
+                aoMoverPuxador: moverPuxadorNo3D, aoSoltarPuxador: soltarPuxadorNo3D, aoTrocarPuxador: trocarPuxadorNo3D,
+                aoAviso: msg => { document.getElementById('viz-status').textContent = msg; } });
             if (!await viz3d.quadro.mostrar() || !viz3d.ativo) return;
             atualizarQuadro3D();
             // seções e acabamentos chegam depois: o desenho se completa sem prender a tela
@@ -2890,7 +2999,7 @@
                 detalhes: {
                     perfil: g('f-perfil'), acabamento: g('f-acab'), cor: g('f-cor'),
                     puxador: g('f-puxador'), tipoPuxador: tipoPuxadorDaPorta(), tipoPuxadorNativo: tipoPuxadorAtual,
-                    posicao: posicoesFolhas[0] || '', posicoesFolhas: [...posicoesFolhas],
+                    posicao: posicoesFolhas[0] || '', posicoesFolhas: [...posicoesFolhas], ...distanciasDoItem(),
                     acabPux: g('f-acab-pux'), corPux: g('f-cor-pux'), tamanhoPux: g('f-tamanho-pux'),
                     revestimento: g('f-revest'), corRevest: g('f-cor-revest'),
                     divisor: g('f-divisor'),
@@ -2995,6 +3104,7 @@
                 // posição do puxador de CADA folha (fiel ao salvo, sem espelhar)
                 posicoesFolhas = Array.isArray(d.posicoesFolhas) && d.posicoesFolhas.length
                     ? [...d.posicoesFolhas] : [d.posicao || ''];
+                distanciasPux = Porta3DRegras.mapasDeAlinhadas(posicoesFolhas, d.distanciasPux);
                 garantirFolhas();
                 // edição: toda extensão vem do salvo; as regras do tipo nativo valem por cima (sem mexer no tamanho salvo)
                 if (String(d.tipoPuxador || '').toUpperCase().includes('TOTAL') || posicoesFolhas.some(p => /total/i.test(p)))
@@ -3130,6 +3240,7 @@
             tipoPuxadorAtual = '';
             { const sp = document.getElementById('f-acab-pux'), av = document.getElementById('aviso-acab-pux'); if (sp) sp.disabled = false; if (av) av.style.display = 'none'; }
             posicoesFolhas = [''];
+            distanciasPux = [];
             ladosFuros = ['Esquerdo'];
             furosLista = [];
             document.getElementById('pnl-furacoes').innerHTML = '';
@@ -3268,6 +3379,8 @@
                 const faltam = Array.from({ length: qtdFolhasAtual() }, (_, i) => posicoesFolhas[i] || '').filter(p => !p).length;
                 if (faltam && !confirm(`${faltam} folha(s) sem posição do puxador (o puxador dessas folhas não entra no preço nem no desenho).\n\nPara posicionar, clique em "🎯 Posicionar puxador" e depois no desenho, em cada folha.\n\nAdicionar mesmo assim?`)) return;
             }
+            const avisoDistancia = frenteAtual === 'Serralheria' || frenteAtual === 'Avulso' || frenteAtual === 'Produto pronto' ? '' : ajustarDistancias();
+            if (avisoDistancia) { desenharVisualizacao(); alert(avisoDistancia + ' Confira o desenho e clique de novo.'); return; }
             if (precoPendente) { alert('O preço ainda está sendo recalculado com a última mudança. Aguarde o valor aparecer e clique de novo.'); return; }
             const ruinsCru = textoCruNaoInteiro(false);
             if (ruinsCru.length) { alert(RegrasTela.textoNaoInteiro(ruinsCru)); return; }
@@ -4752,6 +4865,13 @@
         });
         // txtTamPuxador_Leave → AplicarRegrasDeInterface (mínimo, máximo e limite do embutido)
         document.getElementById('f-tamanho-pux').addEventListener('change', aposMudarPosicao);
+        // altura ou largura nova: a distância do puxador que não cabe mais é ajustada (só ao sair do campo, não a cada tecla)
+        ['f-altura', 'f-largura'].forEach(id => document.getElementById(id).addEventListener('change', () => {
+            const aviso = ajustarDistancias();
+            if (!aviso) return;
+            desenharVisualizacao();
+            document.getElementById('viz-status').textContent = '⚠️ ' + aviso;
+        }));
         document.getElementById('f-produto').addEventListener('change', e => carregarMateriais(e.target.value));
         document.getElementById('f-av-cat').addEventListener('change', aoMudarCategoriaAvulso);
         // tela Alteração de valores

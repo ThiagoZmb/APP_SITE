@@ -227,3 +227,26 @@ test('pp_medida_fora_limites: só com o modelo no contexto; quantidades do produ
   const porta = { frente: 'Porta de giro', altura: 2100, largura: 900, detalhes: { perfil: 'P', acabamento: 'A' } };
   assert.deepEqual(R.avaliar(porta, { modelo: MODELO_ESPELHO }), R.avaliar(porta));
 });
+
+// ---- puxador em posição livre ----
+const comDist = (distanciasPux, posicoes, det = {}, extra = {}) => porta({ puxador: 'X', acabPux: 'Anodizado', revestimento: 'V', tamanhoPux: '200',
+  posicao: posicoes[0], posicoesFolhas: posicoes, distanciasPux, ...det }, { altura: 1000, largura: 600, qtd: posicoes.length, ...extra });
+const distancia = item => R.avaliar(item).filter(r => r.codigo === 'puxador_distancia_fora').map(r => r.mensagem);
+
+test('puxador_distancia_fora: o puxador precisa caber na altura (lateral) ou na largura (topo/base)', () => {
+  const D = 'Lateral Direita Superior';
+  assert.deepStrictEqual(distancia(comDist([[800]], [D])), []);
+  assert.deepStrictEqual(distancia(comDist([[900]], [D])), ['Folha 1: o puxador a 900 mm não cabe na folha.']);
+  assert.deepStrictEqual(distancia(comDist([[400]], ['Topo Centro'])), []);
+  assert.deepStrictEqual(distancia(comDist([[401]], ['Base Centro'])), ['Folha 1: o puxador a 401 mm não cabe na folha.']);
+  assert.deepStrictEqual(distancia(comDist([[null], [900]], [D, D])), ['Folha 2: o puxador a 900 mm não cabe na folha.']);
+  assert.deepStrictEqual(distancia(comDist([[-1]], [D])), ['Folha 1: o puxador a -1 mm não cabe na folha.']);
+  assert.strictEqual(R.avaliar(comDist([[900]], [D])).find(r => r.codigo === 'puxador_distancia_fora').nivel, 'bloqueia');
+});
+
+test('puxador_distancia_fora: ignora total, item sem distância e porta de correr usa a largura de cada folha', () => {
+  assert.deepStrictEqual(distancia(comDist([[900]], ['Lateral Direita Total'])), []);
+  assert.deepStrictEqual(distancia(comDist(undefined, ['Lateral Direita Superior'])), []);
+  const correr = comDist([[250], [250]], ['Topo Centro', 'Topo Centro'], { largurasFolhas: [600, 400] }, { frente: 'Porta de Correr', largura: 1000 });
+  assert.deepStrictEqual(distancia(correr), ['Folha 2: o puxador a 250 mm não cabe na folha.']);
+});

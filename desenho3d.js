@@ -77,21 +77,25 @@
 
   // Retângulo do puxador na folha, em mm com origem no canto SUPERIOR ESQUERDO da folha e y para baixo (como no 2D):
   // devolve [x, y, w, h] ou null se o nome não for reconhecido. Mesma regra do geo() do 2D.
-  function retanguloPuxador(nome, L, H, esp, recuo, tam) {
+  // distancia (mm): começo do puxador a partir do topo (laterais) ou da esquerda (topo/base); sem ela, a posição do nome.
+  // real: comprimento verdadeiro, sem o piso de leitura do 2D (sempre assim quando há distância).
+  function retanguloPuxador(nome, L, H, esp, recuo, tam, distancia, real) {
     const u = String(nome || '').toUpperCase();
     const total = u.includes('TOTAL');
     if (u.startsWith('LATERAL')) {
-      const compV = comprimentoPuxador(tam, H, total);
+      const livre = Number.isFinite(distancia);
+      const compV = total ? H : (real || livre) ? Math.min(tam, H) : comprimentoPuxador(tam, H, false);
       const x = u.includes('ESQUERD') ? -recuo : L - esp + recuo;
       if (total) return [x, 0, esp, H];
-      const y = u.includes('SUPERIOR') ? 0 : u.includes('INFERIOR') ? H - compV : (H - compV) / 2;
+      const y = livre ? Math.min(Math.max(distancia, 0), H - compV) : u.includes('SUPERIOR') ? 0 : u.includes('INFERIOR') ? H - compV : (H - compV) / 2;
       return [x, y, esp, compV];
     }
     if (u.startsWith('TOPO') || u.startsWith('BASE')) {
-      const compH = comprimentoPuxador(tam, L, total);
+      const livre = Number.isFinite(distancia);
+      const compH = total ? L : (real || livre) ? Math.min(tam, L) : comprimentoPuxador(tam, L, false);
       const y = u.startsWith('TOPO') ? -recuo : H - esp + recuo;
       if (total) return [0, y, L, esp];
-      const x = u.includes('ESQUERD') ? 0 : u.includes('DIREIT') ? L - compH : (L - compH) / 2;
+      const x = livre ? Math.min(Math.max(distancia, 0), L - compH) : u.includes('ESQUERD') ? 0 : u.includes('DIREIT') ? L - compH : (L - compH) / 2;
       return [x, y, compH, esp];
     }
     return null;
@@ -131,6 +135,7 @@
       largura: num(f && f.largura) > 0 ? num(f.largura) : largura,
       posicoes: Array.isArray(f && f.posicoes) ? f.posicoes.map(p => String(p).toUpperCase()) : [],
       puxadorTotal: !!(f && f.puxadorTotal),
+      distancias: Array.isArray(f && f.distancias) ? f.distancias.map(d => (typeof d === 'number' && Number.isFinite(d) ? d : null)) : [], // alinhada a posicoes
       ladoFuro: String((f && f.ladoFuro) || '')
     }));
     const pux = geo.puxador || {};
@@ -143,6 +148,7 @@
         secao: geo.secao && typeof geo.secao === 'object' && geo.secao.tipo !== 'trilho' && geo.secao.tipo !== 'puxador' ? geo.secao : null, // injeção direta (teste/futuro traçador); senão busca pelo perfil. Trilho e puxador nunca são perfil de porta
         salienciaMax: num(geo.salienciaMax) > 0 ? num(geo.salienciaMax) : null,
         correr: !!geo.correr,
+        puxadorReal: !!geo.puxadorReal, // 3D com cotas: puxador no comprimento verdadeiro
         vidroNaFrente: !!geo.vidroNaFrente, // seção virada: vidro na face +z, alumínio largo atrás
         altura, largura,
         folhas,
@@ -286,7 +292,7 @@
         // sobreposto/embutido desenhado: o ponto de apoio encosta no canto onde a face da frente (+z) encontra a borda
         const [ax, ay] = puxApoio.apoio, z = zc + T / 2 - ax;
         f.posicoes.forEach((nome, k) => {
-          const lado = ladoDaPosicao(nome), r = lado && retanguloPuxador(nome, L, H, 0, 0, g.puxador.tamanho);
+          const lado = ladoDaPosicao(nome), r = lado && retanguloPuxador(nome, L, H, 0, 0, g.puxador.tamanho, f.distancias[k], g.puxadorReal);
           if (!r) return;
           const emPe = lado === 'esq' || lado === 'dir', comp = emPe ? r[3] : r[2];
           const yb = H - (r[1] + r[3]), xl = x0 + r[0];
@@ -306,7 +312,7 @@
         const recuo = (tipo === 'embutido' || f.puxadorTotal) ? 0 : esp / 2;
         const prof = tipo === 'embutido' ? T + 2 : T + 2 * SALIENCIA_PUX_MM;
         f.posicoes.forEach((nome, k) => {
-          const r = retanguloPuxador(nome, L, H, esp, recuo, g.puxador.tamanho);
+          const r = retanguloPuxador(nome, L, H, esp, recuo, g.puxador.tamanho, f.distancias[k], g.puxadorReal);
           if (!r) return;
           add({ id: `${idf}-pux${k + 1}`, tipo: 'puxador', folha: i, posicao: nome, x: x0 + r[0] + r[2] / 2, y: H - (r[1] + r[3] / 2), z: zc, w: r[2], h: r[3], d: prof, cor: CORES.puxador });
         });

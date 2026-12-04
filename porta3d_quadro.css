@@ -4,5 +4,14 @@
   background: #eef1f4; border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; cursor: move; /* o canvas troca o ícone conforme o que está sob o mouse (porta3d_quadro.js) */
 }
 #quadro-3d canvas { display: block; width: 100%; height: 100%; }
+#quadro-3d { position: relative; }
+/* cotas do puxador escolhido: rótulos sobre o desenho, no ponto médio de cada trecho; clicar digita a medida */
+.q3d-cotas { position: absolute; inset: 0; pointer-events: none; }
+html body .q3d-cotas input.q3d-cota {
+  position: absolute; transform: translate(-50%, -50%); width: 84px; min-height: 0; height: 26px; margin: 0; padding: 2px 6px;
+  font-size: 12px; font-weight: 700; text-align: center; color: #9a3412; background: #fff; border: 1px solid #c2410c; border-radius: 6px;
+  pointer-events: auto; cursor: text;
+}
+html body .q3d-cotas input.q3d-cota[hidden] { display: none; }
 #quadro-3d[hidden], #quadro-3d-linha[hidden] { display: none !important; }
 #quadro-3d-dica { font-size: 12px; color: var(--text-light); }

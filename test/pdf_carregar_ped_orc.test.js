@@ -40,7 +40,7 @@ test('cabeçalho existente devolve a primeira linha, com número e tipo como par
 test('corpo devolve as listas e medicao vazia sem producao', async () => {
   const p = pool();
   const r = await carregarCorpoPedOrc(p, { numero: '77', tipo: 'Pedido', cab: CAB, producao: false });
-  assert.deepEqual(Object.keys(r).sort(), ['comps', 'compSerr', 'desenhos', 'furos', 'itens', 'medicao', 'pp', 'serr', 'v4'].sort());
+  assert.deepEqual(Object.keys(r).sort(), ['comps', 'compSerr', 'desenhos', 'dist', 'furos', 'itens', 'medicao', 'pp', 'serr', 'v4'].sort());
   assert.deepEqual(r.itens, ITENS);
   assert.deepEqual(r.v4, V4);
   assert.equal(r.serr.length, 1);

@@ -339,17 +339,17 @@ test('orcamentos.html passa o modelo e a quantidade do trilho ao 3D', () => {
 test('todas as páginas que carregam os scripts alterados usam a versão nova', () => {
   for (const [pagina, scripts, v = '202612120100'] of [
     ['orcamentos.html', ['calculo/perfil_secoes.js']],
-    ['orcamentos.html', ['desenho3d.js'], '202612120700'],
-    ['orcamentos.html', ['apresentacao_decoracao.js', 'apresentacao_cena.js', 'apresentacao_realismo.js'], '202612120500'],
+    ['orcamentos.html', ['desenho3d.js', 'apresentacao_cena.js', 'porta3d_regras.js', 'porta3d_quadro.js'], '202612120800'],
+    ['orcamentos.html', ['apresentacao_decoracao.js', 'apresentacao_realismo.js'], '202612120500'],
     ['orcamentos.html', ['apresentacao_armario.js'], '202612110300'],
     ['orcamentos.html', ['apresentacao3d.js'], '202612120500'],
     ['ambientes.html', ['calculo/perfil_secoes.js']],
-    ['ambientes.html', ['desenho3d.js'], '202612120700'],
-    ['ambientes.html', ['apresentacao_decoracao.js', 'apresentacao_cena.js', 'apresentacao_realismo.js'], '202612120500'],
+    ['ambientes.html', ['desenho3d.js', 'apresentacao_cena.js'], '202612120800'],
+    ['ambientes.html', ['apresentacao_decoracao.js', 'apresentacao_realismo.js'], '202612120500'],
     ['ambientes.html', ['apresentacao_armario.js'], '202612110300'],
     ['ambientes.html', ['apresentacao3d.js'], '202612120500'],
     ['produtos.html', ['calculo/perfil_secoes.js', 'calculo/perfil_imagem.js', 'calculo/perfil_pixels.js']],
-    ['produtos.html', ['desenho3d.js'], '202612120700'],
+    ['produtos.html', ['desenho3d.js'], '202612120800'],
     ['produtos.html', ['calculo/perfil_traco.js'], '202612120600'],
     ['produtos.html', ['perfil_editor.js'], '202612120400'],
     ['produtos.html', ['perfil_auto.js'], '202612120300']

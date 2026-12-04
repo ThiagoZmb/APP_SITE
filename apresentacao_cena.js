@@ -38,9 +38,14 @@
   }
   const folhaDe = (dados, i) => {
     const f = dados.geo.folhas[i] || dados.geo.folhas[0] || {};
-    return { largura: num(f.largura) > 0 ? num(f.largura) : num(dados.geo.largura), posicoes: (f.posicoes || []).slice(), puxadorTotal: !!f.puxadorTotal, temFuro: !!f.ladoFuro, lado: ladoDe(dados, i) };
+    return { largura: num(f.largura) > 0 ? num(f.largura) : num(dados.geo.largura), posicoes: (f.posicoes || []).slice(), distancias: (f.distancias || []).slice(), puxadorTotal: !!f.puxadorTotal, temFuro: !!f.ladoFuro, lado: ladoDe(dados, i) };
   };
-  const virar = f => ({ ...f, lado: outroLado(f.lado), posicoes: f.posicoes.map(espelhar) });
+  // espelhar a folha: no topo e na base a distância (contada da esquerda) passa a valer do outro lado
+  function virar(f, tamanhoPux) {
+    const distancias = f.distancias.map((d, k) => (typeof d === 'number' && /^(TOPO|BASE)/i.test(f.posicoes[k] || '')
+      ? Math.max(0, f.largura - Math.min(num(tamanhoPux), f.largura) - d) : d));
+    return { ...f, lado: outroLado(f.lado), posicoes: f.posicoes.map(espelhar), distancias };
+  }
 
   // ----- biblioteca de acabamentos: sem receita, material null e a peça fica como sempre -----
   function materiais(dados) {
@@ -67,7 +72,7 @@
     const r = D3.montarCaixas({ ...dados.geo, correr: false, vidroNaFrente: dados.frente !== 'Porta de Correr', altura, largura: f.largura,
       // folhas de correr lado a lado: o puxador desenhado sai no máximo isto da face (o vão entre as raias é de 8 mm ou mais)
       salienciaMax: dados.frente === 'Porta de Correr' && dados.geo.folhas.length > 1 ? SALIENCIA_CORRER : null,
-      folhas: [{ largura: f.largura, posicoes: f.posicoes, puxadorTotal: f.puxadorTotal, ladoFuro: comFuros && f.temFuro ? f.lado : '' }],
+      folhas: [{ largura: f.largura, posicoes: f.posicoes, distancias: f.distancias, puxadorTotal: f.puxadorTotal, ladoFuro: comFuros && f.temFuro ? f.lado : '' }],
       gap: 0, sobraVao: 0, furos: comFuros ? dados.geo.furos : { lista: [] }, trilhoSup: null, trilhoInf: null }); // furos: só no 3D do quadro
     const caixas = r.caixas.map(c => (c.tipo === 'vidro' ? { ...c, cor: visual.cor, opacidade: visual.opacidade, metal: visual.metal, rugosidade: visual.rugosidade, listras: !!visual.listras, ...(visual.reflexo !== undefined ? { reflexo: visual.reflexo } : {}), ...(visual.trama ? { trama: true, d: ESPESSURA_TRAMA } : {}) } : c))
       .map(c => vestir(c, mats[QUEM_VESTE[c.tipo]]));
@@ -151,8 +156,8 @@
       if (par) {
         let a = folhaDe(dados, 0), b = folhaDe(dados, dados.geo.folhas.length > 1 ? 1 : 0);
         if (a.lado === 'Direita' && b.lado === 'Esquerda') [a, b] = [b, a];
-        if (a.lado !== 'Esquerda') a = virar(a);
-        if (b.lado !== 'Direita') b = virar(b);
+        if (a.lado !== 'Esquerda') a = virar(a, dados.geo.puxador && dados.geo.puxador.tamanho);
+        if (b.lado !== 'Direita') b = virar(b, dados.geo.puxador && dados.geo.puxador.tamanho);
         lista = [a, b];
       } else {
         let i = 0;
@@ -163,7 +168,7 @@
           if (diferentes) i = Math.min(todas.length - 1, Math.max(0, Math.floor(num(e.folha))));
         }
         let f = folhaDe(dados, i);
-        if (giro && e.invertido) f = virar(f);
+        if (giro && e.invertido) f = virar(f, dados.geo.puxador && dados.geo.puxador.tamanho);
         lista = [f];
       }
       V = lista.reduce((a, f) => a + f.largura, 0) + FOLGA_PAR * (lista.length - 1);

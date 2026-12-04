@@ -3,6 +3,8 @@
 // Item = formato de coletarForm() de orcamentos.html: { frente, altura, largura, detalhes: { perfil, acabamento, cor, ... } }.
 const { tipoCorDoAcabamento } = require('./cores');
 const { medidasForaDoModelo } = require('./pp_definicao');
+const { folhasDoItem } = require('./engenharia');
+const { foraDaFolha } = require('./puxador_distancia');
 
 const LIMITES = Object.freeze({ portaMedidaAlertaMm: 300, puxadorEmbutidoMinMm: 50, puxadorEmbutidoMaxMm: 400 });
 const NIVEIS = Object.freeze({ BLOQUEIA: 'bloqueia', CONFIRMA: 'confirma', AVISA: 'avisa' });
@@ -147,6 +149,12 @@ const REGRAS = Object.freeze([
       const t = inteiroOuNull(det(item).tamanhoPux), dim = dimensaoDaPortaParaPuxador(item);
       return t != null && dim != null && t > dim ? 'O puxador (' + t + ' mm) é maior que a porta (' + dim + ' mm).' : null;
     },
+  },
+  {
+    codigo: 'puxador_distancia_fora', nivel: NIVEIS.BLOQUEIA, escopo: ESCOPOS.ITEM,
+    titulo: 'Puxador em posição livre precisa caber na folha',
+    // porta de correr com sistema: aqui a altura é a do vão; o salvar confere de novo com a altura da folha
+    verifica: item => (ehPorta(item) && Array.isArray(det(item).distanciasPux) ? foraDaFolha(folhasDoItem(item)) : null),
   },
   {
     codigo: 'numero_inteiro', nivel: NIVEIS.BLOQUEIA, escopo: ESCOPOS.ITEM,

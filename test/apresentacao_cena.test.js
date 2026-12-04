@@ -482,3 +482,17 @@ test('furos: inverter o lado de abrir leva o furo junto', () => {
   assert.equal(f.length, 2);
   assert.ok(f.every(c => c.x > 0));
 });
+
+test('distância do puxador chega à folha da cena; virar a folha espelha o puxador de topo/base', () => {
+  const Cena2 = require('../apresentacao_cena.js');
+  const dados = (posicoes, distancias, frente = 'Porta de giro') => ({
+    frente, qtd: 1, pares: false, lados: ['Esquerda'], vao: { altura: 2000, largura: 600 }, correr: { comSistema: false, trilhos: [] },
+    geo: { altura: 2000, largura: 600, puxadorReal: true, folhas: [{ largura: 600, posicoes, distancias, puxadorTotal: false }], puxador: { tem: true, tipo: 'sobreposto', tamanho: 200 }, furos: { lista: [] } }
+  });
+  const pux = (d, e) => Cena2.montar(d, { cenario: 'armario', ...e }).folhas[0].caixas.find(c => c.tipo === 'puxador');
+  assert.strictEqual(pux(dados(['Lateral Direita Superior'], [300])).y, 2000 - 400);
+  const reto = pux(dados(['Topo Centro'], [50], 'Porta basculante'));
+  assert.strictEqual(reto.x, -600 / 2 + 150);
+  const virado = pux(dados(['Topo Centro'], [50]), { invertido: true });
+  assert.strictEqual(virado.x, 600 / 2 - 150);
+});

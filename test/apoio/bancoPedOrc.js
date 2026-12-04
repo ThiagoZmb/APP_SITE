@@ -62,7 +62,9 @@ function bancoPedOrc() {
     // modelos de produtos prontos (web_pp_modelos, forma de linhaModelo)
     ppModelos: [],
     // fotografia do item de produto pronto (web_pp_itens)
-    ppItens: []
+    ppItens: [],
+    // distância do puxador (web_puxador_posicao)
+    puxPos: []
   };
   // falhas simuladas: { 'ped_orc': n } → as n próximas gravações nessa tabela falham
   const falhas = {};
@@ -71,7 +73,7 @@ function bancoPedOrc() {
   let ultimoId = 1000;
   const TABELA = { ped_orc_lista_itens: 'listaItens', ped_orc_itens_v4: 'itensV4', vidros: 'vidros', perfis: 'perfis',
     furacao_pedidos_orcamentos: 'furacao', ped_orc_complementos: 'complementos', ped_orc_serralheria: 'serralheria',
-    ped_orc_serralheria_complementos: 'serralheriaComp', ped_orc: 'pedOrc', web_auditoria: 'auditoria', web_pp_itens: 'ppItens' };
+    ped_orc_serralheria_complementos: 'serralheriaComp', ped_orc: 'pedOrc', web_auditoria: 'auditoria', web_pp_itens: 'ppItens', web_puxador_posicao: 'puxPos' };
   const norm = t => String(t ?? '').trim();
   const regras = [
     // desenhos das portas (antes das regras genéricas de INSERT/DELETE por NUMERO)
@@ -139,6 +141,7 @@ function bancoPedOrc() {
       }
       // UNIQUE KEY uq_pp_item (TIPO, NUMERO, ITEM), como no MySQL
       if (tabela === 'web_pp_itens' && estado.ppItens.some(p => p.TIPO === l.TIPO && Number(p.NUMERO) === Number(l.NUMERO) && Number(p.ITEM) === Number(l.ITEM))) throw duplicado();
+      if (tabela === 'web_puxador_posicao' && estado.puxPos.some(p => p.TIPO === l.TIPO && Number(p.NUMERO) === Number(l.NUMERO) && Number(p.ITEM) === Number(l.ITEM))) throw duplicado();
       if (l.id === null || l.id === undefined) { delete l.id; l[tabela === 'ped_orc_itens_v4' ? 'ID' : 'id'] = ++ultimoId; }
       estado[TABELA[tabela]].push(l); return { affectedRows: 1, insertId: ultimoId }; }],
     // leitura do documento (lerDocumento)

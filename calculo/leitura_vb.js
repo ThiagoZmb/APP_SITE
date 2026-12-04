@@ -4,6 +4,7 @@
 // Item que a tela não representa sem perder dado vem 🔒 travado e é copiado como está ao salvar.
 // ============================================================
 const crypto = require('crypto');
+const { lerDoItem, nomesDaPosicao } = require('./puxador_distancia');
 const { folhasDoItem, agruparFolhas, furosUnicos, qtdInfladaVB } = require('./engenharia');
 const { fatorHistorico, ErroPreco } = require('./precos');
 const { FRENTE_PP, ppParaTela } = require('./pp_motor');
@@ -119,13 +120,20 @@ function traduzirPorta(l, linhas, sistemas, puxadores) {
     throw new Trava('furos diferentes entre as folhas');
 
   const frente = FRENTE_DA_TELA[l.TIPO_PRODUTO];
-  const posicoes = [], lados = [];
-  cfgs.forEach((c, k) => { for (let i = 0; i < num(c.QTD); i++) { posicoes.push(txt(c.POSICAO_PUXADOR)); lados.push(seqs[k]?.lado || 'Esquerdo'); } });
+  const posicoes = [], lados = [], distancias = [];
+  // puxador em posição livre: uma lista por linha gravada, repetida para cada folha dela
+  const gravadas = lerDoItem(linhas, n), porLinha = gravadas && gravadas.length === cfgs.length ? gravadas : null;
+  cfgs.forEach((c, k) => { for (let i = 0; i < num(c.QTD); i++) {
+    posicoes.push(txt(c.POSICAO_PUXADOR)); lados.push(seqs[k]?.lado || 'Esquerdo');
+    distancias.push(nomesDaPosicao(c.POSICAO_PUXADOR).map((_, j) => porLinha?.[k][j] ?? null));
+  } });
   const qtd = posicoes.length;
   const d = { ...detalhesVazios(), perfil: txt(c0.PERFIL), acabamento: txt(c0.ACABAMENTO_PERFIL), cor: txt(c0.COR_PERFIL), puxador: txt(c0.PUXADOR),
     tipoPuxador: txt(c0.TIPO_PUXADOR), posicao: posicoes[0] || '', posicoesFolhas: posicoes, acabPux: txt(c0.ACABAMENTO_PUXADOR), corPux: txt(c0.COR_PUXADOR),
     tamanhoPux: num(c0.TAM_PUXADOR) ? String(num(c0.TAM_PUXADOR)) : '', revestimento: txt(c0.REVESTIMENTO), corRevest: txt(c0.COR_REVESTIMENTO),
     divisor: txt(c0.DIVISOR), divH: num(c0.QTD_HORIZONTAL), divV: num(c0.QTD_VERTICAL), todaExt: /total/i.test(txt(c0.TIPO_PUXADOR)) };
+
+  if (porLinha) d.distanciasPux = distancias;
 
   const larguras = cfgs.flatMap(c => Array.from({ length: num(c.QTD) }, () => num(c.LARGURA)));
   const desiguais = correr && larguras.some(w => w !== larguras[0]);

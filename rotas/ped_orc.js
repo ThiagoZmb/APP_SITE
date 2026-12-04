@@ -9,6 +9,7 @@ const { linhaComercial } = require('../calculo/linhas_vb');
 const Regras = require('../calculo/regras_item');
 const DescontoPedido = require('../calculo/desconto_pedido');
 const OrcamentoPedido = require('../calculo/orcamento_pedido');
+const Distancia = require('../calculo/puxador_distancia');
 const { ACOES_HISTORICO, LIMITE_HISTORICO, montarHistorico } = require('../calculo/historico_pedido');
 const express = require('express');
 const { validarPng } = require('../calculo/png');
@@ -69,16 +70,20 @@ const foraDosEstados = (req, estado) => {
 async function lerDocumento(db, tipo, numero, { travar = false, comPP = true } = {}) {
   const [cab] = await db.execute(`SELECT * FROM ped_orc WHERE NUMERO = ? AND TIPO = ?${travar ? ' FOR UPDATE' : ''}`, [numero, tipo]);
   if (!cab.length) return null;
-  const linhas = { cab: cab[0], vidros: [], perfis: [], pp: [] };
+  const linhas = { cab: cab[0], vidros: [], perfis: [], pp: [], dist: [] };
+  const lerDist = () => db.execute('SELECT * FROM web_puxador_posicao WHERE NUMERO = ? AND TIPO = ? ORDER BY id', [numero, tipo]);
   // As leituras das tabelas do documento são independentes: saem JUNTAS (cada ida ao banco custa ~190 ms no Render). Dentro de uma transação
   // (`db` = uma conexão) o mysql2 as enfileira na mesma conexão, então nada muda ali; no pool elas usam conexões diferentes.
   const pedidos = Object.entries(TABELAS_DOC).filter(([tabela]) => comPP === true || tabela !== 'web_pp_itens').map(([tabela, chave]) => [chave, db.execute(`SELECT * FROM ${tabela} WHERE NUMERO = ? AND TIPO = ? ORDER BY id`, [numero, tipo])]);
   // vidros/perfis não têm TIPO: só pertencem ao pedido (spec da parte 1, §5.5)
   if (tipo === 'Pedido') for (const t of ['vidros', 'perfis']) pedidos.push([t, db.execute(`SELECT * FROM ${t} WHERE NUMERO = ? ORDER BY id`, [numero])]);
+  if (comPP === true) pedidos.push(['dist', lerDist()]);
   const resultados = await Promise.all(pedidos.map(([, p]) => p));
   pedidos.forEach(([chave], i) => { [linhas[chave]] = resultados[i]; });
   if (comPP === 'se_houver' && linhas.lista.some(l => l.TIPO_PRODUTO === FRENTE_PP))
     [linhas.pp] = await db.execute('SELECT * FROM web_pp_itens WHERE NUMERO = ? AND TIPO = ? ORDER BY id', [numero, tipo]);
+  // distância do puxador: na transação do salvar, só vale a ida ao banco se o documento tem puxador
+  if (comPP === 'se_houver' && linhas.itensV4.some(c => String(c.PUXADOR ?? '').trim())) [linhas.dist] = await lerDist();
   return linhas;
 }
 
@@ -372,6 +377,8 @@ async function prepararItem(db, leitor, cliente, item, n, opcoes = {}) {
       }), ...acessorios];
     }
     folhas = folhasDoItem(item, { descontoAlturaSistema, acabPuxadorDoPerfil: true });
+    const fora = !opcoes.doServidor && Distancia.foraDaFolha(folhas);
+    if (fora) throw new ErroItem(400, `Item ${n}: ${fora}${comoResolverItem(n)}`, { item: n });
   }
   let preco;
   const complementosSerr = item.frente === 'Serralheria' ? (Array.isArray(item.complementos) ? item.complementos : []).slice(0, 100)
@@ -404,6 +411,7 @@ function linhasDoItem(src, origemItem) {
   for (const [chave, , coluna] of COPIA_TABELAS) r[chave] = (src[chave] || []).filter(l => Number(l[coluna]) === origemItem);
   // fotografia só acompanha item de produto pronto (linha órfã de um número reaproveitado pelo VB fica para trás)
   if (!r.lista.some(l => l.TIPO_PRODUTO === FRENTE_PP)) r.pp = [];
+  r.dist = Distancia.lerDoItem(src, origemItem);   // listas por linha de itens_v4 (a linha nova ganha outro id)
   return r;
 }
 
@@ -434,10 +442,14 @@ async function gravarCopia(conn, linhas, { tipo, numero, n, origemItem }) {
       if ('TIPO' in nova) nova.TIPO = tipo;
       nova[coluna] = n;
       if (chave === 'serralheriaComp' && Number(nova.ITEM_SERRALHERIA) === origemItem) nova.ITEM_SERRALHERIA = n;
-      await inserir(conn, tabela, nova);
+      const [res] = await inserir(conn, tabela, nova);
+      if (chave === 'lista' && linhas.dist) await gravarDistancia(conn, { tipo, numero, n }, res.insertId, linhas.dist);
     }
   }
 }
+
+const gravarDistancia = (conn, { tipo, numero, n }, linha, listas) => inserir(conn, 'web_puxador_posicao',
+  { TIPO: tipo, NUMERO: numero, ITEM: n, DADOS: Distancia.dadosDe(linha, listas), CRIADO_EM: agoraLocal() });
 
 const inserir = (conn, tabela, linha) => conn.execute(
   `INSERT INTO ${tabela} (${Object.keys(linha).join(', ')}) VALUES (${Object.keys(linha).map(() => '?').join(', ')})`, Object.values(linha));
@@ -449,7 +461,7 @@ async function gravarItem(conn, { tipo, numero, medicao }, p) {
   const ehCorrer = item.frente === 'Porta de Correr';
   // correr: 1 conjunto (QTD 1, unitário = total); demais: QTD da tela
   const unitLinha = ehCorrer ? totalItem : valor;
-  await inserir(conn, 'ped_orc_lista_itens', { TIPO: tipo, NUMERO: numero, ITEM: n, TIPO_PRODUTO: linha.tipoProduto, PRODUTO: linha.produto,
+  const [lista] = await inserir(conn, 'ped_orc_lista_itens', { TIPO: tipo, NUMERO: numero, ITEM: n, TIPO_PRODUTO: linha.tipoProduto, PRODUTO: linha.produto,
     QTD: linha.qtd, DESCRICAO: linha.descricao, UNITARIO: unitLinha, TOTAL: totalItem, OBSERVACAO: nulo(corta(item.obs, 2000)), PORCENTAGEM: p.historico });
 
   // produto pronto: só a linha da lista + a fotografia (nada em itens_v4, vidros, perfis)
@@ -494,6 +506,8 @@ async function gravarItem(conn, { tipo, numero, medicao }, p) {
       OBS: nulo(corta(item.obs, 2000)), UNITARIO: valor, TOTAL: totalItem });
     return;
   }
+  const distancias = Distancia.linhasParaGravar(p.grupos);
+  if (distancias) await gravarDistancia(conn, { tipo, numero, n }, lista.insertId, distancias);
   let numFolha = 1;
   for (const g of p.grupos) {
     const f = g.folha;
@@ -857,6 +871,9 @@ function registrarPedOrc({ rota, pool }) {
       const gravaPP = preparados.some(p => (p.copia ? p.linhas.pp.length > 0 : p.item.frente === FRENTE_PP));
       const apagarPP = gravaPP || (b.modo === 'atualizar' && linhasSrc.pp.length > 0);
       if (apagarPP) await conn.execute('DELETE FROM web_pp_itens WHERE NUMERO = ? AND TIPO = ?', [numero, tipo]);
+      // distância do puxador: mesmo cuidado (pode haver linha órfã de número reaproveitado, que colidiria com a chave única)
+      const gravaDist = preparados.some(p => (p.copia ? !!p.linhas.dist : !!Distancia.linhasParaGravar(p.grupos || [])));
+      if (gravaDist || (b.modo === 'atualizar' && linhasSrc.dist.length)) await conn.execute('DELETE FROM web_puxador_posicao WHERE NUMERO = ? AND TIPO = ?', [numero, tipo]);
       for (const p of preparados) {
         if (p.copia) await gravarCopia(conn, p.linhas, { tipo, numero, n: p.n, origemItem: p.origemItem });
         else await gravarItem(conn, { tipo, numero, medicao: cliente.medicao }, p);
@@ -1130,6 +1147,7 @@ function registrarPedOrc({ rota, pool }) {
       // fotografias de produto pronto (fora de TABELAS_ITENS): o excluir sempre as leva junto, com ou sem item 'Produto pronto' na lista,
       // para não deixar sobra para o número reaproveitado (ação rara; a ida ao banco a mais não pesa)
       await conn.execute('DELETE FROM web_pp_itens WHERE NUMERO = ? AND TIPO = ?', [alvo.numero, alvo.tipo]);
+      await conn.execute('DELETE FROM web_puxador_posicao WHERE NUMERO = ? AND TIPO = ?', [alvo.numero, alvo.tipo]);
       await conn.execute('DELETE FROM web_item_desenhos WHERE tipo = ? AND numero = ?', [alvo.tipo, alvo.numero]);
       if (alvo.tipo === 'Pedido') for (const tabela of ['vidros', 'perfis']) await conn.execute(`DELETE FROM ${tabela} WHERE NUMERO = ?`, [alvo.numero]);
       // Entregas: o NUMERO é reaproveitado (MAX+1), então a entrega do pedido excluído sai junto, na mesma transação

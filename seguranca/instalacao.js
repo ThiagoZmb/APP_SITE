@@ -791,6 +791,16 @@ const TABELAS = [
      CRIADO_EM DATETIME NOT NULL,
      UNIQUE KEY uq_pp_item (TIPO, NUMERO, ITEM),
      KEY ix_pp_modelo (MODELO_ID)
+   ) ${OPCOES}`,
+  // puxador em posição livre: uma linha por item que tem distância (calculo/puxador_distancia.js)
+  `CREATE TABLE IF NOT EXISTS \`web_puxador_posicao\` (
+     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+     TIPO VARCHAR(20) NOT NULL,
+     NUMERO INT NOT NULL,
+     ITEM INT NOT NULL,
+     DADOS TEXT NOT NULL,
+     CRIADO_EM DATETIME NOT NULL,
+     UNIQUE KEY uq_puxador_posicao (TIPO, NUMERO, ITEM)
    ) ${OPCOES}`
 ];
 

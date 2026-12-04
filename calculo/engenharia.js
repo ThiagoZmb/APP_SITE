@@ -2,6 +2,8 @@
 // ENGENHARIA DAS PORTAS — regras do VB (ModPedOrc.ProcessarPortasNoBanco,
 // AgruparFolhasIdenticas, frmPortasCorrer). Funções puras: o cadastro chega pronto.
 // ============================================================
+const { distanciasDaFolha } = require('./puxador_distancia');
+
 class ErroEngenharia extends Error {}
 
 const txt = v => String(v ?? '').trim();
@@ -73,6 +75,8 @@ function folhasDoItem(item, { descontoAlturaSistema = 0, acabPuxadorDoPerfil = f
       usinagemPuxador: '', tipoPuxador: puxador ? txt(d.tipoPuxador) : '',
       qtdPuxador: puxador && pos ? pos.split(',').filter(p => p.trim()).length : 0,
       posicaoPuxador: puxador ? pos : '',
+      // puxador em posição livre (calculo/puxador_distancia.js): folhas com distâncias diferentes viram linhas diferentes
+      distanciasPux: puxador && pos ? distanciasDaFolha(Array.isArray(d.distanciasPux) ? d.distanciasPux[i] : null, pos) : null,
       divisor: txt(d.divisor), acabDivisor: temDiv ? txt(d.acabamento) : '', corDivisor: temDiv ? txt(d.cor) : '',
       qtdDivH: divH, qtdDivV: divV, tamDivH: divH > 0 ? largura : 0, tamDivV: divV > 0 ? altura : 0,
       posicaoFuros: furos.length ? (txt(lados[i]) || 'Esquerdo') : '',
@@ -85,7 +89,7 @@ function folhasDoItem(item, { descontoAlturaSistema = 0, acabPuxadorDoPerfil = f
 // ChaveAssinaturaPorta: folhas iguais ⇒ mesma chave
 const CAMPOS_CHAVE = ['altura', 'largura', 'perfil', 'acabPerfil', 'corPerfil', 'usinagemPerfil', 'revestimento', 'corRevestimento',
   'puxador', 'acabPuxador', 'corPuxador', 'tipoPuxador', 'posicaoPuxador', 'qtdPuxador', 'tamanhoPuxador', 'usinagemPuxador',
-  'divisor', 'acabDivisor', 'corDivisor', 'qtdDivH', 'qtdDivV', 'tamDivH', 'tamDivV', 'posicaoFuros', 'obs'];
+  'divisor', 'acabDivisor', 'corDivisor', 'qtdDivH', 'qtdDivV', 'tamDivH', 'tamDivV', 'posicaoFuros', 'obs', 'distanciasPux'];
 const chaveFolha = f => CAMPOS_CHAVE.map(c => String(f[c] ?? '')).join('|') + '|' + (f.furos || []).join(',');
 
 function agruparFolhas(folhas) {

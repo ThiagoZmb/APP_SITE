@@ -106,7 +106,7 @@ function registrarPortalDocumentos({ portal, pool, pdf = require('../pdf/ped_orc
         cab: { ...semDinheiro(cab), OBS_GERAL: '' },
         itens: corpo.itens.map(semDinheiro), v4: corpo.v4.map(semDinheiro),
         complementos: corpo.comps.map(semDinheiro), serralheria: corpo.serr.map(semDinheiro),
-        compSerralheria: corpo.compSerr.map(semDinheiro), furos: corpo.furos, medicao: '', desenhos: corpo.desenhos
+        compSerralheria: corpo.compSerr.map(semDinheiro), furos: corpo.furos, dist: corpo.dist, medicao: '', desenhos: corpo.desenhos
       });
       // a auditoria não lança; o await garante que a linha existe antes de a resposta sair
       await auditarPortal(pool, {
