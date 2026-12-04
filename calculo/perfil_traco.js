@@ -28,6 +28,13 @@
   const COR_PADRAO_INICIAL = '#c3c8cd';
   const PAREDE_INICIAL = 1.5;
   const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  // porta de referência da prévia do puxador: perfil de 20 mm de espessura, 45 mm de face, com o canal do vidro (só visual)
+  const PERFIL_REFERENCIA_PUX = {
+    versao: 2, codigo: 1, modelo: 'Referência 20 mm', largura: 20, altura: 45, parede: 1.5, junta: 'meia_esquadria',
+    contorno: [[0, 0], [20, 0], [20, 45], [6, 45], [6, 1.5], [1.5, 1.5], [1.5, 7.8], [0, 7.8]],
+    vazados: [[[7.5, 1.5], [18.5, 1.5], [18.5, 43.5], [7.5, 43.5]]],
+    canalVidro: { x0: 1.5, x1: 6, y0: 1.5 }, cores: { padrao: '#8d949c', porAcabamento: {} }
+  };
   const arred = (v, casas = 2) => { const f = Math.pow(10, casas); const r = Math.round(v * f) / f; return r === 0 ? 0 : r; };
   const ehNum = v => typeof v === 'number' && Number.isFinite(v);
 
@@ -408,10 +415,10 @@
   // Geometria de uma moldura pequena (quatro peças de ~150 mm, com cantos e vidro de 4 mm) para o Desenho3D.montarCaixas/criar.
   function geometriaPrevia(secao, opcoes) {
     const o = opcoes || {};
-    if (secao.tipo === 'puxador') { // um pedaço de porta (perfil em bloco) com o puxador desenhado na lateral esquerda
+    if (secao.tipo === 'puxador') { // um pedaço de porta (perfil de 20 mm) com o puxador desenhado na lateral esquerda
       const total = !!secao.canalVidro, lado = Math.max(2 * PREVIA_MIN_MM, 4 * secao.altura);
       return {
-        perfil: '', acabamento: '', correr: false, altura: lado, largura: lado,
+        perfil: '', acabamento: '', secao: clone(PERFIL_REFERENCIA_PUX), correr: false, altura: lado, largura: lado,
         folhas: [{ largura: lado, posicoes: [total ? 'LATERAL ESQUERDA TOTAL' : 'LATERAL ESQUERDA CENTRO'], puxadorTotal: total, ladoFuro: '' }],
         gap: 0, sobraVao: 0, divH: 0, divV: 0, furos: { lista: [], referenciaInvertida: false }, trilhoSup: null, trilhoInf: null,
         puxador: { tem: true, tipo: total ? 'outro' : 'sobreposto', tamanho: lado * 0.6, total, acabamento: String(o.acabamento || ''), secao }

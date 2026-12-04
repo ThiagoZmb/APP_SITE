@@ -46,3 +46,18 @@ test('prévia mostra o puxador desenhado numa porta', () => {
   const r = D3.montarCaixas(T.geometriaPrevia(t));
   assert.ok(r.caixas.some(c => c.tipo === 'puxador' && c.secao)); assert.ok(!r.caixas.some(c => c.id === 'f1-perfil-esq'));
 });
+
+test('a porta de referência da prévia do puxador é um perfil de 20 mm, com canal e vidro de 4 mm', () => {
+  const s = T.secaoDoEditor(est(), T.configPadrao(), meta('apoio'));
+  const g = T.geometriaPrevia(s);
+  assert.deepEqual(require('../calculo/perfil_secoes').validar(g.secao), []);
+  const r = D3.montarCaixas(g);
+  assert.equal(r.espessuraPorta, 20);
+  const perfis = r.caixas.filter(c => c.tipo === 'perfil');
+  assert.equal(perfis.length, 4);
+  assert.ok(perfis.every(c => c.secao && c.d === 20));
+  assert.equal(r.caixas.find(c => c.tipo === 'vidro').d, 4);
+  const pux = r.caixas.find(c => c.tipo === 'puxador');
+  assert.equal(pux.z - pux.d / 2, 10 - s.apoio[0], 'o apoio encosta na face da frente (+10)');
+  assert.notEqual(perfis[0].cor, '#c3c8cd', 'tom diferente do cinza padrão, para o puxador não se confundir');
+});

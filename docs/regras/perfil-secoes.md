@@ -2,6 +2,7 @@
 
 - **O que é**: cada perfil (produto de Classe Perfil) pode ter um desenho de seção transversal cadastrado. O 3D de `orcamentos.html` (`desenho3d.js`) extruda esse desenho nas quatro peças da folha, com a junta (45° ou reta), o canal do vidro, as nervuras internas e a cor por acabamento. Perfil sem desenho segue com o bloco liso de antes. **Parte 1: dados, API e consumo. Parte 2: editor manual (traçador sobre a imagem). Parte 3: desenho extraído da imagem pelos pixels, sem IA (caminho principal; o editor manual virou ajuste fino).**
 - **Colar a imagem do corte** (2026-12-04): botão "Colar imagem", clique no quadro da miniatura (lê a área de transferência; o navegador pode pedir liberação) ou Ctrl + V. Vale para perfil, trilho e puxador.
+- **Prévia do puxador** (2026-12-04): a porta de referência é um perfil de **20 mm** de espessura (45 mm de face, canal e vidro de 4 mm), só na prévia da aba; o orçamento usa o perfil do item.
 - **Esquema versão 2** (`calculo/perfil_secoes.js`, puro: Node e navegador; é o mesmo JSON do banco, da API e do 3D). Unidade mm; x = espessura da porta, y = 0 na borda externa até `altura` (voltada para a abertura):
   `{ versao:2, codigo, modelo, largura, altura, contorno:[[x,y]..], vazados:[[[x,y]..]..], canalVidro:{x0,x1,y0}, parede, junta:'reta'|'meia_esquadria', cores:{ padrao:'#rrggbb', porAcabamento:{ '<acabamento>':'#rrggbb' } }, estimada:[..] }`.
   `vazados` = oco principal + nervuras internas (todos entram na extrusão e na meia-esquadria). `cores` é opcional. Seção sem `versao` (esquema 1) continua válida.
