@@ -84,6 +84,22 @@
     return pressionado ? 'grabbing' : 'grab';
   }
 
+  // contorno das peças, como num desenho técnico: linha escura; só na peça quase preta ela precisa ser clara
+  function corDoContorno(cor) {
+    const n = parseInt(String(cor || '').replace('#', ''), 16) || 0;
+    const claridade = (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255;
+    return claridade < 0.2 ? '#cdd3da' : '#14171b';
+  }
+  const COM_CONTORNO = ['perfil', 'puxador', 'divisor', 'trilho'];
+  function realcarContorno(grupo, caixa) {
+    if (!COM_CONTORNO.includes(caixa.tipo)) return;
+    grupo.traverse(o => {
+      if (o.isLineSegments) o.material.color.set(corDoContorno(caixa.cor));
+      // a face recua um nada na profundidade: sem isso a linha sobre ela sai falhada
+      else if (o.isMesh) Object.assign(o.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+    });
+  }
+
   // ----------------------------------------------------------------------
   // NAVEGADOR
   // ----------------------------------------------------------------------
@@ -159,6 +175,7 @@
         pivo.add(dentro);
         f.caixas.forEach(cx => {
           const m = D3.criarMalhas(T, [cx]);
+          realcarContorno(m, cx);
           const furo = cx.tipo === 'furo' ? Number((/furo(\d+)$/.exec(cx.id) || [0, 0])[1]) - 1 : -1;
           marcar(m, { tipo: cx.tipo, folha: f, furo });
           dentro.add(m);
@@ -181,7 +198,7 @@
         grupo.add(pivo);
         c.folhas.push({ folha: f, pivo, dentro });
       });
-      q.trilhos.forEach(t => { grupo.add(D3.criarMalhas(T, [t])); paraLimites.push(t); });
+      q.trilhos.forEach(t => { const m = D3.criarMalhas(T, [t]); realcarContorno(m, t); grupo.add(m); paraLimites.push(t); });
       c.grupo = grupo; c.cena.add(grupo);
       c.limites = D3.calcularLimites(paraLimites);
       c.centro = c.limites.centro;
@@ -404,5 +421,5 @@
     };
   }
 
-  return { montarQuadro, tocarCorrer, cursorSobre, criar };
+  return { montarQuadro, tocarCorrer, cursorSobre, corDoContorno, realcarContorno, criar };
 });

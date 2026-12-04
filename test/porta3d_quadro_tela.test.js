@@ -137,3 +137,26 @@ test('botão do meio, como no 3D grande: só câmera, Shift desloca, e a página
   assert.match(js, /c\.zoom = 1; c\.pan = \[0, 0, 0\];/, 'Frente e Perspectiva voltam ao centro');
   assert.match(ler('orcamentos.html'), /id="quadro-3d-dica">[^<]*Botão do meio gira a vista; Shift \+ botão do meio desloca\./);
 });
+
+test('contorno do quadro: linha escura nas peças claras e médias, clara nas quase pretas', () => {
+  for (const c of ['#c3c8cd', '#6b6d70', '#5f6670', '#b8860b']) assert.strictEqual(Q.corDoContorno(c), '#14171b', c);
+  for (const c of ['#2b2f33', '#000000', '#1a1a1a']) assert.strictEqual(Q.corDoContorno(c), '#cdd3da', c);
+});
+
+test('contorno do quadro: pinta as linhas da peça e afasta a face para a linha não sumir; o vidro fica como está', () => {
+  const montar = () => {
+    const face = { isMesh: true, material: {} }, linha = { isLineSegments: true, material: { color: { v: '', set(x) { this.v = x; } } } };
+    return { face, linha, grupo: { traverse: fn => [face, linha].forEach(fn) } };
+  };
+  for (const tipo of ['perfil', 'puxador', 'divisor', 'trilho']) {
+    const m = montar();
+    Q.realcarContorno(m.grupo, { tipo, cor: '#c3c8cd' });
+    assert.strictEqual(m.linha.material.color.v, '#14171b', tipo);
+    assert.strictEqual(m.face.material.polygonOffset, true, tipo);
+  }
+  const v = montar();
+  Q.realcarContorno(v.grupo, { tipo: 'vidro', cor: '#5fc9e8' });
+  assert.strictEqual(v.linha.material.color.v, '');
+  assert.strictEqual(v.face.material.polygonOffset, undefined);
+  assert.strictEqual(ler('porta3d_quadro.js').split('realcarContorno(').length - 1, 3, 'definição + folhas + trilhos');
+});

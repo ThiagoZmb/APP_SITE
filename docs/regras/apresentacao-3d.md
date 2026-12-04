@@ -130,6 +130,7 @@ Perfil, divisores, trilhos, puxador e vidro seguem a biblioteca de acabamentos (
 
 ## 3D no quadro do orçamento (`porta3d_quadro.js`, `porta3d_regras.js`)
 
+- **Contorno das peças** (2026-12-04): no quadro, perfil, puxador, divisor e trilho levam linhas de contorno escuras (claras só na peça quase preta), para o puxador não se confundir com o perfil; "Ver no ambiente" não muda.
 - **Mouse no quadro** (2026-12-04): mesmas regras do 3D grande: botão do meio só mexe na câmera (gira; a página não rola), **Shift + botão do meio** desloca a vista, roda aproxima, "Frente"/"Perspectiva" voltam ao centro. Ícone: dedo na posição laranja do puxador (que acende), seta de arraste no furo, mão na porta (não enquanto se escolhe o puxador), mover no resto.
 
 Botões **2D / 3D** no quadro "Visualização em tempo real" de `orcamentos.html` (giro, basculante, gaveta e correr; nas demais frentes volta ao 2D). A apresentação em tela inteira abre pelo botão "Ver no ambiente". Spec e plano em `docs/superpowers/`.
