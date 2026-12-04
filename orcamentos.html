@@ -2220,8 +2220,9 @@
             inp.readOnly = false;
             if (isCarregandoEdicao) return '';
             const digitado = parseFloat(String(inp.value).replace(',', '.'));
-            if (ehCorrer()) { // frmPortasCorrer.AplicarRegrasDeInterface: só corrige o mínimo
-                if (digitado > 0 && digitado < PUX_TAM_MIN) { inp.value = PUX_TAM_MIN; return `Medida ajustada para ${PUX_TAM_MIN} mm (mínimo para usinar e pôr a mão).`; }
+            if (ehCorrer()) { // vazio recebe o padrão (sem ele o puxador sairia pelo mínimo); digitado, só corrige o mínimo
+                if (!(digitado > 0)) { inp.value = Math.round(Math.min(PUX_TAM_PADRAO, ref)); return ''; }
+                if (digitado < PUX_TAM_MIN){ inp.value = PUX_TAM_MIN; return `Medida ajustada para ${PUX_TAM_MIN} mm (mínimo para usinar e pôr a mão).`; }
                 return '';
             }
             let t = digitado > 0 ? digitado : PUX_TAM_PADRAO, motivo = '';
@@ -2287,7 +2288,10 @@
             if (lista.includes(alvo)) lista.splice(lista.indexOf(alvo), 1);
             else if (lista.length < 2) lista.push(alvo);
             else { alert('Limite atingido: o sistema permite no máximo 2 puxadores por porta.'); return; }
+            const faltava = posicoesFolhas.some(p => !p);
             posicoesFolhas[idx] = lista.join(', ');
+            // configuração termina quando a última folha vazia recebe o primeiro puxador (o botão 🎯 reabre para o segundo)
+            if (modoPuxador && faltava && posicoesFolhas.every(p => p)) { modoPuxador = false; atualizarVisualModoPux(); }
             aposMudarPosicao();
         }
         // posição do puxador de cada folha, a mesma lista que vai no item salvo (o servidor refaz o preço por folha)
@@ -2296,15 +2300,16 @@
             document.getElementById('btn-modo-pux').classList.toggle('ativo', modoPuxador);
             document.getElementById('cv-visualizacao').classList.toggle('modo-pux', modoPuxador);
             document.getElementById('viz-status').textContent = !modoPuxador ? ''
-                : ehCorrer() ? '💡 Clique nas laterais de cada folha (até 2 puxadores por folha; clique de novo para remover)'
+                : ehCorrer() ? '💡 Clique nas laterais de cada folha; ao posicionar em todas, os fantasmas somem. Para o segundo puxador ou para remover, clique de novo em 🎯'
                 : paresAtivo() ? '💡 Clique numa das posições em laranja — a outra folha do par é espelhada'
                 : '💡 Clique numa das posições em laranja de cada folha';
         }
-        // chkConfigPux: ligar limpa as posições para forçar nova escolha nos fantasmas
+        // chkConfigPux: ligar limpa as posições para forçar nova escolha nos fantasmas; no correr as posições ficam
+        // (cada clique já liga/desliga, e é assim que se acrescenta o segundo puxador)
         function definirModoPuxador(ativo) {
             modoPuxador = ativo && temPuxador();
             if (modoPuxador) {
-                posicoesFolhas = posicoesFolhas.map(() => '');
+                if (!ehCorrer()) posicoesFolhas = posicoesFolhas.map(() => '');
                 sincronizarFurosComMemoria();
                 aplicarRegrasPuxador();
                 calcularPrecoAutomatico();
