@@ -36,7 +36,7 @@
   }
   const folhaDe = (dados, i) => {
     const f = dados.geo.folhas[i] || dados.geo.folhas[0] || {};
-    return { largura: num(f.largura) > 0 ? num(f.largura) : num(dados.geo.largura), posicoes: (f.posicoes || []).slice(), puxadorTotal: !!f.puxadorTotal, lado: ladoDe(dados, i) };
+    return { largura: num(f.largura) > 0 ? num(f.largura) : num(dados.geo.largura), posicoes: (f.posicoes || []).slice(), puxadorTotal: !!f.puxadorTotal, temFuro: !!f.ladoFuro, lado: ladoDe(dados, i) };
   };
   const virar = f => ({ ...f, lado: outroLado(f.lado), posicoes: f.posicoes.map(espelhar) });
 
@@ -60,11 +60,11 @@
   const QUEM_VESTE = { perfil: 'perfil', divisor: 'perfil', puxador: 'puxador', vidro: 'vidro' };
 
   // caixas de uma folha, centrada em x = 0, base em y = 0, z = 0 no meio da espessura
-  function montarFolha(dados, f, altura, visual, mats) {
+  function montarFolha(dados, f, altura, visual, mats, comFuros) {
     // porta de armário (giro, basculante, gaveta): vidro por fora e a face larga por dentro, onde vai o caneco da dobradiça
     const r = D3.montarCaixas({ ...dados.geo, correr: false, vidroNaFrente: dados.frente !== 'Porta de Correr', altura, largura: f.largura,
-      folhas: [{ largura: f.largura, posicoes: f.posicoes, puxadorTotal: f.puxadorTotal, ladoFuro: '' }],
-      gap: 0, sobraVao: 0, furos: { lista: [] }, trilhoSup: null, trilhoInf: null });
+      folhas: [{ largura: f.largura, posicoes: f.posicoes, puxadorTotal: f.puxadorTotal, ladoFuro: comFuros && f.temFuro ? f.lado : '' }],
+      gap: 0, sobraVao: 0, furos: comFuros ? dados.geo.furos : { lista: [] }, trilhoSup: null, trilhoInf: null }); // furos: só no 3D do quadro
     const caixas = r.caixas.map(c => (c.tipo === 'vidro' ? { ...c, cor: visual.cor, opacidade: visual.opacidade, metal: visual.metal, rugosidade: visual.rugosidade, listras: !!visual.listras, ...(visual.reflexo !== undefined ? { reflexo: visual.reflexo } : {}), ...(visual.trama ? { trama: true, d: ESPESSURA_TRAMA } : {}) } : c))
       .map(c => vestir(c, mats[QUEM_VESTE[c.tipo]]));
     return { caixas, largura: f.largura, altura, espessura: r.espessuraPorta, origem: [0, 0, 0], mov: null };
@@ -128,7 +128,7 @@
       nRaias = Math.min(r, n);
       // porta única menor que o vão fica dentro do trilho
       porFora = abertura === 'afastar' || (String(abertura).startsWith('fora') && !(n === 1 && V - larguras[0] > 1));
-      const montadas = lista.map(f => montarFolha(dados, f, H, visual, mats));
+      const montadas = lista.map(f => montarFolha(dados, f, H, visual, mats, !!e.comFuros));
       // no correr o puxador não passa da espessura da folha (senão atravessaria a folha da raia vizinha)
       // nem passa da lateral da folha (entraria no batente)
       montadas.forEach(m => { m.caixas = m.caixas.map(c => (c.tipo === 'puxador' ? { ...c, d: Math.min(c.d, m.espessura + 2), x: Math.max(-(m.largura - c.w) / 2, Math.min((m.largura - c.w) / 2, c.x)) } : c)); });
@@ -166,7 +166,7 @@
       A = H;
       let x = -V / 2;
       folhas = lista.map(f => {
-        const m = montarFolha(dados, f, H, visual, mats);
+        const m = montarFolha(dados, f, H, visual, mats, !!e.comFuros);
         m.origem = [x + f.largura / 2, base, m.espessura / 2];
         x += f.largura + FOLGA_PAR;
         if (gaveta) { m.caixas = m.caixas.concat(caixaGaveta(f.largura, H, m.espessura)); m.mov = { tipo: 'gaveta' }; }

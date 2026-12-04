@@ -42,6 +42,8 @@ Desenho: `docs/superpowers/specs/2026-12-03-armario-mover-3d-design.md`.
 
 ## Pessoa (apresentacao_pessoa.js)
 
+**EM STAND BY (decisão do dono, 2026-12-04):** nenhum cenário mostra pessoa (nem boneco nem realista), o botão **Pessoa** e o campo em Aparência ficam escondidos e nenhum modelo é baixado. Nada foi apagado; religar só quando o dono pedir (`PESSOA_ATIVA = true` em `apresentacao3d.js` e subir o `?v=`). O texto abaixo descreve o estado ligado.
+
 Desenho: `docs/superpowers/specs/2026-12-03-pessoa-realista-design.md`.
 
 - Homem ou mulher realistas, escolhidos em **Aparência → Pessoa** e guardados no navegador junto das cores. O botão **Pessoa** mostra e esconde. As duas com 1700 mm, em pé, sem animação.
@@ -125,3 +127,19 @@ Perfil, divisores, trilhos, puxador e vidro seguem a biblioteca de acabamentos (
 ## Realismo (nível 1)
 
 `apresentacao_realismo.js`: saída sRGB com tom filmico, ambiente de reflexo desenhado na hora, pisos e madeiras com textura detalhada, sombra de contato sob os móveis, reflexo no alumínio e no vidro. Vale para todos os cenários e só muda acabamento (nunca medida, posição ou movimento). A conversão de cor é feita só nos materiais da apresentação: **não ligar `ColorManagement` no Three**, que é compartilhado com o outro 3D da tela. Aparelho de toque usa sombra menor; se o ambiente de reflexo não puder ser criado, o 3D abre como antes. Conferido só no Edge sem janela; velocidade e visual em celular, tablet e placa de vídeo real não testados.
+
+## 3D no quadro do orçamento (`porta3d_quadro.js`, `porta3d_regras.js`)
+
+Botões **2D / 3D** no quadro "Visualização em tempo real" de `orcamentos.html` (giro, basculante, gaveta e correr; nas demais frentes volta ao 2D). A apresentação em tela inteira abre pelo botão "Ver no ambiente". Spec e plano em `docs/superpowers/`.
+
+- **Só as portas:** folhas e, no correr com sistema, os trilhos. Sem cômodo, móveis, pessoa ou caixa de gaveta. Todas as folhas aparecem (lado a lado; par junto), até 12. Nenhum preço.
+- **Fonte única é o formulário:** o 3D é refeito a cada mudança, mantendo ângulo e zoom; nada é gravado.
+- Arrastar gira; roda ou pinça aproximam; "Frente" e "Perspectiva"; toque curto (menos de 6 px) abre e fecha a folha. Com folha aberta a câmera se afasta para ela caber. Trocar o tipo de porta (no correr, também as medidas) fecha tudo.
+- **Correr:** o toque leva a folha até onde dá; a que não se move na abertura completa vai para o outro lado; parte das posições atuais (duas do mesmo trilho nunca se atravessam).
+- **Furos:** arrastar um furo existente muda a medida (mm inteiros, respeita a referência topo/base; basculante na largura), vale para todas as folhas e o preço só é pedido ao soltar; não cai em cima de outro. Criar e apagar continuam no formulário.
+- **Puxador:** com "🎯 Posicionar puxador" ligado, as posições aparecem em laranja e o toque numa delas escolhe (mesma função do 2D); nesse modo as folhas ficam fechadas e o toque não abre. Arrastar o puxador com distância livre é a entrega 2 (ainda não feita).
+- Gaveta: como a caixa não aparece, o movimento de abrir quase não se percebe.
+
+Conferido só no Edge sem janela, com dados de exemplo e ponteiro simulado: giro (1 e 3 folhas), par, basculante, gaveta e correr de 3 folhas.
+
+**NÃO testado:** item real na tela publicada, celular e tablet (toque e pinça), placa de vídeo real, perfil e puxador reais do cadastro (o puxador dos testes é fictício), kit de correr carregado do servidor.

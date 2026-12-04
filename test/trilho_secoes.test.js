@@ -339,10 +339,14 @@ test('orcamentos.html passa o modelo e a quantidade do trilho ao 3D', () => {
 test('todas as páginas que carregam os scripts alterados usam a versão nova', () => {
   for (const [pagina, scripts, v = '202612100100'] of [
     ['orcamentos.html', ['calculo/perfil_secoes.js']],
-    ['orcamentos.html', ['apresentacao_armario.js', 'apresentacao_cena.js', 'apresentacao3d.js'], '202612110300'],
+    ['orcamentos.html', ['apresentacao_armario.js'], '202612110300'],
+    ['orcamentos.html', ['apresentacao_cena.js'], '202612040900'],
+    ['orcamentos.html', ['apresentacao3d.js'], '202612110400'],
     ['orcamentos.html', ['desenho3d.js'], '202612100700'],
     ['ambientes.html', ['calculo/perfil_secoes.js']],
-    ['ambientes.html', ['apresentacao_armario.js', 'apresentacao_cena.js', 'apresentacao3d.js'], '202612110300'],
+    ['ambientes.html', ['apresentacao_armario.js'], '202612110300'],
+    ['ambientes.html', ['apresentacao_cena.js'], '202612040900'],
+    ['ambientes.html', ['apresentacao3d.js'], '202612110400'],
     ['ambientes.html', ['desenho3d.js'], '202612100700'],
     ['produtos.html', ['calculo/perfil_secoes.js', 'calculo/perfil_traco.js']],
     ['produtos.html', ['desenho3d.js'], '202612100700'],

@@ -8,7 +8,7 @@ const path = require('node:path');
 const ler = nome => fs.readFileSync(path.join(__dirname, '..', nome), 'utf8');
 const NOVOS = ['apresentacao_pessoa.js', 'apresentacao_painel.js', 'apresentacao_regras.js', 'apresentacao_ambientes.js', 'apresentacao_cena.js', 'apresentacao_realismo.js', 'apresentacao_armario.js', 'apresentacao3d.js'];
 
-test('orcamentos.html: a aba 3D abre a apresentação; o 3D pequeno saiu', () => {
+test('orcamentos.html: o botão Ver no ambiente abre a apresentação', () => {
   const h = ler('orcamentos.html');
   const pos = ['desenho3d.js', 'apresentacao_regras.js', 'apresentacao_ambientes.js', 'apresentacao_cena.js', 'apresentacao3d.js'].map(n => h.indexOf(`<script src="${n}`));
   assert.ok(pos.every(p => p > 0) && pos.every((p, i) => !i || p > pos[i - 1]), String(pos));

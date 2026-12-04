@@ -1,0 +1,110 @@
+// 3D no quadro do orçamento: o que se monta (só portas e trilhos) e as ligações na página.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const Q = require('../porta3d_quadro.js');
+
+const ler = n => fs.readFileSync(path.join(__dirname, '..', n), 'utf8');
+const folha = (extra = {}) => ({ largura: 400, posicoes: [], puxadorTotal: false, ladoFuro: 'Esquerda', ...extra });
+const dados = (n, extra = {}) => ({
+  frente: 'Porta de giro', qtd: n, pares: false,
+  geo: { correr: false, altura: 1000, largura: 400, folhas: Array.from({ length: n }, () => folha()), gap: 0, sobraVao: 0, divH: 0, divV: 0,
+    puxador: { tem: false, tipo: 'sobreposto', tamanho: 0 }, furos: { lista: [100, 900], referenciaInvertida: false }, trilhoSup: null, trilhoInf: null },
+  lados: Array(n).fill('Esquerda'), vao: { altura: 1000, largura: 400 }, correr: { comSistema: false, trilhos: [] }, revestimento: '', corRevestimento: '', ...extra
+});
+const tipos = q => new Set(q.folhas.flatMap(f => f.caixas.map(c => c.tipo)));
+
+test('só as portas: gaveta sem a caixa, sem cômodo, móveis ou pessoa', () => {
+  const q = Q.montarQuadro(dados(1, { frente: 'Frente de gaveta' }));
+  assert.ok(q.ok);
+  assert.ok(!tipos(q).has('gaveta'));
+  assert.deepStrictEqual(q.trilhos, []);
+});
+
+test('todas as folhas aparecem lado a lado, com os furos', () => {
+  const q = Q.montarQuadro(dados(3));
+  assert.deepStrictEqual(q.folhas.map(f => f.indice), [0, 1, 2]);
+  assert.ok(q.folhas[0].origem[0] < q.folhas[1].origem[0] && q.folhas[1].origem[0] < q.folhas[2].origem[0]);
+  assert.ok(q.folhas[1].origem[0] - q.folhas[0].origem[0] > 400);
+  assert.strictEqual(q.folhas[2].caixas.filter(c => c.tipo === 'furo').length, 2);
+});
+
+test('par: cada folha sabe o seu número, mesmo quando a cena troca a ordem', () => {
+  const d = dados(2, { pares: true, lados: ['Direita', 'Esquerda'] });
+  const q = Q.montarQuadro(d);
+  assert.deepStrictEqual(q.folhas.map(f => f.indice), [1, 0]);
+  assert.deepStrictEqual(q.folhas.map(f => f.ladoFuro), ['Esquerda', 'Direita']);
+});
+
+test('correr com sistema mostra os trilhos', () => {
+  const d = dados(2, { frente: 'Porta de Correr', correr: { comSistema: true, trilhos: [{ nome: 'Trilho Superior', qtd: 1, classe: 'Trilho Sup' }] } });
+  d.geo.correr = true; d.geo.furos = { lista: [] }; d.vao = { altura: 1033, largura: 770 };
+  const q = Q.montarQuadro(d);
+  assert.strictEqual(q.folhas.length, 2);
+  assert.ok(q.trilhos.length > 0 && q.trilhos.every(t => t.papel === 'trilho' && t.cor));
+});
+
+test('sem medidas devolve o motivo', () => {
+  assert.deepStrictEqual(Q.montarQuadro({ frente: 'Porta de giro', falta: 'Informe a altura e a largura para ver o 3D.' }).motivo, 'Informe a altura e a largura para ver o 3D.');
+});
+
+test('o módulo não envia nada, não usa innerHTML e não fala em dinheiro', () => {
+  assert.doesNotMatch(ler('porta3d_quadro.js'), /fetch\(|XMLHttpRequest|innerHTML|R\$|valor|preco|preço|desconto/i);
+});
+
+test('a página tem o quadro 3D, o botão Ver no ambiente e carrega os arquivos em ordem', () => {
+  const h = ler('orcamentos.html');
+  for (const id of ['quadro-3d', 'quadro-3d-linha', 'btn-ambiente', 'btn-3d-frente', 'btn-3d-perspectiva']) assert.ok(h.includes(`id="${id}"`), id);
+  const pos = ['apresentacao_cena.js', 'porta3d_regras.js', 'porta3d_quadro.js'].map(n => h.indexOf(`<script src="${n}`));
+  assert.ok(pos.every(p => p > 0) && pos[0] < pos[1] && pos[1] < pos[2], String(pos));
+  assert.ok(h.includes('href="porta3d_quadro.css'));
+  assert.match(h, /getElementById\('btn-ambiente'\)\??\.addEventListener\('click', abrirApresentacao\)/);
+});
+
+test('só mover furo ou escolher posição libera o recálculo; mostrar o 3D não', () => {
+  const h = ler('orcamentos.html');
+  const trecho = (de, ate) => h.slice(h.indexOf(de), h.indexOf(ate, h.indexOf(de)));
+  assert.doesNotMatch(trecho('async function mostrarQuadro3D', 'function moverFuroNo3D'), /liberarRecalculoEdicao|calcularPrecoAutomatico/);
+  assert.match(trecho('function moverFuroNo3D', 'function escolherPosicao'), /liberarRecalculoEdicao\(\)/);
+  assert.match(trecho('function escolherPosicao', '// picDesenho_MouseClick'), /liberarRecalculoEdicao\(\)/);
+});
+
+test('sem 3D no navegador a página volta ao 2D e avisa', () => {
+  const h = ler('orcamentos.html');
+  const t = h.slice(h.indexOf('function semQuadro3D'), h.indexOf('async function mostrarQuadro3D'));
+  assert.match(t, /mostrarQuadro3D\(false\)/); assert.match(t, /viz-status/);
+});
+
+test('posicionando o puxador as folhas ficam fechadas e o toque não abre; trocar de porta fecha tudo', () => {
+  const js = ler('porta3d_quadro.js');
+  assert.match(js, /if \(posicionando\(\) \|\| chave !== c\.chave\) fechar\(\)/);
+  assert.match(js, /if \(posicionando\(\)\) return;[^\n]*\n\s*tocar\(/);
+});
+
+const correr3 = () => {
+  const d = dados(3, { frente: 'Porta de Correr', correr: { comSistema: true, trilhos: [{ nome: 'Trilho Superior Duplo', qtd: 1, classe: 'Trilho Sup' }] }, vao: { altura: 2100, largura: 2400 } });
+  d.geo.correr = true; d.geo.furos = { lista: [] }; d.geo.altura = 2067; d.geo.largura = 820;
+  d.geo.folhas = [0, 1, 2].map(() => folha({ largura: 820 }));
+  return Q.montarQuadro(d).folhas[0].cena;
+};
+
+test('correr: toda folha reage ao toque, inclusive a da ponta, e o segundo toque fecha', () => {
+  const c = correr3(), fechadas = c.plano.map(f => f.xFechada);
+  for (let i = 0; i < 3; i++) {
+    const aberta = Q.tocarCorrer(c, fechadas, i);
+    assert.ok(Math.abs(aberta[i] - fechadas[i]) > 100, `folha ${i} não se mexeu`);
+    assert.ok(Math.abs(Q.tocarCorrer(c, aberta, i)[i] - fechadas[i]) < 1, `folha ${i} não fechou`);
+  }
+});
+
+test('correr: tocando várias folhas, duas do mesmo trilho nunca se atravessam', () => {
+  const c = correr3();
+  let xs = c.plano.map(f => f.xFechada);
+  for (const i of [0, 2, 1, 0, 2, 2, 0, 1, 2, 0]) {
+    xs = Q.tocarCorrer(c, xs, i);
+    c.plano.forEach((a, p) => c.plano.forEach((b, q) => {
+      if (p < q && a.raia === b.raia) assert.ok(xs[p] + a.largura <= xs[q] + 0.5, `folhas ${p} e ${q}: ${xs}`);
+    }));
+  }
+});

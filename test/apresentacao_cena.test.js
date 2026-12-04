@@ -447,3 +447,38 @@ test('palha: receita de acabamento troca o tom, mas não deixa a trama transpare
   assert.equal(p.opacidade, 1);
   assert.equal(p.madeira, undefined);
 });
+
+// ----- 3D no quadro do orçamento: furos nas folhas (comFuros) -----
+const comFurosGiro = (extra = {}) => {
+  const d = dados(extra);
+  d.geo.altura = 1000; d.geo.largura = 400; d.geo.folhas = d.geo.folhas.map(() => folha({ largura: 400, ladoFuro: 'Esquerda' }));
+  d.geo.furos = { lista: [100, 900], referenciaInvertida: false };
+  return d;
+};
+const furosDe = f => f.caixas.filter(c => c.tipo === 'furo');
+
+test('furos: sem comFuros a cena continua sem furo nenhum', () => {
+  assert.equal(furosDe(C.montar(comFurosGiro(), { cenario: 'armario' }).folhas[0]).length, 0);
+});
+
+test('furos: com comFuros aparecem no lado e na altura da folha', () => {
+  const f = furosDe(C.montar(comFurosGiro(), { cenario: 'armario', comFuros: true }).folhas[0]);
+  assert.deepStrictEqual(f.map(c => c.y), [900, 100]);
+  assert.ok(f.every(c => c.x < 0));
+});
+
+test('furos: no par cada folha fura no lado de fora', () => {
+  const d = comFurosGiro({ pares: true });
+  d.geo.folhas = [folha({ largura: 400, ladoFuro: 'Esquerda' }), folha({ largura: 400, ladoFuro: 'Direita' })];
+  d.lados = ['Esquerda', 'Direita'];
+  const c = C.montar(d, { cenario: 'armario', comFuros: true });
+  assert.deepStrictEqual(c.folhas.map(f => furosDe(f).length), [2, 2]);
+  assert.ok(furosDe(c.folhas[0]).every(x => x.x < 0));
+  assert.ok(furosDe(c.folhas[1]).every(x => x.x > 0));
+});
+
+test('furos: inverter o lado de abrir leva o furo junto', () => {
+  const f = furosDe(C.montar(comFurosGiro(), { cenario: 'armario', comFuros: true, invertido: true }).folhas[0]);
+  assert.equal(f.length, 2);
+  assert.ok(f.every(c => c.x > 0));
+});

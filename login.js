@@ -73,7 +73,9 @@ document.getElementById('loginForm').addEventListener('submit', async function(e
         window.location.href = destino;
       }, 1000);
     } else {
-      resDiv.textContent = data.message || 'Usuário ou senha inválidos.';
+      // o servidor manda o texto em `message` ou em `error` (ex.: 503 enquanto inicia); falha dele nunca vira "senha inválida"
+      resDiv.textContent = data.message || data.error
+        || (res.status >= 500 ? 'Servidor indisponível no momento. Tente de novo em instantes.' : 'Usuário ou senha inválidos.');
       resDiv.className = 'result error show';
       showLoading(false);
     }

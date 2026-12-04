@@ -23,6 +23,9 @@
 
   let baixarPessoa = null; // um carregador só por página: o arquivo da pessoa não é pedido duas vezes
 
+  // pessoa no desenho (boneco e realista) em stand by (decisão do dono, 2026-12-04): nada foi apagado; para religar, true
+  const PESSOA_ATIVA = false;
+
   const CHAVE_CORES = 'apresentacao3d_cores';
   const PAREDES = ['#e8e4dc', '#c9d4d6', '#d9c7b4', '#5b626b'];
   const MOVEIS = ['#f1eee8', '#b98a5e', '#6b4a35', '#3a3f45'];
@@ -141,7 +144,7 @@
     escolhas.lado = cores.lado;
     // largura vazia = automática (parede a parede ou com sobra); as demais medidas são lembradas no navegador
     escolhas.medidas = { peDireito: cores.medidas.peDireito, compFrente: cores.medidas.compFrente, compFundo: cores.medidas.compFundo };
-    const v = { cena: null, cotas: true, pan: [0, 0, 0], conjunto: false, estado: [], pessoa: true, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [], porId: new Map(), passeio: null, tempo: null, pedido: 0, falha: '', sel: [], contornos: [],
+    const v = { cena: null, cotas: true, pan: [0, 0, 0], conjunto: false, estado: [], pessoa: PESSOA_ATIVA, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [], porId: new Map(), passeio: null, tempo: null, pedido: 0, falha: '', sel: [], contornos: [],
       armarioSel: false, armarioG: null, pessoaG: null, sombraArmario: null, foco: null };
     const leitor = Importados.leitor(s.op.lerAmbiente), teclas = new Set(), historico = Importados.historico();
 
@@ -202,9 +205,10 @@
     });
     const bOutro = botao('Outro lado', () => { v.az += 180; pedirQuadro(); });
     const bPessoa = botao('Pessoa', () => { v.pessoa = !v.pessoa; marcar(bPessoa, v.pessoa); reconstruir(); });
-    marcar(bPessoa, true);
+    marcar(bPessoa, PESSOA_ATIVA);
     const selPessoa = el('select', { attrs: { 'aria-label': 'Pessoa' } }, Pessoa.PESSOAS.map(p => el('option', { texto: p.rotulo, attrs: { value: p.id } })));
     const grupoPessoa = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Pessoa' }), selPessoa]);
+    bPessoa.hidden = grupoPessoa.hidden = !PESSOA_ATIVA;
     selPessoa['value'] = cores.pessoa;
     selPessoa.addEventListener('change', () => { cores.pessoa = selPessoa['value']; guardarCores(cores); reconstruir(); });
 
