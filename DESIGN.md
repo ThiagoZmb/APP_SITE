@@ -188,8 +188,8 @@ Os atalhos e cartões usam emoji (coloridos por natureza). O `tema.css` aplica u
 ### Sidebar
 - **Fundo** (`#0d0f12`, um degrau abaixo da página) com filete à direita; texto `#9aa3b0`, rótulos de grupo `#6b7685`; item ativo em Cobre Fundo com texto cobre e anel de 1px.
 
-### Exceção deliberada: o desenho técnico da porta
-A área `#cv-visualizacao` e as funções de canvas do desenho (`orcamentos.html`, `desenho3d.js`) usam cores claras e de engenharia (vão azul, porta laranja, vidro azul-claro, perfil cinza claro), porque o PNG vai para o PDF e para o cliente em papel/tela clara. Não seguem a paleta do tema e não devem ser trocadas.
+### Exceção deliberada: o desenho técnico da porta (2D e 3D no quadro)
+O 3D no mesmo quadro (`#quadro-3d`, `porta3d_quadro.css`) também tem fundo claro, `#eef1f4` (pedido do dono, 2026-12-04). A área `#cv-visualizacao` e as funções de canvas do desenho (`orcamentos.html`, `desenho3d.js`) usam cores claras e de engenharia (vão azul, porta laranja, vidro azul-claro, perfil cinza claro), porque o PNG vai para o PDF e para o cliente em papel/tela clara. Não seguem a paleta do tema e não devem ser trocadas.
 
 ### Contraste (calculado, WCAG 2.1)
 | Par | Razão | Mínimo |

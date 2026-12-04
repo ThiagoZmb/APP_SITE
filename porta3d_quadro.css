@@ -1,7 +1,7 @@
-/* 3D no quadro "Visualização em tempo real": ocupa o lugar do desenho 2D */
+/* 3D no quadro "Visualização em tempo real": ocupa o lugar do desenho 2D. Fundo claro (pedido do dono), como o desenho: ver DESIGN.md */
 #quadro-3d {
   width: 100%; max-width: 560px; height: min(640px, 70vh); min-height: 360px; margin: 0 auto;
-  background: var(--surface-2); border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; cursor: grab;
+  background: #eef1f4; border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden; cursor: grab;
 }
 #quadro-3d:active { cursor: grabbing; }
 #quadro-3d canvas { display: block; width: 100%; height: 100%; }

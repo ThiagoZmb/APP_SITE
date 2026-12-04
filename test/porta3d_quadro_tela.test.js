@@ -108,3 +108,10 @@ test('correr: tocando várias folhas, duas do mesmo trilho nunca se atravessam',
     }));
   }
 });
+
+test('o quadro 3D tem fundo claro, como o desenho 2D', () => {
+  const css = ler('porta3d_quadro.css'), tema = ler('tema.css');
+  const doDesenho = /body #cv-visualizacao \{[^}]*background: (#[0-9a-f]{6})/.exec(tema)[1];
+  assert.strictEqual(doDesenho, '#fbfbfd');
+  assert.match(css, /#quadro-3d \{[^}]*background: #eef1f4;/);
+});
