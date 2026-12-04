@@ -251,14 +251,12 @@
       rc.setFromCamera(new c.T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), c.camera);
       return rc;
     }
-    // o que está sob o ponteiro; furo e posição laranja ganham do que está à frente deles por pouco
+    // o que está sob o ponteiro (regra em porta3d_regras.js)
     function sob(e) {
       if (!c.grupo) return null;
       c.camera.updateMatrixWorld(); c.grupo.updateMatrixWorld(true);
       const hits = raio(e).intersectObject(c.grupo, true).filter(h => h.object.isMesh && h.object.userData.peca);
-      if (!hits.length) return null;
-      const perto = hits.filter(h => h.distance <= hits[0].distance + 60);
-      return (perto.find(h => h.object.userData.peca.tipo === 'fantasma') || perto.find(h => h.object.userData.peca.tipo === 'furo') || hits[0]).object.userData.peca;
+      return R.pecaSobPonteiro(hits.map(h => ({ distance: h.distance, peca: h.object.userData.peca })));
     }
     // ponteiro no plano da folha: mm a partir do canto inferior esquerdo
     function naFolha(e, indice) {

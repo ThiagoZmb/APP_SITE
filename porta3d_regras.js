@@ -38,5 +38,13 @@
   // espessura mínima (mm) da posição laranja do puxador, proporcional ao tamanho da montagem
   const ladoMinimoFantasma = (larguraTotal, altura) => Math.max(14, Math.round(Math.max(larguraTotal, altura) * 0.018));
 
-  return { TOQUE_PX, medidaDoFuro, moverFuro, foiToque, unirLimites, ladoMinimoFantasma };
+  // o que o ponteiro pega, dos acertos do mais perto ao mais longe ({ distance, peca }): a posição laranja do puxador
+  // ganha do que está um pouco à frente; o furo, só do que está na mesma face (de frente, ele está escondido atrás)
+  function pecaSobPonteiro(acertos) {
+    if (!acertos.length) return null;
+    const ate = (tipo, folga) => acertos.find(h => h.peca.tipo === tipo && h.distance <= acertos[0].distance + folga);
+    return (ate('fantasma', 60) || ate('furo', 1) || acertos[0]).peca;
+  }
+
+  return { TOQUE_PX, medidaDoFuro, moverFuro, foiToque, unirLimites, ladoMinimoFantasma, pecaSobPonteiro };
 });

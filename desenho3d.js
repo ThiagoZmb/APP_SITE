@@ -25,6 +25,8 @@
   const PERFIL_MM = 45;          // largura do perfil (fixa no 2D)
   const DIVISOR_MM = 15;         // espessura do divisor (2D)
   const FURO_DIAM_MM = 35;       // diâmetro do furo (2D)
+  const FURO_ESP_MM = 1;         // no 3D o furo é só a marca na parede de trás do perfil
+  const FURO_SALTA_MM = 0.3;     // o quanto passa da face, para não se misturar com ela
   const TRILHO_MM = 60, FOLGA_MM = 45; // trilho e folga do correr com sistema (2D)
   const PUX_TAM_PADRAO_MM = 120; // 2D: tamanho do puxador quando o campo está vazio
   const ESP_PORTA_MM = 40;       // ESPESSURA da porta: o 2D não tem profundidade; valor só visual do 3D
@@ -309,7 +311,7 @@
           add({ id: `${idf}-pux${k + 1}`, tipo: 'puxador', folha: i, posicao: nome, x: x0 + r[0] + r[2] / 2, y: H - (r[1] + r[3] / 2), z: zc, w: r[2], h: r[3], d: prof, cor: CORES.puxador });
         });
       }
-      // furos (mesma lista em todas as folhas, no lado de cada uma, no centro do perfil)
+      // furos (mesma lista em todas as folhas, no lado de cada uma, no centro do perfil), só na parede de trás (-z)
       if (g.furos.lista.length && f.ladoFuro) {
         const lado = f.ladoFuro;
         g.furos.lista.forEach((m, k) => {
@@ -323,7 +325,7 @@
             cy = H - yDown;
             cx = lado === 'Direita' ? x0 + L - larg.dir / 2 : x0 + larg.esq / 2;
           }
-          add({ id: `${idf}-furo${k + 1}`, tipo: 'furo', folha: i, x: cx, y: cy, z: zc, raio: FURO_DIAM_MM / 2, d: T + 1, cor: CORES.furo });
+          add({ id: `${idf}-furo${k + 1}`, tipo: 'furo', folha: i, x: cx, y: cy, z: zc - T / 2 - FURO_SALTA_MM + FURO_ESP_MM / 2, raio: FURO_DIAM_MM / 2, d: FURO_ESP_MM, cor: CORES.furo });
         });
       }
     });

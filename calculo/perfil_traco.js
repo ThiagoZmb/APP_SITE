@@ -419,6 +419,7 @@
       const total = !!secao.canalVidro, lado = Math.max(2 * PREVIA_MIN_MM, 4 * secao.altura);
       return {
         perfil: '', acabamento: '', secao: clone(PERFIL_REFERENCIA_PUX), correr: false, altura: lado, largura: lado,
+        vidroNaFrente: true, // porta de armário vista por fora: o vidro na face de quem olha, e o puxador nela
         folhas: [{ largura: lado, posicoes: [total ? 'LATERAL ESQUERDA TOTAL' : 'LATERAL ESQUERDA CENTRO'], puxadorTotal: total, ladoFuro: '' }],
         gap: 0, sobraVao: 0, divH: 0, divV: 0, furos: { lista: [], referenciaInvertida: false }, trilhoSup: null, trilhoInf: null,
         puxador: { tem: true, tipo: total ? 'outro' : 'sobreposto', tamanho: lado * 0.6, total, acabamento: String(o.acabamento || ''), secao }
@@ -431,6 +432,7 @@
     const lado = Math.max(PREVIA_MIN_MM, 2 * secao.altura + 60);
     return {
       perfil: secao.modelo, secao, acabamento: String(o.acabamento || ''),
+      vidroNaFrente: true,
       correr: false, altura: lado, largura: lado, folhas: [{ largura: lado, posicoes: [], puxadorTotal: false, ladoFuro: '' }],
       gap: 0, sobraVao: 0, divH: 0, divV: 0, puxador: { tem: false, tipo: 'outro', tamanho: 0 }, furos: { lista: [], referenciaInvertida: false },
       trilhoSup: null, trilhoInf: null

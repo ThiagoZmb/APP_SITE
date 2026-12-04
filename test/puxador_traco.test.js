@@ -61,3 +61,18 @@ test('a porta de referência da prévia do puxador é um perfil de 20 mm, com ca
   assert.equal(pux.z - pux.d / 2, 10 - s.apoio[0], 'o apoio encosta na face da frente (+10)');
   assert.notEqual(perfis[0].cor, '#c3c8cd', 'tom diferente do cinza padrão, para o puxador não se confundir');
 });
+
+test('a prévia mostra a porta pelo lado de fora: vidro na face da frente, e o puxador nela', () => {
+  const D3 = require('../desenho3d.js'), S = require('../calculo/perfil_secoes.js');
+  const traco = require('../calculo/perfil_traco.js');
+  const pux = { tipo: 'puxador', modelo: 'Pux', largura: 24, altura: 30, parede: 0.35, junta: 'reta', apoio: [0, 30],
+    contorno: [[0, 0], [24, 0], [24, 4], [6, 4], [6, 30], [0, 30]], vazados: [], cores: { padrao: '#c0c4c8' } };
+  const geoP = traco.geometriaPrevia(pux, {});
+  const perfil = traco.geometriaPrevia(S.porModelo('1036'), {});
+  for (const [nome, geo] of [['puxador', geoP], ['perfil', perfil]]) {
+    const caixas = D3.montarCaixas(geo).caixas;
+    const vidro = caixas.find(c => c.tipo === 'vidro'), barra = caixas.find(c => c.id === 'f1-perfil-esq');
+    assert.ok(vidro.z > barra.z, `${nome}: vidro ${vidro.z} atrás do centro do perfil ${barra.z}`);
+    if (nome === 'puxador') assert.ok(caixas.find(c => c.tipo === 'puxador').z > vidro.z);
+  }
+});

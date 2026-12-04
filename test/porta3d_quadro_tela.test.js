@@ -160,3 +160,27 @@ test('contorno do quadro: pinta as linhas da peça e afasta a face para a linha 
   assert.strictEqual(v.face.material.polygonOffset, undefined);
   assert.strictEqual(ler('porta3d_quadro.js').split('realcarContorno(').length - 1, 3, 'definição + folhas + trilhos');
 });
+
+test('o furo fica só na parede de trás do perfil, com ou sem o desenho dele', () => {
+  const D3 = require('../desenho3d.js');
+  for (const perfil of ['', '1036']) for (const vidroNaFrente of [true, false]) {
+    const caixas = D3.montarCaixas({ ...dados(1).geo, perfil, vidroNaFrente }).caixas;
+    const barra = caixas.find(c => c.id === 'f1-perfil-esq'), tras = barra.z - barra.d / 2;
+    const furos = caixas.filter(c => c.tipo === 'furo');
+    assert.strictEqual(furos.length, 2);
+    for (const f of furos) {
+      assert.ok(f.z - f.d / 2 < tras && f.z - f.d / 2 > tras - 1, `aparece rente atrás (${perfil} ${vidroNaFrente})`);
+      assert.ok(f.z + f.d / 2 < tras + 2, `não atravessa o perfil (${perfil} ${vidroNaFrente})`);
+    }
+  }
+});
+
+test('de frente o furo escondido não é pego; de trás, sim', () => {
+  const R = require('../porta3d_regras.js');
+  const h = (tipo, distance) => ({ distance, peca: { tipo } });
+  assert.strictEqual(R.pecaSobPonteiro([h('vidro', 900), h('perfil', 905), h('furo', 920)]).tipo, 'vidro');
+  assert.strictEqual(R.pecaSobPonteiro([h('furo', 900), h('perfil', 900.2)]).tipo, 'furo');
+  assert.strictEqual(R.pecaSobPonteiro([h('perfil', 900), h('furo', 900.4)]).tipo, 'furo');
+  assert.strictEqual(R.pecaSobPonteiro([h('perfil', 900), h('fantasma', 940)]).tipo, 'fantasma');
+  assert.strictEqual(R.pecaSobPonteiro([]), null);
+});

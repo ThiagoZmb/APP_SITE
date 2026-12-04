@@ -153,6 +153,7 @@ Botões **2D / 3D** no quadro "Visualização em tempo real" de `orcamentos.html
 - **Fonte única é o formulário:** o 3D é refeito a cada mudança, mantendo ângulo e zoom; nada é gravado.
 - Arrastar gira; roda ou pinça aproximam; "Frente" e "Perspectiva"; toque curto (menos de 6 px) abre e fecha a folha. Com folha aberta a câmera se afasta para ela caber. Trocar o tipo de porta (no correr, também as medidas) fecha tudo.
 - **Correr:** o toque leva a folha até onde dá; a que não se move na abertura completa vai para o outro lado; parte das posições atuais (duas do mesmo trilho nunca se atravessam).
+- **Furos só na parede de trás** (2026-12-04): o furo não atravessa o perfil; pela frente não aparece nem é pego pelo mouse, é preciso girar a porta para vê-lo e arrastá-lo. "Ver no ambiente" segue sem furos.
 - **Furos:** arrastar um furo existente muda a medida (mm inteiros, respeita a referência topo/base; basculante na largura), vale para todas as folhas e o preço só é pedido ao soltar; não cai em cima de outro. Criar e apagar continuam no formulário.
 - **Puxador:** com "🎯 Posicionar puxador" ligado, as posições aparecem em laranja e o toque numa delas escolhe (mesma função do 2D); nesse modo as folhas ficam fechadas e o toque não abre. Arrastar o puxador com distância livre é a entrega 2 (ainda não feita).
 - Gaveta: como a caixa não aparece, o movimento de abrir quase não se percebe.
