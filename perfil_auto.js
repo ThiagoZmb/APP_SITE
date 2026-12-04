@@ -109,7 +109,7 @@
     el.extrair.disabled = !s.extrair;
     el.extrair.textContent = ocupado ? 'Extraindo…' : 'Extrair da imagem';
     el.usarProduto.disabled = !s.escolher || !(produto && produto.salvo && produto.temImagem);
-    el.enviar.disabled = !s.escolher;
+    el.enviar.disabled = el.colar.disabled = !s.escolher;
     el.passo3.hidden = !s.conferir;
     el.aceitar.disabled = !s.aceitar;
     el.ajustar.disabled = !s.ajustar;
@@ -157,6 +157,21 @@
     if (msg) { ctx.toast(msg, 'erro'); return; }
     tokenImg++;
     mostrarImagem(arq, arq.type);
+  }
+
+  // colar com o mouse (botão ou quadro da miniatura); o Ctrl + V continua pelo evento 'paste'
+  async function colar() {
+    if (!ctx || !produto || !podeEditar() || ocupado) return;
+    const area = ctx.areaDeTransferencia || (raiz.navigator && raiz.navigator.clipboard);
+    let arq = null;
+    try {
+      for (const item of await area.read()) {
+        const tipo = item.types.find(t => TIPOS.includes(t));
+        if (tipo) { arq = await item.getType(tipo); break; }
+      }
+    } catch (_) { ctx.toast('O navegador não liberou a área de transferência. Aperte Ctrl + V, ou permita o acesso no ícone ao lado do endereço do site.', 'erro'); return; }
+    if (!arq) { ctx.toast('Não há imagem na área de transferência. Copie o desenho (ou recorte a tela com Win + Shift + S) e tente de novo.', 'erro'); return; }
+    usarArquivo(arq);
   }
 
   // ---------- extração ----------
@@ -313,7 +328,7 @@
 
   // ---------- eventos ----------
   const IDS = {
-    raiz: 'pa-raiz', mini: 'pa-mini', miniVazio: 'pa-mini-vazio', usarProduto: 'pa-usar-produto', enviar: 'pa-enviar', arq: 'pa-arq', solta: 'pa-solta',
+    raiz: 'pa-raiz', mini: 'pa-mini', miniVazio: 'pa-mini-vazio', usarProduto: 'pa-usar-produto', enviar: 'pa-enviar', colar: 'pa-colar', miniatura: 'pa-miniatura', arq: 'pa-arq', solta: 'pa-solta',
     altura: 'pa-altura', largura: 'pa-largura', extrair: 'pa-extrair', limiar: 'pa-limiar', erro: 'pa-erro', passo3: 'pa-passo3', canvas: 'pa-canvas', situacao: 'pa-situacao',
     medidasBox: 'pa-medidas-box', medidas: 'pa-medidas', avisosBox: 'pa-avisos-box', avisos: 'pa-avisos', juntaBox: 'pa-junta-box', juntaDica: 'pa-junta-dica', junta45: 'pa-junta-45', juntaReta: 'pa-junta-reta',
     aceitar: 'pa-aceitar', ajustar: 'pa-ajustar'
@@ -321,6 +336,9 @@
   function ligarEventos() {
     el.usarProduto.addEventListener('click', () => carregarImagemDoProduto(false));
     el.enviar.addEventListener('click', () => el.arq.click());
+    el.colar.addEventListener('click', colar);
+    el.miniatura.addEventListener('click', colar);
+    el.miniatura.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); return colar(); } });
     el.arq.addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) usarArquivo(f); });
     el.solta.addEventListener('click', () => { if (!el.enviar.disabled) el.arq.click(); });
     el.solta.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !el.enviar.disabled) { e.preventDefault(); el.arq.click(); } });

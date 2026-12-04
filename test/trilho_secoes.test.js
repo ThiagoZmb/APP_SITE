@@ -344,6 +344,7 @@ test('todas as páginas que carregam os scripts alterados usam a versão nova', 
     ['ambientes.html', ['calculo/perfil_secoes.js', 'desenho3d.js', 'apresentacao_cena.js']],
     ['ambientes.html', ['apresentacao_armario.js'], '202612110300'],
     ['ambientes.html', ['apresentacao3d.js'], '202612110400'],
-    ['produtos.html', ['calculo/perfil_secoes.js', 'calculo/perfil_traco.js', 'desenho3d.js', 'calculo/perfil_imagem.js', 'calculo/perfil_pixels.js', 'perfil_editor.js', 'perfil_auto.js']]
+    ['produtos.html', ['calculo/perfil_secoes.js', 'calculo/perfil_traco.js', 'desenho3d.js', 'calculo/perfil_imagem.js', 'calculo/perfil_pixels.js', 'perfil_editor.js']],
+    ['produtos.html', ['perfil_auto.js'], '202612120300']
   ]) for (const s of scripts) assert.ok(ler(pagina).includes(`src="${s}?v=${v}"`), `${pagina}: ${s}`);
 });

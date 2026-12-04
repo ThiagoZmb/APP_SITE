@@ -85,3 +85,39 @@ test('fluxo Total: canal como no perfil, seção de puxador e sem pergunta de ju
 test('“Remover desenho” some quando não há desenho (.btn tem display próprio e vencia o atributo hidden)', () => {
   assert.ok(html.includes('#pe-raiz .btn[hidden] { display: none; }'));
 });
+
+const area = itens => ({ read: async () => itens });
+const itemDe = (...tipos) => ({ types: tipos, getType: async t => new Blob(['x'], { type: t }) });
+
+for (const alvo of ['pa-colar', 'pa-miniatura']) {
+  test('colar com o mouse (' + alvo + '): a imagem da área de transferência vira a imagem do corte', async t => {
+    const T = await montarTelaAuto({ imagem: IMG, produto: produtoPux('Sobreposto'), areaDeTransferencia: area([itemDe('text/html', 'image/png')]) }); t.after(T.restaurar);
+    await T.els[alvo].click(); await T.esperar();
+    assert.equal(T.els['pa-mini'].hidden, false);
+    assert.deepEqual(T.toasts, []);
+    await T.extrair('23', '19,5');
+    assert.match(T.els['pa-situacao'].textContent, /ponto de apoio/i);
+  });
+}
+
+test('colar sem imagem copiada, ou sem liberação do navegador, avisa o que fazer', async t => {
+  const semImagem = await montarTelaAuto({ imagem: IMG, produto: { ...produtoPux('Sobreposto'), temImagem: false }, areaDeTransferencia: area([itemDe('text/plain')]) });
+  await semImagem.els['pa-colar'].click(); await semImagem.esperar(); semImagem.restaurar();
+  assert.match(semImagem.toasts[0][0], /Não há imagem na área de transferência/);
+  const negado = await montarTelaAuto({ imagem: IMG, produto: produtoPux('Sobreposto'), areaDeTransferencia: { read: async () => { throw new Error('NotAllowedError'); } } }); t.after(negado.restaurar);
+  await negado.els['pa-colar'].click(); await negado.esperar();
+  assert.match(negado.toasts[0][0], /Ctrl \+ V/);
+});
+
+test('sem a permissão de desenho o clique não lê a área de transferência', async t => {
+  let leu = 0;
+  const T = await montarTelaAuto({ imagem: IMG, pode: () => false, areaDeTransferencia: { read: async () => { leu++; return []; } } }); t.after(T.restaurar);
+  await T.els['pa-miniatura'].click(); await T.esperar();
+  assert.equal(leu, 0);
+});
+
+test('página: botão Colar imagem, miniatura clicável e a dica do Ctrl + V', () => {
+  assert.match(html, /id="pa-colar">Colar imagem</);
+  assert.match(html, /id="pa-miniatura" tabindex="0" role="button"/);
+  assert.match(html, /id="pa-solta"[^>]*>[^<]*Ctrl \+ V/);
+});

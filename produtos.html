@@ -367,6 +367,8 @@
         @media (max-width: 700px) { .pa-imagem { grid-template-columns: 1fr; } }
         .pa-miniatura { display: flex; align-items: center; justify-content: center; min-height: 120px; max-height: 200px; background: var(--bg); border: 1px solid var(--border-color); border-radius: var(--radius-sm); overflow: hidden; font-size: 12.5px; color: var(--text-light); text-align: center; padding: 6px; }
         .pa-miniatura img { max-width: 100%; max-height: 188px; display: block; }
+        .pa-miniatura[role="button"] { cursor: pointer; }
+        .pa-miniatura[role="button"]:hover, .pa-miniatura[role="button"]:focus-visible { border-color: var(--primary-color); color: var(--primary-color); outline: none; }
         .pa-grupo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
         .pa-solta { padding: 14px; border: 2px dashed var(--border-strong); border-radius: var(--radius-sm); background: var(--bg); color: var(--text-mid); font-size: 13px; text-align: center; cursor: pointer; }
         .pa-solta:hover, .pa-solta:focus-visible, .pa-solta.sobre { border-color: var(--primary-color); color: var(--primary-color); outline: none; }
@@ -556,17 +558,18 @@
                                 <div class="pa-passo">
                                     <div class="pa-passo-cab"><span class="pa-num">1</span> Imagem do corte</div>
                                     <div class="pa-imagem">
-                                        <div class="pa-miniatura" id="pa-miniatura">
+                                        <div class="pa-miniatura" id="pa-miniatura" tabindex="0" role="button" title="Clique para colar a imagem copiada" aria-label="Colar a imagem copiada">
                                             <img id="pa-mini" alt="Imagem do perfil escolhida" hidden>
-                                            <span id="pa-mini-vazio">Nenhuma imagem escolhida</span>
+                                            <span id="pa-mini-vazio">Clique aqui para colar a imagem copiada</span>
                                         </div>
                                         <div class="pa-escolha">
                                             <div class="pa-grupo">
                                                 <button type="button" class="btn btn-mini" id="pa-usar-produto">Usar a imagem do produto</button>
+                                                <button type="button" class="btn btn-mini" id="pa-colar">Colar imagem</button>
                                                 <button type="button" class="btn btn-mini" id="pa-enviar">Escolher imagem…</button>
                                                 <input type="file" id="pa-arq" accept="image/png,image/jpeg" hidden>
                                             </div>
-                                            <div class="pa-solta" id="pa-solta" tabindex="0" role="button" aria-label="Arraste uma imagem PNG ou JPEG até aqui, cole, ou clique para escolher o arquivo">Arraste ou cole a imagem aqui (PNG ou JPEG, até 3 MB) ou clique para escolher</div>
+                                            <div class="pa-solta" id="pa-solta" tabindex="0" role="button" aria-label="Arraste uma imagem PNG ou JPEG até aqui, cole, ou clique para escolher o arquivo">Arraste a imagem aqui (PNG ou JPEG, até 3 MB), cole com Ctrl + V ou clique para escolher o arquivo</div>
                                             <p class="dica">Use o desenho do corte em linhas escuras sobre fundo claro, sem foto inclinada e na mesma orientação do cadastro<span data-pe-so-perfil> (canal do vidro aberto para cima)</span><span data-pe-so-apoio> (depois dá para virar o puxador na prévia 3D)</span>. Linhas de cota não podem encostar no desenho. A imagem é lida no seu computador e não é enviada.</p>
                                         </div>
                                     </div>
@@ -774,7 +777,7 @@
     <script src="desenho3d.js?v=202612120100"></script>
     <script src="calculo/perfil_traco.js?v=202612120100"></script>
     <script src="perfil_editor.js?v=202612120100"></script>
-    <script src="perfil_auto.js?v=202612120100"></script>
+    <script src="perfil_auto.js?v=202612120300"></script>
     <script src="produtos_dependencias_tela.js?v=202611111200"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';

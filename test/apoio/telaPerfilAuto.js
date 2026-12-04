@@ -16,9 +16,9 @@ class Elem {
   getBoundingClientRect() { return { left: 0, top: 0, width: this.largura || 0, height: this.altura || 0 }; }
   getContext() { return new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } }); }
 }
-const IDS_FLUXO = ['pa-raiz', 'pa-mini', 'pa-mini-vazio', 'pa-usar-produto', 'pa-enviar', 'pa-arq', 'pa-solta', 'pa-altura', 'pa-largura', 'pa-extrair', 'pa-limiar', 'pa-erro', 'pa-passo3', 'pa-canvas', 'pa-situacao', 'pa-medidas-box', 'pa-medidas', 'pa-avisos-box', 'pa-avisos', 'pa-junta-box', 'pa-junta-dica', 'pa-junta-45', 'pa-junta-reta', 'pa-aceitar', 'pa-ajustar'];
+const IDS_FLUXO = ['pa-raiz', 'pa-mini', 'pa-mini-vazio', 'pa-usar-produto', 'pa-enviar', 'pa-colar', 'pa-miniatura', 'pa-arq', 'pa-solta', 'pa-altura', 'pa-largura', 'pa-extrair', 'pa-limiar', 'pa-erro', 'pa-passo3', 'pa-canvas', 'pa-situacao', 'pa-medidas-box', 'pa-medidas', 'pa-avisos-box', 'pa-avisos', 'pa-junta-box', 'pa-junta-dica', 'pa-junta-45', 'pa-junta-reta', 'pa-aceitar', 'pa-ajustar'];
 
-async function montarTela({ pode = () => true, imagem = D.perfil(8), classe = 'Perfil', produto = {}, respostaApi } = {}) {
+async function montarTela({ pode = () => true, imagem = D.perfil(8), classe = 'Perfil', produto = {}, respostaApi, areaDeTransferencia } = {}) {
   const els = {}; IDS_FLUXO.forEach(i => { els[i] = new Elem('div', i); });
   Object.assign(els['pa-mini'], { complete: true, naturalWidth: imagem.width, naturalHeight: imagem.height });
   Object.assign(els['pa-canvas'], { largura: imagem.width, altura: imagem.height });   // 1 px de tela = 1 px da imagem
@@ -32,7 +32,7 @@ async function montarTela({ pode = () => true, imagem = D.perfil(8), classe = 'P
     async carregarProposta(secao, o) { this.carregou.push({ secao, o }); this.junta = secao.junta; this.alterado = true; return true; },
     definirJunta(j) { this.junta = j; this.juntas.push(j); return true; }, juntaAtual() { return this.junta; }, async salvar() { this.salvou++; if (this.salvarOk) this.alterado = false; return this.salvarOk; }, abrirManual() { this.manual++; } };
   const sim = { confirma: true };
-  const ctx = { pode, editor: ed, toast: (m, t) => toasts.push([m, t]), confirmar: async a => { confirmacoes.push(a); return sim.confirma; }, lerPixels: () => ({ ...imagem, fator: 1 }),
+  const ctx = { pode, editor: ed, toast: (m, t) => toasts.push([m, t]), confirmar: async a => { confirmacoes.push(a); return sim.confirma; }, lerPixels: () => ({ ...imagem, fator: 1 }), areaDeTransferencia,
     api: async (caminho, opts = {}, comoBlob = false) => { chamadas.push({ caminho, opts, comoBlob }); return respostaApi || new Blob(['x'], { type: 'image/png' }); } };
   delete require.cache[require.resolve('../../perfil_auto.js')];
   const tela = require('../../perfil_auto.js');
