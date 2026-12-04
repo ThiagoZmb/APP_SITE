@@ -12,14 +12,16 @@
     noNode ? require('./apresentacao_ambientes.js') : raiz.ApresentacaoAmbientes,
     noNode ? require('./calculo/ambiente_motor.js') : raiz.AmbienteMotor,
     noNode ? require('./calculo/aparencia.js') : raiz.Aparencia,
-    noNode ? require('./apresentacao_armario.js') : raiz.ApresentacaoArmario);
+    noNode ? require('./apresentacao_armario.js') : raiz.ApresentacaoArmario,
+    noNode ? require('./apresentacao_decoracao.js') : raiz.ApresentacaoDecoracao);
   if (noNode) module.exports = lib;
   else raiz.ApresentacaoCena = lib;
-})(typeof self !== 'undefined' ? self : this, function (Regras, D3, Ambientes, Motor, Aparencia, Armario) {
+})(typeof self !== 'undefined' ? self : this, function (Regras, D3, Ambientes, Motor, Aparencia, Armario, Decoracao) {
   'use strict';
 
   const PAINEL = 18;            // chapa do móvel
   const PROF_ARMARIO = 600, PROF_AEREO = 350, PROF_PAREDE = 120;
+  const LARGURA_REALISTA = 4500; // cômodo largo o bastante para a câmera próxima ficar dentro dele
   const BASE_ARMARIO = 60, BASE_AEREO = 1450, BASE_GAVETA = 400;
   const PASSO_RAIA = 44, FOLGA_PAR = 3, CURSO_GAVETA = 400, PROF_GAVETA = 450, SALIENCIA_CORRER = 6;
   const ANG_GIRO = 100, ANG_BASC = 90;
@@ -178,7 +180,9 @@
     }
 
     const zs = folhas.map(f => f.origem[2]);
-    let ambiente = montarAmbiente({ cenario: imp ? (armario ? 'armario' : 'vao') : divisoria ? 'vao' : cenario, frente, V, A, base, raias: nRaias, passo, dados, zs });
+    const realista = !!e.realista && !imp && cenario === 'armario'; // só o cenário Armário do sistema é decorado
+    let ambiente = montarAmbiente({ cenario: imp ? (armario ? 'armario' : 'vao') : divisoria ? 'vao' : cenario, frente, V, A, base, raias: nRaias, passo, dados, zs, larguraMin: realista ? LARGURA_REALISTA : 0 });
+    if (realista && e.objetos !== false) ambiente = ambiente.concat(Decoracao.interior({ pecas: ambiente, V }));
     let dentro = null;
     if (divisoria) { // do 'vao' aproveita só a pessoa e o trilho inferior
       const medidas = e.medidas || {};
@@ -213,6 +217,7 @@
     if (!imp && cenario === 'armario') {
       const m = comodoDoArmario({ ambiente, folhas, plano, V, prof, pedido: e.armario });
       ambiente = m.ambiente; movel = m.armario;
+      if (realista) ambiente = ambiente.concat(Decoracao.comodo(movel));
     }
     const folga = 800; // nos ambientes, o quadro pega os móveis ao lado
     const min = { x: -V / 2 - folga, y: 0, z: -prof }, max = { x: V / 2 + folga, y: Math.max(topo + 200, 2000), z: 500 };
@@ -227,6 +232,11 @@
     if (importado) {
       const c = importado.camera;
       vista = { az: c.az, el: c.el, fov: 55, alvo: [0, c.mira, 0], dist: c.distancia };
+    }
+    if (realista) { // a câmera abre no móvel, não no cômodo
+      const s = movel.sala;
+      vista = { ...vista, enquadra: { w: s.ext.esq + s.ext.dir, h: s.yMax - s.yMin, p: s.P } };
+      limites.centro = { x: 0, y: (s.yMin + s.yMax) / 2, z: -s.P / 2 };
     }
     return { ok: true, armario: movel, importado, motivo: '', funcionamento, vista, divisoria: dentro ? { ...divisoria, forro: dentro.forro, paredeAParede: dentro.paredeAParede, podeParedeAParede: !porFora, medidas: dentro.medidas, nomes: dentro.nomes, lado: dentro.lado, cozinha: divisoria.par.startsWith('cozinha') } : null, cenario, cenarios, aberturas, abertura, folhasEscolhiveis, folhas, ambiente, avisos, limites, plano, vao: { altura: A, largura: V, base } };
   }
@@ -300,7 +310,7 @@
     return { ambiente: chao.concat(lateral('parede-lado-esq', -1), lateral('parede-lado-dir', 1), pessoa(onde.x, onde.z)), armario: { sala, estado, t } };
   }
 
-  function montarAmbiente({ cenario, frente, V, A, base, raias, passo, dados, zs }) {
+  function montarAmbiente({ cenario, frente, V, A, base, raias, passo, dados, zs, larguraMin }) {
     const lista = [];
     const add = (id, papel, x, y, z, w, h, d) => lista.push({ id, papel, x, y, z, w, h, d });
     const basc = frente === 'Porta basculante', gaveta = frente === 'Frente de gaveta', correr = frente === 'Porta de Correr';
@@ -314,7 +324,7 @@
     const excSup = secSup ? Math.max(0, ySup + secSup.altura - topo) : 0, excInf = secInf ? Math.max(0, base - yInf) : 0;
     const altoMovel = gaveta ? Math.max(900, topo + 200) : topo + excSup + PAINEL;
     const alturaParede = Math.max(2700, Math.max(topo, altoMovel) + 300);
-    const larguraParede = V + 2 * Math.max(1200, V);
+    const larguraParede = Math.max(V + 2 * Math.max(1200, V), larguraMin || 0);
 
     if (armario) {
       const P = profundidade(basc, raias, passo);

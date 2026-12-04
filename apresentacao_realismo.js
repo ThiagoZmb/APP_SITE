@@ -29,6 +29,11 @@
     return {};
   }
 
+  // móvel do cenário Armário: nas cores de madeira (índices 1 e 2 da paleta) tem veios; no branco e no grafite é laca
+  function acabamentoMovel(indiceCor) {
+    return indiceCor === 1 || indiceCor === 2 ? { veios: true, rugosidade: 0.55, reflexo: 0.35 } : { veios: false, rugosidade: 0.34, reflexo: 0.55 };
+  }
+
   // contorno no chão de cada móvel apoiado, para a sombra de contato
   function sombras(pecas) {
     const grupos = new Map();
@@ -88,6 +93,17 @@
         x += comp;
       }
       g.fillStyle = 'rgba(35,18,6,.42)'; g.fillRect(0, i * alt, 1024, 2);
+    }
+  });
+  // folha de madeira do móvel: veios contínuos, em tom neutro (a cor escolhida multiplica)
+  const folhaDeMadeira = () => guardado('folha-madeira', 512, (g, sorte) => {
+    g.fillStyle = '#dedad4'; g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 170; i++) {
+      const y = sorte() * 512, amp = 1 + sorte() * 5, fase = sorte() * 6, voltas = 1 + Math.floor(sorte() * 3); // voltas inteiras: o desenho se repete sem emenda
+      g.strokeStyle = `rgba(${sorte() > 0.35 ? '95,62,36' : '255,250,240'},${0.07 + sorte() * 0.2})`;
+      g.lineWidth = 0.6 + sorte() * 2.6; g.beginPath();
+      for (let x = 0; x <= 512; x += 16) g.lineTo(x, y + Math.sin(x / 512 * Math.PI * 2 * voltas + fase) * amp);
+      g.stroke();
     }
   });
   const porcelanato = () => guardado('porcelanato', 1024, (g, sorte) => {
@@ -214,6 +230,14 @@
       o.material.needsUpdate = true;
     }
 
+    function veiosDeMovel(o) {
+      const g = o.geometry;
+      if (!g.attributes.uv) return;
+      const p = g.parameters || {};
+      o.material.map = textura(folhaDeMadeira(), Math.max(0.5, (p.width || 900) / 900), Math.max(0.5, (p.height || 600) / 700));
+      o.material.needsUpdate = true;
+    }
+
     // alumínio com reflexo contido (a cor do acabamento manda) e vidro com reflexo por cima da transparência
     function porta(folha) {
       const vidros = [], feitos = new Set();
@@ -257,8 +281,31 @@
       folhas.forEach(porta);
     }
 
-    return { construido, apoio, converter: o => converter(o, sRGB), liberar: () => { alvo.dispose(); if (alvoVidro) alvoVidro.dispose(); } };
+    // piso e móvel do cenário Armário (chamado depois de construido)
+    function armario({ porId, pecas, piso, corMovel }) {
+      const movel = acabamentoMovel(corMovel);
+      pecas.forEach(c => {
+        const ehPiso = c.id === 'piso';
+        if (ehPiso ? piso === 'liso' : !c.id.startsWith('movel-')) return;
+        const o = porId.get(c.id);
+        if (!o) return;
+        o.traverse(m => {
+          if (!m.isMesh) return;
+          if (ehPiso) {
+            peca({ material: `piso-${piso}`, forma: 'plano', w: c.w, d: c.d }, m);
+            // com o sol de lado, o piso muito polido vira um clarão que disputa com a porta
+            m.material.roughness = piso === 'porcelanato' ? 0.52 : 0.62; m.material.envMapIntensity = piso === 'porcelanato' ? 0.18 : 0.28;
+            return;
+          }
+          if (movel.veios) veiosDeMovel(m);
+          m.material.roughness = movel.rugosidade;
+          m.material.envMapIntensity = movel.reflexo;
+        });
+      });
+    }
+
+    return { construido, armario, apoio, converter: o => converter(o, sRGB), liberar: () => { alvo.dispose(); if (alvoVidro) alvoVidro.dispose(); } };
   }
 
-  return { acabamento, sombras, converter, reflexoDoCadastro, criar };
+  return { acabamento, acabamentoMovel, sombras, converter, reflexoDoCadastro, criar };
 });

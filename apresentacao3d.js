@@ -15,10 +15,11 @@
     noNode ? require('./calculo/ambiente_motor.js') : raiz.AmbienteMotor,
     noNode ? require('./apresentacao_painel.js') : raiz.ApresentacaoPainel,
     noNode ? require('./apresentacao_pessoa.js') : raiz.ApresentacaoPessoa,
-    noNode ? require('./apresentacao_armario.js') : raiz.ApresentacaoArmario);
+    noNode ? require('./apresentacao_armario.js') : raiz.ApresentacaoArmario,
+    noNode ? require('./apresentacao_decoracao.js') : raiz.ApresentacaoDecoracao);
   if (noNode) module.exports = lib;
   else raiz.Apresentacao3D = lib;
-})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas, Importados, Passeio, Realismo, Motor, Painel, Pessoa, Armario) {
+})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas, Importados, Passeio, Realismo, Motor, Painel, Pessoa, Armario, Decoracao) {
   'use strict';
 
   let baixarPessoa = null; // um carregador só por página: o arquivo da pessoa não é pedido duas vezes
@@ -53,8 +54,8 @@
     try {
       const c = JSON.parse(raiz.localStorage.getItem(CHAVE_CORES));
       return { parede: limitar(c.parede | 0, 0, PAREDES.length - 1), movel: limitar(c.movel | 0, 0, MOVEIS.length - 1), portal: limitar(c.portal | 0, 0, PORTAIS.length - 1),
-        medidas: c.medidas && typeof c.medidas === 'object' ? c.medidas : {}, lado: String(c.lado || ''), pessoa: Pessoa.escolhida(c.pessoa) };
-    } catch (_) { return { parede: 0, movel: 0, portal: 0, medidas: {}, lado: '', pessoa: Pessoa.escolhida() }; }
+        medidas: c.medidas && typeof c.medidas === 'object' ? c.medidas : {}, lado: String(c.lado || ''), pessoa: Pessoa.escolhida(c.pessoa), ...Decoracao.preferencias(c) };
+    } catch (_) { return { parede: 0, movel: 0, portal: 0, medidas: {}, lado: '', pessoa: Pessoa.escolhida(), ...Decoracao.preferencias() }; }
   }
   function guardarCores(c) {
     try { raiz.localStorage.setItem(CHAVE_CORES, JSON.stringify(c)); } catch (_) { /* navegador sem armazenamento */ }
@@ -142,6 +143,9 @@
     const escolhas = { cenario: null, abertura: null, folha: 0, invertido: false, paredeAParede: true, medidas: {}, lado: '', funcionamento: '' };
     const cores = lerCores();
     escolhas.lado = cores.lado;
+    // cenário Armário com cômodo decorado; os objetos de dentro ligam e desligam em Aparência
+    escolhas.realista = true;
+    escolhas.objetos = cores.objetos;
     // largura vazia = automática (parede a parede ou com sobra); as demais medidas são lembradas no navegador
     escolhas.medidas = { peDireito: cores.medidas.peDireito, compFrente: cores.medidas.compFrente, compFundo: cores.medidas.compFundo };
     const v = { cena: null, cotas: true, pan: [0, 0, 0], conjunto: false, estado: [], pessoa: PESSOA_ATIVA, az: 28, el: 12, dist: 4000, distBase: 4000, raf: 0, anim: null, grupo: null, folhas: [], guardas: [], porId: new Map(), passeio: null, tempo: null, pedido: 0, falha: '', sel: [], contornos: [],
@@ -224,6 +228,16 @@
       return el('div', { classe: 'ap3d-cores' }, [el('span', { texto: rotulo })].concat(botoes));
     };
 
+    // cenário Armário: piso e objetos dentro do móvel
+    const selPiso = el('select', { attrs: { 'aria-label': 'Piso' } },
+      [['madeira', 'Madeira'], ['porcelanato', 'Porcelanato'], ['liso', 'Liso']].map(([id, texto]) => el('option', { texto, attrs: { value: id } })));
+    const grupoPisoArmario = el('label', { classe: 'ap3d-campo' }, [el('span', { texto: 'Piso' }), selPiso]);
+    selPiso['value'] = cores.pisoArmario;
+    selPiso.addEventListener('change', () => { cores.pisoArmario = selPiso['value']; guardarCores(cores); reconstruir(); });
+    const bObjetos = botao('Objetos no armário', () => { cores.objetos = escolhas.objetos = !cores.objetos; marcar(bObjetos, cores.objetos); guardarCores(cores); reconstruir(); });
+    marcar(bObjetos, cores.objetos);
+    grupoPisoArmario.hidden = bObjetos.hidden = true;
+
     const coresPortal = bolinhas('Portal', PORTAIS.map(p => p[1]), 'portal');
     // ----- ambiente importado: controles próprios -----
     const mudarImportado = muda => { if (escolhas.importado) { escolhas.importado = { ...escolhas.importado, ...muda(escolhas.importado) }; reconstruir(); } };
@@ -280,7 +294,7 @@
     const sCenario = secao('Cenário', [grupoCenario, grupoInst, grupoLado, bParede, coresPortal], true);
     const sPortas = secao('Portas', [grupoFunc, grupoAbertura, grupoFolha, bInverter]);
     const sMedidas = secao('Medidas (mm)', [linhaMedidas, imp.medidas]);
-    const sAparencia = secao('Aparência', [bolinhas('Parede', PAREDES, 'parede'), bolinhas('Móvel', MOVEIS, 'movel'), imp.piso, grupoPessoa]);
+    const sAparencia = secao('Aparência', [bolinhas('Parede', PAREDES, 'parede'), bolinhas('Móvel', MOVEIS, 'movel'), grupoPisoArmario, bObjetos, imp.piso, grupoPessoa]);
     const abasPainel = Painel.abas({ el, botao }, [
       { id: 'ambiente', rotulo: 'Ambiente', painel: el('div', { classe: 'ap3d-aba-painel' }, [sCenario.raiz, sPortas.raiz, sMedidas.raiz, sAparencia.raiz]) },
       { id: 'objetos', rotulo: 'Objetos', painel: abaObjetos }
@@ -296,11 +310,13 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     const mundo = new T.Scene();
-    mundo.background = new T.Color('#2a303a');
+    const FUNDO = '#2a303a';
+    mundo.background = new T.Color(FUNDO);
     const camera = new T.PerspectiveCamera(FOV, 1, 20, 200000);
     mundo.add(new T.HemisphereLight(0xffffff, 0x55504a, 0.75));
     const sol = new T.DirectionalLight(0xffffff, 0.6);
-    sol.position.set(2200, 5000, 4200);
+    const SOL = [2200, 5000, 4200];
+    sol.position.set(...SOL);
     sol.castShadow = true;
     sol.shadow.mapSize.set(2048, 2048);
     Object.assign(sol.shadow.camera, { left: -6000, right: 6000, top: 6000, bottom: -6000, near: 500, far: 16000 });
@@ -315,6 +331,7 @@
     const leve = !!(raiz.matchMedia && raiz.matchMedia('(pointer: coarse)').matches); // celular e tablet: sombra menor
     const realismo = Realismo.criar(T, { renderer, mundo, sol, lado, leve });
     if (realismo) s.limpar.push(() => realismo.liberar());
+    const forcaDoSol = sol.intensity;
 
     // ----- cotas: linhas e textos por cima do desenho, projetados a cada quadro -----
     const SVG = 'http://www.w3.org/2000/svg';
@@ -450,8 +467,17 @@
       m.castShadow = true; m.receiveShadow = true;
       return m;
     }
+    // objetos e peças do cômodo (cenário Armário): sem contorno; a malha vai direto, para o "oculta" valer no toque
+    function pecaDeDecoracao(c) {
+      if (c.forma !== 'caixa') return parteDaPessoa(c);
+      const m = new T.Mesh(new T.BoxGeometry(c.w, c.h, c.d), new T.MeshStandardMaterial({ color: new T.Color(c.cor), roughness: 0.85, metalness: 0 }));
+      m.position.set(c.x, c.y, c.z);
+      m.castShadow = true; m.receiveShadow = true;
+      return m;
+    }
     function caixaDoAmbiente(c) {
       if (c.papel === 'pessoa') return parteDaPessoa(c);
+      if (c.papel === 'deco') return pecaDeDecoracao(c);
       if (c.secao) { // trilho com a seção desenhada no cadastro: a mesma malha extrudada dos perfis
         const malhas = D3.criarMalhas(T, [c]);
         // não recebe sombra: o mapa tem uns 3 mm por ponto, maior que as paredes do trilho, e viraria um borrão listrado
@@ -467,7 +493,8 @@
       m.castShadow = c.papel !== 'parede' && c.papel !== 'piso';
       const g = new T.Group();
       g.add(m);
-      if (c.papel === 'movel' || c.papel === 'objeto') {
+      // no Armário realista o móvel se distingue pela luz; sem o realismo o contorno continua
+      if (c.papel === 'objeto' || (c.papel === 'movel' && !(realismo && v.cena.armario))) {
         const l = new T.LineSegments(new T.EdgesGeometry(geom), new T.LineBasicMaterial({ color: 0x3a3f45, transparent: true, opacity: 0.45 }));
         l.position.copy(m.position);
         g.add(l);
@@ -657,6 +684,7 @@
         if (c.papel === 'guarda' || c.noFundo) v.guardas.push({ m, z: c.z });
         if (c.movelId || c.papel === 'pessoa') m.traverse(o => { if (c.movelId) o.userData.movel = c.movelId; else o.userData.pessoa = true; });
         if (c.doArmario) m.traverse(o => { o.userData.armario = true; if (o.isMesh && c.id.startsWith('movel-')) o.userData.contornavel = true; });
+        if (c.oculta) m.visible = false;
         v.porId.set(c.id, m);
         (c.doArmario ? v.armarioG : v.grupo).add(m);
       });
@@ -671,11 +699,26 @@
       });
       if (modelo) porPessoa(cores.pessoa, modelo, onde);
       if (realismo) realismo.construido({ grupo: v.grupo, pecas: v.cena.ambiente, porId: v.porId, folhas: v.folhas });
-      if (realismo && v.cena.armario) v.sombraArmario = realismo.apoio(v.grupo);
+      if (realismo && v.cena.armario) {
+        realismo.armario({ porId: v.porId, pecas: v.cena.ambiente, piso: cores.pisoArmario, corMovel: cores.movel });
+        v.sombraArmario = realismo.apoio(v.grupo);
+        luzDeDentro();
+      }
+      // no Armário o que sobra por fora das paredes fica no tom delas, sem vazio escuro
+      mundo.background.set(v.cena.armario ? new T.Color(PAREDES[cores.parede]).multiplyScalar(0.86) : FUNDO);
+      sol.position.set(...SOL); // no Armário, porArmario troca pela luz de janela
+      sol.intensity = forcaDoSol * (v.cena.armario ? 1.2 : 1);
       porArmario();
       mundo.add(v.grupo);
       aplicarPoses();
       contornar();
+    }
+
+    function luzDeDentro() { // luz suave no alto do armário, que anda junto com ele
+      const sala = v.cena.armario.sala;
+      const luz = new T.PointLight(new T.Color('#ffd9a8').convertSRGBToLinear(), 0.45, Math.max(1200, (sala.yMax - sala.yMin) * 1.1), 1);
+      luz.position.set(0, sala.yMax - 90, -sala.P * 0.4);
+      v.armarioG.add(luz);
     }
 
     // ----- armário fora do lugar -----
@@ -684,11 +727,13 @@
       if (!a || !v.armarioG) return;
       v.armarioG.position.set(a.t.x, a.t.y, a.t.z);
       v.armarioG.rotation.y = a.t.angulo * Math.PI / 180;
+      sol.position.set(...Decoracao.solDoArmario(a.t.angulo));
       if (v.sombraArmario) v.sombraArmario(Armario.apoio(a.sala, a.estado));
     }
     function reposicionar() { // durante o arraste: refaz as contas e só muda de lugar o que já está montado
       v.cena = Cena.montar(s.dados, escolhas);
       porArmario();
+      v.cena.ambiente.filter(c => c.papel === 'deco').forEach(c => { const m = v.porId.get(c.id); if (m) m.visible = !c.oculta; });
       v.cena.ambiente.filter(c => c.papel === 'pessoa').forEach(c => { const m = v.porId.get(c.id); if (m) m.position.set(c.x, c.y, c.z); });
       const onde = Pessoa.posicao(v.cena.ambiente);
       if (v.pessoaG && onde) v.pessoaG.position.set(onde.x, onde.y, onde.z);
@@ -845,6 +890,7 @@
         marcar(bParede, c.divisoria.paredeAParede);
       }
       coresPortal.hidden = !c.divisoria || c.divisoria.instalacao !== 'portal';
+      grupoPisoArmario.hidden = bObjetos.hidden = !c.armario;
       if (c.divisoria) {
         opcoesDe(selInst, Ambientes.INSTALACOES.map(i => [i.id, i.rotulo]), c.divisoria.instalacao);
       }
@@ -1000,7 +1046,9 @@
       if (!v.cena || !v.cena.ok) return;
       sairDoPasseio();
       const t = tamanho();
-      v.distBase = v.cena.vista.dist || D3.distanciaEnquadrar(v.cena.limites, v.cena.vista.fov, t.w / t.h) * 1.08;
+      const vi = v.cena.vista;
+      v.distBase = vi.enquadra ? Decoracao.distancia(vi.enquadra, vi.fov, t.w / t.h)
+        : vi.dist || D3.distanciaEnquadrar(v.cena.limites, vi.fov, t.w / t.h) * 1.08;
       v.dist = v.distBase;
       pedirQuadro();
     }
@@ -1054,7 +1102,7 @@
         camera.lookAt(alvo.x, alvo.y, alvo.z);
         if (v.cena.armario) { // vista de fora, a parede lateral não esconde o armário
           const fora = Armario.paredesEscondidas(v.cena.armario.sala, camera.position.x);
-          [['parede-lado-esq', fora.esquerda], ['parede-lado-dir', fora.direita]].forEach(([id, some]) => { const o = v.porId.get(id); if (o) o.traverse(m => { m.visible = !some; }); });
+          [['parede-lado-esq', fora.esquerda], ['deco-rodape-esq', fora.esquerda], ['parede-lado-dir', fora.direita], ['deco-rodape-dir', fora.direita]].forEach(([id, some]) => { const o = v.porId.get(id); if (o) o.traverse(m => { m.visible = !some; }); });
         }
         // vistos de fora do cômodo, o guarda-corpo e o que está pendurado na parede do fundo somem
         v.guardas.forEach(g => { g.m.visible = g.z > 0 ? camera.position.z < g.z : camera.position.z > g.z; });

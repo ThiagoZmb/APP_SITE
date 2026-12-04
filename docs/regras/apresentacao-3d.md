@@ -7,13 +7,14 @@ Projeto: `docs/superpowers/specs/2026-12-02-apresentacao-3d-design.md`.
 - `apresentacao_regras.js` (puro): cenários por frente, raias, aberturas, movimento do correr, aparência do revestimento.
 - `apresentacao_cena.js` (puro): folhas (uma chamada de `Desenho3D.montarCaixas` por folha), poses, ambiente.
 - `apresentacao3d.js` / `.css` (navegador): camada em tela inteira, Three.js, controles.
+- `apresentacao_decoracao.js` (UMD `ApresentacaoDecoracao`, puro): objetos, cômodo, enquadramento, luz e preferências do cenário Armário realista.
 - `apresentacao_painel.js` (UMD `ApresentacaoPainel`): painel lateral (grupos dos objetos, busca, seleção, resumos; peças `secao`, `abas` e `arvore`). Sem DOM global, rede, armazenamento nem dinheiro.
 - `apresentacao_armario.js` (UMD `ApresentacaoArmario`, puro): mover o armário (parede, posição, altura, cantos, raio do ponteiro, pessoa, vistas).
 - `desenho3d.js`: `criarMalhas` e `carregarThree` são reaproveitados; o `criar` continua usado pelo editor de perfis.
 
 ## Regras
 
-- Só leitura: fotografia do formulário; nada é gravado, nada muda no item, no preço, no 2D ou no PDF. Nenhum valor em dinheiro na tela. A única coisa guardada no navegador é a cor de parede e de móvel (`apresentacao3d_cores`).
+- Só leitura: fotografia do formulário; nada é gravado, nada muda no item, no preço, no 2D ou no PDF. Nenhum valor em dinheiro na tela. No navegador ficam só preferências de aparência (`apresentacao3d_cores`).
 - "Esquerda" = olhando a porta de frente.
 - Face do perfil (decisão do dono, 2026-12-02): nas portas de armário (giro, basculante, frente de gaveta) o vidro fica na face de fora, com a aba estreita, e a face larga de alumínio por dentro (`vidroNaFrente` em `montarCaixas`). No correr a face não muda.
 - Com a apresentação aberta a página atrás não rola (só o painel tem barra de rolagem).
@@ -39,6 +40,19 @@ Desenho: `docs/superpowers/specs/2026-12-03-armario-mover-3d-design.md`.
 - A pessoa fica no lugar de sempre e sai quando o armário o ocupa ou ela fica na frente dele (com armário muito largo pode ficar à frente, afastada); nunca fora do piso.
 - **Frente** e **Perspectiva** miram o armário na parede em que está; a lateral vista de fora some. A vista não anda durante o arraste; ao soltar noutra parede, só muda se fosse mostrar as costas ou o lado do armário.
 - Conferido só no Edge sem janela com dados de exemplo (mouse e toque simulados); não testado em tablet nem aparelho real.
+
+## Cenário Armário realista (apresentacao_decoracao.js)
+
+Desenho: `docs/superpowers/specs/2026-12-04-cenario-armario-realista-design.md`.
+
+- Só no cenário **Armário** do sistema. Divisória, vão, ambientes importados e o 3D do quadro não mudam: `Cena.montar` só decora quando recebe `realista`.
+- Cômodo com pelo menos 4500 mm de largura, rodapé, vaso com planta e quadro (o quadro acompanha a altura do móvel). Vaso e quadro somem quando o armário é levado para cima deles; o rodapé lateral some junto com a parede vista de fora.
+- Dentro do armário: livros, pratos, caixas e vasos entre as prateleiras; no cabideiro, roupas. Sem prateleira (gaveta) ou com vão menor que 150 mm não há objetos. Acompanham o armário.
+- Aparência: **Piso** (Madeira, padrão; Porcelanato; Liso) e **Objetos no armário** (começa ligado), guardados no navegador em `apresentacao3d_cores`.
+- Móvel nas duas cores de madeira com veios contínuos; no branco e no grafite, laca. Sem contorno escuro no móvel (sem o realismo, o contorno continua).
+- Câmera: o móvel ocupa cerca de dois terços da altura do quadro (móvel com menos de 700 mm ganha folga para as cotas).
+- Luz de janela vinda de um lado, girada junto com o armário, e luz suave no alto do móvel. O que sobra por fora das paredes fica no tom delas.
+- Nada de arquivo externo, preço ou gravação além das preferências. Conferido só no Edge sem janela com dados de exemplo; não testado em item real nem em tablet.
 
 ## Pessoa (apresentacao_pessoa.js)
 
