@@ -926,13 +926,13 @@
                         <div class="viz-abas" id="viz-abas" role="tablist" aria-label="Tipo de visualização">
                             <button type="button" class="btn-mini ativo" id="aba-2d" role="tab" aria-selected="true">2D</button>
                             <button type="button" class="btn-mini" id="aba-3d" role="tab" aria-selected="false" style="display:none" title="3D da porta, aqui mesmo">3D</button>
+                            <button type="button" class="btn-mini" id="btn-ambiente" hidden title="Abre a porta num ambiente, em tela inteira">Ver no ambiente</button>
                         </div>
                         <canvas id="cv-visualizacao"></canvas>
                         <div id="quadro-3d" hidden></div>
                         <div class="viz-linha" id="quadro-3d-linha" hidden>
                             <button type="button" class="btn-mini" id="btn-3d-frente">Frente</button>
                             <button type="button" class="btn-mini" id="btn-3d-perspectiva">Perspectiva</button>
-                            <button type="button" class="btn-mini" id="btn-ambiente" title="Abre a porta num ambiente, em tela inteira">Ver no ambiente</button>
                             <span id="quadro-3d-dica">Arraste para girar, role para aproximar, toque numa folha para abrir. Clique no puxador para ver as cotas: arraste-o ou clique numa cota e digite. O furo fica atrás da porta: gire para vê-lo e arraste para mudar a medida. Botão do meio gira a vista; Shift + botão do meio desloca.</span>
                         </div>
                         <div class="viz-linha">
@@ -2823,6 +2823,7 @@
         async function mostrarQuadro3D(ligado) {
             viz3d.ativo = ligado;
             for (const [id, escondido] of [['quadro-3d', !ligado], ['quadro-3d-linha', !ligado]]) document.getElementById(id).hidden = escondido;
+            document.getElementById('btn-ambiente').hidden = !ligado;
             document.getElementById('cv-visualizacao').style.display = ligado ? 'none' : '';
             for (const [id, ativa] of [['aba-2d', !ligado], ['aba-3d', ligado]]) {
                 const b = document.getElementById(id);
