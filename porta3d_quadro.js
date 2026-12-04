@@ -74,6 +74,16 @@
     return Cena.arrastarCorrer(cena, xs, i, destino);
   }
 
+  // ícone do mouse conforme o que está sob ele: posição do puxador se clica; furo se arrasta no sentido dele; porta se pega
+  // (menos enquanto se escolhe o puxador); no resto o arraste só mexe na vista
+  function cursorSobre(peca, posicionando, pressionado) {
+    if (!peca) return 'move';
+    if (peca.tipo === 'fantasma') return 'pointer';
+    if (peca.tipo === 'furo') return /^(Topo|Base)$/.test(peca.folha.ladoFuro) ? 'ew-resize' : 'ns-resize';
+    if (posicionando) return 'move';
+    return pressionado ? 'grabbing' : 'grab';
+  }
+
   // ----------------------------------------------------------------------
   // NAVEGADOR
   // ----------------------------------------------------------------------
@@ -81,7 +91,7 @@
     const cb = retornos || {};
     const c = { T: null, renderer: null, cena: null, camera: null, grupo: null, obs: null, visivel: false, raf: 0,
       az: VISTAS.perspectiva.az, el: VISTAS.perspectiva.el, zoom: 1, distBase: 3000, centro: { x: 0, y: 500, z: 0 }, limites: null,
-      quadro: null, entrada: null, chave: '', abertas: [], anim: new Map(), ponteiros: new Map(), mao: null, folhas: [] };
+      quadro: null, entrada: null, chave: '', abertas: [], anim: new Map(), ponteiros: new Map(), mao: null, folhas: [], pan: [0, 0, 0], realce: null };
 
     const pedirQuadro = () => { if (c.visivel && c.renderer && !c.raf) c.raf = requestAnimationFrame(desenhar); };
 
@@ -92,7 +102,7 @@
         if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose());
       });
       c.cena.remove(c.grupo);
-      c.grupo = null; c.folhas = [];
+      c.grupo = null; c.folhas = []; c.realce = null;
     }
 
     function marcar(objeto, dadosDoObjeto) { objeto.traverse(o => { o.userData.peca = dadosDoObjeto; }); }
@@ -165,7 +175,7 @@
           const malha = new T.Mesh(new T.BoxGeometry(Math.max(r[2], minimo), Math.max(r[3], minimo), f.espessura + 14),
             new T.MeshBasicMaterial({ color: new T.Color(COR_FANTASMA), transparent: true, opacity: 0.65, depthWrite: false }));
           malha.position.set(-f.largura / 2 + r[0] + r[2] / 2, f.altura - (r[1] + r[3] / 2), 0);
-          marcar(malha, { tipo: 'fantasma', folha: f, nome: g.nome });
+          marcar(malha, { tipo: 'fantasma', folha: f, nome: g.nome, malha });
           dentro.add(malha);
         });
         grupo.add(pivo);
@@ -210,9 +220,10 @@
         const l = R.unirLimites(c.limites, new c.T.Box3().setFromObject(c.grupo));
         centro = l.centro; dist = D3.distanciaEnquadrar(l, FOV, c.camera.aspect);
       }
-      const p = D3.posicaoCamera(centro, c.az, c.el, dist * c.zoom);
+      const alvoVista = { x: centro.x + c.pan[0], y: centro.y + c.pan[1], z: centro.z + c.pan[2] };
+      const p = D3.posicaoCamera(alvoVista, c.az, c.el, dist * c.zoom);
       c.camera.position.set(p.x, p.y, p.z);
-      c.camera.lookAt(centro.x, centro.y, centro.z);
+      c.camera.lookAt(alvoVista.x, alvoVista.y, alvoVista.z);
       c.renderer.render(c.cena, c.camera);
       if (c.anim.size) pedirQuadro();
     }
@@ -242,16 +253,31 @@
       return p ? { x: p.x + alvo.folha.largura / 2, y: p.y, folha: alvo.folha } : null;
     }
 
+    // ícone do mouse e realce da posição laranja apontada
+    function apontar(peca, pressionado) {
+      if (!c.renderer) return;
+      c.renderer.domElement.style.cursor = cursorSobre(peca, posicionando(), pressionado);
+      const malha = peca && peca.tipo === 'fantasma' ? peca.malha : null;
+      if (malha === c.realce) return;
+      if (c.realce) c.realce.material.opacity = 0.65;
+      if (malha) malha.material.opacity = 1;
+      c.realce = malha;
+      pedirQuadro();
+    }
+
     function aoPressionar(e) {
       c.ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { e.target.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
+      const soCamera = e.button === 1; // o botão do meio é só da câmera, como no 3D grande
+      if (soCamera) e.preventDefault();
       if (c.ponteiros.size > 1) { c.mao = null; return; }
       const peca = e.button ? null : sob(e);
-      c.mao = { x: e.clientX, y: e.clientY, peca, arrastou: false, ultima: null };
+      c.mao = { x: e.clientX, y: e.clientY, peca, arrastou: false, ultima: null, meio: soCamera };
+      apontar(peca, true);
     }
     function aoMover(e) {
       const ant = c.ponteiros.get(e.pointerId);
-      if (!ant) return;
+      if (!ant) { if (e.pointerType === 'mouse' && !e.buttons) apontar(sob(e), false); return; }
       if (c.ponteiros.size === 2) {
         const antes = distanciaEntre();
         c.ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -266,6 +292,7 @@
       if (!m.arrastou && R.foiToque(e.clientX - m.x, e.clientY - m.y)) return;
       m.arrastou = true;
       if (m.peca && m.peca.tipo === 'furo') { arrastarFuro(e, m); return; }
+      if (m.meio && e.shiftKey) { deslocar(e, ant); return; } // como no 3ds Max e no SketchUp: desloca a vista sem girar
       girar(e, ant);
     }
     function distanciaEntre() {
@@ -275,6 +302,11 @@
     function girar(e, ant) {
       c.az -= (e.clientX - ant.x) * 0.5;
       c.el = Math.min(85, Math.max(-85, c.el + (e.clientY - ant.y) * 0.5));
+      pedirQuadro();
+    }
+    function deslocar(e, ant) {
+      const d = Cena.deslocarVista(c.az, c.el, c.distBase * c.zoom, FOV, tamanho().h, e.clientX - ant.x, e.clientY - ant.y);
+      c.pan = c.pan.map((x, i) => Math.min(8000, Math.max(-8000, x + d[i])));
       pedirQuadro();
     }
     function arrastarFuro(e, m) {
@@ -287,6 +319,7 @@
     function aoSoltar(e) {
       c.ponteiros.delete(e.pointerId);
       const m = c.mao; c.mao = null;
+      if (e.type === 'pointerup' && e.pointerType === 'mouse') apontar(sob(e), false);
       if (!m || e.type !== 'pointerup') return;
       if (m.arrastou) { if (m.peca && m.peca.tipo === 'furo' && cb.aoSoltarFuro) cb.aoSoltarFuro(); return; }
       if (!m.peca) return;
@@ -318,6 +351,8 @@
       tela.addEventListener('pointermove', aoMover);
       tela.addEventListener('pointerup', aoSoltar);
       tela.addEventListener('pointercancel', aoSoltar);
+      tela.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); }); // sem a rolagem automática da página
+      tela.addEventListener('pointerleave', () => { if (!c.mao) apontar(null, false); });
       tela.addEventListener('wheel', aoRolar, { passive: false });
       return true;
     }
@@ -363,11 +398,11 @@
       },
       vista(nome) {
         const v = VISTAS[nome]; if (!v) return;
-        c.az = v.az; c.el = v.el; c.zoom = 1;
+        c.az = v.az; c.el = v.el; c.zoom = 1; c.pan = [0, 0, 0];
         pedirQuadro();
       }
     };
   }
 
-  return { montarQuadro, tocarCorrer, criar };
+  return { montarQuadro, tocarCorrer, cursorSobre, criar };
 });

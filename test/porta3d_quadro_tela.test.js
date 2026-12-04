@@ -115,3 +115,25 @@ test('o quadro 3D tem fundo claro, como o desenho 2D', () => {
   assert.strictEqual(doDesenho, '#fbfbfd');
   assert.match(css, /#quadro-3d \{[^}]*background: #eef1f4;/);
 });
+
+test('cursor: posição do puxador é clicável (dedo), furo mostra o sentido do arraste, porta é mão, o resto gira', () => {
+  const folhaV = { ladoFuro: 'Esquerda' }, folhaH = { ladoFuro: 'Topo' };
+  assert.strictEqual(Q.cursorSobre({ tipo: 'fantasma', folha: folhaV }, true, false), 'pointer');
+  assert.strictEqual(Q.cursorSobre({ tipo: 'fantasma', folha: folhaV }, true, true), 'pointer');
+  assert.strictEqual(Q.cursorSobre({ tipo: 'furo', folha: folhaV }, false, false), 'ns-resize');
+  assert.strictEqual(Q.cursorSobre({ tipo: 'furo', folha: folhaH }, false, true), 'ew-resize');
+  assert.strictEqual(Q.cursorSobre({ tipo: 'perfil', folha: folhaV }, false, false), 'grab');
+  assert.strictEqual(Q.cursorSobre({ tipo: 'perfil', folha: folhaV }, false, true), 'grabbing');
+  assert.strictEqual(Q.cursorSobre({ tipo: 'perfil', folha: folhaV }, true, false), 'move', 'escolhendo o puxador a porta não abre');
+  assert.strictEqual(Q.cursorSobre(null, false, false), 'move');
+});
+
+test('botão do meio, como no 3D grande: só câmera, Shift desloca, e a página não rola', () => {
+  const js = ler('porta3d_quadro.js');
+  assert.match(js, /const soCamera = e\.button === 1;/);
+  assert.match(js, /c\.mao\.meio && e\.shiftKey|m\.meio && e\.shiftKey/);
+  assert.match(js, /Cena\.deslocarVista\(/);
+  assert.match(js, /addEventListener\('mousedown', e => \{ if \(e\.button === 1\) e\.preventDefault\(\); \}\)/);
+  assert.match(js, /c\.zoom = 1; c\.pan = \[0, 0, 0\];/, 'Frente e Perspectiva voltam ao centro');
+  assert.match(ler('orcamentos.html'), /id="quadro-3d-dica">[^<]*Botão do meio gira a vista; Shift \+ botão do meio desloca\./);
+});
