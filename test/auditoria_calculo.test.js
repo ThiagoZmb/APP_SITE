@@ -206,7 +206,7 @@ test('orcamentos.html: resposta antiga descartada, Adicionar/Atualizar travado c
   assert.match(h, /const meu = \+\+seqPreco;/);
   assert.match(h, /if \(meu !== seqPreco\) \{ if \(aud\) aud\.fim\(reg, \{ estado: 'descartado'/);
   assert.match(h, /btn\.disabled = !\(v > 0\) \|\| precoPendente;/);
-  assert.match(h, /if \(precoPendente\) \{ alert\(/);
+  assert.match(h, /if \(precoPendente\) \{ avisar\(/);
   assert.match(h, /clearTimeout\(timerPreco\); seqPreco\+\+; definirPrecoPendente\(false\);/); // limparForm
   assert.match(h, /id="aviso-recalculo"/);
   assert.match(h, /conferirRecalculoEdicao\(d\.unitario\)/);

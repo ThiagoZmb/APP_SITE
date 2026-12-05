@@ -97,3 +97,87 @@ test('toda extensão entra na memória das escolhas', async () => {
   await t.botoes()[0].disparar('click');
   assert.equal(t.chamadas[1][1].detalhes.todaExt, true);
 });
+
+// ---------- "Adicionar as restantes" (montador_lote.js) ----------
+const porta = (altura, qtd, dobradica) => ({ chave: `Porta de giro|${altura}|394|false|${dobradica}`, frente: 'Porta de giro', altura, largura: 394, qtd, par: false, dobradica });
+function telaLote({ resposta = true, estado } = {}) {
+  const lista = criar(), log = { perguntas: [], avisos: [], preenchidos: [], depois: [] };
+  const doc = { getElementById: id => id === 'mv-pendentes' ? lista : null, createElement: criar };
+  let ctl, atual = null;
+  const lote = {
+    estado: estado || (() => ({ editando: false, cliente: '7', ocupado: false })),
+    travar() {}, destravar() {},
+    async preencher(item) { atual = item; log.preenchidos.push([item.frente, item.altura, item.detalhes.posicoesFolhas[0]]); await new Promise(r => setTimeout(r, 5)); },
+    async aguardarPreco() { return { valor: 100 }; },
+    async adicionar() { ctl.itemAdicionado({ ...atual, valor: 100 }); return { ok: true }; },
+    limpar() {}
+  };
+  ctl = E.ligar({ doc, deps: { aplicar: async () => {}, lote, confirmar: t => { log.perguntas.push(t); return resposta; },
+    avisar: t => log.avisos.push(t), depois: f => log.depois.push(f) } });
+  const textos = () => todos(lista).map(n => n.textContent).filter(Boolean);
+  const botoes = () => todos(lista).filter(n => n.tag === 'button');
+  const botao = re => botoes().find(b => re.test(b.textContent));
+  return { ctl, log, textos, botoes, botao };
+}
+const itemPorta = (g, pos = 'Lateral Direita Superior') => ({ ...item(g), detalhes: { ...item(g).detalhes, posicao: pos, posicoesFolhas: Array(g.qtd).fill(pos), pares: false },
+  furos: { lista: [], lados: [], referenciaInvertida: false }, acessorios: [] });
+
+test('depois do item vindo do Usar, pergunta pelas outras frentes do mesmo tipo e adiciona só elas', async () => {
+  const t = telaLote();
+  const a = porta(1190, 1, 'esquerda'), b = porta(1190, 1, 'direita'), c = porta(700, 2, 'esquerda');
+  t.ctl.definir([a, b, c, gaveta]);
+  await t.botoes()[0].disparar('click');
+  t.ctl.itemAdicionado(itemPorta(a));
+  assert.equal(t.log.depois.length, 1, 'a pergunta vem depois do item entrar');
+  await t.log.depois[0]();
+  assert.match(t.log.perguntas[0], /outras 3 frentes com a mesma configuração/);
+  assert.deepEqual(t.log.preenchidos, [['Porta de giro', 1190, 'Lateral Esquerda Superior'], ['Porta de giro', 700, 'Lateral Direita Superior']]);
+  assert.equal(t.textos().filter(s => s === 'Adicionado ✓').length, 3);
+  assert.equal(t.botoes().length, 1, 'a gaveta segue com o próprio Usar');
+  assert.equal(t.botoes()[0].textContent, 'Usar');
+  assert.match(t.log.avisos[0], /3 de 3 frentes entraram/);
+  assert.ok(t.textos().some(s => /3 de 3 frentes entraram/.test(s)));
+});
+
+test('resposta "não": nada entra e a lista oferece "Adicionar as restantes (N)"; clique duplo roda uma vez só', async () => {
+  const t = telaLote({ resposta: false });
+  const a = porta(1190, 1, 'esquerda'), b = porta(1190, 1, 'direita'), c = porta(700, 2, 'esquerda');
+  t.ctl.definir([a, b, c, gaveta]);
+  await t.botoes()[0].disparar('click');
+  t.ctl.itemAdicionado(itemPorta(a));
+  await t.log.depois[0]();
+  assert.equal(t.log.preenchidos.length, 0);
+  const botao = t.botao(/^Adicionar as restantes/);
+  assert.equal(botao.textContent, 'Adicionar as restantes (3)');
+  await Promise.all([botao.disparar('click'), botao.disparar('click')]);
+  assert.equal(t.log.preenchidos.length, 2);
+  assert.equal(t.botao(/^Adicionar as restantes/), undefined);
+});
+
+test('sem item vindo do Usar não há pergunta nem botão; móvel novo esquece a configuração', async () => {
+  const t = telaLote();
+  const a = porta(1190, 1, 'esquerda'), b = porta(1190, 1, 'direita');
+  t.ctl.definir([a, b]);
+  t.ctl.itemAdicionado(itemPorta(a));
+  assert.equal(t.log.depois.length, 0);
+  assert.equal(t.botao(/^Adicionar as restantes/), undefined);
+  const r = telaLote({ resposta: false });
+  r.ctl.definir([a, b]);
+  await r.botoes()[0].disparar('click');
+  r.ctl.itemAdicionado(itemPorta(a));
+  assert.ok(r.botao(/^Adicionar as restantes/));
+  r.ctl.restaurarFeitos([]);
+  r.ctl.definir([a, b]);
+  assert.equal(r.botao(/^Adicionar as restantes/), undefined);
+});
+
+test('item em edição: o lote não começa e a lista diz por quê', async () => {
+  const t = telaLote({ estado: () => ({ editando: true, cliente: '7', ocupado: false }) });
+  const a = porta(1190, 1, 'esquerda'), b = porta(1190, 1, 'direita');
+  t.ctl.definir([a, b]);
+  await t.botoes()[0].disparar('click');
+  t.ctl.itemAdicionado(itemPorta(a));
+  await t.log.depois[0]();
+  assert.equal(t.log.preenchidos.length, 0);
+  assert.ok(t.textos().some(s => /item sendo editado/.test(s)));
+});

@@ -31,7 +31,9 @@
     const marcarVista = () => {
       for (const [id, ligado] of [['mv-frente', vista === 'frente'], ['mv-girar', vista === 'livre'], ['mv-abrir-frentes', abertas], ['mv-cotas', verCotas]]) no(id).setAttribute('aria-pressed', String(ligado));
     };
-    const envio = Envio.ligar({ doc, deps: { aplicar: async (g, memoria) => { fechar(); await deps.aplicar(g, memoria); } } });
+    // "Adicionar as restantes" (deps.lote, do orcamentos.html): a pergunta e o resumo usam as janelas de sempre
+    const envio = Envio.ligar({ doc, deps: { aplicar: async (g, memoria) => { fechar(); await deps.aplicar(g, memoria); },
+      lote: deps.lote, confirmar, avisar: deps.avisar || (t => raiz.alert(t)), depois } });
 
     const atual = () => previa || (hist && hist.atual());
     const aviso = t => { no('mv-msg').textContent = t || ''; };

@@ -29,9 +29,9 @@ test('mexer no quadro do kit não libera sozinho o recálculo do item aberto', (
 const corpo = nome => { const i = html.indexOf(nome); assert.ok(i > 0, nome); return html.slice(i, html.indexOf('\n        }\n', i)); };
 
 test('enquanto o kit é aplicado ninguém mais preenche o formulário', () => {
-  assert.match(corpo('function reservarFormParaKit'), /if \(aplicandoKit \|\| consultandoRegras \|\| isCarregandoEdicao\) return false;[\s\S]*\.inert = true/);
+  assert.match(corpo('function reservarFormParaKit'), /if \(aplicandoKit \|\| consultandoRegras \|\| isCarregandoEdicao \|\| adicionandoLote\) return false;[\s\S]*\.inert = true/);
   assert.match(corpo('function liberarFormDoKit'), /\.inert = false/);
-  assert.ok(corpo('async function adicionarItem').includes('if (aplicandoKit) return;'));
+  assert.ok(corpo('async function adicionarItem').includes('if (aplicandoKit) return false;'));
   assert.ok(corpo('function editarItem').includes('if (aplicandoKit) return;'));
   assert.match(html, /contexto: \(\) => frenteAtual \+ '\|' \+ val\('sel-cliente'\) \+ '\|' \+ editandoIndex/);
 });

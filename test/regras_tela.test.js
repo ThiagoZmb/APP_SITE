@@ -136,13 +136,13 @@ test('adicionarItem: consulta o livro depois das checagens locais e do coletarFo
   const iCru = a.indexOf('textoCruNaoInteiro');
   const iColeta = a.indexOf('coletarForm()');
   const iValor = a.indexOf('item.valor <= 0');
-  const iConsulta = a.indexOf('await consultarRegras(item)');
+  const iConsulta = a.indexOf('await consultarRegras(item, avisar)');
   const iPush = a.indexOf('RegrasTela.colocarNaLista(itens, item, antigo)');
   const iEdit = iPush;
   assert.ok(iCheck >= 0 && iCru > iCheck && iColeta > iCru, 'texto cru conferido antes do coletarForm');
   assert.ok(iValor > iColeta && iConsulta > iValor, 'consulta depois das checagens locais');
   assert.ok(iConsulta < iPush && iConsulta < iEdit, 'consulta antes de adicionar/atualizar');
-  assert.match(a, /if \(!regras\.ok\) return;/);
+  assert.match(a, /if \(!regras\.ok\) return false;/);
   assert.ok(a.includes('RegrasTela.comConfirmacoes(item, regras.confirmacoes)'), 'códigos aceitos agora vão em item.confirmacoes (função testada)');
   assert.ok(a.includes('consultandoRegras'), 'trava de clique duplo');
   // preserva o resto do fluxo
@@ -265,7 +265,7 @@ test('colocarNaLista (I1): usa o item em edição capturado ANTES da consulta, n
 
 test('adicionarItem (I1): índice em edição e desenho capturados ANTES do await; lista travada durante a consulta', () => {
   const a = corpoDe('async function adicionarItem');
-  const iAwait = a.indexOf('await consultarRegras(item)');
+  const iAwait = a.indexOf('await consultarRegras(item, avisar)');
   const iAntigo = a.indexOf('const antigo = editandoIndex >= 0 ? itens[editandoIndex] : null;');
   const iDesenho = a.indexOf('const desenho = capturarDesenho();');
   assert.ok(iAntigo >= 0 && iAntigo < iAwait, 'item em edição capturado antes');
@@ -273,7 +273,9 @@ test('adicionarItem (I1): índice em edição e desenho capturados ANTES do awai
   const depois = a.slice(iAwait);
   assert.ok(!depois.includes('capturarDesenho()') && !depois.includes('itens[editandoIndex]'), 'nada lido do estado da tela depois do await');
   assert.ok(depois.includes('RegrasTela.colocarNaLista(itens, item, antigo)'));
-  for (const f of ['function editarItem', 'function copiarItem', 'function removerItem']) assert.ok(corpoDe(f).includes('if (consultandoRegras) return;'), f);
+  for (const f of ['function editarItem', 'function copiarItem', 'function removerItem']) assert.match(corpoDe(f), /if \(consultandoRegras( \|\| adicionandoLote)?\) return;/, f);
+  // e durante o "Adicionar as restantes" do montador (montador_lote.js) a lista também fica parada
+  for (const f of ['function editarItem', 'function copiarItem', 'function removerItem']) assert.ok(corpoDe(f).includes('adicionandoLote'), f);
 });
 
 test('Qtd é campo number com setinhas (decisão do dono) e continua só aceitando inteiro', () => {
