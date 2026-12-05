@@ -89,16 +89,9 @@
       i.addEventListener('change', () => ctx.tentar(aoMudar(i.checked)));
       return campo(alvo, rotulo, i);
     }
-    // espessuras de MDF como botões lado a lado
+    // espessura de MDF em combobox; aoEscolher recebe o número
     function espessuras(alvo, atual, aoEscolher) {
-      const g = alvo.appendChild(elem('div', 'mv-campo'));
-      g.appendChild(elem('span', '', 'Espessura (mm)'));
-      const linha = g.appendChild(elem('div', 'mv-segmentos'));
-      for (const e of Movel.ESPESSURAS) {
-        const b = botao(linha, String(e), () => ctx.tentar(aoEscolher(e)), 'mv-segmento');
-        b.id = idDe(alvo, 'esp-' + e);
-        b.setAttribute('aria-pressed', String(e === atual));
-      }
+      escolha(alvo, 'Espessura (mm)', Movel.ESPESSURAS.map(e => [e, String(e)]), atual, v => aoEscolher(Number(v)));
     }
     function campoCor(alvo, m, chave, rotulo) {
       const i = elem('input'); i.type = 'color'; i.value = (m.cores && m.cores[chave]) || Cena.CORES[chave];
@@ -192,6 +185,14 @@
       else return;
       const acoes = alvo.appendChild(elem('div', 'mv-acoes'));
       if (p || f) botao(acoes, 'Duplicar', () => ctx.duplicar());
+      const pode = ctx.copiavel(id), armada = ctx.armada();
+      const copiar = (texto, todas, dica) => {
+        const b = botao(acoes, texto, () => ctx.copiar(todas));
+        b.title = dica;
+        b.setAttribute('aria-pressed', String(!!armada && armada.todas === todas));
+      };
+      if (pode) copiar('Copiar', false, 'Copiar arrastando. No teclado: Ctrl + arrastar.');
+      if (pode && pode.todas) copiar('Copiar todas', true, 'Copiar as prateleiras deste lado. No teclado: Ctrl + Shift + arrastar.');
       botao(acoes, 'Apagar', () => ctx.apagar(), 'btn-mini mv-perigo');
     }
 

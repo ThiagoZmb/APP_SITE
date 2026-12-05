@@ -152,6 +152,17 @@
     };
   }
 
+  // Ctrl (ou Cmd) + arrastar copia; com Shift, todas as prateleiras do lado
+  const modoDeCopia = e => e.ctrlKey || e.metaKey ? (e.shiftKey ? 'todas' : 'uma') : null;
+  // um tremor ainda é clique (não move nem copia); o modo de cópia é o do primeiro movimento de verdade
+  function passoDoArraste(a, e) {
+    if (a.andou) return true;
+    if (Math.hypot(e.clientX - a.x, e.clientY - a.y) < 4) return false;
+    a.andou = true;
+    a.copia = modoDeCopia(e);
+    return true;
+  }
+
   // ---------------------------------------------------------------- navegador
   function criar(container, avisos) {
     const c = { T: null, renderer: null, cena: null, camera: null, grupo: null, malhas: [], livre: SEM_OCUPADO, zoom: 1, quadro: null, caixas: [], cotas: [], guias: [], vista: 'frente', az: 30, el: 15, arraste: null, vivo: true, obs: null };
@@ -209,6 +220,10 @@
           no.add(m);
         }
       }
+      // preenchimento semitransparente da caixa inteira (fora de c.malhas: não recebe clique)
+      const preenchimento = new T.Mesh(new T.BoxGeometry(Math.max(k.w, 0.5), Math.max(k.h, 0.5), Math.max(k.d, 0.5)), new T.MeshBasicMaterial({ color: new T.Color(CORES.selecao), transparent: true, opacity: 0.4, depthTest: false, depthWrite: false }));
+      preenchimento.renderOrder = 7;
+      no.add(preenchimento);
       return no;
     }
 
@@ -362,6 +377,11 @@
 
     function apertou(e) {
       if (e.button > 0) return;
+      // com tecla de cópia o navegador não pode selecionar texto; o campo aberto no cartão ainda precisa gravar
+      if (e.shiftKey || e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        if (doc.activeElement && doc.activeElement.blur) doc.activeElement.blur();
+      }
       try { e.target.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
       if (c.vista === 'livre') { c.arraste = { tipo: 'girar', x: e.clientX, y: e.clientY, andou: false, folga: e.pointerType === 'touch' ? 10 : 4 }; return; }
       const p = ponto(e.clientX, e.clientY);
@@ -390,11 +410,10 @@
         return;
       }
       if (a.tipo === 'nada') return;
-      if (!a.andou && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 4) return;
-      a.andou = true;
+      if (!passoDoArraste(a, e)) return;
       const p = ponto(e.clientX, e.clientY);
       if (!p) return;
-      if (a.tipo === 'peca') avisos.aoArrastar(a.id, p.x + a.dx, p.y + a.dy, e.altKey);
+      if (a.tipo === 'peca') avisos.aoArrastar(a.id, p.x + a.dx, p.y + a.dy, e.altKey, a.copia);
       else avisos.aoArrastarBorda(a.id, a.lado, p.x, p.y);
     }
     function soltou(e) {
@@ -441,6 +460,8 @@
       el.addEventListener('pointermove', moveu);
       el.addEventListener('pointerup', soltou);
       el.addEventListener('pointercancel', soltou);
+      // no Mac, Ctrl + clique abriria o menu do navegador em cima do arraste
+      el.addEventListener('contextmenu', e => e.preventDefault());
       el.addEventListener('wheel', e => { e.preventDefault(); if (!c.arraste && e.deltaY) aplicarZoom(c.zoom * fatorDaRoda(e.deltaY * (e.deltaMode === 1 ? 33 : 1))); }, { passive: false });
       if (typeof ResizeObserver === 'function') { c.obs = new ResizeObserver(redesenhar); c.obs.observe(container); }
       redesenhar();
@@ -474,5 +495,5 @@
     };
   }
 
-  return { CORES, ESP_FRENTE, caixasDaCena, cotas, pegar, alcas, enquadrar, ocupado, ampliar, limitarZoom, fatorDaRoda, ancora, pontoNaVista, criar };
+  return { CORES, ESP_FRENTE, caixasDaCena, cotas, pegar, alcas, enquadrar, ocupado, ampliar, limitarZoom, fatorDaRoda, ancora, pontoNaVista, modoDeCopia, passoDoArraste, criar };
 });

@@ -615,7 +615,7 @@
         #toasts .toast { max-width: 380px; font-size: 14px; }
     </style>
     <link rel="stylesheet" href="auditoria_calculo.css?v=202611230900">
-    <link rel="stylesheet" href="montador.css?v=202612051800">
+    <link rel="stylesheet" href="montador.css?v=202612052000">
     <script src="layout.js?v=202612061600" defer></script>
 </head>
 <body>
@@ -1167,6 +1167,8 @@
                 </div>
                 <div id="mv-acoes-peca" class="mv-acoes-peca mv-flutua" hidden>
                     <button type="button" id="mv-duplicar">Duplicar</button>
+                    <button type="button" id="mv-copiar" aria-pressed="false" title="Copiar arrastando. No teclado: Ctrl + arrastar.">Copiar</button>
+                    <button type="button" id="mv-copiar-todas" aria-pressed="false" title="Copiar as prateleiras deste lado. No teclado: Ctrl + Shift + arrastar.">Copiar todas</button>
                     <button type="button" id="mv-apagar" class="mv-perigo">Apagar</button>
                 </div>
                 <div id="mv-resumo" class="mv-resumo" hidden></div>
@@ -1218,13 +1220,13 @@
     <script src="kit_correr_tela.js?v=202612030900"></script>
     <script src="calculo/porta_movel.js?v=202612031500"></script>
     <script src="porta_movel_tela.js?v=202612031500"></script>
-    <script src="calculo/movel.js?v=202612050900"></script>
+    <script src="calculo/movel.js?v=202612052000"></script>
     <script src="calculo/movel_frentes.js?v=202612050900"></script>
     <script src="montador_envio.js?v=202612051800"></script>
-    <script src="montador3d.js?v=202612051800"></script>
+    <script src="montador3d.js?v=202612052100"></script>
     <script src="montador_biblioteca.js?v=202612051800"></script>
-    <script src="montador_paineis.js?v=202612051800"></script>
-    <script src="montador_tela.js?v=202612051800"></script>
+    <script src="montador_paineis.js?v=202612052000"></script>
+    <script src="montador_tela.js?v=202612052000"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';

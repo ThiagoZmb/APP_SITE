@@ -117,3 +117,18 @@ test('roda do mouse: o zoom é proporcional ao giro, no máximo um passo por eve
   assert.ok(Math.abs(C.fatorDaRoda(500) - 0.8) < 1e-9);
   assert.ok(C.fatorDaRoda(-10) < 1.03);
 });
+
+test('arraste: abaixo do limiar não é arraste (Ctrl + clique não copia)', () => {
+  const a = { x: 100, y: 100, andou: false };
+  assert.equal(C.passoDoArraste(a, { clientX: 102, clientY: 101, ctrlKey: true }), false);
+  assert.deepEqual([a.andou, a.copia], [false, undefined]);
+});
+test('arraste: Ctrl ou Cmd copiam, com Shift todas; o modo fica o do primeiro movimento', () => {
+  for (const [tecla, modo] of [[{}, null], [{ shiftKey: true }, null], [{ ctrlKey: true }, 'uma'], [{ metaKey: true }, 'uma'], [{ ctrlKey: true, shiftKey: true }, 'todas'], [{ metaKey: true, shiftKey: true }, 'todas']]) {
+    const a = { x: 0, y: 0, andou: false };
+    assert.equal(C.passoDoArraste(a, { clientX: 20, clientY: 0, ...tecla }), true);
+    assert.equal(a.copia, modo, JSON.stringify(tecla));
+    assert.equal(C.passoDoArraste(a, { clientX: 1, clientY: 0, ctrlKey: !tecla.ctrlKey }), true, 'depois de andar, voltar perto continua arraste');
+    assert.equal(a.copia, modo);
+  }
+});

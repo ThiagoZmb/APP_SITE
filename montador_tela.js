@@ -24,6 +24,9 @@
     const depois = deps.depois || (f => raiz.setTimeout(f, 0));
     let hist = null, sel = null, painel = null, cena = null, abertas = false, verCotas = true, vista = 'frente';
     let previa = null, baseArraste = null, borda = null, guias = [];
+    // armada: botão Copiar esperando o arraste ({ id, todas }); copiando/destaque: o arraste de cópia em curso
+    let armada = null, copiando = null, copias = null, destaque = null;
+    const ARRASTE_PARA_COPIAR = 'Arraste a peça para copiar.';
     // estado dos botões de vista
     const marcarVista = () => {
       for (const [id, ligado] of [['mv-frente', vista === 'frente'], ['mv-girar', vista === 'livre'], ['mv-abrir-frentes', abertas], ['mv-cotas', verCotas]]) no(id).setAttribute('aria-pressed', String(ligado));
@@ -37,12 +40,36 @@
       if (!hist) return;
       try { armazem.setItem(CHAVE, Movel.serializar(hist.atual(), envio.feitos())); } catch (_) { /* sem armazenamento */ }
     }
-    // barrinha com Duplicar/Apagar junto da peça escolhida (a posição vem da cena a cada desenho)
+    // peça que se copia arrastando: as do móvel, menos o fundo (que não se arrasta)
+    function copiavel(id) {
+      const p = Number.isInteger(id) && hist && hist.atual().pecas.find(q => q.id === id);
+      return !!cena && !!p && p.tipo !== 'fundo' ? { todas: p.tipo === 'prateleira' } : null;
+    }
+    function desarmar() {
+      if (!armada) return;
+      armada = null;
+      if (no('mv-msg').textContent === ARRASTE_PARA_COPIAR) aviso('');
+    }
+    function armar(todas) {
+      const pode = copiavel(sel);
+      if (!pode || (todas && !pode.todas)) return;
+      if (armada && armada.id === sel && armada.todas === todas) { desarmar(); return atualizar(); }
+      armada = { id: sel, todas };
+      if (vista !== 'frente') verDe('frente');
+      aviso(ARRASTE_PARA_COPIAR);
+      atualizar();
+    }
+    // barrinha com Duplicar/Copiar/Apagar junto da peça escolhida (a posição vem da cena a cada desenho)
     function barrinha(ancora) {
       const b = no('mv-acoes-peca');
       b.hidden = !ancora || sel === null || !!previa || !!borda;
       if (b.hidden) return;
       no('mv-duplicar').hidden = typeof sel === 'string';
+      const pode = copiavel(sel);
+      no('mv-copiar').hidden = !pode;
+      no('mv-copiar-todas').hidden = !(pode && pode.todas);
+      no('mv-copiar').setAttribute('aria-pressed', String(!!armada && !armada.todas));
+      no('mv-copiar-todas').setAttribute('aria-pressed', String(!!armada && armada.todas));
       // não deixa metade da barrinha para fora do desenho
       const largura = no('mv-quadro').getBoundingClientRect().width, meia = (b.offsetWidth || 200) / 2 + 4;
       b.style.left = Math.round(largura > 2 * meia ? Math.min(largura - meia, Math.max(meia, ancora.x)) : ancora.x) + 'px';
@@ -83,7 +110,9 @@
     const cartao = Paineis.ligar({ doc, ctx: {
       movel: () => hist.atual(), sel: () => sel, selecionar, commit, tentar,
       apagar: () => apagar(),
-      duplicar: () => duplicar()
+      duplicar: () => duplicar(),
+      copiavel, copiar: armar,
+      armada: () => armada
     } });
 
     function paineis() {
@@ -107,7 +136,7 @@
       if (!cena || !hist) return;
       const m = atual(), frente = m.frentes.some(f => f.id === sel) ? sel : null;
       areaLivre();
-      cena.desenhar(Cena.caixasDaCena(m, { abertas, selecionado: sel }), verCotas ? Cena.cotas(m) : [], guias, frente, Frentes.medir(m));
+      cena.desenhar(Cena.caixasDaCena(m, { abertas, selecionado: destaque === null ? sel : destaque }), verCotas ? Cena.cotas(m) : [], guias, frente, Frentes.medir(m));
     }
 
     function pendentes() {
@@ -122,6 +151,7 @@
       no('mv-barra-acoes').hidden = !hist;
       const m = hist && hist.atual();
       no('mv-titulo-medidas').textContent = m ? `A ${m.altura} × L ${m.largura} × P ${m.profundidade}` : '';
+      if (armada && armada.id !== sel) desarmar();
       if (sel === null) no('mv-acoes-peca').hidden = true;
       no('mv-desfazer').disabled = !(hist && hist.podeDesfazer());
       // sem móvel (primeira vez ou "Novo móvel") a lista não é mexida: as marcas de "feito" são do móvel
@@ -173,7 +203,8 @@
       tentar(r);
     }
     function desfazer() {
-      if (!hist || !hist.podeDesfazer()) return;
+      desarmar();
+      if (!hist || !hist.podeDesfazer()) return atualizar();
       hist.desfazer(); sel = null; aviso('');
       atualizar(); salvar();
     }
@@ -202,12 +233,23 @@
       const baixo = b.lado === 'esq' || b.lado === 'baixo';
       return (baixo ? b[eixo] <= r.caixa[eixo + '0'] + 60 : b[eixo] >= r.caixa[eixo + '1'] - 60) ? 'caixa' : null;
     }
+    function limparArraste() { previa = null; baseArraste = null; borda = null; guias = []; copiando = null; copias = null; destaque = null; }
     const avisosDaCena = {
       aoSelecionar(id) { selecionar(id); },
-      aoArrastar(id, x, y, semIma) {
-        baseArraste = baseArraste || hist.atual();
-        const r = Movel.mover(baseArraste, id, x, y, 10 * (cena.mmPorPx() || 2), semIma);
+      // modoTeclado: 'uma' | 'todas' | null (a cena fixa no começo do arraste)
+      aoArrastar(id, x, y, semIma, modoTeclado) {
+        if (!baseArraste) {
+          baseArraste = hist.atual();
+          const botao = armada && armada.id === id ? (armada.todas ? 'todas' : 'uma') : null;
+          copiando = copiavel(id) ? modoTeclado || botao : null;
+        }
+        const tolerancia = 10 * (cena.mmPorPx() || 2);
+        const r = copiando ? Movel.copiarArrastando(baseArraste, id, copiando === 'todas', x, y, tolerancia, semIma)
+          : Movel.mover(baseArraste, id, x, y, tolerancia, semIma);
         previa = r.movel; guias = r.guias;
+        // copiando: o laranja acompanha a cópia (null = nada criado aqui, fica na original)
+        copias = copiando ? r.ids : null;
+        destaque = copiando && r.ids.length ? (r.id === null ? r.ids[0] : r.id) : null;
         cartaoNaFrente(false);
         desenhar();
       },
@@ -219,9 +261,14 @@
         desenhar();
       },
       aoSoltar() {
-        const movida = previa, b = borda;
-        previa = null; baseArraste = null; borda = null; guias = [];
+        const movida = previa, b = borda, feitas = copias, nova = destaque;
+        limparArraste();
         cartaoNaFrente(true);
+        if (feitas) {
+          desarmar();
+          if (!feitas.length) { aviso('A cópia ficaria em cima de outra peça.'); return atualizar(); }
+          sel = nova; painel = null; aviso('');
+        }
         if (movida) return commit(movida);
         if (b) {
           const ref = alvoDaBorda(hist.atual(), b);
@@ -258,7 +305,8 @@
       no('mv-camada').hidden = true;
       if (doc.body) doc.body.style.overflow = '';
       if (cena) { cena.destruir(); cena = null; }
-      previa = null; baseArraste = null; borda = null; guias = [];
+      desarmar();
+      limparArraste();
       cartaoNaFrente(true);
     }
 
@@ -278,13 +326,21 @@
       hist = null; sel = null; painel = null; aviso('');
       atualizar();
     });
-    const verDe = nome => { vista = nome; if (cena) cena.vista(vista); marcarVista(); desenhar(); };
+    const verDe = nome => {
+      vista = nome;
+      // na vista girada não se arrasta peça
+      if (vista !== 'frente' && armada) { desarmar(); paineis(); }
+      if (cena) cena.vista(vista);
+      marcarVista(); desenhar();
+    };
     no('mv-frente').addEventListener('click', () => verDe('frente'));
     no('mv-girar').addEventListener('click', () => verDe('livre'));
     no('mv-abrir-frentes').addEventListener('click', () => { abertas = !abertas; no('mv-abrir-frentes').textContent = abertas ? 'Fechar frentes' : 'Abrir frentes'; marcarVista(); desenhar(); });
     no('mv-cotas').addEventListener('click', () => { verCotas = !verCotas; marcarVista(); desenhar(); });
     for (const [id, passo] of [['mv-menos', -1], ['mv-ajustar', 0], ['mv-mais', 1]]) no(id).addEventListener('click', () => { if (cena && cena.zoom) cena.zoom(passo); });
     no('mv-duplicar').addEventListener('click', duplicar);
+    no('mv-copiar').addEventListener('click', () => armar(false));
+    no('mv-copiar-todas').addEventListener('click', () => armar(true));
     no('mv-apagar').addEventListener('click', apagar);
     const MODELOS = ['caixote', 'tamponado', 'vazio'];
     for (const nome of MODELOS) {
@@ -303,7 +359,7 @@
     if (doc.addEventListener) doc.addEventListener('keydown', e => {
       if (no('mv-camada').hidden) return;
       const digitando = /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '');
-      if (e.key === 'Escape') { if (modoDoCartao()) fecharCartao(); else fechar(); }
+      if (e.key === 'Escape') { if (armada) { desarmar(); atualizar(); } else if (modoDoCartao()) fecharCartao(); else fechar(); }
       else if (!digitando && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); apagar(); }
       else if (!digitando && (e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'z') { e.preventDefault(); desfazer(); }
     });

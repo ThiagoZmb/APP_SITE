@@ -172,3 +172,101 @@ test('rascunho com número ou referência estragados é ignorado', () => {
     assert.equal(M.restaurar(M.serializar(m)), null, nome);
   }
 });
+
+// ---------- copiar arrastando ----------
+// divisória no meio (391..409); prateleiras de 18..391 nas alturas dadas
+function comDivisoria(...esquerda) {
+  const d = inserir(caixa(), 'divisoria', 400, 600);
+  let m = d.movel;
+  const ids = esquerda.map(y => { const r = inserir(m, 'prateleira', 200, y); m = r.movel; return r.id; });
+  return { movel: m, ids, divisoria: d.id };
+}
+const prateleiras = m => m.pecas.filter(p => p.tipo === 'prateleira').map(p => bloco(m, p.id));
+const lugar = b => [b.x0, b.x1, b.y0];
+
+test('copiar uma prateleira para o outro lado da divisória: largura ajustada ao vão e original intacta', () => {
+  const { movel, ids: [p] } = comDivisoria(600);
+  const antes = JSON.stringify(movel);
+  const r = M.copiarArrastando(movel, p, false, 600, 600, 10, false);
+  assert.notEqual(r.id, p);
+  assert.deepEqual(r.ids, [r.id]);
+  assert.deepEqual(lugar(bloco(r.movel, r.id)), [409, 782, 591]);
+  assert.deepEqual(lugar(bloco(r.movel, p)), [18, 391, 591]);
+  assert.equal(r.movel.proximoId, r.id + 1);
+  assert.equal(JSON.stringify(movel), antes, 'o móvel recebido não muda');
+});
+test('copiar arrastando na horizontal: o ímã mantém a altura exata da original; sem ímã vale o ponteiro', () => {
+  const { movel, ids: [p] } = comDivisoria(600);
+  const r = M.copiarArrastando(movel, p, false, 600, 606, 10, false);
+  assert.equal(bloco(r.movel, r.id).y0, 591);
+  assert.deepEqual(r.guias, [{ eixo: 'y', mm: 591 }]);
+  const longe = M.copiarArrastando(movel, p, false, 600, 760, 10, false);
+  assert.equal(bloco(longe.movel, longe.id).y0, 751, 'fora da tolerância a altura segue o ponteiro');
+  const solto = M.copiarArrastando(movel, p, false, 600, 606, 10, true);
+  assert.equal(bloco(solto.movel, solto.id).y0, 597);
+  assert.deepEqual(solto.guias, []);
+});
+test('copiar todas: só as prateleiras do mesmo lado, com as alturas entre si preservadas', () => {
+  const base = comDivisoria(300, 600, 900);
+  const outra = inserir(base.movel, 'prateleira', 600, 450);
+  assert.deepEqual(M.prateleirasDoLado(outra.movel, base.ids[1]), base.ids);
+  assert.deepEqual(M.prateleirasDoLado(outra.movel, outra.id), [outra.id]);
+  assert.deepEqual(M.prateleirasDoLado(outra.movel, 999), []);
+  const igual = M.copiarArrastando(outra.movel, base.ids[1], true, 600, 600, 10, false);
+  assert.equal(igual.ids.length, 3);
+  assert.equal(igual.ids[0], igual.id);
+  assert.deepEqual(igual.ids.map(i => lugar(bloco(igual.movel, i))).sort((a, b) => a[2] - b[2]), [[409, 782, 291], [409, 782, 591], [409, 782, 891]]);
+  assert.equal(bloco(igual.movel, igual.id).y0, 591, 'a arrastada é a cópia da que se pegou');
+  assert.deepEqual(base.ids.map(i => lugar(bloco(igual.movel, i))), [[18, 391, 291], [18, 391, 591], [18, 391, 891]]);
+  assert.equal(prateleiras(igual.movel).length, 7);
+  const sobe = M.copiarArrastando(outra.movel, base.ids[1], true, 600, 700, 10, true);
+  assert.deepEqual(sobe.ids.map(i => bloco(sobe.movel, i).y0).sort((a, b) => a - b), [391, 691, 991]);
+});
+test('copiar: soltar no mesmo lugar não cria nada', () => {
+  const { movel, ids: [p] } = comDivisoria(600, 900);
+  for (const todas of [false, true]) {
+    const r = M.copiarArrastando(movel, p, todas, 204.5, 603, 10, false);
+    assert.deepEqual([r.id, r.ids], [null, []]);
+    assert.deepEqual(r.movel, movel);
+  }
+});
+test('copiar na vertical dentro do mesmo vão', () => {
+  const { movel, ids: [p] } = comDivisoria(600);
+  const r = M.copiarArrastando(movel, p, false, 210, 700, 10, true);
+  assert.deepEqual(lugar(bloco(r.movel, r.id)), [18, 391, 691]);
+  assert.deepEqual(lugar(bloco(r.movel, p)), [18, 391, 591]);
+});
+test('copiar perto do topo: o grupo para na caixa sem sair dela nem empilhar cópias', () => {
+  const { movel, ids } = comDivisoria(600, 900);
+  const r = M.copiarArrastando(movel, ids[0], true, 204.5, 5000, 10, false);
+  const b = r.ids.map(i => bloco(r.movel, i));
+  assert.deepEqual(b.map(q => q.y0), [882, 1182]);
+  assert.ok(b.every(q => q.y1 <= 1200));
+  assert.deepEqual(M.resolver(r.movel).erros, []);
+  const baixo = M.copiarArrastando(movel, ids[1], true, 204.5, -5000, 10, true);
+  assert.deepEqual(baixo.ids.map(i => bloco(baixo.movel, i).y0), [300, 0]);
+});
+test('copiar: a cópia que cairia exatamente em cima de uma peça igual não é criada; as outras são', () => {
+  const base = comDivisoria(300, 600);
+  const ocupada = inserir(base.movel, 'prateleira', 600, 300);
+  const r = M.copiarArrastando(ocupada.movel, base.ids[1], true, 600, 600, 10, false);
+  assert.deepEqual(r.ids, [r.id]);
+  assert.equal(prateleiras(r.movel).length, 4);
+  const arrastada = M.copiarArrastando(ocupada.movel, base.ids[0], true, 600, 300, 10, false);
+  assert.equal(arrastada.id, null, 'a arrastada caiu em cima da outra');
+  assert.equal(arrastada.ids.length, 1);
+  assert.deepEqual(lugar(bloco(arrastada.movel, arrastada.ids[0])), [409, 782, 591]);
+});
+test('copiar: outra peça vai sozinha com a regra de mover; fundo e id inexistente não fazem nada', () => {
+  const { movel, ids: [p], divisoria } = comDivisoria(600);
+  const d = M.copiarArrastando(movel, divisoria, true, 600, 600, 10, true);
+  assert.deepEqual(d.ids, [d.id]);
+  assert.deepEqual(lugar(bloco(d.movel, d.id)), [591, 609, 18]);
+  const lat = M.copiarArrastando(movel, 1, false, 200, 600, 10, true);
+  assert.deepEqual([bloco(lat.movel, lat.id).y0, bloco(lat.movel, lat.id).y1], [bloco(movel, 1).y0, bloco(movel, 1).y1]);
+  for (const id of [5, 999, 'rodape', p + 100]) {
+    const r = M.copiarArrastando(movel, id, true, 600, 600, 10, false);
+    assert.deepEqual([r.id, r.ids, r.guias], [null, [], []]);
+    assert.deepEqual(r.movel, movel);
+  }
+});

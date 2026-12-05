@@ -45,12 +45,14 @@ html body .mv-camada .mv-criar { grid-column: 1 / -1; justify-self: center; min-
 .mv-corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .mv-palco { flex: 1; min-height: 0; position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 38%, var(--surface-3), var(--bg) 78%); }
 .mv-quadro { position: absolute; inset: 0; overflow: hidden; }
+/* Shift + arrastar (copiar) não pode marcar texto em volta do desenho */
+.mv-quadro { -webkit-user-select: none; user-select: none; }
 .mv-quadro > .mv-aviso { max-width: 420px; padding: 20px 16px; }
 .mv-flutua { background: rgba(24, 28, 34, .94); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, .35); }
 .mv-vista { position: absolute; z-index: 3; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; max-width: calc(100% - 20px); padding: 4px; }
 html body .mv-camada .mv-vista button, html body .mv-camada .mv-acoes-peca button { min-height: 40px; min-width: 40px; padding: 0 12px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--text-dark); background: transparent; border: 1px solid transparent; border-radius: 9px; }
 html body .mv-camada .mv-vista button:hover, html body .mv-camada .mv-acoes-peca button:hover { background: var(--surface-3); }
-.mv-acoes-peca { position: absolute; z-index: 4; display: flex; gap: 2px; padding: 3px; transform: translate(-50%, calc(-100% - 40px)); white-space: nowrap; }
+.mv-acoes-peca { position: absolute; z-index: 4; display: flex; width: max-content; gap: 2px; padding: 3px; transform: translate(-50%, calc(-100% - 40px)); white-space: nowrap; }
 html body .mv-camada button.mv-perigo { color: var(--danger-fg) !important; }
 .mv-resumo { position: absolute; z-index: 2; left: 10px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px; max-width: min(640px, calc(100% - 20px)); max-height: 34%; overflow-y: auto; }
 .mv-resumo .mv-aviso { flex-basis: 100%; margin: 0; }
@@ -75,16 +77,14 @@ html body .mv-camada .mv-campo { display: flex; flex-direction: column; gap: 3px
 html body .mv-camada .mv-campo input, html body .mv-camada .mv-campo select { width: 100%; min-height: 40px; padding: 6px 10px; font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--text-dark); background: var(--bg); border: 1px solid var(--border-color); border-radius: 8px; }
 html body .mv-camada .mv-campo input[type="checkbox"] { width: 22px; min-height: 22px; height: 22px; align-self: flex-start; accent-color: var(--primary-color); }
 html body .mv-camada .mv-campo input[type="color"] { width: 64px; padding: 2px; }
-.mv-segmentos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-html body .mv-camada .mv-segmento { min-height: 40px; cursor: pointer; font-size: 14px; font-weight: 700; color: var(--text-mid); background: var(--bg); border: 1px solid var(--border-color); border-radius: 8px; }
 .mv-secao { border: 1px solid var(--border-color); border-radius: 10px; margin-bottom: 8px; }
 .mv-secao > summary { min-height: 42px; padding: 11px 12px; cursor: pointer; font-size: 13px; font-weight: 700; color: var(--text-dark); }
 .mv-secao[open] > summary { border-bottom: 1px solid var(--border-color); }
 .mv-secao-corpo { padding: 10px 12px 4px; }
 html body .mv-camada .mv-item { display: block; width: 100%; min-height: 40px; margin-bottom: 4px; padding: 6px 10px; text-align: left; font-size: 13px; color: var(--text-dark); background: transparent; border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; }
 html body .mv-camada .mv-item:hover, html body .mv-camada .mv-item:focus-visible { border-color: var(--primary-color); }
-.mv-acoes { display: flex; gap: 6px; margin-top: 10px; }
-.mv-acoes .btn-mini { flex: 1; }
+.mv-acoes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.mv-acoes .btn-mini { flex: 1 1 auto; }
 .mv-medida { margin: 4px 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mv-destaque { margin: 0 0 10px; padding: 10px 12px; font-size: 15px; background: var(--primary-light); border: 1px solid var(--primary-borda); border-radius: 10px; }
 .mv-dica { margin: 4px 0 8px; font-size: 12px; color: var(--text-light); }

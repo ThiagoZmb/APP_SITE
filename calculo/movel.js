@@ -248,6 +248,64 @@
     return { movel: m, guias };
   }
 
+  // prateleiras entre as mesmas divisões (à esquerda e à direita) da prateleira dada
+  function prateleirasDoLado(movel, id) {
+    const { blocos } = resolver(movel);
+    const lado = p => {
+      const b = blocos.find(q => q.id === p.id);
+      if (!b) return null;
+      const v = vaoEm(movel, centro(b, 'x'), centro(b, 'y'), p.id);
+      return v.esq + ':' + v.dir;
+    };
+    const p = pecaDe(movel, id), alvo = p && p.tipo === 'prateleira' ? lado(p) : null;
+    return alvo === null ? [] : movel.pecas.filter(q => q.tipo === 'prateleira' && lado(q) === alvo).map(q => q.id);
+  }
+
+  const mesmoBloco = (a, b) => a.tipo === b.tipo && ['x0', 'x1', 'y0', 'y1', 'z0', 'z1'].every(k => a[k] === b[k]);
+
+  // arrastar copiando: as originais ficam (e servem de alvo ao ímã). (x, y) = centro da cópia da peça pega.
+  // todas = leva junto as prateleiras do mesmo lado. id = cópia da peça pega (null se não foi criada).
+  function copiarArrastando(movel, id, todas, x, y, tolerancia, semIma) {
+    const nada = (guias = []) => ({ movel: copia(movel), guias, id: null, ids: [] });
+    const p = pecaDe(movel, id);
+    if (!p || p.tipo === 'fundo') return nada();
+    const grupo = todas && p.tipo === 'prateleira' ? [id, ...prateleirasDoLado(movel, id).filter(i => i !== id)] : [id];
+    const caixa = caixaDe(movel), eixo = eixoDe(p.tipo);
+    const comeco = q => faixaDe(caixa, q)[0];
+    const clonar = (m, origem) => { const c = { ...copia(pecaDe(movel, origem)), id: m.proximoId++ }; m.pecas.push(c); return c; };
+
+    const base = copia(movel), arrastada = clonar(base, id).id;
+    const movida = mover(base, arrastada, x, y, tolerancia, semIma), m = movida.movel, c = pecaDe(m, arrastada);
+    // o grupo anda junto: para quando a primeira delas encosta na caixa, sem mudar as distâncias entre elas
+    const pecas = grupo.map(i => pecaDe(movel, i));
+    const menor = caixa[eixo + '0'] - Math.min(...pecas.map(comeco));
+    const maior = caixa[eixo + '1'] - Math.max(...pecas.map(q => comeco(q) + q.espessura));
+    const antes = resolver(movel).blocos.find(b => b.id === id), outro = eixo === 'x' ? 'y' : 'x', ponto = { x, y };
+    const solta = !antes || ponto[outro] < antes[outro + '0'] || ponto[outro] > antes[outro + '1'];
+    // levada para outro vão quase na mesma altura: vale a altura exata da original, antes de qualquer outro ímã
+    const mantem = !semIma && solta && Math.abs(ponto[eixo] - p.espessura / 2 - comeco(p)) <= tolerancia;
+    if (mantem) porPosicao(m, c, comeco(p));
+    const livre = comeco(c) - comeco(p), passo = grupo.length > 1 ? limitar(livre, menor, maior) : livre;
+    if (passo !== livre) porPosicao(m, c, comeco(p) + passo);
+    const novos = [arrastada];
+    for (const origem of grupo.slice(1)) {
+      const q = clonar(m, origem);
+      porPosicao(m, q, comeco(pecaDe(movel, origem)) + passo);
+      if (solta) esticar(q, vaoEm(m, x, comeco(q) + q.espessura / 2, q.id));
+      novos.push(q.id);
+    }
+    // cópia exatamente em cima de uma peça igual (ou sem medida no destino) não é criada
+    const { blocos } = resolver(m), ficam = blocos.filter(b => !novos.includes(b.id) && pecaDe(m, b.id)), ids = [];
+    for (const novoId of novos) {
+      const b = blocos.find(q => q.id === novoId);
+      if (b && !ficam.some(q => mesmoBloco(q, b))) { ficam.push(b); ids.push(novoId); }
+    }
+    const guias = passo !== livre ? [] : mantem ? [{ eixo, mm: comeco(p) }] : movida.guias;
+    if (!ids.length) return nada(guias);
+    m.pecas = m.pecas.filter(q => !novos.includes(q.id) || ids.includes(q.id));
+    return { movel: m, guias, id: ids.includes(arrastada) ? arrastada : null, ids };
+  }
+
   const CAMPOS = { altura: 'a altura', largura: 'a largura', profundidade: 'a profundidade', espessura: 'a espessura', posicao: 'a posição', recuoFrente: 'o recuo na frente' };
   function editar(movel, id, campo, texto) {
     const m = copia(movel), p = pecaDe(m, id), v = inteiro(texto);
@@ -406,6 +464,6 @@
 
   return {
     ESPESSURAS, FERRAGENS, MEDIDA_MAX, VERTICAIS, HORIZONTAIS, LADOS, eixoDe, eixoPilha, chaveVao, inteiro, caixaDe, faixaDe, peca, novo, resolver, junta,
-    vaoEm, ima, inserir, mover, editar, redimensionar, prender, apagar, duplicar, historico, serializar, restaurar
+    vaoEm, ima, inserir, mover, prateleirasDoLado, copiarArrastando, editar, redimensionar, prender, apagar, duplicar, historico, serializar, restaurar
   };
 });
