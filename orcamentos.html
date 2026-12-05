@@ -615,6 +615,7 @@
         #toasts .toast { max-width: 380px; font-size: 14px; }
     </style>
     <link rel="stylesheet" href="auditoria_calculo.css?v=202611230900">
+    <link rel="stylesheet" href="montador.css?v=202612050900">
     <script src="layout.js?v=202612061600" defer></script>
 </head>
 <body>
@@ -747,6 +748,11 @@
                     <!-- MEDIDAS -->
                     <div class="secao-item" id="quadro-medidas">
                         <h4 id="tit-medidas">📐 Medidas e quantidade</h4>
+                        <!-- MONTADOR DE MÓVEIS (montador_tela.js; giro, basculante e frente de gaveta): a camada fica no fim da página -->
+                        <div id="mv-formulario" class="mv-formulario" hidden>
+                            <button type="button" class="btn-mini" id="mv-abrir">🪚 Montar móvel</button>
+                            <div id="mv-pendentes"></div>
+                        </div>
                         <!-- PORTAS PELO MÓVEL (porta_movel_tela.js; giro e basculante): preenche Altura, Largura e Qtd -->
                         <details id="pm-quadro" class="porta-movel" hidden>
                             <summary>Calcular pelo tamanho do móvel</summary>
@@ -1114,6 +1120,35 @@
             <button type="button" class="btn btn-primary" id="avl-ok">OK</button>
         </div>
     </aside>
+    <!-- MONTADOR DE MÓVEIS: camada em tela inteira (fora do formulário do item, que o "limpar" esvazia) -->
+    <div id="mv-camada" class="mv-camada" role="dialog" aria-modal="true" aria-label="Montar móvel" hidden>
+        <div class="mv-topo"><h3>🪚 Montar móvel</h3><button type="button" class="btn-mini" id="mv-fechar">Fechar</button></div>
+        <div id="mv-inicio" class="mv-inicio">
+            <p class="mv-dica">Medidas externas do móvel, sem o rodapé.</p>
+            <label class="mv-campo"><span>Altura (mm)</span><input type="text" inputmode="numeric" id="mv-altura" placeholder="0"></label>
+            <label class="mv-campo"><span>Largura (mm)</span><input type="text" inputmode="numeric" id="mv-largura" placeholder="0"></label>
+            <label class="mv-campo"><span>Profundidade (mm)</span><input type="text" inputmode="numeric" id="mv-profundidade" placeholder="0"></label>
+            <label class="mv-campo"><span>Começar com</span><select id="mv-modelo"><option value="caixote">Caixote simples</option><option value="tamponado">Tamponado</option><option value="vazio">Vazio</option></select></label>
+            <p class="mv-aviso" id="mv-erro" role="alert"></p>
+            <button type="button" class="btn-mini" id="mv-criar">Criar móvel</button>
+        </div>
+        <div id="mv-corpo" class="mv-corpo" hidden>
+            <div id="mv-pecas" class="mv-lado"></div>
+            <div class="mv-centro">
+                <div class="mv-barra">
+                    <button type="button" class="btn-mini" id="mv-frente">Frente</button>
+                    <button type="button" class="btn-mini" id="mv-girar">Girar</button>
+                    <button type="button" class="btn-mini" id="mv-abrir-frentes">Abrir frentes</button>
+                    <button type="button" class="btn-mini" id="mv-cotas">Cotas</button>
+                    <button type="button" class="btn-mini" id="mv-desfazer">Desfazer</button>
+                    <button type="button" class="btn-mini" id="mv-novo">Novo móvel</button>
+                </div>
+                <div id="mv-quadro" class="mv-quadro"></div>
+                <p id="mv-msg" role="status"></p>
+            </div>
+            <div class="mv-lado mv-lado-direito"><div id="mv-propriedades"></div><div id="mv-movel"></div></div>
+        </div>
+    </div>
     <script src="situacoes.js?v=202612051000"></script>
     <script src="importar_itens.js?v=202610261800"></script>
     <script src="desenhos.js?v=202610272200"></script>
@@ -1150,6 +1185,11 @@
     <script src="kit_correr_tela.js?v=202612030900"></script>
     <script src="calculo/porta_movel.js?v=202612031500"></script>
     <script src="porta_movel_tela.js?v=202612031500"></script>
+    <script src="calculo/movel.js?v=202612050900"></script>
+    <script src="calculo/movel_frentes.js?v=202612050900"></script>
+    <script src="montador_envio.js?v=202612050900"></script>
+    <script src="montador3d.js?v=202612050900"></script>
+    <script src="montador_tela.js?v=202612050900"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';
@@ -1225,6 +1265,12 @@
         }) : null;
         // Portas pelo tamanho do móvel (porta_movel_tela.js): preenche Altura, Largura e Qtd como se fossem digitadas
         const portaMovel = window.PortaMovelTela ? PortaMovelTela.ligar({ doc: document, armazem: localStorage }) : null;
+        // Montador de móveis (montador_tela.js): as frentes calculadas entram pelo próprio formulário
+        // um erro no montador (ex.: rascunho estragado no navegador) nunca para a tela de orçamentos
+        const montador = (() => {
+            try { return window.MontadorTela ? MontadorTela.ligar({ doc: document, armazem: localStorage, deps: { aplicar: (g, memoria) => aplicarFrenteDoMovel(g, memoria) } }) : null; }
+            catch (err) { console.error('Montador de móveis:', err); return null; }
+        })();
         // Estado do frmPortasAbrir.vb (memória do projeto na RAM)
         const FRASE_REF_FUROS = '(Furos medidos de BAIXO para CIMA)';
         let coresGrupos = {};              // repo.List_Cores agrupada por Tipo
@@ -1313,23 +1359,24 @@
             if (campo) campo.value = (u * q).toFixed(2).replace('.', ',');
         }
         // ============ FRENTES ============
-        document.querySelectorAll('.frente-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                limparForm(); // trocar de produto começa do zero (como abrir outra tela no VB); o cliente fica
-                document.querySelectorAll('.frente-btn').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                frenteAtual = btn.dataset.frente;
-                sistemaPadraoCorrer(); renderAcessorios();
-                document.getElementById('frente-atual').textContent = rotuloFrente(frenteAtual);
-                document.getElementById('frente-prefixo').hidden = frenteAtual === 'Serralheria';
-                posicoesFolhas = posicoesFolhas.map(() => '');
-                aplicarVisibilidadeCampos();
-                produtoPadraoSerr();
-                carregarPerfis();
-                if (frenteAtual === 'Produto pronto' && ppTela) ppTela.carregarModelos(true); // lista dos modelos ativos (lida de novo a cada escolha da frente)
-                calcularPrecoAutomatico();
-            });
-        });
+        // devolve a carga dos perfis, para quem preenche o formulário em seguida (montador de móveis)
+        function escolherFrente(btn) {
+            limparForm(); // trocar de produto começa do zero (como abrir outra tela no VB); o cliente fica
+            document.querySelectorAll('.frente-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            frenteAtual = btn.dataset.frente;
+            sistemaPadraoCorrer(); renderAcessorios();
+            document.getElementById('frente-atual').textContent = rotuloFrente(frenteAtual);
+            document.getElementById('frente-prefixo').hidden = frenteAtual === 'Serralheria';
+            posicoesFolhas = posicoesFolhas.map(() => '');
+            aplicarVisibilidadeCampos();
+            produtoPadraoSerr();
+            const perfis = carregarPerfis();
+            if (frenteAtual === 'Produto pronto' && ppTela) ppTela.carregarModelos(true); // lista dos modelos ativos (lida de novo a cada escolha da frente)
+            calcularPrecoAutomatico();
+            return perfis;
+        }
+        document.querySelectorAll('.frente-btn').forEach(btn => btn.addEventListener('click', () => { escolherFrente(btn); }));
         const rotuloFrente = f => f === 'Avulso' ? 'Item avulso' : f;
         function aplicarVisibilidadeCampos() {
             const ehAvulso = frenteAtual === 'Avulso';
@@ -1375,6 +1422,7 @@
             if (wrapPares) wrapPares.style.display = ehPorta && !ehCorrer ? '' : 'none';
             alternarCamposPuxador(!ehPorta ? '' : (document.getElementById('f-puxador')?.value || ''));
             if (portaMovel) portaMovel.mostrar(frenteAtual);
+            if (montador) montador.mostrar(frenteAtual);
             if (ehCorrer && document.getElementById('chk-pares').checked) document.getElementById('chk-pares').checked = false;
             garantirFolhas();
             sincronizarFurosComMemoria();
@@ -3210,6 +3258,45 @@
             travadosKit.forEach(([e, antes]) => { e.disabled = antes; });
             travadosKit = [];
         }
+        // Frente calculada no montador de móveis: troca a frente, repete as escolhas do último item vindo dele (como se a
+        // pessoa escolhesse de novo: só opções que existem; sem valor, furos nem posição do puxador) e escreve as medidas.
+        async function aplicarFrenteDoMovel(grupo, memoria) {
+            if (consultandoRegras || aplicandoKit || isCarregandoEdicao) throw new Error('o formulário está ocupado; tente de novo em instantes');
+            const btn = [...document.querySelectorAll('.frente-btn')].find(b => b.dataset.frente === grupo.frente);
+            if (!btn) throw new Error('frente não disponível');
+            await escolherFrente(btn);
+            const d = (memoria && memoria.detalhes) || {};
+            const campo = id => document.getElementById(id);
+            if (selecionarSeExistir('f-perfil', d.perfil)) {
+                await aoMudarPerfil();
+                if (selecionarSeExistir('f-acab', d.acabamento)) aoMudarAcabPerfil();
+                selecionarSeExistir('f-cor', d.cor);
+                if (selecionarSeExistir('f-puxador', d.puxador)) {
+                    await aoMudarPuxador();
+                    selecionarSeExistir('f-cor-pux', d.corPux);
+                }
+                if (selecionarSeExistir('f-revest', d.revestimento)) aoMudarRevestimento();
+                selecionarSeExistir('f-cor-revest', d.corRevest);
+                selecionarSeExistir('f-divisor', d.divisor);
+            }
+            const avisar = (id, ...tipos) => tipos.forEach(t => campo(id).dispatchEvent(new Event(t, { bubbles: true })));
+            const par = campo('chk-pares');
+            if (!par.disabled && par.checked !== grupo.par) { par.checked = grupo.par; avisar('chk-pares', 'change'); }
+            campo('f-qtd').value = String(grupo.qtd);
+            avisar('f-qtd', 'input');
+            campo('f-altura').value = String(grupo.altura);
+            campo('f-largura').value = String(grupo.largura);
+            avisar('f-altura', 'input', 'change');
+            avisar('f-largura', 'input', 'change');
+            // tamanho do puxador só depois das medidas: antes delas o limite seria o de uma porta que ainda não existe. Com a
+            // posição ainda por escolher, o valor entra sem corte; quem corta é a regra de sempre, ao clicar no desenho.
+            if (val('f-puxador')) {
+                const toda = campo('chk-toda-ext'), tamanho = campo('f-tamanho-pux');
+                if (d.todaExt && !toda.disabled) { toda.checked = true; avisar('chk-toda-ext', 'change'); }
+                else if (!tamanho.readOnly && Number(d.tamanhoPux) > 0) { tamanho.value = d.tamanhoPux; calcularPrecoAutomatico(); }
+            }
+            campo('quadro-medidas').scrollIntoView({ block: 'center' });
+        }
         // Porta de correr começa em "Sem sistema" (o vendedor troca se for usar trilhos)
         function sistemaPadraoCorrer() {
             const sel = document.getElementById('f-sistema');
@@ -3414,6 +3501,7 @@
             if (!RegrasTela.colocarNaLista(itens, item, antigo)) { alert('O item que estava sendo editado saiu da lista; nada foi alterado.'); return; }
             renderItens();
             limparForm();
+            if (montador && !antigo) montador.itemAdicionado(item);
         }
         const BADGE_FRENTE = { 'Porta de giro': 'bf-abrir', 'Porta basculante': 'bf-basculante', 'Frente de gaveta': 'bf-gaveta',
                                'Porta de Correr': 'bf-correr', 'Serralheria': 'bf-serralheria', 'Avulso': 'bf-avulso', 'Produto pronto': 'bf-avulso' };

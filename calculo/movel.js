@@ -1,0 +1,411 @@
+// ==========================================================================
+// Montador de móveis (PURO, navegador e Node): o móvel em peças de MDF e a posição de cada uma, em mm.
+// Eixos: x para a direita a partir da face externa esquerda; y para cima a partir do fundo do móvel (o rodapé
+// fica em y < 0 e não entra em medida nenhuma); z de trás (0) para a frente.
+// Cada borda de uma peça esticada guarda a quem está presa: { ref: 'caixa' } | { ref: idDaPeça } | { mm }
+// (em `ini` o mm é a coordenada a partir da caixa; em `fim` é o comprimento a partir do início).
+// ==========================================================================
+(function (raiz, fabrica) {
+  const lib = fabrica();
+  if (typeof module === 'object' && module.exports) module.exports = lib;
+  else raiz.Movel = lib;
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const ESPESSURAS = [9, 12, 15, 18];
+  const MEDIDA_MAX = 10000;
+  // t = quanto a frente cobre o MDF
+  const FERRAGENS = {
+    reta: { rotulo: 'Reta (baixa)', min: 5, max: 15, padrao: 13 },
+    curva: { rotulo: 'Curva (alta)', min: 0, max: 5, padrao: 3 },
+    superCurva: { rotulo: 'Super-curva (embutida)', embutida: true },
+    sobreposta: { rotulo: 'Sobreposta', min: 0, max: 15, padrao: 13 },
+    embutida: { rotulo: 'Embutida', embutida: true }
+  };
+  const VERTICAIS = ['lateral', 'divisoria', 'divisaoV'];
+  const HORIZONTAIS = ['tampo', 'base', 'prateleira', 'divisaoH'];
+  const INTERNAS = ['divisoria', 'prateleira', 'divisaoV', 'divisaoH'];
+  const LADOS_TAMPONADO = ['esquerdo', 'direito', 'cima', 'baixo'];
+
+  const eixoDe = tipo => VERTICAIS.includes(tipo) ? 'x' : HORIZONTAIS.includes(tipo) ? 'y' : 'z';
+  const copia = o => JSON.parse(JSON.stringify(o));
+  const falha = erro => ({ ok: false, erro });
+  // inteiro em mm, digitado ou numérico; qualquer outra coisa = NaN
+  const inteiro = v => /^\d+$/.test(String(v === undefined || v === null ? '' : v).trim()) ? Number(v) : NaN;
+
+  const CAIXA = () => ({ ref: 'caixa' });
+  function peca(movel, tipo, dados) {
+    const p = {
+      id: movel.proximoId++, tipo,
+      espessura: tipo === 'divisaoV' || tipo === 'divisaoH' ? 0 : tipo === 'fundo' ? 9 : 18,
+      pos: { de: 'inicio', mm: 0 }, ini: CAIXA(), fim: CAIXA(),
+      recuoFrente: tipo === 'prateleira' ? 20 : 0,
+      divideFrente: !(tipo === 'prateleira' || tipo === 'fundo'),
+      ...dados
+    };
+    if (tipo === 'fundo') { p.ini2 = p.ini2 || CAIXA(); p.fim2 = p.fim2 || CAIXA(); }
+    movel.pecas.push(p);
+    return p;
+  }
+
+  function novo({ altura, largura, profundidade, modelo }) {
+    const a = inteiro(altura), l = inteiro(largura), p = inteiro(profundidade);
+    for (const [nome, v] of [['altura', a], ['largura', l], ['profundidade', p]]) {
+      if (!(v > 0 && v <= MEDIDA_MAX)) return falha(`Informe a ${nome} do móvel em mm (número inteiro de 1 a ${MEDIDA_MAX}).`);
+    }
+    if (!['caixote', 'tamponado', 'vazio'].includes(modelo)) return falha('Escolha o ponto de partida do móvel.');
+    const tamponar = modelo === 'tamponado';
+    const lado = () => ({ ligado: tamponar, espessura: 18 });
+    const movel = {
+      versao: 1, altura: a, largura: l, profundidade: p,
+      tamponado: { esquerdo: lado(), direito: lado(), cima: lado(), baixo: lado(), recuo: 20 },
+      ferragem: { tipo: 'reta', t: 13 }, ferragemGaveta: { tipo: 'sobreposta', t: 13 },
+      folgaEmbutida: 2, folgaEntre: 2, rodape: null, pecas: [], frentes: [], proximoId: 1
+    };
+    if (modelo !== 'vazio') {
+      const esq = peca(movel, 'lateral', {});
+      const dir = peca(movel, 'lateral', { pos: { de: 'fim', mm: 0 } });
+      const entre = () => ({ ini: { ref: esq.id }, fim: { ref: dir.id } });
+      const tampo = peca(movel, 'tampo', { pos: { de: 'fim', mm: 0 }, ...entre() });
+      const base = peca(movel, 'base', entre());
+      peca(movel, 'fundo', { ...entre(), ini2: { ref: base.id }, fim2: { ref: tampo.id } });
+    }
+    return { ok: true, movel };
+  }
+
+  function caixaDe(m) {
+    const t = m.tamponado, e = lado => t[lado].ligado ? t[lado].espessura : 0;
+    const algum = LADOS_TAMPONADO.some(l => t[l].ligado);
+    return { x0: e('esquerdo'), x1: m.largura - e('direito'), y0: e('baixo'), y1: m.altura - e('cima'), z0: 0, z1: m.profundidade - (algum ? t.recuo : 0) };
+  }
+
+  // faixa ocupada pela espessura da peça: só depende da posição dela (por isso não há ciclo de referências)
+  function faixaDe(caixa, p) {
+    const eixo = eixoDe(p.tipo), lo = caixa[eixo + '0'], hi = caixa[eixo + '1'];
+    const ini = p.pos.de === 'fim' ? hi - p.pos.mm - p.espessura : lo + p.pos.mm;
+    return [ini, ini + p.espessura];
+  }
+
+  // faixa ao longo do comprimento, no eixo dado
+  function trecho(movel, caixa, eixo, ini, fim) {
+    const presa = (limite, lado) => {
+      const alvo = movel.pecas.find(q => q.id === limite.ref && eixoDe(q.tipo) === eixo);
+      if (!alvo) return caixa[eixo + (lado === 'ini' ? '0' : '1')];
+      return faixaDe(caixa, alvo)[lado === 'ini' ? 1 : 0];
+    };
+    const a = ini && ini.mm !== undefined ? caixa[eixo + '0'] + ini.mm : presa(ini || {}, 'ini');
+    const b = fim && fim.mm !== undefined ? a + fim.mm : presa(fim || {}, 'fim');
+    return [a, b];
+  }
+
+  function resolver(movel) {
+    const caixa = caixaDe(movel), blocos = [], erros = [];
+    const fundo = movel.pecas.find(p => p.tipo === 'fundo');
+    for (const p of movel.pecas) {
+      const eixo = eixoDe(p.tipo), [e0, e1] = faixaDe(caixa, p);
+      const b = { id: p.id, tipo: p.tipo, z0: caixa.z0, z1: caixa.z1 - p.recuoFrente };
+      if (eixo === 'x') {
+        [b.x0, b.x1] = [e0, e1];
+        [b.y0, b.y1] = trecho(movel, caixa, 'y', p.ini, p.fim);
+      } else if (eixo === 'y') {
+        [b.y0, b.y1] = [e0, e1];
+        [b.x0, b.x1] = trecho(movel, caixa, 'x', p.ini, p.fim);
+      } else {
+        [b.z0, b.z1] = [e0, e1];
+        [b.x0, b.x1] = trecho(movel, caixa, 'x', p.ini, p.fim);
+        [b.y0, b.y1] = trecho(movel, caixa, 'y', p.ini2, p.fim2);
+      }
+      if (fundo && INTERNAS.includes(p.tipo)) b.z0 = faixaDe(caixa, fundo)[1];
+      const comprimentos = [eixo !== 'x' && b.x1 - b.x0, eixo !== 'y' && b.y1 - b.y0, eixo !== 'z' && b.z1 - b.z0];
+      const fora = ['x', 'y', 'z'].some(a => b[a + '0'] < caixa[a + '0'] || b[a + '1'] > caixa[a + '1']);
+      if (comprimentos.some(c => c !== false && !(c > 0))) erros.push({ id: p.id, erro: 'A peça ficou sem medida nesta posição.' });
+      else if (fora) erros.push({ id: p.id, erro: 'A peça ficou fora do móvel.' });
+      else blocos.push(b);
+    }
+    const t = movel.tamponado, A = movel.altura, L = movel.largura, P = movel.profundidade;
+    const x0 = t.esquerdo.ligado ? t.esquerdo.espessura : 0, x1 = L - (t.direito.ligado ? t.direito.espessura : 0);
+    const faces = {
+      esquerdo: () => ({ x0: 0, x1: x0, y0: 0, y1: A }),
+      direito: () => ({ x0: x1, x1: L, y0: 0, y1: A }),
+      cima: () => ({ x0, x1, y0: A - t.cima.espessura, y1: A }),
+      baixo: () => ({ x0, x1, y0: 0, y1: t.baixo.espessura })
+    };
+    for (const lado of LADOS_TAMPONADO) {
+      if (t[lado].ligado) blocos.push({ id: 'tamp-' + lado, tipo: 'tamponamento', ...faces[lado](), z0: 0, z1: P });
+    }
+    if (movel.rodape) blocos.push({ id: 'rodape', tipo: 'rodape', x0: 0, x1: L, y0: -movel.rodape.altura, y1: 0, z0: 0, z1: Math.max(0, P - movel.rodape.recuo) });
+    return { caixa, blocos, erros };
+  }
+
+  // tampo/base entre as laterais ou por cima (por baixo) delas
+  function junta(movel, qual, modo) {
+    const m = copia(movel), p = m.pecas.find(q => q.tipo === qual);
+    if (!p) return m;
+    const laterais = m.pecas.filter(q => q.tipo === 'lateral');
+    const naPonta = de => laterais.find(q => q.pos.de === de && q.pos.mm === 0);
+    const borda = qual === 'tampo' ? 'fim' : 'ini';
+    if (modo === 'porCima') {
+      p.ini = CAIXA(); p.fim = CAIXA();
+      laterais.forEach(q => { q[borda] = { ref: p.id }; });
+    } else {
+      const esq = naPonta('inicio'), dir = naPonta('fim');
+      p.ini = esq ? { ref: esq.id } : CAIXA();
+      p.fim = dir ? { ref: dir.id } : CAIXA();
+      laterais.forEach(q => { if (q[borda].ref === p.id) q[borda] = CAIXA(); });
+    }
+    return m;
+  }
+
+  const LADOS = ['esq', 'dir', 'baixo', 'cima'];
+  const eixoDoLado = lado => lado === 'esq' || lado === 'dir' ? 'x' : 'y';
+  const ladoBaixo = lado => lado === 'esq' || lado === 'baixo';
+  const eixoPilha = tipo => tipo === 'porta' ? 'x' : 'y';
+  const chaveVao = v => LADOS.map(l => v[l]).join(':');
+  const centro = (b, eixo) => (b[eixo + '0'] + b[eixo + '1']) / 2;
+  const pecaDe = (movel, id) => movel.pecas.find(p => p.id === id);
+
+  // peças que dividem a frente em volta do ponto (ignorar = peça que está sendo movida)
+  function vaoEm(movel, x, y, ignorar) {
+    const { blocos } = resolver(movel), ponto = { x, y };
+    const procura = (eixo, outro) => {
+      let antes = null, depois = null;
+      for (const b of blocos) {
+        const p = pecaDe(movel, b.id);
+        if (!p || p.id === ignorar || !p.divideFrente || eixoDe(p.tipo) !== eixo) continue;
+        if (ponto[outro] < b[outro + '0'] || ponto[outro] > b[outro + '1']) continue;
+        if (centro(b, eixo) < ponto[eixo]) { if (!antes || b[eixo + '1'] > antes[eixo + '1']) antes = b; }
+        else if (!depois || b[eixo + '0'] < depois[eixo + '0']) depois = b;
+      }
+      return [antes ? antes.id : 'caixa', depois ? depois.id : 'caixa'];
+    };
+    const [esq, dir] = procura('x', 'y'), [baixo, cima] = procura('y', 'x');
+    return { esq, dir, baixo, cima };
+  }
+
+  // ---- edição (nenhuma função altera o objeto recebido) ----
+  function ima(valor, candidatos, tolerancia) {
+    let preso = null;
+    for (const c of candidatos) {
+      if (Math.abs(c - valor) <= tolerancia && (preso === null || Math.abs(c - valor) < Math.abs(preso - valor))) preso = c;
+    }
+    return preso === null ? { valor, preso } : { valor: preso, preso };
+  }
+
+  const limitar = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+  function porPosicao(movel, p, inicio) {
+    const caixa = caixaDe(movel), eixo = eixoDe(p.tipo), lo = caixa[eixo + '0'], hi = caixa[eixo + '1'];
+    const s = limitar(Math.round(inicio), lo, hi - p.espessura);
+    p.pos.mm = p.pos.de === 'fim' ? hi - s - p.espessura : s - lo;
+  }
+  const refDe = ref => ({ ref });
+  function esticar(p, vao) {
+    if (eixoDe(p.tipo) === 'x') { p.ini = refDe(vao.baixo); p.fim = refDe(vao.cima); }
+    else { p.ini = refDe(vao.esq); p.fim = refDe(vao.dir); }
+  }
+
+  const TIPOS = [...VERTICAIS, ...HORIZONTAIS, 'fundo'];
+  function inserir(movel, tipo, x, y) {
+    if (!TIPOS.includes(tipo)) return falha('Peça desconhecida.');
+    const m = copia(movel), caixa = caixaDe(m);
+    const vao = vaoEm(m, x, y);
+    const p = peca(m, tipo, {});
+    if (tipo === 'lateral') p.pos.de = x < (caixa.x0 + caixa.x1) / 2 ? 'inicio' : 'fim';
+    else if (tipo === 'tampo' || tipo === 'base') {
+      p.pos.de = tipo === 'tampo' ? 'fim' : 'inicio';
+      const naPonta = de => m.pecas.find(q => q.tipo === 'lateral' && q.pos.de === de && q.pos.mm === 0);
+      const esq = naPonta('inicio'), dir = naPonta('fim');
+      p.ini = refDe(esq ? esq.id : 'caixa'); p.fim = refDe(dir ? dir.id : 'caixa');
+    } else if (tipo === 'fundo') {
+      p.ini = refDe(vao.esq); p.fim = refDe(vao.dir); p.ini2 = refDe(vao.baixo); p.fim2 = refDe(vao.cima);
+    } else {
+      esticar(p, vao);
+      porPosicao(m, p, (eixoDe(tipo) === 'x' ? x : y) - p.espessura / 2);
+    }
+    return { ok: true, movel: m, id: p.id };
+  }
+
+  // (x, y) = onde o centro da peça deve ficar
+  function mover(movel, id, x, y, tolerancia, semIma) {
+    const m = copia(movel), p = pecaDe(m, id), guias = [];
+    if (!p || p.tipo === 'fundo') return { movel: m, guias };
+    const eixo = eixoDe(p.tipo), outro = eixo === 'x' ? 'y' : 'x', ponto = { x, y };
+    const r = resolver(m), atual = r.blocos.find(b => b.id === id);
+    let inicio = ponto[eixo] - p.espessura / 2;
+    if (!semIma) {
+      const candidatos = [r.caixa, ...r.blocos.filter(b => b.id !== id && b.tipo !== 'rodape')]
+        .flatMap(b => [b[eixo + '0'], b[eixo + '1'], centro(b, eixo)]);
+      let melhor = null;
+      for (const desvio of [0, p.espessura / 2, p.espessura]) {
+        const g = ima(inicio + desvio, candidatos, tolerancia);
+        const d = g.preso === null ? Infinity : Math.abs(g.preso - inicio - desvio);
+        if (d < Infinity && (!melhor || d < melhor.d)) melhor = { d, inicio: g.preso - desvio, mm: g.preso };
+      }
+      if (melhor) { inicio = melhor.inicio; guias.push({ eixo, mm: melhor.mm }); }
+    }
+    porPosicao(m, p, inicio);
+    const solta = !atual || ponto[outro] < atual[outro + '0'] || ponto[outro] > atual[outro + '1'];
+    if (solta && !['lateral', 'tampo', 'base'].includes(p.tipo)) esticar(p, vaoEm(m, x, y, id));
+    return { movel: m, guias };
+  }
+
+  const CAMPOS = { altura: 'a altura', largura: 'a largura', profundidade: 'a profundidade', espessura: 'a espessura', posicao: 'a posição', recuoFrente: 'o recuo na frente' };
+  function editar(movel, id, campo, texto) {
+    const m = copia(movel), p = pecaDe(m, id), v = inteiro(texto);
+    if (!p || !CAMPOS[campo]) return falha('Peça ou campo desconhecido.');
+    if (!(v >= 0)) return falha(`Informe ${CAMPOS[campo]} em mm (número inteiro).`);
+    const caixa = caixaDe(m), eixo = eixoDe(p.tipo);
+    const b = resolver(m).blocos.find(q => q.id === id);
+    if (campo === 'espessura') {
+      if (p.espessura === 0) return falha('A divisão de frentes não tem chapa.');
+      if (!ESPESSURAS.includes(v)) return falha(`Espessura de MDF: ${ESPESSURAS.join(', ')} mm.`);
+      p.espessura = v;
+    } else if (campo === 'posicao') {
+      const max = caixa[eixo + '1'] - caixa[eixo + '0'] - p.espessura;
+      if (v > max) return falha(`A posição vai de 0 a ${max} mm.`);
+      p.pos.mm = v;
+    } else if (campo === 'profundidade' || campo === 'recuoFrente') {
+      if (eixo === 'z') return falha('O fundo não tem profundidade para editar: mude a espessura.');
+      const disponivel = caixa.z1 - (b ? b.z0 : caixa.z0);
+      const recuo = campo === 'recuoFrente' ? v : disponivel - v;
+      if (!(recuo >= 0 && recuo < disponivel)) return falha(`${campo === 'recuoFrente' ? 'O recuo vai de 0 a ' + (disponivel - 1) : 'A profundidade vai de 1 a ' + disponivel} mm.`);
+      p.recuoFrente = recuo;
+    } else {
+      const doEixo = campo === 'largura' ? 'x' : 'y';
+      if (eixo === doEixo) return falha(`Esta peça não tem ${campo} para editar: mude a espessura.`);
+      const segundo = p.tipo === 'fundo' && doEixo === 'y';
+      const comeco = b ? b[doEixo + '0'] : caixa[doEixo + '0'], max = caixa[doEixo + '1'] - comeco;
+      if (!(v >= 1 && v <= max)) return falha(`A ${campo} vai de 1 a ${max} mm.`);
+      p[segundo ? 'fim2' : 'fim'] = { mm: v };
+    }
+    return { ok: true, movel: m };
+  }
+
+  function redimensionar(movel, medidas) {
+    const m = copia(movel);
+    for (const campo of ['altura', 'largura', 'profundidade']) {
+      const v = inteiro(medidas[campo]);
+      if (!(v > 0 && v <= MEDIDA_MAX)) return falha(`Informe a ${campo} do móvel em mm (número inteiro de 1 a ${MEDIDA_MAX}).`);
+      m[campo] = v;
+    }
+    const c = caixaDe(m);
+    if (!(c.x1 > c.x0 && c.y1 > c.y0 && c.z1 > c.z0)) return falha('O móvel fica pequeno demais para o tamponamento.');
+    return { ok: true, movel: m };
+  }
+
+  // prende um lado do vão de uma frente a outra peça; vale para a pilha toda quando o lado é externo a ela
+  function prender(movel, frenteId, lado, ref) {
+    const m = copia(movel), f = m.frentes.find(q => q.id === frenteId);
+    if (!f || !LADOS.includes(lado)) return m;
+    if (ref !== 'caixa') { const p = pecaDe(m, ref); if (!p || eixoDe(p.tipo) !== eixoDoLado(lado)) return m; }
+    const pilha = m.frentes.filter(q => chaveVao(q.vao) === chaveVao(f.vao)).sort((a, b) => a.ordem - b.ordem);
+    if (eixoPilha(f.tipo) === eixoDoLado(lado) && pilha[ladoBaixo(lado) ? 0 : pilha.length - 1] !== f) return m;
+    pilha.forEach(q => { q.vao[lado] = ref; });
+    return m;
+  }
+
+  // o limite seguinte ao da peça apagada, olhando para o mesmo lado, na altura (ou largura) do ponto dado
+  function proximoLimite(movel, blocos, apagada, lado, ponto, soDivisoras) {
+    const eixo = eixoDoLado(lado), outro = eixo === 'x' ? 'y' : 'x', baixo = ladoBaixo(lado);
+    const alvo = blocos.find(b => b.id === apagada);
+    if (!alvo) return 'caixa';
+    let melhor = null;
+    for (const b of blocos) {
+      const p = pecaDe(movel, b.id);
+      if (!p || p.id === apagada || eixoDe(p.tipo) !== eixo || (soDivisoras && !p.divideFrente)) continue;
+      if (ponto < b[outro + '0'] || ponto > b[outro + '1']) continue;
+      if (baixo ? b[eixo + '1'] > alvo[eixo + '0'] : b[eixo + '0'] < alvo[eixo + '1']) continue;
+      if (!melhor || (baixo ? b[eixo + '1'] > melhor[eixo + '1'] : b[eixo + '0'] < melhor[eixo + '0'])) melhor = b;
+    }
+    return melhor ? melhor.id : 'caixa';
+  }
+
+  function apagar(movel, id) {
+    const m = copia(movel);
+    if (m.frentes.some(f => f.id === id)) { m.frentes = m.frentes.filter(f => f.id !== id); return m; }
+    const apagada = pecaDe(movel, id);
+    if (!apagada) return m;
+    const { blocos, caixa } = resolver(movel), eixo = eixoDe(apagada.tipo);
+    const face = (vao, lado) => {
+      const e = eixoDoLado(lado), b = blocos.find(q => q.id === vao[lado]);
+      return b ? b[e + (ladoBaixo(lado) ? '1' : '0')] : caixa[e + (ladoBaixo(lado) ? '0' : '1')];
+    };
+    const centros = new Map(m.frentes.map(f => [f.id, { x: (face(f.vao, 'esq') + face(f.vao, 'dir')) / 2, y: (face(f.vao, 'baixo') + face(f.vao, 'cima')) / 2 }]));
+    for (const f of m.frentes) {
+      const c = centros.get(f.id);
+      for (const lado of LADOS) if (f.vao[lado] === id) f.vao[lado] = proximoLimite(movel, blocos, id, lado, eixoDoLado(lado) === 'x' ? c.y : c.x, true);
+    }
+    for (const p of m.pecas) {
+      const proprio = blocos.find(b => b.id === p.id);
+      for (const [chave, baixo] of [['ini', true], ['fim', false], ['ini2', true], ['fim2', false]]) {
+        if (!p[chave] || p[chave].ref !== id) continue;
+        const lado = eixo === 'x' ? (baixo ? 'esq' : 'dir') : (baixo ? 'baixo' : 'cima');
+        const ponto = proprio ? centro(proprio, eixo === 'x' ? 'y' : 'x') : 0;
+        p[chave] = refDe(proximoLimite(movel, blocos, id, lado, ponto, false));
+      }
+    }
+    // pilhas que se juntaram mantêm a ordem em que estavam na tela
+    m.frentes.slice().sort((a, b) => {
+      const e = eixoPilha(a.tipo);
+      return centros.get(a.id)[e] - centros.get(b.id)[e] || a.ordem - b.ordem;
+    }).forEach((f, i) => { f.ordem = i + 1; });
+    m.pecas = m.pecas.filter(p => p.id !== id);
+    return m;
+  }
+
+  function duplicar(movel, id) {
+    const m = copia(movel), f = m.frentes.find(q => q.id === id), p = pecaDe(m, id);
+    if (!f && !p) return { movel: m, id: null };
+    const novoId = m.proximoId++;
+    if (f) m.frentes.push({ ...copia(f), id: novoId, ordem: novoId, fixo: null, dobradica: f.dobradica === 'esquerda' ? 'direita' : 'esquerda' });
+    else {
+      const c = { ...copia(p), id: novoId };
+      m.pecas.push(c);
+      if (c.tipo !== 'fundo') { const [s] = faixaDe(caixaDe(m), p); porPosicao(m, c, s + 100); }
+    }
+    return { movel: m, id: novoId };
+  }
+
+  function historico(inicial) {
+    const passados = [];
+    let atual = inicial;
+    return {
+      atual: () => atual,
+      aplicar(movel) { passados.push(atual); if (passados.length > 50) passados.shift(); atual = movel; return atual; },
+      desfazer() { if (passados.length) atual = passados.pop(); return atual; },
+      podeDesfazer: () => passados.length > 0
+    };
+  }
+
+  const serializar = (movel, feitos) => JSON.stringify({ versao: 1, movel, feitos: feitos || [] });
+  const objeto = o => !!o && typeof o === 'object';
+  const numeroOk = v => Number.isFinite(v);
+  const refOk = v => v === 'caixa' || Number.isInteger(v);
+  const limiteOk = l => objeto(l) && (l.mm === undefined ? refOk(l.ref) : numeroOk(l.mm));
+  const ferragemOk = f => objeto(f) && Object.prototype.hasOwnProperty.call(FERRAGENS, f.tipo) && (f.t === undefined || numeroOk(f.t));
+  const talvez = (v, ok) => v === null || v === undefined || ok(v);
+  const pecaOk = p => objeto(p) && TIPOS.includes(p.tipo) && Number.isInteger(p.id) && numeroOk(p.espessura) && numeroOk(p.recuoFrente) &&
+    objeto(p.pos) && numeroOk(p.pos.mm) && limiteOk(p.ini) && limiteOk(p.fim) && (p.tipo !== 'fundo' || (limiteOk(p.ini2) && limiteOk(p.fim2)));
+  const frenteOk = f => objeto(f) && ['porta', 'gaveta', 'basculante'].includes(f.tipo) && Number.isInteger(f.id) && numeroOk(f.ordem) &&
+    talvez(f.fixo, v => Number.isInteger(v) && v > 0 && v <= MEDIDA_MAX) && talvez(f.ferragem, ferragemOk) &&
+    objeto(f.vao) && LADOS.every(l => refOk(f.vao[l])) && objeto(f.bordas) && LADOS.every(l => talvez(f.bordas[l], ferragemOk));
+  function movelValido(m) {
+    return objeto(m) && m.versao === 1 && [m.altura, m.largura, m.profundidade].every(v => Number.isInteger(v) && v > 0 && v <= MEDIDA_MAX) &&
+      objeto(m.tamponado) && numeroOk(m.tamponado.recuo) && LADOS_TAMPONADO.every(l => objeto(m.tamponado[l]) && numeroOk(m.tamponado[l].espessura)) &&
+      ferragemOk(m.ferragem) && ferragemOk(m.ferragemGaveta) && numeroOk(m.folgaEntre) && numeroOk(m.folgaEmbutida) &&
+      talvez(m.rodape, r => objeto(r) && numeroOk(r.altura) && numeroOk(r.recuo)) &&
+      Number.isInteger(m.proximoId) && Array.isArray(m.pecas) && Array.isArray(m.frentes) && m.pecas.every(pecaOk) && m.frentes.every(frenteOk);
+  }
+  function restaurar(texto) {
+    try {
+      const d = JSON.parse(texto);
+      if (!objeto(d) || d.versao !== 1 || !movelValido(d.movel)) return null;
+      resolver(d.movel);
+      return { movel: d.movel, feitos: Array.isArray(d.feitos) ? d.feitos : [] };
+    } catch { return null; }
+  }
+
+  return {
+    ESPESSURAS, FERRAGENS, MEDIDA_MAX, VERTICAIS, HORIZONTAIS, LADOS, eixoDe, eixoPilha, chaveVao, inteiro, caixaDe, faixaDe, peca, novo, resolver, junta,
+    vaoEm, ima, inserir, mover, editar, redimensionar, prender, apagar, duplicar, historico, serializar, restaurar
+  };
+});
