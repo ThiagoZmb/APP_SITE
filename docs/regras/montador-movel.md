@@ -6,10 +6,13 @@ Projeto: `docs/superpowers/specs/2026-12-04-montador-de-moveis-design.md`. Monta
 - `calculo/movel.js` (puro, global `Movel`): peças, bordas presas, ímã, edição, histórico (50 passos), rascunho.
 - `calculo/movel_frentes.js` (puro, `MovelFrentes`): frentes no vão, medidas e agrupamento.
 - `montador3d.js` (`Montador3D`): cena Three.js (a mesma biblioteca de `desenho3d.js`), arraste, alças e cotas.
-- `montador_tela.js` (`MontadorTela`), `montador.css`: a camada e os painéis.
+- `montador_tela.js` (`MontadorTela`): estado, arraste, vista e a camada. `montador_paineis.js` (`MontadorPaineis`): cartão e resumo das frentes. `montador_biblioteca.js` (`MontadorBiblioteca`): faixa de peças com desenhos. `montador.css`.
 - `montador_envio.js` (`MontadorEnvio`): lista de frentes no formulário.
 - Em `orcamentos.html`: botão "🪚 Montar móvel" (só giro, basculante e frente de gaveta), `escolherFrente`, `aplicarFrenteDoMovel`, `montador.itemAdicionado`.
-- Testes: `test/movel.test.js`, `movel_frentes`, `movel_edicao`, `montador3d`, `montador_envio`, `montador_tela`.
+- Testes: `test/movel.test.js`, `movel_frentes`, `movel_edicao`, `montador3d`, `montador_envio`, `montador_tela`, `montador_biblioteca`.
+
+## Tela (refeita em 2026-12-05)
+Projeto: `docs/superpowers/specs/2026-12-05-montador-layout-design.md`. Barra em cima (medidas, Móvel, Peças, Desfazer, Novo, Levar ao orçamento); 3D no palco inteiro com os controles de vista e zoom (também pela roda do mouse); biblioteca de peças embaixo, nos grupos Caixa, Interior e Frentes; **um cartão flutuante** (peça escolhida, Móvel em seções que abrem, ou lista de peças), que só aparece quando há o que mostrar. O 3D enquadra o móvel na área que o cartão não cobre; durante um arraste o enquadramento não se mexe. Barrinha Duplicar/Apagar junto da peça (no rodapé e no tamponamento só Apagar). Peça escolhida = contorno laranja, sem trocar a cor. Resumo das frentes no canto. Esc fecha o cartão e depois a camada. Até 899 px o cartão vira folha embaixo (a folha tem Duplicar e Apagar; a barrinha não aparece). Celular deitado: cartão ao lado e biblioteca baixa. Enquanto se arrasta no desenho o cartão some; soltar uma peça da biblioteca em cima do cartão, do resumo ou dos botões de vista é recusado. Com zoom não há deslocamento lateral.
 
 ## Contas
 - Medidas externas Altura × Largura × Profundidade, mm inteiros até 10000. **O rodapé fica abaixo do móvel e não entra em nenhuma medida.**
@@ -23,7 +26,8 @@ Projeto: `docs/superpowers/specs/2026-12-04-montador-de-moveis-design.md`. Monta
 - Conferidos: caixote A 1200 × L 800 com 2 portas = 1190 × 394 (curva 1170 × 384; super-curva 1160 × 379); tamponado 700 × 1000 = 654 × 476.
 
 ## Comportamento
-- A vista de frente arrasta peças em altura e largura; "Girar" só roda a vista. Ímã a cerca de 10 px, Alt desliga. As alças prendem a borda da frente a outra peça; o mesmo se faz pelos campos "presa em" (úteis no toque e sem WebGL).
+- Clicar numa peça no desenho, **de frente ou girado**, abre as propriedades dela; tamponamento (por lado) e rodapé também (editar, apagar). Na vista girada, arrastar roda e o clique sem arrastar seleciona (clique no vazio volta à lista).
+- A vista de frente arrasta peças em altura e largura (tamponamento e rodapé não se arrastam); "Girar" não move peças. Ímã a cerca de 10 px, Alt desliga. As alças prendem a borda da frente a outra peça; o mesmo se faz pelos campos "presa em" (úteis no toque e sem WebGL).
 - Peça que fica fora do móvel vira erro, e a frente presa a ela fica sem medida e não vai ao orçamento.
 - Divisória posta num vão que já tem frente não refaz o vão: a frente ganha um aviso.
 - Lista de frentes (no formulário): "Usar" troca a frente, repete perfil, acabamento, cor, puxador (com tamanho ou "toda extensão", aplicados depois das medidas novas), revestimento e divisor do último item vindo do montador (só opções que existem no cadastro; nunca valor, furos nem posição do puxador) e escreve Par, Qtd, Altura e Largura. "Adicionado ✓" só depois de o item entrar na lista com a mesma frente, medidas e quantidade. Se o móvel mudar a medida ou a quantidade do grupo, a marca cai e a tela avisa que o item já adicionado não se atualiza.

@@ -42,11 +42,12 @@ test('aberta: porta gira no lado da dobradiça, gaveta avança, basculante gira 
   assert.deepEqual([r.eixo, r.pivo.y, r.graus < 0], ['x', 695, true]);
   assert.equal(da(C.caixasDaCena(bas, {}), bas.frentes[0].id)[0].rotacao, undefined);
 });
-test('peça selecionada com cor de destaque; rodapé abaixo de zero; frente com erro aparece marcada', () => {
+test('peça selecionada marcada sem trocar a cor; rodapé abaixo de zero; frente com erro aparece marcada', () => {
   const m = { ...portas(), rodape: { altura: 100, recuo: 50 } };
   const c = C.caixasDaCena(m, { selecionado: 1 });
-  assert.equal(da(c, 1)[0].cor, C.CORES.selecao);
-  assert.notEqual(da(c, 2)[0].cor, C.CORES.selecao);
+  assert.equal(da(c, 1)[0].selecionada, true);
+  assert.equal(da(c, 2)[0].selecionada, undefined);
+  assert.equal(da(c, 1)[0].cor, da(C.caixasDaCena(m, {}), 1)[0].cor);
   const r = da(c, 'rodape')[0];
   assert.equal(r.y + r.h / 2, 0);
   m.frentes[0].fixo = 5000;
@@ -72,4 +73,47 @@ test('vista de frente: o quadro cabe o móvel com as cotas e a tela converte em 
   assert.ok(Math.abs((q.x1 - q.x0) - (q.y1 - q.y0)) < 1e-6);
   const rect = { left: 10, top: 20, width: 500, height: 500 };
   assert.deepEqual(C.pontoNaVista(rect, { x0: 0, x1: 1000, y0: 0, y1: 1000 }, 260, 145), { x: 500, y: 750 });
+});
+
+test('ponteiro: tamponamento e rodapé também são pegos; a lateral ganha quando o tamponamento só entra pela folga', () => {
+  const m = { ...novo('tamponado', 700, 1000), rodape: { altura: 100, recuo: 50 } };
+  const caixas = C.caixasDaCena(m, {});
+  assert.equal(C.pegar(caixas, 9, 350, 8).id, 'tamp-esquerdo');
+  assert.equal(C.pegar(caixas, 500, -50, 8).id, 'rodape');
+  const lateral = M.resolver(m).blocos.find(b => b.tipo === 'lateral' && b.x0 === 18);
+  assert.equal(C.pegar(caixas, 21, 350, 8).id, lateral.id);
+});
+test('área livre: o móvel fica centrado no espaço que sobra do cartão', () => {
+  const caixas = C.caixasDaCena(portas(), {});
+  const cheio = C.enquadrar(caixas, 2), q = C.enquadrar(caixas, 2, { esq: 0, dir: 0.4, cima: 0, baixo: 0 });
+  const meio = r => (r.x0 + r.x1) / 2, larg = r => r.x1 - r.x0;
+  assert.ok(Math.abs((q.x0 + larg(q) * 0.3) - meio(cheio)) < 1e-6);
+  assert.ok(Math.abs(larg(q) / (q.y1 - q.y0) - 2) < 1e-6);
+});
+test('ocupado: cartão ao lado conta à direita, folha embaixo conta embaixo, nunca passa de 0,6', () => {
+  const q = { left: 0, top: 0, width: 1000, height: 500, right: 1000, bottom: 500 };
+  const lado = { left: 660, top: 60, width: 320, height: 400, right: 980, bottom: 460 };
+  assert.deepEqual(C.ocupado(q, lado, { cima: 50, baixo: 0 }), { esq: 0, dir: 0.34, cima: 0.1, baixo: 0 });
+  const folha = { left: 0, top: 250, width: 1000, height: 250, right: 1000, bottom: 500 };
+  const f = C.ocupado(q, folha, { cima: 100, baixo: 0 });
+  assert.equal(f.dir, 0);
+  assert.ok(f.cima + f.baixo <= 0.6 + 1e-9);
+  assert.deepEqual(C.ocupado(q, null, { cima: 0, baixo: 0 }), { esq: 0, dir: 0, cima: 0, baixo: 0 });
+});
+test('zoom em volta do centro, com limites; âncora acima da peça, presa na tela', () => {
+  assert.deepEqual(C.ampliar({ x0: 0, x1: 100, y0: 0, y1: 200 }, 2), { x0: 25, x1: 75, y0: 50, y1: 150 });
+  assert.deepEqual([C.limitarZoom(9), C.limitarZoom(0.01)], [4, 0.4]);
+  assert.deepEqual(C.ancora([{ x: 100, y: 300 }, { x: 200, y: 120 }], 800, 600), { x: 150, y: 120 });
+  assert.deepEqual(C.ancora([{ x: -50, y: 2 }], 800, 600), { x: 8, y: 56 });
+  assert.equal(C.ancora([], 800, 600), null);
+});
+test('folha embaixo já cobre o resumo: não soma os dois', () => {
+  const q = { left: 0, top: 0, width: 400, height: 600, right: 400, bottom: 600 };
+  const folha = { left: 0, top: 300, width: 400, height: 300, right: 400, bottom: 600 };
+  assert.equal(C.ocupado(q, folha, { cima: 0, baixo: 60 }).baixo, 0.5);
+});
+test('roda do mouse: o zoom é proporcional ao giro, no máximo um passo por evento', () => {
+  assert.ok(Math.abs(C.fatorDaRoda(-100) - 1.25) < 1e-9);
+  assert.ok(Math.abs(C.fatorDaRoda(500) - 0.8) < 1e-9);
+  assert.ok(C.fatorDaRoda(-10) < 1.03);
 });

@@ -10,7 +10,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'orcamentos.html'), 'utf
 const fonte = fs.readFileSync(path.join(__dirname, '..', 'montador_tela.js'), 'utf8');
 
 // DOM de mentira: só o que a camada usa
-function tela({ guardado = {}, webgl = false } = {}) {
+function tela({ guardado = {}, webgl = false, criarCena } = {}) {
   const nos = new Map(), aplicados = [];
   function criar(tag = 'div') {
     const ouvintes = {};
@@ -25,10 +25,12 @@ function tela({ guardado = {}, webgl = false } = {}) {
     };
   }
   const no = id => { if (!nos.has(id)) { const n = criar(); n.id = id; nos.set(id, n); } return nos.get(id); };
-  const doc = { getElementById: no, createElement: criar, addEventListener() {} };
+  const teclas = [];
+  const doc = { getElementById: no, createElement: criar, addEventListener(t, f) { if (t === 'keydown') teclas.push(f); } };
+  const tecla = key => teclas.forEach(f => f({ key, preventDefault() {}, target: {} }));
   const mapa = new Map(Object.entries(guardado));
   const armazem = { getItem: k => mapa.get(k) ?? null, setItem: (k, v) => mapa.set(k, v) };
-  const ctl = T.ligar({ doc, armazem, deps: { aplicar: async g => { aplicados.push(g); }, webgl: () => webgl, confirmar: () => true, depois: f => f() } });
+  const ctl = T.ligar({ doc, armazem, deps: { aplicar: async g => { aplicados.push(g); }, webgl: () => webgl, criarCena, confirmar: () => true, depois: f => f() } });
   const todos = n => [n, ...n.children.flatMap(todos)];
   const textos = id => todos(no(id)).map(n => n.textContent).filter(Boolean);
   const achar = (id, rotulo) => {
@@ -38,13 +40,14 @@ function tela({ guardado = {}, webgl = false } = {}) {
   };
   const botao = (id, texto) => { const b = todos(no(id)).find(n => n.tag === 'button' && n.textContent === texto); assert.ok(b, `botão ${texto} em ${id}`); return b; };
   const mudar = (campo, valor) => { campo.value = valor; campo.disparar('change'); };
+  const secao = (id, titulo) => { const d = todos(no(id)).find(n => n.tag === 'details' && n.children[0].textContent === titulo); assert.ok(d, `seção ${titulo} em ${id}`); return d; };
   const criarMovel = (a = '1200', l = '800', p = '450', modelo = 'caixote') => {
     no('mv-abrir').disparar('click');
     Object.entries({ 'mv-altura': a, 'mv-largura': l, 'mv-profundidade': p, 'mv-modelo': modelo }).forEach(([id, v]) => { no(id).value = v; });
     no('mv-criar').disparar('click');
   };
   const rascunho = () => M.restaurar(mapa.get('montador_movel_rascunho'));
-  return { no, ctl, mapa, aplicados, textos, achar, botao, mudar, criarMovel, rascunho };
+  return { no, ctl, mapa, aplicados, textos, achar, botao, secao, mudar, criarMovel, rascunho, tecla };
 }
 
 test('botão "Montar móvel" só em giro, basculante e frente de gaveta', () => {
@@ -145,8 +148,10 @@ test('rascunho volta ao abrir de novo; corrompido abre no começo; item adiciona
 });
 test('orcamentos.html: IDs, scripts na ordem, altura antes da largura e a ligação com o formulário', () => {
   for (const id of ['mv-formulario', 'mv-abrir', 'mv-pendentes', 'mv-camada', 'mv-fechar', 'mv-inicio', 'mv-altura', 'mv-largura', 'mv-profundidade', 'mv-modelo', 'mv-criar', 'mv-erro',
-    'mv-corpo', 'mv-pecas', 'mv-quadro', 'mv-msg', 'mv-propriedades', 'mv-movel', 'mv-frente', 'mv-girar', 'mv-abrir-frentes', 'mv-desfazer', 'mv-cotas', 'mv-novo']) assert.ok(html.includes(`id="${id}"`), id);
-  const ordem = ['calculo/movel.js', 'calculo/movel_frentes.js', 'montador_envio.js', 'montador3d.js', 'montador_tela.js'].map(s => html.indexOf(`<script src="${s}`));
+    'mv-corpo', 'mv-pecas', 'mv-quadro', 'mv-msg', 'mv-propriedades', 'mv-movel', 'mv-frente', 'mv-girar', 'mv-abrir-frentes', 'mv-desfazer', 'mv-cotas', 'mv-novo',
+    'mv-titulo-medidas', 'mv-cartao-corpo', 'mv-barra-acoes', 'mv-ver-movel', 'mv-ver-pecas', 'mv-levar', 'mv-modelo-caixote', 'mv-modelo-tamponado', 'mv-modelo-vazio', 'mv-vista', 'mv-menos', 'mv-ajustar', 'mv-mais',
+    'mv-acoes-peca', 'mv-duplicar', 'mv-apagar', 'mv-resumo', 'mv-cartao', 'mv-cartao-titulo', 'mv-cartao-fechar', 'mv-lista', 'mv-grupos']) assert.equal(html.split(`id="${id}"`).length, 2, id);
+  const ordem = ['calculo/movel.js', 'calculo/movel_frentes.js', 'montador_envio.js', 'montador3d.js', 'montador_biblioteca.js', 'montador_paineis.js', 'montador_tela.js'].map(s => html.indexOf(`<script src="${s}`));
   assert.ok(ordem.every((p, i) => p > 0 && (!i || p > ordem[i - 1])), String(ordem));
   assert.ok(html.indexOf('id="mv-altura"') < html.indexOf('id="mv-largura"'));
   assert.ok(html.indexOf('id="mv-camada"') > html.indexOf('</form>', html.indexOf('id="form-item"')), 'a camada fica fora do formulário (limparForm esvazia os campos dele)');
@@ -169,6 +174,200 @@ test('resumo das frentes na camada mostra o aviso de cobertura', () => {
   const duas = F.adicionar(F.adicionar(m, 'porta', 100, 600).movel, 'porta', 700, 600).movel;
   const volta = tela({ guardado: { montador_movel_rascunho: M.serializar(duas) } });
   volta.no('mv-abrir').disparar('click');
-  assert.ok(volta.textos('mv-movel').some(s => /Cobertura limitada/.test(s)));
+  assert.ok(volta.textos('mv-resumo').some(s => /Cobertura limitada/.test(s)));
   assert.ok(volta.textos('mv-pendentes').some(s => /Cobertura limitada/.test(s)));
+});
+
+// cena de mentira: guarda o último desenho e deixa o teste "clicar" numa peça
+function comCena() {
+  const cena = {};
+  const t = tela({ webgl: true, criarCena: (_, avisos) => { cena.clicar = id => avisos.aoSelecionar(id); cena.render = a => avisos.aoRender(a); cena.avisos = avisos; cena.zooms = []; return { zoom: p => cena.zooms.push(p), vista() {}, destruir() {}, ponto: () => cena.ponto || null, mmPorPx: () => 1, desenhar(caixas) { cena.caixas = caixas; } }; } });
+  return { ...t, cena };
+}
+test('clique no tamponamento no desenho abre as propriedades daquele lado, editáveis', () => {
+  const t = comCena();
+  t.criarMovel('1500', '1000', '400', 'tamponado');
+  t.cena.clicar('tamp-cima');
+  assert.ok(t.textos('mv-propriedades').includes('Tamponamento em cima'));
+  t.botao('mv-propriedades', '12').disparar('click');
+  assert.equal(t.rascunho().movel.tamponado.cima.espessura, 12);
+  t.mudar(t.achar('mv-propriedades', 'Recuo da caixa interna (mm)'), '30');
+  assert.equal(t.rascunho().movel.tamponado.recuo, 30);
+  t.botao('mv-propriedades', 'Apagar').disparar('click');
+  assert.equal(t.rascunho().movel.tamponado.cima.ligado, false);
+  assert.equal(t.no('mv-cartao').hidden, true);
+});
+test('clique no rodapé no desenho abre altura e recuo; apagar tira o rodapé; desligar fora do painel limpa a seleção', () => {
+  const t = comCena();
+  t.criarMovel();
+  t.botao('mv-pecas', 'Rodapé').disparar('click');
+  t.cena.clicar('rodape');
+  t.mudar(t.achar('mv-propriedades', 'Altura do rodapé (mm)'), '150');
+  t.mudar(t.achar('mv-propriedades', 'Recuo do rodapé (mm)'), '20');
+  assert.deepEqual(t.rascunho().movel.rodape, { altura: 150, recuo: 20 });
+  assert.ok(t.cena.caixas.some(c => c.id === 'rodape' && c.selecionada));
+  const marca = t.achar('mv-movel', 'Com rodapé');
+  marca.checked = false; marca.disparar('change');
+  assert.equal(t.no('mv-cartao').hidden, true);
+  t.botao('mv-pecas', 'Rodapé').disparar('click');
+  t.cena.clicar('rodape');
+  t.botao('mv-propriedades', 'Apagar').disparar('click');
+  assert.equal(t.rascunho().movel.rodape, null);
+});
+test('cartão: fechado de início; abre com a peça, com Móvel ou com Peças; fecha no ✕', () => {
+  const t = comCena();
+  t.criarMovel();
+  assert.equal(t.no('mv-cartao').hidden, true);
+  t.cena.clicar(1);
+  assert.equal(t.no('mv-cartao').hidden, false);
+  assert.equal(t.no('mv-propriedades').hidden, false);
+  assert.equal(t.no('mv-movel').hidden, true);
+  t.no('mv-ver-movel').disparar('click');
+  assert.deepEqual([t.no('mv-propriedades').hidden, t.no('mv-movel').hidden], [true, false]);
+  t.no('mv-ver-movel').disparar('click');
+  assert.equal(t.no('mv-cartao').hidden, true);
+  t.no('mv-ver-pecas').disparar('click');
+  t.botao('mv-lista', 'Fundo nº 5').disparar('click');
+  assert.ok(t.textos('mv-propriedades').includes('Fundo'));
+  t.no('mv-cartao-fechar').disparar('click');
+  assert.equal(t.no('mv-cartao').hidden, true);
+});
+test('árvore: caixa, interior e frentes, com tamponamento e rodapé', () => {
+  const P = require('../montador_paineis.js');
+  let m = M.novo({ altura: 700, largura: 1000, profundidade: 450, modelo: 'tamponado' }).movel;
+  m = { ...m, rodape: { altura: 100, recuo: 50 } };
+  const a = P.arvore(m);
+  assert.deepEqual(a.map(g => g.grupo), ['Caixa', 'Interior', 'Frentes']);
+  assert.ok(a[0].itens.some(i => i.id === 'tamp-cima' && i.texto === 'Tamponamento em cima'));
+  assert.ok(a[0].itens.some(i => i.id === 'rodape'));
+});
+test('resumo e botão de levar contam as frentes; clicar no grupo seleciona', () => {
+  const t = comCena();
+  t.criarMovel();
+  assert.equal(t.no('mv-levar').disabled, true);
+  t.botao('mv-pecas', 'Porta').disparar('click');
+  t.botao('mv-pecas', 'Porta').disparar('click');
+  assert.equal(t.no('mv-levar').textContent, 'Levar ao orçamento (2)');
+  t.no('mv-cartao-fechar').disparar('click');
+  t.botao('mv-resumo', '2 × Porta de giro: 1190 × 394').disparar('click');
+  assert.ok(t.textos('mv-propriedades').includes('Altura 1190 × Largura 394 mm'));
+  t.no('mv-levar').disparar('click');
+  assert.equal(t.no('mv-camada').hidden, true);
+});
+test('seção aberta continua aberta depois de editar; seleção que deixa de existir fecha o cartão', () => {
+  const t = comCena();
+  t.criarMovel();
+  t.no('mv-ver-movel').disparar('click');
+  const secao = () => t.secao('mv-movel', 'Tamponamento');
+  secao().open = true; secao().disparar('toggle');
+  const marca = t.achar('mv-movel', 'Em cima'); marca.checked = true; marca.disparar('change');
+  assert.equal(secao().open, true);
+  t.cena.clicar('tamp-cima');
+  t.no('mv-desfazer').disparar('click');
+  assert.equal(t.no('mv-cartao').hidden, true);
+});
+test('espessura por botões', () => {
+  const t = comCena();
+  t.criarMovel();
+  t.cena.clicar(1);
+  t.botao('mv-propriedades', '15').disparar('click');
+  assert.equal(t.rascunho().movel.pecas.find(p => p.id === 1).espessura, 15);
+});
+test('biblioteca: a aba escolhe o grupo visível', () => {
+  const t = tela();
+  const visiveis = () => t.no('mv-pecas').children.map(g => !g.hidden);
+  assert.deepEqual(visiveis(), [true, false, false]);
+  t.botao('mv-grupos', 'Frentes').disparar('click');
+  assert.deepEqual(visiveis(), [false, false, true]);
+  assert.equal(t.botao('mv-grupos', 'Frentes')['aria-pressed'], 'true');
+});
+test('Esc fecha primeiro o cartão e só depois a camada; título mostra altura antes da largura', () => {
+  const t = comCena();
+  t.criarMovel();
+  assert.equal(t.no('mv-titulo-medidas').textContent, 'A 1200 × L 800 × P 450');
+  t.cena.clicar(1);
+  t.tecla('Escape');
+  assert.deepEqual([t.no('mv-cartao').hidden, t.no('mv-camada').hidden], [true, false]);
+  t.tecla('Escape');
+  assert.equal(t.no('mv-camada').hidden, true);
+});
+test('cartões de modelo escolhem o começo', () => {
+  const t = tela();
+  t.no('mv-abrir').disparar('click');
+  t.no('mv-modelo-tamponado').disparar('click');
+  assert.equal(t.no('mv-modelo').value, 'tamponado');
+  assert.equal(t.no('mv-modelo-tamponado')['aria-pressed'], 'true');
+});
+test('barrinha da peça: acompanha a seleção, some sem ela; no rodapé só Apagar', () => {
+  const t = comCena();
+  t.criarMovel();
+  t.cena.clicar(1);
+  t.cena.render({ x: 400, y: 300 });
+  assert.deepEqual([t.no('mv-acoes-peca').hidden, t.no('mv-duplicar').hidden, t.no('mv-acoes-peca').style.left], [false, false, '400px']);
+  t.no('mv-apagar').disparar('click');
+  assert.equal(t.no('mv-acoes-peca').hidden, true);
+  assert.equal(t.rascunho().movel.pecas.length, 4);
+  t.botao('mv-pecas', 'Rodapé').disparar('click');
+  t.cena.clicar('rodape');
+  t.cena.render({ x: 400, y: 300 });
+  assert.equal(t.no('mv-duplicar').hidden, true);
+});
+test('arrastando no desenho o cartão sai da frente e volta ao soltar', () => {
+  const t = comCena();
+  t.criarMovel();
+  t.botao('mv-pecas', 'Prateleira').disparar('click');
+  t.cena.avisos.aoArrastar(6, 400, 300, true);
+  assert.equal(t.no('mv-cartao').style.visibility, 'hidden');
+  t.cena.avisos.aoSoltar();
+  assert.equal(t.no('mv-cartao').style.visibility, '');
+  t.cena.avisos.aoArrastar(6, 400, 500, true);
+  t.no('mv-fechar').disparar('click');
+  assert.equal(t.no('mv-cartao').style.visibility, '');
+});
+test('escolher outra peça começa do alto do cartão', () => {
+  const t = comCena();
+  t.criarMovel();
+  t.cena.clicar(1);
+  t.no('mv-cartao-corpo').scrollTop = 500;
+  t.cena.clicar(2);
+  assert.equal(t.no('mv-cartao-corpo').scrollTop, 0);
+});
+test('inserção recusada não fecha o cartão aberto; rodapé da biblioteca é selecionado', () => {
+  const t = comCena();
+  t.criarMovel();
+  t.botao('mv-pecas', 'Porta').disparar('click');
+  t.no('mv-ver-movel').disparar('click');
+  t.botao('mv-pecas', 'Gaveta').disparar('click');
+  assert.ok(t.no('mv-msg').textContent);
+  assert.deepEqual([t.no('mv-cartao').hidden, t.no('mv-movel').hidden], [false, false]);
+  t.botao('mv-pecas', 'Rodapé').disparar('click');
+  assert.ok(t.textos('mv-propriedades').includes('Rodapé'));
+  assert.equal(t.no('mv-propriedades').hidden, false);
+});
+test('resumo: grupos de mesma medida e lados diferentes se distinguem e selecionam portas diferentes', () => {
+  const t = comCena();
+  t.criarMovel();
+  for (let i = 0; i < 3; i++) t.botao('mv-pecas', 'Porta').disparar('click');
+  const chips = t.no('mv-resumo').children.filter(n => n.tag === 'button');
+  assert.ok(chips.length > 1);
+  assert.equal(new Set(chips.map(c => c.textContent)).size, chips.length);
+  const lados = chips.map(c => { c.disparar('click'); return t.achar('mv-propriedades', 'Lado da dobradiça').value; });
+  assert.ok(new Set(lados).size > 1);
+});
+test('móvel novo volta o zoom; soltar peça em cima do cartão não insere escondido', () => {
+  const t = comCena();
+  t.criarMovel();
+  assert.equal(t.cena.zooms.at(-1), 0);
+  t.cena.clicar(1);
+  const ret = (left, right) => () => ({ left, right, top: 0, bottom: 600, width: right - left, height: 600 });
+  t.no('mv-quadro').getBoundingClientRect = ret(0, 800);
+  t.no('mv-cartao').getBoundingClientRect = ret(500, 800);
+  t.cena.ponto = { x: 400, y: 600 };
+  const antes = t.rascunho().movel.pecas.length;
+  const largar = x => { const b = t.botao('mv-pecas', 'Prateleira'); b.disparar('pointerdown', { clientX: 0, clientY: 700 }); b.disparar('pointerup', { clientX: x, clientY: 300 }); };
+  largar(600);
+  assert.equal(t.rascunho().movel.pecas.length, antes);
+  assert.match(t.no('mv-msg').textContent, /área livre/);
+  largar(200);
+  assert.equal(t.rascunho().movel.pecas.length, antes + 1);
 });

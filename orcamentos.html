@@ -615,7 +615,7 @@
         #toasts .toast { max-width: 380px; font-size: 14px; }
     </style>
     <link rel="stylesheet" href="auditoria_calculo.css?v=202611230900">
-    <link rel="stylesheet" href="montador.css?v=202612050900">
+    <link rel="stylesheet" href="montador.css?v=202612051800">
     <script src="layout.js?v=202612061600" defer></script>
 </head>
 <body>
@@ -1122,31 +1122,64 @@
     </aside>
     <!-- MONTADOR DE MÓVEIS: camada em tela inteira (fora do formulário do item, que o "limpar" esvazia) -->
     <div id="mv-camada" class="mv-camada" role="dialog" aria-modal="true" aria-label="Montar móvel" hidden>
-        <div class="mv-topo"><h3>🪚 Montar móvel</h3><button type="button" class="btn-mini" id="mv-fechar">Fechar</button></div>
+        <div class="mv-topo">
+            <h3>Montar móvel</h3><span id="mv-titulo-medidas" class="mv-titulo-medidas"></span>
+            <div id="mv-barra-acoes" class="mv-barra-acoes">
+                <button type="button" class="btn-mini" id="mv-ver-movel" aria-pressed="false">Móvel</button>
+                <button type="button" class="btn-mini" id="mv-ver-pecas" aria-pressed="false">Peças</button>
+                <span class="mv-separa"></span>
+                <button type="button" class="btn-mini" id="mv-desfazer">↶ Desfazer</button>
+                <button type="button" class="btn-mini" id="mv-novo">Novo móvel</button>
+                <button type="button" class="btn-mini mv-levar" id="mv-levar">Levar ao orçamento</button>
+            </div>
+            <button type="button" class="btn-mini mv-fechar" id="mv-fechar" aria-label="Fechar">✕</button>
+        </div>
         <div id="mv-inicio" class="mv-inicio">
-            <p class="mv-dica">Medidas externas do móvel, sem o rodapé.</p>
-            <label class="mv-campo"><span>Altura (mm)</span><input type="text" inputmode="numeric" id="mv-altura" placeholder="0"></label>
-            <label class="mv-campo"><span>Largura (mm)</span><input type="text" inputmode="numeric" id="mv-largura" placeholder="0"></label>
-            <label class="mv-campo"><span>Profundidade (mm)</span><input type="text" inputmode="numeric" id="mv-profundidade" placeholder="0"></label>
-            <label class="mv-campo"><span>Começar com</span><select id="mv-modelo"><option value="caixote">Caixote simples</option><option value="tamponado">Tamponado</option><option value="vazio">Vazio</option></select></label>
-            <p class="mv-aviso" id="mv-erro" role="alert"></p>
-            <button type="button" class="btn-mini" id="mv-criar">Criar móvel</button>
+            <h4>Comece o móvel</h4>
+            <div class="mv-modelos">
+                <button type="button" class="mv-modelo" id="mv-modelo-caixote" aria-pressed="true"><svg viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M18 22H66V82H18Z"/><path d="M18 22L32 12H80L66 22M80 12V70L66 82"/><path d="M24 28H60V76H24Z" opacity=".45"/></svg><strong>Caixote simples</strong><span>Laterais, tampo, base e fundo</span></button>
+                <button type="button" class="mv-modelo" id="mv-modelo-tamponado" aria-pressed="false"><svg viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M16 22H68V82H16Z" fill="currentColor" fill-opacity=".22"/><path d="M16 22L30 12H82L68 22M82 12V70L68 82"/><path d="M26 32H58V72H26Z" fill="currentColor" fill-opacity=".1"/></svg><strong>Tamponado</strong><span>Caixa revestida, interior recuado</span></button>
+                <button type="button" class="mv-modelo" id="mv-modelo-vazio" aria-pressed="false"><svg viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M18 22H66V82H18ZM18 22L32 12H80L66 22M80 12V70L66 82" stroke-dasharray="5 5"/><path d="M42 40V64M30 52H54"/></svg><strong>Vazio</strong><span>Só as medidas: monte peça por peça</span></button>
+            </div>
+            <input type="hidden" id="mv-modelo" value="caixote">
+            <p class="mv-dica">Medidas externas, sem o rodapé.</p>
+            <div class="mv-medidas-iniciais">
+                <label class="mv-campo"><span>Altura (mm)</span><input type="text" inputmode="numeric" id="mv-altura" placeholder="0"></label>
+                <label class="mv-campo"><span>Largura (mm)</span><input type="text" inputmode="numeric" id="mv-largura" placeholder="0"></label>
+                <label class="mv-campo"><span>Profundidade (mm)</span><input type="text" inputmode="numeric" id="mv-profundidade" placeholder="0"></label>
+                <p class="mv-aviso" id="mv-erro" role="alert"></p>
+                <button type="button" class="btn-mini mv-criar" id="mv-criar">Criar móvel</button>
+            </div>
         </div>
         <div id="mv-corpo" class="mv-corpo" hidden>
-            <div id="mv-pecas" class="mv-lado"></div>
-            <div class="mv-centro">
-                <div class="mv-barra">
-                    <button type="button" class="btn-mini" id="mv-frente">Frente</button>
-                    <button type="button" class="btn-mini" id="mv-girar">Girar</button>
-                    <button type="button" class="btn-mini" id="mv-abrir-frentes">Abrir frentes</button>
-                    <button type="button" class="btn-mini" id="mv-cotas">Cotas</button>
-                    <button type="button" class="btn-mini" id="mv-desfazer">Desfazer</button>
-                    <button type="button" class="btn-mini" id="mv-novo">Novo móvel</button>
-                </div>
+            <div class="mv-palco">
                 <div id="mv-quadro" class="mv-quadro"></div>
-                <p id="mv-msg" role="status"></p>
+                <div id="mv-vista" class="mv-vista mv-flutua" role="toolbar" aria-label="Vista">
+                    <button type="button" id="mv-frente" aria-pressed="true">Frente</button>
+                    <button type="button" id="mv-girar" aria-pressed="false">3D</button>
+                    <span class="mv-separa"></span>
+                    <button type="button" id="mv-abrir-frentes" aria-pressed="false">Abrir frentes</button>
+                    <button type="button" id="mv-cotas" aria-pressed="true">Cotas</button>
+                    <span class="mv-separa"></span>
+                    <button type="button" id="mv-menos" aria-label="Afastar">−</button>
+                    <button type="button" id="mv-ajustar">Ajustar</button>
+                    <button type="button" id="mv-mais" aria-label="Aproximar">+</button>
+                </div>
+                <div id="mv-acoes-peca" class="mv-acoes-peca mv-flutua" hidden>
+                    <button type="button" id="mv-duplicar">Duplicar</button>
+                    <button type="button" id="mv-apagar" class="mv-perigo">Apagar</button>
+                </div>
+                <div id="mv-resumo" class="mv-resumo" hidden></div>
+                <aside id="mv-cartao" class="mv-cartao mv-flutua" hidden>
+                    <div class="mv-cartao-topo"><span id="mv-cartao-titulo"></span><button type="button" id="mv-cartao-fechar" aria-label="Fechar o cartão">✕</button></div>
+                    <div class="mv-cartao-corpo" id="mv-cartao-corpo"><div id="mv-propriedades"></div><div id="mv-movel"></div><div id="mv-lista"></div></div>
+                </aside>
+                <p id="mv-msg" class="mv-msg" role="status"></p>
             </div>
-            <div class="mv-lado mv-lado-direito"><div id="mv-propriedades"></div><div id="mv-movel"></div></div>
+            <div class="mv-biblioteca">
+                <div id="mv-grupos" class="mv-grupos" role="toolbar" aria-label="Grupos de peças"></div>
+                <div id="mv-pecas" class="mv-pecas"></div>
+            </div>
         </div>
     </div>
     <script src="situacoes.js?v=202612051000"></script>
@@ -1187,9 +1220,11 @@
     <script src="porta_movel_tela.js?v=202612031500"></script>
     <script src="calculo/movel.js?v=202612050900"></script>
     <script src="calculo/movel_frentes.js?v=202612050900"></script>
-    <script src="montador_envio.js?v=202612050900"></script>
-    <script src="montador3d.js?v=202612050900"></script>
-    <script src="montador_tela.js?v=202612050900"></script>
+    <script src="montador_envio.js?v=202612051800"></script>
+    <script src="montador3d.js?v=202612051800"></script>
+    <script src="montador_biblioteca.js?v=202612051800"></script>
+    <script src="montador_paineis.js?v=202612051800"></script>
+    <script src="montador_tela.js?v=202612051800"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';
