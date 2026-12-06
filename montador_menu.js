@@ -13,15 +13,11 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
   // o que vale para a peça: duplicar peça e frente (id numérico); copiar arrastando só onde `pode`; apagar sempre.
-  // Bloqueada só oferece desbloquear; no vazio (id null) só "Desbloquear tudo".
-  function itens({ id, pode, armada, duplicar, copiar, apagar, bloqueada, bloquear, haBloqueadas, desbloquearTudo }) {
+  // A peça bloqueada não tem menu (nenhum ponteiro a alcança; ela se solta pela lista de peças). No vazio (id null) só "Desbloquear tudo".
+  function itens({ id, pode, armada, duplicar, copiar, apagar, bloquear, haBloqueadas, desbloquearTudo }) {
     const lista = [];
     const todas = () => { if (haBloqueadas) lista.push({ icone: '🔓', rotulo: 'Desbloquear tudo', fn: desbloquearTudo }); };
-    if (id === null || bloqueada) {
-      if (id !== null) lista.push({ icone: '🔓', rotulo: 'Desbloquear peça', fn: () => bloquear(false) });
-      todas();
-      return lista;
-    }
+    if (id === null) { todas(); return lista; }
     const marcado = todas => !!armada && armada.id === id && armada.todas === todas;
     const copia = (rotulo, todas) => lista.push({ icone: marcado(todas) ? '✔' : '⧉', rotulo, fn: () => copiar(todas) });
     if (typeof id !== 'string') lista.push({ icone: '➕', rotulo: 'Duplicar', fn: duplicar });

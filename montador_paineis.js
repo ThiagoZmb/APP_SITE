@@ -339,7 +339,7 @@
         alvo.appendChild(elem('h4', '', g.grupo));
         for (const i of g.itens) {
           botao(alvo, i.bloqueada ? `🔒 ${i.texto}` : i.texto, () => ctx.selecionar(i.id), 'mv-item');
-          if (i.bloqueada) botao(alvo, `Desbloquear nº ${i.id}`, () => ctx.desbloquear(i.id), 'btn-mini mv-solta');
+          if (i.bloqueada) botao(alvo, Number.isInteger(i.id) ? `Desbloquear nº ${i.id}` : `Desbloquear ${i.texto}`, () => ctx.desbloquear(i.id), 'btn-mini mv-solta');
         }
       }
     }

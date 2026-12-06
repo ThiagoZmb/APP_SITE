@@ -3,7 +3,7 @@
 //  1) PURA (testada no Node): caixas da cena em mm (centro e dimensões), cotas, o que o ponteiro pega.
 //  2) NAVEGADOR: criar(container, avisos) monta a cena Three.js (a mesma biblioteca do desenho3d.js).
 // Nas duas vistas, com o mouse: o esquerdo só seleciona; Ctrl + arrastar move; Shift + arrastar copia (fora de uma peça
-// que se copie, desloca a câmera). No toque, arrastar move na vista "frente". Peça bloqueada deixa o ponteiro passar.
+// que se copie, desloca a câmera). No toque, arrastar move na vista "frente". Peça bloqueada não é alcançada por ponteiro nenhum (clique, menu, toque ou cursor): o ponteiro passa por ela.
 // Câmera (gestos3d.js): botão do meio ou Alt + arrastar gira (só na livre); com Shift desloca (nas duas); um dedo gira.
 // ==========================================================================
 (function (raiz, fabrica) {
@@ -109,10 +109,10 @@
   }
 
   // o que está sob o ponteiro na vista de frente: a face mais à frente; o fundo só se não houver mais nada.
-  // A peça bloqueada deixa o ponteiro passar, menos para o menu (comBloqueadas).
-  function pegar(caixas, x, y, folga, comBloqueadas) {
+  // a peça bloqueada não é alcançada: o ponteiro passa por ela (para o que estiver atrás ou para o vazio)
+  function pegar(caixas, x, y, folga) {
     const sob = (c, f) => Math.abs(x - c.x) <= c.w / 2 + f && Math.abs(y - c.y) <= c.h / 2 + f;
-    const achados = caixas.filter(c => c.id !== undefined && !c.fantasma && (comBloqueadas || !c.bloqueada) && sob(c, folga));
+    const achados = caixas.filter(c => c.id !== undefined && !c.fantasma && !c.bloqueada && sob(c, folga));
     // tamponamento e rodapé alcançados só pela folga não passam na frente da peça ao lado
     const fora = c => c.tipo === 'tamponamento' || c.tipo === 'rodape';
     const ordem = c => [c.tipo === 'fundo' ? 2 : fora(c) && !sob(c, 0) ? 1 : 0, -(c.z + c.d / 2), c.w * c.h];
@@ -496,8 +496,8 @@
       return raio;
     }
     // vista livre: a peça mais próxima da câmera no ponto clicado (null = nenhuma)
-    function pecaNoRaio(clientX, clientY, comBloqueadas) {
-      const achado = raioNoPonto(clientX, clientY).intersectObjects(c.malhas, false).find(h => comBloqueadas || !h.object.userData.bloqueada);
+    function pecaNoRaio(clientX, clientY) {
+      const achado = raioNoPonto(clientX, clientY).intersectObjects(c.malhas, false).find(h => !h.object.userData.bloqueada);
       return achado ? achado.object.userData.id : null;
     }
     function ponto3d(clientX, clientY, z) {
@@ -505,10 +505,10 @@
       return noPlano(r.origin, r.direction, z);
     }
     // o que está sob o ponteiro, em qualquer das vistas (null = nada)
-    function idEm(e, comBloqueadas) {
+    function idEm(e) {
       if (!c.renderer || !c.camera) return null;
-      if (c.vista === 'livre') return pecaNoRaio(e.clientX, e.clientY, comBloqueadas);
-      const p = ponto(e.clientX, e.clientY), achado = p && pegar(c.caixas, p.x, p.y, folgaMm(e), comBloqueadas);
+      if (c.vista === 'livre') return pecaNoRaio(e.clientX, e.clientY);
+      const p = ponto(e.clientX, e.clientY), achado = p && pegar(c.caixas, p.x, p.y, folgaMm(e));
       return achado ? achado.id : null;
     }
     const estaArmada = id => !!avisos.armada && avisos.armada() === id;
@@ -560,7 +560,7 @@
       const base = { x: e.clientX, y: e.clientY, andou: false, pointerId: e.pointerId, folga: c.dedo ? 10 : 4 };
       if (camera) { c.arraste = { ...base, tipo: gesto }; marcarGesto(); return; }
       longo.apertar(e);
-      if (c.dedo) c.sobODedo = idEm(e, true); // o toque longo abre o menu também da bloqueada
+      if (c.dedo) c.sobODedo = idEm(e); // a bloqueada não é alcançada: o toque longo nela abre o menu do vazio
       const comModo = acao => acao === 'uma' || acao === 'todas' || acao === 'mover' ? acao : null;
       // Shift fora de uma peça que se copie: o esquerdo desloca a câmera (sem arrastar, só escolhe)
       const peloShift = !c.dedo && e.shiftKey;
@@ -645,7 +645,7 @@
       // no Mac, Ctrl + clique também pede o menu: aí o Ctrl é de mover a peça
       if (c.dedo || (c.arraste && (c.arraste.andou || e.ctrlKey))) return;
       largar();
-      avisos.aoMenu(idEm(e, true), e.clientX, e.clientY); // no vazio (null) só abre se houver bloqueada
+      avisos.aoMenu(idEm(e), e.clientX, e.clientY); // no vazio (null) só abre se houver bloqueada
     }
     // Esc no meio de um arraste: larga sem aplicar. Devolve se havia arraste de peça ou borda.
     function cancelar() {

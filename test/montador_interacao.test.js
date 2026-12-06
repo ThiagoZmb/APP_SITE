@@ -127,24 +127,22 @@ test('bloqueio no rascunho e na biblioteca; móvel antigo sem o campo continua v
   assert.notEqual(MS.texto(m), MS.texto(M.desbloquearTudo(m)));
   for (const ruim of ['x', [{}], ['qualquer'], [-1], [1.5]]) assert.equal(M.restaurar(M.serializar({ ...novo(), bloqueadas: ruim })), null, JSON.stringify(ruim));
 });
-test('cena: a peça bloqueada é marcada; o ponteiro passa por ela, menos quando pede as bloqueadas', () => {
+test('cena: a peça bloqueada é marcada e o ponteiro passa por ela (a de trás ou o vazio)', () => {
   const m = M.bloquear(com(novo(), 'prateleira', 400, 600), 6), caixas = C.caixasDaCena(m, {});
   assert.equal(caixas.find(c => c.id === 6).bloqueada, true);
   assert.equal(caixas.find(c => c.id === 1).bloqueada, undefined);
   assert.equal(C.pegar(caixas, 400, 600, 5).tipo, 'fundo');
-  assert.equal(C.pegar(caixas, 400, 600, 5, true).id, 6);
   let p = F.adicionar(novo(), 'porta', 400, 600).movel;
   const id = p.frentes[0].id;
   assert.ok(C.caixasDaCena(M.bloquear(p, id), {}).filter(c => c.id === id).every(c => c.bloqueada));
 });
 
 // ---------- menu ----------
-test('menu: Bloquear na peça solta; na bloqueada só Desbloquear; no vazio só Desbloquear tudo', () => {
+test('menu: Bloquear na peça solta; no vazio só Desbloquear tudo (a bloqueada não tem menu)', () => {
   const nada = () => {};
   const itens = extra => MM.itens({ id: 7, pode: { todas: false }, duplicar: nada, copiar: nada, apagar: nada, bloquear: nada, desbloquearTudo: nada, ...extra }).map(i => i.rotulo);
   assert.deepEqual(itens({}), ['Duplicar', 'Copiar', 'Bloquear peça', 'Apagar']);
   assert.deepEqual(itens({ haBloqueadas: true }), ['Duplicar', 'Copiar', 'Bloquear peça', 'Desbloquear tudo', 'Apagar']);
-  assert.deepEqual(itens({ bloqueada: true, haBloqueadas: true }), ['Desbloquear peça', 'Desbloquear tudo']);
   assert.deepEqual(itens({ id: null, haBloqueadas: true }), ['Desbloquear tudo']);
 });
 
@@ -279,7 +277,7 @@ test('tela: distância digitada na cota move a peça, com um passo no Desfazer',
   t.no('mv-desfazer').disparar('click');
   assert.equal(y0(t, 6), 118);
 });
-test('tela: bloquear pelo menu fecha o cartão; a bloqueada não é selecionada, apagada nem arrastada; desbloquear', () => {
+test('tela: bloquear pelo menu fecha o cartão; a bloqueada não é selecionada, apagada nem tem menu; desbloquear tudo', () => {
   const t = comPrateleira();
   t.cena.avisos.aoMenu(6, 1, 1);
   t.menu.escolher('Bloquear peça');
@@ -288,12 +286,13 @@ test('tela: bloquear pelo menu fecha o cartão; a bloqueada não é selecionada,
   t.cena.avisos.aoSelecionar(6);
   assert.ok(t.semSelecao());
   assert.match(t.no('mv-msg').textContent, /bloqueada/i);
+  assert.doesNotMatch(t.no('mv-msg').textContent, /botão direito/i);
   t.tecla('Delete');
   assert.equal(t.rascunho().movel.pecas.length, 7);
   assert.equal(t.cena.avisos.aoMenu(6, 2, 2), true);
-  assert.deepEqual(t.menu.rotulos(), ['Desbloquear peça', 'Desbloquear tudo']);
+  assert.deepEqual(t.menu.rotulos(), ['Desbloquear tudo'], 'o ponteiro não acerta a bloqueada: o menu é o do vazio');
   assert.ok(t.semSelecao(), 'o menu não seleciona a bloqueada');
-  t.menu.escolher('Desbloquear peça');
+  t.menu.escolher('Desbloquear tudo');
   assert.equal(t.rascunho().movel.bloqueadas, undefined);
   t.no('mv-desfazer').disparar('click');
   assert.deepEqual(t.rascunho().movel.bloqueadas, [6], 'o bloqueio entra no Desfazer');
@@ -305,6 +304,15 @@ test('tela: direito no vazio só abre com bloqueadas; Desbloquear tudo solta tod
   for (const id of [6, 7]) { t.cena.avisos.aoMenu(id, 1, 1); t.menu.escolher('Bloquear peça'); }
   assert.equal(t.cena.avisos.aoMenu(null, 1, 1), true);
   t.menu.escolher('Desbloquear tudo');
+  assert.equal(t.rascunho().movel.bloqueadas, undefined);
+});
+test('tela: a lista solta a peça de texto (rodapé) pelo botão Desbloquear, sem o desenho', () => {
+  const base = com(com(novo(), 'prateleira', 400, 400), 'prateleira', 400, 800);
+  const m = M.bloquear({ ...base, rodape: { altura: 100, recuo: 50 } }, 'rodape');
+  const t = comCena({ montador_movel_rascunho: M.serializar(m) });
+  t.no('mv-abrir').disparar('click');
+  t.no('mv-ver-pecas').disparar('click');
+  t.botao('mv-lista', 'Desbloquear Rodapé').disparar('click');
   assert.equal(t.rascunho().movel.bloqueadas, undefined);
 });
 test('tela: a lista do cartão marca a bloqueada e permite desbloquear sem o desenho', () => {

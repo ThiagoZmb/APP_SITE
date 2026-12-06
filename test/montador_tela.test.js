@@ -303,6 +303,17 @@ test('menu do botão direito: seleciona a peça e abre no ponteiro; Duplicar e A
   t.cena.avisos.aoMenu('rodape', 1, 1);
   assert.deepEqual([t.menu.atual.titulo, t.menu.rotulos()], ['Rodapé', ['Bloquear peça', 'Apagar']]);
 });
+test('bloqueada: o botão direito nela abre só o menu do vazio (Desbloquear tudo); a mensagem não manda usar o botão direito', () => {
+  const t = comCena();
+  t.criarMovel();
+  t.cena.avisos.aoMenu(2, 400, 300);
+  t.menu.escolher('Bloquear peça');
+  assert.equal(t.cena.avisos.aoMenu(2, 9, 9), true);
+  assert.deepEqual([t.menu.atual.titulo, t.menu.rotulos()], ['Desenho', ['Desbloquear tudo']]);
+  t.cena.avisos.aoSelecionar(2);
+  assert.doesNotMatch(t.no('mv-msg').textContent, /botão direito|toque e segure/i);
+  assert.match(t.no('mv-msg').textContent, /bloqueada/i);
+});
 test('menu pelo teclado: Shift+F10 e a tecla de menu, com peça selecionada; Esc fecha só o menu; fechar a camada fecha o menu', () => {
   const t = comCena();
   t.criarMovel();

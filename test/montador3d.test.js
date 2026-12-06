@@ -10,6 +10,12 @@ const com = (m, tipo, n, x, y) => { for (let i = 0; i < n; i++) m = F.adicionar(
 const portas = () => com(novo('caixote', 1200, 800), 'porta', 2, 400, 600);
 const da = (caixas, id) => caixas.filter(c => c.id === id);
 const frenteZ = c => c.z + c.d / 2;
+test('bloqueada: o ponteiro não a acerta; passa para a peça de trás ou para o vazio', () => {
+  const fundo = { id: 1, tipo: 'fundo', x: 400, y: 600, z: 0, w: 800, h: 1200, d: 4 };
+  const frente = { id: 2, tipo: 'prateleira', x: 400, y: 600, z: 200, w: 100, h: 100, d: 20, bloqueada: true };
+  assert.equal(C.pegar([fundo, frente], 400, 600, 5).id, 1);
+  assert.equal(C.pegar([frente], 400, 600, 5), null);
+});
 
 test('frente = 4 barras de alumínio e vidro de 4 mm, com a medida calculada', () => {
   const m = portas(), caixas = C.caixasDaCena(m, {});

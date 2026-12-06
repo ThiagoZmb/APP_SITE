@@ -37,7 +37,7 @@
     // fundo do desenho: preferência deste navegador
     let claro = false;
     try { claro = armazem.getItem(CHAVE_FUNDO) === 'claro'; } catch (_) { /* sem armazenamento */ }
-    const BLOQUEADA = 'Peça bloqueada: use o botão direito (ou toque e segure) para desbloquear.';
+    const BLOQUEADA = 'Peça bloqueada: para mexer nela, solte-a pela lista de peças (Desbloquear).';
     // menu do botão direito sobre a peça (toque longo; Shift+F10 ou a tecla de menu)
     const menu = deps.menu || Menu.ligar({ doc, janela: raiz });
     const ARRASTE_PARA_COPIAR = 'Arraste a peça para copiar.';
@@ -103,12 +103,13 @@
     const haBloqueadas = () => !!(hist && (hist.atual().bloqueadas || []).length);
     // id = a peça do menu (a solta já está selecionada; a bloqueada nunca fica) ou null (o vazio do desenho)
     function abrirMenu(x, y, id = sel) {
+      // a bloqueada não tem menu (o ponteiro não a alcança): quem pede por ela recebe o menu do vazio
+      if (id !== null && hist && Movel.bloqueada(hist.atual(), id)) id = null;
       const item = id === null ? null : Paineis.arvore(hist.atual()).flatMap(g => g.itens).find(i => i.id === id);
       if (id === null ? !haBloqueadas() : !item) return false;
       menuDe = sel;
-      const bloqueada = id !== null && Movel.bloqueada(hist.atual(), id);
       menu.abrir({ titulo: item ? item.texto : 'Desenho', x, y, itens: Menu.itens({ id, pode: copiavel(id), armada, duplicar, copiar: armar, apagar,
-        bloqueada, bloquear: sim => bloquear(id, sim), haBloqueadas: haBloqueadas(), desbloquearTudo: () => bloquear(null, false) }) });
+        bloquear: sim => bloquear(id, sim), haBloqueadas: haBloqueadas(), desbloquearTudo: () => bloquear(null, false) }) });
       return true;
     }
     // id null = todas
@@ -302,7 +303,7 @@
     const alturaDaVista = () => no('mv-vista').hidden ? 0 : no('mv-vista').getBoundingClientRect().height || 0;
     function desenhar() {
       if (!cena || !hist) return;
-      const m = atual(), frente = m.frentes.some(f => f.id === sel) ? sel : null;
+      const m = atual(), frente = m.frentes.some(f => f.id === sel) && !Movel.bloqueada(m, sel) ? sel : null;
       areaLivre();
       // copiando: o móvel e a matriz ficam parados e só o fantasma anda
       const aberturas = aberturasDe(m), batendo = batidasDe(m).map(b => b.id);
@@ -315,6 +316,7 @@
       const arrastando = !!(previa || copiaEmCurso);
       if (!arrastando && !verCotas) return null;
       const id = arrastando ? arrastada : sel;
+      if (Number.isInteger(id) && Movel.bloqueada(m, id)) return null; // a bloqueada não tem cotas clicáveis
       const bloco = copiaEmCurso ? copiaEmCurso.fantasmas[0] : Number.isInteger(id) && Movel.resolver(m).blocos.find(q => q.id === id);
       const f = bloco && Movel.folgas(copiaEmCurso ? hist.atual() : m, bloco, copiaEmCurso ? copiaEmCurso.fantasmas.slice(1) : []);
       return f ? { id, editavel: !arrastando, linhas: Cena.cotasDaPeca(bloco, f) } : null;
@@ -473,6 +475,7 @@
       armada: () => armada && armada.id,
       aoMenu(id, x, y) {
         if (!hist || previa || copiaEmCurso || borda) return false;
+        // a bloqueada não chega aqui pelo ponteiro; se chegar, abrirMenu já a trata como vazio
         if (id === null || Movel.bloqueada(hist.atual(), id)) return abrirMenu(x, y, id);
         if (!existe(hist.atual(), id)) return false;
         selecionar(id);
