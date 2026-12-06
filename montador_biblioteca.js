@@ -1,5 +1,5 @@
 // ==========================================================================
-// Montador de móveis: a biblioteca de peças (faixa embaixo do 3D), em grupos e com um desenho de cada peça.
+// Montador de móveis: a biblioteca de peças (faixa em cima do 3D), em abas, com busca e um desenho de cada peça.
 // Clicar insere; arrastar até o desenho solta no lugar. Textos na tela só por textContent; desenhos em SVG.
 // ==========================================================================
 (function (raiz, fabrica) {
@@ -9,7 +9,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const GRUPOS = [['Caixa', ['lateral', 'tampo', 'base', 'fundo', 'rodape']], ['Interior', ['prateleira', 'divisoria', 'divisaoH', 'divisaoV']], ['Frentes', ['porta', 'gaveta', 'basculante']]];
+  const GRUPOS = [['Caixa', ['lateral', 'tampo', 'base', 'fundo', 'rodape']], ['MDF', ['prateleira', 'divisoria', 'divisaoH', 'divisaoV']], ['Portas', ['porta', 'gaveta', 'basculante']]];
   const NOMES = { lateral: 'Lateral', tampo: 'Tampo', base: 'Base', fundo: 'Fundo', rodape: 'Rodapé', prateleira: 'Prateleira', divisoria: 'Divisória',
     divisaoH: 'Divisão de frentes (deitada)', divisaoV: 'Divisão de frentes (em pé)', porta: 'Porta', gaveta: 'Gaveta', basculante: 'Basculante' };
 
@@ -32,6 +32,14 @@
     gaveta: [cheio(9, 17, 30, 14, suave), linha('M9 17H39V31H9Z'), linha('M20 24H28', { 'stroke-width': '2.4' })],
     basculante: [cheio(9, 12, 30, 18, suave), linha('M9 12H39V30H9Z'), linha('M20 26H28', { 'stroke-width': '2.4' }), linha('M16 35L24 42L32 35', { opacity: '0.7' })]
   };
+
+  const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  // PURO: tipos cujo nome (ou o da aba) contém o texto, sem ligar para acento nem caixa; texto vazio = null (sem filtro)
+  function filtrar(texto) {
+    const t = semAcento(texto);
+    if (!t) return null;
+    return GRUPOS.flatMap(([grupo, tipos]) => tipos.filter(tipo => semAcento(NOMES[tipo]).includes(t) || semAcento(grupo).includes(t)));
+  }
 
   function ligar({ doc, deps }) {
     const no = id => doc.getElementById(id);
@@ -68,27 +76,34 @@
       });
       // no toque a faixa rola de lado: o navegador cancela o ponteiro e nada é inserido
       b.addEventListener('pointercancel', () => { inicio = null; });
+      return b;
     }
 
-    const abas = no('mv-grupos'), pecas = no('mv-pecas');
+    const abas = no('mv-grupos'), pecas = no('mv-pecas'), busca = no('mv-pesquisa');
     abas.replaceChildren(); pecas.replaceChildren();
     const blocos = [];
-    function ativar(nome) {
+    let ativa = GRUPOS[0][0];
+    // buscando, valem as peças de todas as abas; sem busca, só as da aba escolhida
+    function mostrar() {
+      const achados = filtrar(busca.value);
       for (const g of blocos) {
-        g.bloco.hidden = g.nome !== nome;
-        g.aba.setAttribute('aria-pressed', String(g.nome === nome));
+        for (const p of g.pecas) p.botao.hidden = !!achados && !achados.includes(p.tipo);
+        g.bloco.hidden = achados ? !g.pecas.some(p => achados.includes(p.tipo)) : g.nome !== ativa;
+        g.aba.setAttribute('aria-pressed', String(!achados && g.nome === ativa));
       }
+      no('mv-pesquisa-vazio').hidden = !achados || achados.length > 0;
     }
     for (const [nome, tipos] of GRUPOS) {
       const aba = abas.appendChild(elem('button', 'mv-aba', nome));
       aba.type = 'button';
-      aba.addEventListener('click', () => ativar(nome));
+      aba.addEventListener('click', () => { ativa = nome; busca.value = ''; mostrar(); });
       const bloco = pecas.appendChild(elem('div', 'mv-grupo'));
-      tipos.forEach(t => peca(bloco, t));
-      blocos.push({ nome, aba, bloco });
+      blocos.push({ nome, aba, bloco, pecas: tipos.map(tipo => ({ tipo, botao: peca(bloco, tipo) })) });
     }
-    ativar(GRUPOS[0][0]);
+    busca.addEventListener('input', mostrar);
+    busca.addEventListener('keydown', e => { if (e.key === 'Escape' && busca.value) { e.preventDefault(); e.stopPropagation(); busca.value = ''; mostrar(); } });
+    mostrar();
   }
 
-  return { GRUPOS, NOMES, ICONES, ligar };
+  return { GRUPOS, NOMES, ICONES, filtrar, ligar };
 });

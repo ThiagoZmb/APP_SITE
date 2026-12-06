@@ -1,47 +1,50 @@
 // ==========================================================================
-// Montador de móveis: o cartão flutuante (peça escolhida, configurações do móvel ou lista de peças) e o resumo das
-// frentes. Só mostra e pede as mudanças a montador_tela.js (ctx). Textos na tela só por textContent.
+// Montador de móveis: o conteúdo do painel "Ferramentas – Propriedades" (informações da peça escolhida ou resumo do
+// móvel, configurações do móvel e lista de peças) e o resumo das frentes. Só mostra e pede as mudanças a montador_tela.js (ctx). Textos na tela só por textContent.
 // ==========================================================================
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
   const lib = noNode
-    ? fabrica(require('./calculo/movel.js'), require('./calculo/movel_frentes.js'), require('./montador3d.js'))
-    : fabrica(raiz.Movel, raiz.MovelFrentes, raiz.Montador3D);
+    ? fabrica(require('./calculo/movel.js'), require('./calculo/movel_frentes.js'), require('./montador3d.js'), require('./calculo/movel_info.js'), require('./calculo/movel_aberturas.js'))
+    : fabrica(raiz.Movel, raiz.MovelFrentes, raiz.Montador3D, raiz.MovelInfo, raiz.MovelAberturas);
   if (noNode) module.exports = lib;
   else raiz.MontadorPaineis = lib;
-})(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, Cena) {
+})(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, Cena, Info, Aberturas) {
   'use strict';
 
-  const NOME_PECA = { lateral: 'Lateral', tampo: 'Tampo', base: 'Base', prateleira: 'Prateleira', divisoria: 'Divisória', fundo: 'Fundo', rodape: 'Rodapé',
-    divisaoH: 'Divisão de frentes (deitada)', divisaoV: 'Divisão de frentes (em pé)', porta: 'Porta', gaveta: 'Gaveta', basculante: 'Basculante' };
+  const { NOME_PECA, nomeDoLado } = Info;
   const NOME_FRENTE = { porta: 'Porta de giro', gaveta: 'Frente de gaveta', basculante: 'Porta basculante' };
   const DE_PORTA = ['reta', 'curva', 'superCurva'], DE_GAVETA = ['sobreposta', 'embutida'];
   const BORDAS = [['cima', 'Borda de cima'], ['baixo', 'Borda de baixo'], ['esq', 'Borda esquerda'], ['dir', 'Borda direita']];
   const LADOS_TAMPONADO = [['cima', 'Em cima'], ['baixo', 'Embaixo'], ['esquerdo', 'À esquerda'], ['direito', 'À direita']];
   const DA_CAIXA = ['lateral', 'tampo', 'base', 'fundo'];
-  const TITULOS = { peca: 'Peça', movel: 'Móvel', lista: 'Peças do móvel' };
+  const TITULOS = { peca: 'Propriedades', movel: 'Móvel', lista: 'Peças do móvel', aberturas: 'Aberturas' };
+  // botão da lista de ferramentas de cada conteúdo
+  const FERRAMENTAS = { peca: 'mv-ver-propriedades', movel: 'mv-ver-movel', lista: 'mv-ver-pecas', aberturas: 'mv-ver-aberturas' };
+  const SECOES_ABERTAS = ['Medidas', 'p:Dimensões', 'p:Cotas', 'p:Materiais / Área', 'p:Outras', 'r:Dimensões', 'r:Materiais / Área', 'r:Peças', 'r:Portas e gavetas'];
   const copia = o => JSON.parse(JSON.stringify(o));
   // 'tamp-<lado>' -> lado; outros ids -> null
   const ladoTamponado = id => String(id).startsWith('tamp-') ? String(id).slice(5) : null;
-  const nomeDoLado = lado => `Tamponamento ${Object.fromEntries(LADOS_TAMPONADO)[lado].toLowerCase()}`;
   const textoDaFrente = f => `${NOME_FRENTE[f.tipo]} nº ${f.id}: ${f.erro ? 'com erro' : `${f.altura} × ${f.largura}`}`;
 
   // tudo o que dá para escolher no móvel, por grupo
   function arvore(movel) {
-    const peca = p => ({ id: p.id, texto: `${NOME_PECA[p.tipo]} nº ${p.id}` });
+    const item = (id, texto) => Movel.bloqueada(movel, id) ? { id, texto, bloqueada: true } : { id, texto };
+    const peca = p => item(p.id, `${NOME_PECA[p.tipo]} nº ${p.id}`);
     const caixa = movel.pecas.filter(p => DA_CAIXA.includes(p.tipo)).map(peca);
-    for (const [lado] of LADOS_TAMPONADO) if (movel.tamponado[lado].ligado) caixa.push({ id: 'tamp-' + lado, texto: nomeDoLado(lado) });
-    if (movel.rodape) caixa.push({ id: 'rodape', texto: 'Rodapé' });
+    for (const [lado] of LADOS_TAMPONADO) if (movel.tamponado[lado].ligado) caixa.push(item('tamp-' + lado, nomeDoLado(lado)));
+    if (movel.rodape) caixa.push(item('rodape', 'Rodapé'));
     return [
       { grupo: 'Caixa', itens: caixa },
-      { grupo: 'Interior', itens: movel.pecas.filter(p => !DA_CAIXA.includes(p.tipo)).map(peca) },
-      { grupo: 'Frentes', itens: Frentes.medir(movel).map(f => ({ id: f.id, texto: textoDaFrente(f) })) }
+      { grupo: 'MDF', itens: movel.pecas.filter(p => !DA_CAIXA.includes(p.tipo)).map(peca) },
+      { grupo: 'Portas', itens: Frentes.medir(movel).map(f => item(f.id, textoDaFrente(f))) }
     ];
   }
 
   function ligar({ doc, ctx }) {
     const no = id => doc.getElementById(id);
-    const abertas = new Set(['Medidas']);
+    const abertas = new Set(SECOES_ABERTAS);
+    let anguloAtual = null; // { id, no } da frente mostrada: a abertura muda sem redesenhar o painel
 
     const mudar = fn => { const m = copia(ctx.movel()); fn(m); return { ok: true, movel: m }; };
     // mudança no tamponamento só vale se o móvel continuar cabendo
@@ -117,67 +120,149 @@
       alvo.appendChild(elem('p', 'mv-dica', `Altura total com rodapé: ${m.altura + m.rodape.altura} mm (não entra nas contas).`));
     }
 
-    // ---------- cartão: a peça escolhida ----------
+    // ---------- informações ----------
+    function dado(alvo, rotulo, valor) {
+      const d = alvo.appendChild(elem('div', 'mv-info'));
+      d.appendChild(elem('span', '', rotulo));
+      return d.appendChild(elem('strong', '', String(valor)));
+    }
+    const mm = v => `${v} mm`;
+    const bloco = (alvo, titulo, prefixo = 'p') => secao(alvo, titulo, prefixo);
+    function limites(alvo, l) {
+      if (!l) return;
+      alvo.appendChild(elem('p', 'mv-dica', 'Distâncias até os limites externos do móvel (o piso é o fundo do móvel, sem o rodapé).'));
+      for (const [chave, rotulo] of [['esquerda', 'Até a esquerda'], ['direita', 'Até a direita'], ['piso', 'Até o piso'], ['topo', 'Até o topo'], ['frente', 'Até a frente'], ['fundo', 'Até o fundo']]) {
+        if (l[chave] !== undefined) dado(alvo, rotulo, mm(l[chave]));
+      }
+    }
+    function medidasInformadas(alvo, i, quais) {
+      for (const [chave, rotulo] of quais) if (i[chave] !== null) dado(alvo, rotulo, mm(i[chave]));
+    }
+    const TRES = [['altura', 'Altura'], ['largura', 'Largura'], ['profundidade', 'Profundidade']];
+    function areas(alvo, i) {
+      if (i.areaChapa === null || i.areaChapa === undefined) { alvo.appendChild(elem('p', 'mv-dica', 'Não conta como chapa de MDF.')); return; }
+      dado(alvo, 'Área vista de frente', Info.m2(i.areaFrente));
+      dado(alvo, 'Área de chapa (face maior)', Info.m2(i.areaChapa));
+      dado(alvo, 'Volume', Info.m3(i.volume));
+      dado(alvo, 'Perímetro da chapa', Info.metros(i.perimetro));
+      if (i.fita !== null) dado(alvo, 'Fita na borda da frente', Info.metros(i.fita));
+      alvo.appendChild(elem('p', 'mv-dica', 'Áreas, volume e fita são estimativas pelo desenho, sem perda de corte.'));
+    }
+    function titulo(alvo, nome, i) {
+      alvo.appendChild(elem('h4', '', nome));
+      alvo.appendChild(elem('p', 'mv-dica', i.nome));
+    }
+
+    // ---------- a peça escolhida ----------
     const nomeDaPeca = (m, id) => {
       const p = m.pecas.find(q => q.id === id);
       return p ? `${NOME_PECA[p.tipo]} nº ${id}` : 'Borda do móvel';
     };
     function propriedadesDaPeca(alvo, m, p) {
-      const r = Movel.resolver(m), b = r.blocos.find(q => q.id === p.id), erro = r.erros.find(e => e.id === p.id);
+      const r = Movel.resolver(m), b = r.blocos.find(q => q.id === p.id), erro = r.erros.find(e => e.id === p.id), i = Info.peca(m, p.id);
       const eixo = Movel.eixoDe(p.tipo);
-      alvo.appendChild(elem('h4', '', NOME_PECA[p.tipo]));
+      titulo(alvo, NOME_PECA[p.tipo], i);
       if (erro) alvo.appendChild(elem('p', 'mv-aviso', erro.erro));
       const editar = nome => texto => Movel.editar(ctx.movel(), p.id, nome, texto);
-      if (p.espessura) espessuras(alvo, p.espessura, e => Movel.editar(ctx.movel(), p.id, 'espessura', String(e)));
-      if (eixo !== 'y') entrada(alvo, 'Altura (mm)', b ? b.y1 - b.y0 : '', editar('altura'));
-      if (eixo !== 'x') entrada(alvo, 'Largura (mm)', b ? b.x1 - b.x0 : '', editar('largura'));
-      if (eixo !== 'z') entrada(alvo, 'Profundidade (mm)', b ? b.z1 - b.z0 : '', editar('profundidade'));
+      const dimensoes = bloco(alvo, 'Dimensões');
+      if (eixo !== 'y') entrada(dimensoes, 'Altura (mm)', b ? b.y1 - b.y0 : '', editar('altura'));
+      if (eixo !== 'x') entrada(dimensoes, 'Largura (mm)', b ? b.x1 - b.x0 : '', editar('largura'));
+      if (eixo !== 'z') entrada(dimensoes, 'Profundidade (mm)', b ? b.z1 - b.z0 : '', editar('profundidade'));
+      if (p.espessura) espessuras(dimensoes, p.espessura, e => Movel.editar(ctx.movel(), p.id, 'espessura', String(e)));
+      const cotas = bloco(alvo, 'Cotas');
       const de = eixo === 'x' ? (p.pos.de === 'fim' ? 'Da direita' : 'Da esquerda') : eixo === 'y' ? (p.pos.de === 'fim' ? 'Do topo' : 'Do piso do móvel') : 'Do fundo';
-      entrada(alvo, `${de} (mm)`, p.pos.mm, editar('posicao'));
-      if (eixo !== 'z') entrada(alvo, 'Recuo na frente (mm)', p.recuoFrente, editar('recuoFrente'));
+      entrada(cotas, `${de} (mm)`, p.pos.mm, editar('posicao'));
+      if (eixo !== 'z') entrada(cotas, 'Recuo na frente (mm)', p.recuoFrente, editar('recuoFrente'));
+      limites(cotas, i.limites);
+      areas(bloco(alvo, 'Materiais / Área'), i);
       if (p.tipo === 'tampo' || p.tipo === 'base') {
-        escolha(alvo, 'Montagem', [['entre', 'Entre as laterais'], ['porCima', p.tipo === 'tampo' ? 'Por cima das laterais' : 'Por baixo das laterais']],
+        escolha(bloco(alvo, 'Outras'), 'Montagem', [['entre', 'Entre as laterais'], ['porCima', p.tipo === 'tampo' ? 'Por cima das laterais' : 'Por baixo das laterais']],
           p.ini.ref === 'caixa' && p.fim.ref === 'caixa' ? 'porCima' : 'entre', v => ({ ok: true, movel: Movel.junta(ctx.movel(), p.tipo, v) }));
       }
-      if (p.tipo === 'prateleira') marca(alvo, 'Divide a frente', p.divideFrente, v => mudar(n => { n.pecas.find(q => q.id === p.id).divideFrente = v; }));
+      if (p.tipo === 'prateleira') marca(bloco(alvo, 'Outras'), 'Divide a frente', p.divideFrente, v => mudar(n => { n.pecas.find(q => q.id === p.id).divideFrente = v; }));
     }
+    const textoDaAbertura = (m, id) => {
+      const mov = Aberturas.movimento(m, id);
+      return mov ? Aberturas.texto(mov, ctx.abertura(id)) : '—';
+    };
     function propriedadesDaFrente(alvo, m, f) {
-      const medida = Frentes.medir(m).find(q => q.id === f.id);
+      const medida = Frentes.medir(m).find(q => q.id === f.id), i = Info.peca(m, f.id);
       const tipos = f.tipo === 'gaveta' ? DE_GAVETA : DE_PORTA;
       const na = n => n.frentes.find(q => q.id === f.id);
-      alvo.appendChild(elem('h4', '', NOME_FRENTE[f.tipo]));
+      titulo(alvo, NOME_FRENTE[f.tipo], i);
       alvo.appendChild(elem('p', 'mv-medida mv-destaque', medida.erro ? medida.erro : `Altura ${medida.altura} × Largura ${medida.largura} mm`));
       medida.avisos.forEach(a => alvo.appendChild(elem('p', 'mv-aviso', a)));
-      if (f.tipo === 'porta') escolha(alvo, 'Lado da dobradiça', [['esquerda', 'Esquerda'], ['direita', 'Direita']], f.dobradica, v => mudar(n => { na(n).dobradica = v; }));
-      ferragem(alvo, f.tipo === 'gaveta' ? 'Montagem da gaveta' : 'Dobradiça', 'Tampagem (mm)', tipos, f.ferragem, 'Como o móvel', (n, v) => { na(n).ferragem = v; });
+      const dimensoes = bloco(alvo, 'Dimensões');
+      medidasInformadas(dimensoes, i, TRES.slice(0, 2));
       const rotuloFixo = f.tipo === 'porta' ? 'Largura fixa (mm)' : 'Altura fixa (mm)';
-      entrada(alvo, rotuloFixo, f.fixo || '', texto => String(texto).trim() === ''
+      entrada(dimensoes, rotuloFixo, f.fixo || '', texto => String(texto).trim() === ''
         ? mudar(n => { na(n).fixo = null; })
         : comNumero(texto, 1, Movel.MEDIDA_MAX, 'a medida fixa em mm (vazio = dividir)', (n, v) => { na(n).fixo = v; }));
+      if (i.limites) limites(bloco(alvo, 'Cotas'), i.limites);
+      const material = bloco(alvo, 'Materiais / Área');
+      dado(material, 'Tipo', NOME_FRENTE[f.tipo]);
+      if (i.areaFrente !== null) {
+        dado(material, 'Área da frente', Info.m2(i.areaFrente));
+        dado(material, 'Perímetro (perfil)', Info.metros(i.perimetro));
+      }
+      dado(material, f.tipo === 'gaveta' ? 'Montagem' : 'Dobradiça', i.ferragem + (f.tipo === 'porta' ? `, lado ${f.dobradica === 'direita' ? 'direito' : 'esquerdo'}` : f.tipo === 'basculante' ? ', no topo' : ''));
+      i.bordas.forEach(b2 => dado(material, `Borda: ${b2.lado.toLowerCase()}`, b2.texto));
+      dado(material, 'Folga entre frentes', mm(i.folgaEntre));
+      anguloAtual = { id: f.id, no: dado(material, f.tipo === 'gaveta' ? 'Aberta agora' : 'Ângulo atual', textoDaAbertura(m, f.id)) };
+      material.appendChild(elem('p', 'mv-dica', 'Área e perímetro são estimativas pelo desenho.'));
+      const outras = bloco(alvo, 'Outras');
+      if (f.tipo === 'porta') escolha(outras, 'Lado da dobradiça', [['esquerda', 'Esquerda'], ['direita', 'Direita']], f.dobradica, v => mudar(n => { na(n).dobradica = v; }));
+      ferragem(outras, f.tipo === 'gaveta' ? 'Montagem da gaveta' : 'Dobradiça', 'Tampagem (mm)', tipos, f.ferragem, 'Como o móvel', (n, v) => { na(n).ferragem = v; });
       for (const [lado, rotulo] of BORDAS) {
-        ferragem(alvo, rotulo, `Tampagem: ${rotulo.toLowerCase()} (mm)`, tipos, f.bordas[lado], 'Como a frente', (n, v) => { na(n).bordas[lado] = v; });
+        ferragem(outras, rotulo, `Tampagem: ${rotulo.toLowerCase()} (mm)`, tipos, f.bordas[lado], 'Como a frente', (n, v) => { na(n).bordas[lado] = v; });
         const eixo = lado === 'esq' || lado === 'dir' ? 'x' : 'y';
         const alvos = [['caixa', 'Borda do móvel']].concat(m.pecas.filter(p => Movel.eixoDe(p.tipo) === eixo).map(p => [p.id, nomeDaPeca(m, p.id)]));
-        escolha(alvo, `${rotulo}: presa em`, alvos, f.vao[lado], v => ({ ok: true, movel: Movel.prender(ctx.movel(), f.id, lado, v === 'caixa' ? v : Number(v)) }));
+        escolha(outras, `${rotulo}: presa em`, alvos, f.vao[lado], v => ({ ok: true, movel: Movel.prender(ctx.movel(), f.id, lado, v === 'caixa' ? v : Number(v)) }));
       }
     }
     function propriedadesDoRevestimento(alvo, m, id) {
-      const lado = ladoTamponado(id);
+      const lado = ladoTamponado(id), i = Info.peca(m, id);
+      if (!i) return;
+      titulo(alvo, lado ? nomeDoLado(lado) : 'Rodapé', i);
+      const dimensoes = bloco(alvo, 'Dimensões');
+      medidasInformadas(dimensoes, i, TRES);
+      if (lado) espessuras(dimensoes, m.tamponado[lado].espessura, e => caber(mudar(n => { n.tamponado[lado].espessura = e; })));
+      else medidasDoRodape(dimensoes, m);
+      limites(bloco(alvo, 'Cotas'), i.limites);
+      const material = bloco(alvo, 'Materiais / Área');
+      areas(material, i);
+      campoCor(material, m, 'revestimento', 'Cor do revestimento e rodapé');
       if (lado) {
-        alvo.appendChild(elem('h4', '', nomeDoLado(lado)));
-        espessuras(alvo, m.tamponado[lado].espessura, e => caber(mudar(n => { n.tamponado[lado].espessura = e; })));
-        recuoDaCaixa(alvo, m);
-        alvo.appendChild(elem('p', 'mv-dica', 'O recuo vale para o móvel inteiro. Altura e largura acompanham o móvel.'));
-      } else {
-        alvo.appendChild(elem('h4', '', 'Rodapé'));
-        medidasDoRodape(alvo, m);
+        const outras = bloco(alvo, 'Outras');
+        recuoDaCaixa(outras, m);
+        outras.appendChild(elem('p', 'mv-dica', 'O recuo vale para o móvel inteiro. Altura e largura acompanham o móvel.'));
       }
-      campoCor(alvo, m, 'revestimento', 'Cor do revestimento e rodapé');
+    }
+    // nada escolhido: o móvel em números
+    function resumoDoMovel(alvo, m) {
+      const r = Info.resumo(m);
+      alvo.appendChild(elem('h4', '', 'Resumo do móvel'));
+      alvo.appendChild(elem('p', 'mv-dica', 'Escolha uma peça no desenho ou na lista para ver os dados dela.'));
+      const dimensoes = bloco(alvo, 'Dimensões', 'r');
+      medidasInformadas(dimensoes, r, TRES);
+      if (r.rodape !== null) dado(dimensoes, 'Rodapé (fora das medidas)', mm(r.rodape));
+      const pecas = bloco(alvo, 'Peças', 'r');
+      r.pecas.forEach(([nome, n]) => dado(pecas, nome, n));
+      if (!r.pecas.length) pecas.appendChild(elem('p', 'mv-dica', 'Nenhuma peça ainda.'));
+      const material = bloco(alvo, 'Materiais / Área', 'r');
+      r.mdf.forEach(x => dado(material, `MDF ${x.espessura} mm`, Info.m2(x.area)));
+      dado(material, 'Fita nas bordas da frente', Info.metros(r.fita));
+      material.appendChild(elem('p', 'mv-dica', 'Estimativa: soma da face maior de cada chapa, sem perda de corte, sem rodapé e sem caixa de gaveta.'));
+      const frentes = bloco(alvo, 'Portas e gavetas', 'r');
+      dado(frentes, 'Portas (giro e basculante)', r.portas);
+      r.frentes.forEach(([nome, n]) => dado(frentes, nome, n));
+      if (r.comErro) dado(frentes, 'Com erro', r.comErro);
     }
     function propriedades(m, id) {
       const alvo = no('mv-propriedades');
       alvo.replaceChildren();
-      if (id === null) return;
+      anguloAtual = null;
+      if (id === null) return resumoDoMovel(alvo, m);
       const p = m.pecas.find(q => q.id === id), f = m.frentes.find(q => q.id === id);
       if (p) propriedadesDaPeca(alvo, m, p);
       else if (f) propriedadesDaFrente(alvo, m, f);
@@ -197,13 +282,18 @@
     }
 
     // ---------- cartão: o móvel ----------
-    function secao(alvo, titulo) {
+    // prefixo separa seções de mesmo nome (peça 'p', resumo 'r'); pedir a mesma de novo devolve o corpo já criado
+    function secao(alvo, titulo, prefixo) {
+      const chave = prefixo ? `${prefixo}:${titulo}` : titulo, id = 'mvs-' + chave.replace(/\W+/g, '-');
+      const ja = [...(alvo.children || [])].find(n => n.mvChave === chave);
+      if (ja) return ja.mvCorpo;
       const d = alvo.appendChild(elem('details', 'mv-secao'));
       d.appendChild(elem('summary', '', titulo));
-      d.open = abertas.has(titulo);
-      d.addEventListener('toggle', () => { if (d.open) abertas.add(titulo); else abertas.delete(titulo); });
+      d.open = abertas.has(chave);
+      d.addEventListener('toggle', () => { if (d.open) abertas.add(chave); else abertas.delete(chave); });
       const corpo = d.appendChild(elem('div', 'mv-secao-corpo'));
-      corpo.id = 'mvs-' + titulo.replace(/\W+/g, '-');
+      corpo.id = id;
+      d.mvChave = chave; d.mvCorpo = corpo;
       return corpo;
     }
     function configuracoes(m) {
@@ -243,10 +333,14 @@
     function lista(m) {
       const alvo = no('mv-lista');
       alvo.replaceChildren();
+      if ((m.bloqueadas || []).length) botao(alvo, 'Desbloquear tudo', () => ctx.desbloquear(null), 'btn-mini mv-solta');
       for (const g of arvore(m)) {
         if (!g.itens.length) continue;
         alvo.appendChild(elem('h4', '', g.grupo));
-        for (const i of g.itens) botao(alvo, i.texto, () => ctx.selecionar(i.id), 'mv-item');
+        for (const i of g.itens) {
+          botao(alvo, i.bloqueada ? `🔒 ${i.texto}` : i.texto, () => ctx.selecionar(i.id), 'mv-item');
+          if (i.bloqueada) botao(alvo, `Desbloquear nº ${i.id}`, () => ctx.desbloquear(i.id), 'btn-mini mv-solta');
+        }
       }
     }
 
@@ -272,21 +366,21 @@
     }
 
     return {
-      // modo: 'peca' | 'movel' | 'lista' | null (cartão fechado)
+      // modo: 'peca' (propriedades, ou o resumo sem seleção) | 'movel' | 'lista' | 'aberturas'
       desenhar(modo) {
         const m = ctx.movel();
-        no('mv-cartao').hidden = !modo;
         no('mv-cartao-titulo').textContent = TITULOS[modo] || '';
         no('mv-propriedades').hidden = modo !== 'peca';
         no('mv-movel').hidden = modo !== 'movel';
         no('mv-lista').hidden = modo !== 'lista';
-        no('mv-ver-movel').setAttribute('aria-pressed', String(modo === 'movel'));
-        no('mv-ver-pecas').setAttribute('aria-pressed', String(modo === 'lista'));
-        propriedades(m, modo === 'peca' ? ctx.sel() : null);
+        no('mv-aberturas').hidden = modo !== 'aberturas';
+        for (const [qual, id] of Object.entries(FERRAMENTAS)) no(id).setAttribute('aria-pressed', String(modo === qual));
+        propriedades(m, ctx.sel());
         configuracoes(m);
         lista(m);
         resumo(m);
-      }
+      },
+      atualizarAbertura() { if (anguloAtual) anguloAtual.no.textContent = textoDaAbertura(ctx.movel(), anguloAtual.id); }
     };
   }
 

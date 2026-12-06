@@ -115,6 +115,8 @@ Vale para o montador, o quadro do orçamento, "Ver no ambiente" e a prévia 3D d
 - **Girar:** botão do meio arrastando, ou Alt + arrastar com o esquerdo (touchpad). No toque, um dedo, como antes.
 - **Deslocar sem girar:** Shift + botão do meio, ou Alt + Shift + arrastar. Pinça e dois dedos como antes.
 - **O esquerdo sem modificador não gira** (seleciona, arrasta peça, furo, puxador, móvel ou armário, toca a folha). O direito não gira. Roda = zoom.
+- **Shift + esquerdo** (2026-12-14): no quadro do orçamento e na apresentação (fora do "Passear" e sem Ctrl) também desloca a câmera; no montador, só onde não há o que copiar.
+- **Cursor e rótulo do modo** (2026-12-14, `Gestos3D.ligarCursor`): no montador, no quadro e na apresentação, Shift mostra o cursor de mover e "Movendo a câmera"; Alt, "Girar a câmera"; durante o gesto, "Girando a câmera" ou "Movendo a câmera". Some ao soltar a tecla ou perder o foco; não aparece no toque nem no "Passear". A prévia 3D do perfil não tem o rótulo.
 - O "Passear" e o Ctrl + clique da apresentação não mudaram. O botão do meio não liga a rolagem automática e o Alt usado num gesto não leva o foco ao menu do navegador. Em alguns gerenciadores de janela (Linux) o Alt + arrastar é do sistema.
 
 ## Mouse

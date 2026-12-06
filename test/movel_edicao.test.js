@@ -22,7 +22,7 @@ test('mover: encosta em faces e centros das vizinhas; semIma ignora; Limite do m
   const solto = M.mover(movel, id, 404, 600, 10, true);
   assert.equal(bloco(solto.movel, id).x0, 395);
   assert.deepEqual(solto.guias, []);
-  assert.equal(bloco(M.mover(movel, id, -500, 600, 10, true).movel, id).x0, 0);
+  assert.equal(bloco(M.mover(movel, id, -500, 600, 10, true).movel, id).x0, 18, 'para na face interna da lateral');
   const face = M.mover(movel, id, 33, 600, 10, false);          // face interna da lateral = 18
   assert.equal(bloco(face.movel, id).x0, 18);
   assert.equal(bloco(movel, id).x0, 291, 'o móvel recebido não muda');
@@ -240,11 +240,11 @@ test('copiar perto do topo: o grupo para na caixa sem sair dela nem empilhar có
   const { movel, ids } = comDivisoria(600, 900);
   const r = M.copiarArrastando(movel, ids[0], true, 204.5, 5000, 10, false);
   const b = r.ids.map(i => bloco(r.movel, i));
-  assert.deepEqual(b.map(q => q.y0), [882, 1182]);
-  assert.ok(b.every(q => q.y1 <= 1200));
+  assert.deepEqual(b.map(q => q.y0), [864, 1164]);
+  assert.ok(b.every(q => q.y1 <= 1182), 'abaixo do tampo');
   assert.deepEqual(M.resolver(r.movel).erros, []);
   const baixo = M.copiarArrastando(movel, ids[1], true, 204.5, -5000, 10, true);
-  assert.deepEqual(baixo.ids.map(i => bloco(baixo.movel, i).y0), [300, 0]);
+  assert.deepEqual(baixo.ids.map(i => bloco(baixo.movel, i).y0), [318, 18]);
 });
 test('copiar: a cópia que cairia exatamente em cima de uma peça igual não é criada; as outras são', () => {
   const base = comDivisoria(300, 600);

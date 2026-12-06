@@ -1,0 +1,150 @@
+// Montador de móveis: pesquisa de peças, informações no painel, abrir/fechar com movimento e o simulador "Aberturas".
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const M = require('../calculo/movel.js');
+const F = require('../calculo/movel_frentes.js');
+const B = require('../montador_biblioteca.js');
+const S = require('../montador_simulador.js');
+const { tela } = require('./apoio/telaMontador.js');
+
+const novo = () => M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'caixote' }).movel;
+const comPortas = () => { let m = novo(); for (let i = 0; i < 2; i++) m = F.adicionar(m, 'porta', 400, 600).movel; return m; };
+function montar(movel = comPortas(), extra = {}) {
+  const cena = { desenhos: 0, vistas: [] };
+  const t = tela({ ...extra, guardado: { montador_movel_rascunho: M.serializar(movel) }, webgl: true,
+    criarCena: (_, avisos) => { cena.avisos = avisos; return { zoom() {}, vista: v => cena.vistas.push(v), destruir() {}, ponto: () => null, mmPorPx: () => 1, posicaoSelecionada: () => null, cancelar: () => false, desenhar(caixas, cotas) { cena.caixas = caixas; cena.cotas = cotas; cena.desenhos++; } }; } });
+  t.no('mv-abrir').disparar('click');
+  const graus = id => { const k = cena.caixas.find(c => c.id === id && c.tipo === 'frente'); return k.rotacao ? k.rotacao.graus : 0; };
+  return { ...t, cena, graus, ids: movel.frentes.map(f => f.id) };
+}
+
+test('pesquisa: acha pelo nome ou pela aba, sem ligar para acento; vazio não filtra', () => {
+  assert.equal(B.filtrar('  '), null);
+  assert.deepEqual(B.filtrar('rodape'), ['rodape']);
+  assert.deepEqual(B.filtrar('DIVIS'), ['divisoria', 'divisaoH', 'divisaoV']);
+  assert.deepEqual(B.filtrar('portas'), ['porta', 'gaveta', 'basculante']);
+  assert.deepEqual(B.filtrar('xyz'), []);
+});
+test('pesquisa na tela: mostra as peças de todas as abas; limpar volta à aba; sem achado avisa', () => {
+  const t = tela();
+  const grupos = () => t.no('mv-pecas').children.map(g => !g.hidden);
+  const buscar = v => { t.no('mv-pesquisa').value = v; t.no('mv-pesquisa').disparar('input'); };
+  buscar('base');
+  assert.deepEqual(grupos(), [true, false, false]);
+  assert.equal(t.botao('mv-pecas', 'Lateral').hidden, true);
+  assert.equal(t.botao('mv-pecas', 'Base').hidden, false);
+  buscar('gaveta');
+  assert.deepEqual(grupos(), [false, false, true]);
+  buscar('xyz');
+  assert.deepEqual([grupos(), t.no('mv-pesquisa-vazio').hidden], [[false, false, false], false]);
+  buscar('');
+  assert.deepEqual([grupos(), t.no('mv-pesquisa-vazio').hidden, t.botao('mv-pecas', 'Lateral').hidden], [[true, false, false], true, false]);
+});
+test('propriedades: dados da peça em seções; sem seleção, o resumo do móvel', () => {
+  const t = montar();
+  assert.ok(t.semSelecao());
+  for (const s of ['MDF 18 mm', '1,768 m²', 'Portas (giro e basculante)']) assert.ok(t.textos('mv-propriedades').includes(s), s);
+  t.cena.avisos.aoSelecionar(1);
+  for (const s of ['Dimensões', 'Cotas', 'Materiais / Área']) t.secao('mv-propriedades', s);
+  for (const s of ['Até a direita', '782 mm', '0,540 m²', '0,0097 m³', 'Fita na borda da frente', '1,20 m']) assert.ok(t.textos('mv-propriedades').includes(s), s);
+  t.cena.avisos.aoSelecionar(t.ids[0]);
+  t.secao('mv-propriedades', 'Outras');
+  for (const s of ['Área da frente', 'Reta (baixa), lado esquerdo', 'cobre 13 mm', 'Ângulo atual', '0°']) assert.ok(t.textos('mv-propriedades').includes(s), s);
+});
+test('abrir portas sem relógio vai direto ao fim, passa ao 3D e esconde a cota da porta aberta; fechar volta', () => {
+  const t = montar();
+  t.no('mv-abrir-frentes').disparar('click');
+  assert.deepEqual([t.graus(t.ids[0]), t.graus(t.ids[1])], [-110, 110]);
+  assert.equal(t.cena.vistas.at(-1), 'livre');
+  assert.equal(t.cena.cotas.length, 2);
+  assert.equal(t.no('mv-abrir-frentes').textContent, 'Fechar portas');
+  t.no('mv-abrir-frentes').disparar('click');
+  assert.deepEqual([t.graus(t.ids[0]), t.cena.cotas.length, t.no('mv-abrir-frentes').textContent], [0, 6, 'Abrir portas']);
+  assert.equal(t.no('mv-desfazer').disabled, true, 'abrir não entra no Desfazer');
+  assert.equal(t.rascunho().movel.abertura, undefined);
+});
+test('abrir portas anima: passa por ângulos intermediários; clicar de novo no meio volta de onde está', () => {
+  const fila = [];
+  const t = montar(comPortas(), { quadro: f => fila.push(f) });
+  const andar = agora => fila.splice(0).forEach(f => f(agora));
+  t.no('mv-abrir-frentes').disparar('click');
+  assert.equal(t.no('mv-abrir-frentes').textContent, 'Fechar portas');
+  andar(1000); andar(1350);
+  const meio = t.graus(t.ids[0]);
+  assert.ok(meio < -30 && meio > -80, String(meio));
+  t.no('mv-abrir-frentes').disparar('click');
+  assert.equal(t.no('mv-abrir-frentes').textContent, 'Abrir portas');
+  andar(2000);
+  assert.ok(Math.abs(t.graus(t.ids[0]) - meio) < 0.5, 'o fechamento parte de onde estava');
+  andar(2800); andar(3000);
+  assert.deepEqual([t.graus(t.ids[0]), fila.length], [0, 0]);
+});
+test('Aberturas: lista as frentes; a escolhida tem controle e campo que abrem o 3D na hora', () => {
+  const t = montar();
+  const [a, b] = t.ids;
+  t.no('mv-ver-aberturas').disparar('click');
+  assert.equal(t.no('mv-aberturas').hidden, false);
+  t.botao('mv-aberturas', `Porta de giro nº ${a} — 0°`).disparar('click');
+  assert.equal(t.no('mv-aberturas').hidden, false, 'escolher a porta continua em Aberturas');
+  const barra = t.achar('mv-aberturas', 'Deslize para abrir');
+  assert.equal(barra.max, '110');
+  barra.value = '40'; barra.disparar('input');
+  assert.deepEqual([t.graus(a), t.graus(b)], [-40, 0]);
+  assert.ok(t.textos('mv-aberturas').includes('40°'));
+  assert.ok(t.textos('mv-aberturas').includes(`Porta de giro nº ${a} — 40°`));
+  assert.equal(t.achar('mv-aberturas', 'Deslize para abrir'), barra, 'arrastar não redesenha o controle');
+  const campo = t.achar('mv-aberturas', 'Abertura (graus)');
+  t.mudar(campo, '500');
+  assert.equal(t.graus(a), -110);
+  t.mudar(campo, 'abc');
+  assert.deepEqual([t.graus(a), campo.value], [-110, '110']);
+  assert.equal(t.no('mv-abrir-frentes').textContent, 'Fechar portas');
+  t.botao('mv-aberturas', 'Fechar esta').disparar('click');
+  assert.deepEqual([t.graus(a), t.no('mv-abrir-frentes').textContent], [0, 'Abrir portas']);
+  t.botao('mv-aberturas', 'Abrir todas').disparar('click');
+  assert.deepEqual([t.graus(a), t.graus(b)], [-110, 110]);
+  t.botao('mv-aberturas', 'Fechar todas').disparar('click');
+  assert.deepEqual([t.graus(a), t.graus(b)], [0, 0]);
+  t.cena.avisos.aoSelecionar(1);
+  assert.equal(t.no('mv-aberturas').hidden, true, 'peça que não abre mostra as propriedades');
+});
+test('Aberturas: o ângulo atual aparece nas propriedades; batida entre portas abertas avisa e marca no 3D', () => {
+  let m = M.inserir(novo(), 'divisoria', 400, 600).movel;
+  m = F.adicionar(F.adicionar(m, 'porta', 200, 600).movel, 'porta', 600, 600).movel;
+  m.frentes[0].dobradica = 'direita'; m.frentes[1].dobradica = 'esquerda';
+  const t = montar(m);
+  const [a, b] = t.ids;
+  t.cena.avisos.aoSelecionar(a);
+  t.no('mv-abrir-frentes').disparar('click');
+  assert.ok(t.textos('mv-propriedades').includes('110°'));
+  t.no('mv-ver-aberturas').disparar('click');
+  assert.ok(t.textos('mv-aberturas').some(s => new RegExp(`Bate em Porta de giro nº ${b}`).test(s)));
+  assert.equal(t.cena.caixas.find(c => c.id === a && c.tipo === 'frente').cor, require('../montador3d.js').CORES.batida);
+});
+test('Aberturas sem frente: explica; móvel novo começa fechado', () => {
+  const t = montar(novo());
+  t.no('mv-ver-aberturas').disparar('click');
+  assert.ok(t.textos('mv-aberturas').some(s => /Nenhuma porta/.test(s)));
+  t.no('mv-abrir-frentes').disparar('click');
+  t.no('mv-novo').disparar('click');
+  t.criarMovel();
+  assert.equal(t.no('mv-abrir-frentes').textContent, 'Abrir portas');
+});
+test('diagrama: o ponteiro é convertido para o desenho, centrado e proporcional', () => {
+  assert.deepEqual(S.noDesenho({ left: 10, top: 20, width: 340, height: 140 }, '0 0 170 140', 95, 20), { x: 0, y: 0 });
+  assert.deepEqual(S.noDesenho({ left: 0, top: 0, width: 340, height: 280 }, '0 0 170 140', 340, 280), { x: 170, y: 140 });
+});
+test('o botão "Móveis salvos" da faixa abre a biblioteca', () => {
+  const t = tela({ biblioteca: { enviar: async () => ({ status: 200, json: { moveis: [] } }) } });
+  t.no('mv-abrir').disparar('click');
+  t.no('mv-faixa-biblioteca').disparar('click');
+  assert.equal(t.no('mv-salvos').hidden, false);
+});
+test('painel e simulador sem innerHTML e sem dinheiro', () => {
+  for (const n of ['montador_simulador.js', 'montador_paineis.js', 'montador_biblioteca.js']) {
+    const fonte = fs.readFileSync(path.join(__dirname, '..', n), 'utf8');
+    assert.doesNotMatch(fonte, /innerHTML|R\$|formatCurrency/, n);
+  }
+});

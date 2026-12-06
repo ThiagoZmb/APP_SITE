@@ -33,6 +33,9 @@
 .ap3d-avisos:empty { display: none; }
 .ap3d-palco { flex: 1; min-height: 220px; position: relative; overflow: hidden; border: 1px solid var(--border-color, #2a303a); border-radius: 12px; }
 .ap3d-palco canvas { display: block; position: absolute; inset: 0; }
+/* rótulo do modo junto ao ponteiro ("Movendo a câmera"), gestos3d.js */
+.ap3d-palco .g3d-modo { position: absolute; z-index: 7; left: 12px; bottom: 12px; padding: 4px 9px; font-size: 12px; font-weight: 700; white-space: nowrap; color: #fff; background: rgba(17, 20, 26, .92); border: 1px solid rgba(255, 255, 255, .35); border-radius: 6px; pointer-events: none; }
+.ap3d-palco .g3d-modo[hidden] { display: none; }
 .ap3d-controles { display: flex; flex-direction: column; gap: 8px; }
 .ap3d-painel .ap3d-medida { justify-content: flex-end; } /* nome de ambiente longo quebra linha: os campos seguem alinhados */
 .ap3d-medidas[hidden] { display: none; }

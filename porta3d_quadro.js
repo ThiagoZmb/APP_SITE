@@ -110,7 +110,7 @@
     const cb = retornos || {};
     const c = { T: null, renderer: null, cena: null, camera: null, grupo: null, obs: null, visivel: false, raf: 0,
       az: VISTAS.perspectiva.az, el: VISTAS.perspectiva.el, zoom: 1, distBase: 3000, centro: { x: 0, y: 500, z: 0 }, limites: null,
-      quadro: null, entrada: null, chave: '', abertas: [], anim: new Map(), ponteiros: new Map(), mao: null, folhas: [], pan: [0, 0, 0], realce: null,
+      quadro: null, entrada: null, chave: '', abertas: [], anim: new Map(), ponteiros: new Map(), mao: null, folhas: [], pan: [0, 0, 0], realce: null, cursor: null,
       sel: null, cotas: null, camada: null, rotulos: {} }; // sel: puxador escolhido { folha, k }
 
     const pedirQuadro = () => { if (c.visivel && c.renderer && !c.raf) c.raf = requestAnimationFrame(desenhar); };
@@ -381,7 +381,7 @@
     }
 
     function aoPressionar(e) {
-      const gesto = Gestos.classificar(e); // decidido aqui, no começo do gesto
+      const gesto = Gestos.comShift(Gestos.classificar(e), e); // decidido aqui, no começo do gesto
       if (gesto === 'nada') return;
       c.ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { e.target.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
@@ -392,7 +392,7 @@
       const peca = soCamera ? null : sob(e);
       c.mao = { x: e.clientX, y: e.clientY, peca, arrastou: false, ultima: null, gesto };
       if (peca && peca.tipo === 'puxador' && peca.movel) pegarPuxador(e, c.mao, peca.pux);
-      if (soCamera) c.renderer.domElement.style.cursor = 'move'; else apontar(peca, true);
+      if (!soCamera) apontar(peca, true); else if (c.cursor) c.cursor.gesto(gesto);
     }
     function aoMover(e) {
       const ant = c.ponteiros.get(e.pointerId);
@@ -457,6 +457,7 @@
       cb.aoMoverPuxador(p.indice, p.k, r.nome, r.distancia);
     }
     function aoSoltar(e) {
+      if (c.cursor) c.cursor.gesto(null);
       c.ponteiros.delete(e.pointerId);
       const m = c.mao; c.mao = null;
       if (e.type === 'pointerup' && e.pointerType === 'mouse') apontar(sob(e), false);
@@ -509,6 +510,9 @@
       c.camada.className = 'q3d-cotas';
       for (const qual of ['antes', 'depois']) { c.rotulos[qual] = criarRotulo(qual); c.camada.appendChild(c.rotulos[qual]); }
       container.appendChild(c.camada);
+      // modo da câmera (Shift, Alt, arrastando): cursor e rótulo, por cima do ícone de cada peça
+      c.cursor = Gestos.ligarCursor({ el: tela, caixa: container, janela: window,
+        consultar: s => Gestos.cursorDoModo(s.gesto ? { gesto: s.gesto } : { shift: s.shift, alt: s.alt }) });
       document.addEventListener('keydown', aoTeclar);
       return true;
     }
@@ -538,6 +542,7 @@
         limpar();
         c.sel = null;
         document.removeEventListener('keydown', aoTeclar);
+        if (c.cursor) { c.cursor.destruir(); c.cursor = null; }
         if (c.camada) { c.camada.remove(); c.camada = null; c.rotulos = {}; }
         if (c.renderer) {
           const tela = c.renderer.domElement;

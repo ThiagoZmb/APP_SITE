@@ -12,14 +12,23 @@
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
-  // o que vale para a peça: duplicar peça e frente (id numérico); copiar arrastando só onde `pode`; apagar sempre
-  function itens({ id, pode, armada, duplicar, copiar, apagar }) {
+  // o que vale para a peça: duplicar peça e frente (id numérico); copiar arrastando só onde `pode`; apagar sempre.
+  // Bloqueada só oferece desbloquear; no vazio (id null) só "Desbloquear tudo".
+  function itens({ id, pode, armada, duplicar, copiar, apagar, bloqueada, bloquear, haBloqueadas, desbloquearTudo }) {
     const lista = [];
+    const todas = () => { if (haBloqueadas) lista.push({ icone: '🔓', rotulo: 'Desbloquear tudo', fn: desbloquearTudo }); };
+    if (id === null || bloqueada) {
+      if (id !== null) lista.push({ icone: '🔓', rotulo: 'Desbloquear peça', fn: () => bloquear(false) });
+      todas();
+      return lista;
+    }
     const marcado = todas => !!armada && armada.id === id && armada.todas === todas;
     const copia = (rotulo, todas) => lista.push({ icone: marcado(todas) ? '✔' : '⧉', rotulo, fn: () => copiar(todas) });
     if (typeof id !== 'string') lista.push({ icone: '➕', rotulo: 'Duplicar', fn: duplicar });
     if (pode) copia('Copiar', false);
     if (pode && pode.todas) copia('Copiar todas', true);
+    if (bloquear) lista.push({ icone: '🔒', rotulo: 'Bloquear peça', fn: () => bloquear(true) });
+    todas();
     lista.push({ icone: '🗑️', rotulo: 'Apagar', fn: apagar, perigo: true });
     return lista;
   }

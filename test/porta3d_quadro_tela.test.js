@@ -130,7 +130,7 @@ test('cursor: posição do puxador e porta são clicáveis (dedo), furo mostra o
 
 test('câmera, como no 3D grande: gesto decidido no começo, nunca pega peça, o esquerdo sozinho não gira e a página não rola', () => {
   const js = ler('porta3d_quadro.js');
-  assert.match(js, /const gesto = Gestos\.classificar\(e\)/);
+  assert.match(js, /const gesto = Gestos\.comShift\(Gestos\.classificar\(e\), e\)/);
   assert.match(js, /const peca = soCamera \? null : sob\(e\);/);
   assert.match(js, /if \(m\.gesto === 'deslocar'\) deslocar\(e, ant\);\s*else if \(m\.gesto === 'girar' \|\| m\.gesto === 'toque'\) girar\(e, ant\);/);
   assert.match(js, /Cena\.deslocarVista\(/);

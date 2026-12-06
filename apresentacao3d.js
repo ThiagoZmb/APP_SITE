@@ -1267,7 +1267,7 @@
     tela.addEventListener('pointerdown', e => {
       // no passeio o clique no desenho prende o mouse de novo (e só isso)
       if (v.passeio && e.pointerType === 'mouse' && e.button === 0 && !travada()) { prenderMouse(); if (!semTrava) return; }
-      const gesto = Gestos.classificar(e); // decidido aqui, no começo do gesto
+      const gesto = Gestos.comShift(Gestos.classificar(e), e); // decidido aqui, no começo do gesto
       if (gesto === 'nada' && !v.passeio) return;
       dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
       // gesto de câmera nunca pega uma porta; no passeio vale o de sempre (só o botão do meio fica de fora)
@@ -1283,7 +1283,7 @@
       toque = dedos.size === 1 && !soCamera ? { x: e.clientX, y: e.clientY, andou: 0, escolher } : null;
       daCamera = v.passeio ? null : Gestos.ehCamera(gesto) ? gesto : null;
       if (mao || movendo) tela.style.cursor = 'grabbing';
-      else if (daCamera) tela.style.cursor = 'move';
+      else if (daCamera) modoDoCursor.gesto(daCamera);
       try { tela.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
     });
     tela.addEventListener('pointermove', e => {
@@ -1324,6 +1324,7 @@
         if (id) selecionar(Importados.alternarSelecao(v.sel, id));
       }
       mao = null; toque = null; daCamera = null;
+      modoDoCursor.gesto(null);
       largarMovel(e.type === 'pointerup');
       tela.style.cursor = 'default';
     };
@@ -1336,6 +1337,10 @@
       v.dist = limitar(v.dist * (e.deltaY > 0 ? 1.1 : 0.9), v.distBase * 0.3, v.distBase * 2.5);
       pedirQuadro();
     }, { passive: false });
+    // modo da câmera (Shift, Alt, arrastando): cursor e rótulo; ligado depois dos ouvintes acima, que ele sobrepõe
+    const modoDoCursor = Gestos.ligarCursor({ el: tela, caixa: palco, janela: window,
+      consultar: s => v.passeio ? null : Gestos.cursorDoModo(s.gesto ? { gesto: s.gesto } : { shift: s.shift && !s.ctrl, alt: s.alt }) });
+    s.limpar.push(() => modoDoCursor.destruir());
 
     reconstruir();
     if (v.cena.ok) { v.az = naParede(v.cena.vista.az); v.el = v.cena.vista.el; }

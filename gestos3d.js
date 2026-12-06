@@ -20,6 +20,70 @@
     return e.button === 0 ? 'acao' : 'nada';
   }
   const ehCamera = gesto => gesto === 'girar' || gesto === 'deslocar';
+  // nas vistas em que o esquerdo com Shift não tem outro uso, ele também desloca a câmera
+  const comShift = (gesto, e) => gesto === 'acao' && e.shiftKey && !e.ctrlKey && !e.metaKey ? 'deslocar' : gesto;
+
+  // PURO: cursor e rótulo do modo (null = o de sempre da vista). gesto: o arraste em curso ('girar', 'deslocar',
+  // 'mover' ou 'copiar'). Parado: teclas apertadas e o que há sob o ponteiro (mover, copiar).
+  const modo = (cursor, rotulo) => ({ cursor, rotulo });
+  const MODOS = { girar: modo('grabbing', 'Girando a câmera'), deslocar: modo('move', 'Movendo a câmera'), mover: modo('move', 'Movendo a peça'), copiar: modo('copy', 'Copiando a peça') };
+  function cursorDoModo({ gesto, shift, ctrl, alt, mover, copiar, armada, podeGirar = true }) {
+    if (gesto) return MODOS[gesto] || null;
+    if (alt) return shift ? MODOS.deslocar : podeGirar ? modo('grab', 'Girar a câmera') : null;
+    if (copiar && (shift || (armada && !ctrl))) return modo('copy', 'Copiar a peça');
+    if (shift) return MODOS.deslocar;
+    return ctrl && mover ? modo('move', 'Mover a peça') : null;
+  }
+
+  // navegador: põe o cursor no desenho (el) e o rótulo na caixa dele. Chamar depois de ligar os ouvintes da vista,
+  // para valer por cima do cursor dela. consultar(estado) devolve { cursor, rotulo } ou null.
+  function ligarCursor({ el, caixa, janela, consultar }) {
+    const doc = el.ownerDocument, win = janela || doc.defaultView;
+    const rotulo = doc.createElement('div');
+    rotulo.className = 'g3d-modo'; rotulo.hidden = true; rotulo.setAttribute('aria-hidden', 'true');
+    caixa.appendChild(rotulo);
+    const estado = { shift: false, ctrl: false, alt: false, dentro: false, gesto: null, x: 0, y: 0 };
+    let posto = null;
+    // o rótulo anda junto do ponteiro, sem sair do desenho
+    function junto() {
+      if (!estado.dentro || !caixa.getBoundingClientRect) return;
+      const r = caixa.getBoundingClientRect();
+      rotulo.style.left = Math.max(4, Math.min(estado.x - r.left + 16, r.width - rotulo.offsetWidth - 4)) + 'px';
+      rotulo.style.top = Math.max(4, Math.min(estado.y - r.top + 18, r.height - rotulo.offsetHeight - 4)) + 'px';
+      rotulo.style.bottom = 'auto';
+    }
+    function atualizar() {
+      const r = estado.dentro || estado.gesto ? consultar(estado) : null;
+      rotulo.hidden = !r;
+      if (r) { rotulo.textContent = r.rotulo; el.style.cursor = posto = r.cursor; junto(); return; }
+      // só desfaz o cursor que ele mesmo pôs: o que a vista escreveu depois fica
+      if (posto !== null && el.style.cursor === posto) el.style.cursor = '';
+      posto = null;
+    }
+    const teclas = e => { estado.shift = !!e.shiftKey; estado.ctrl = !!(e.ctrlKey || e.metaKey); estado.alt = !!e.altKey; };
+    const digitando = () => { const a = doc.activeElement; return !!a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName || '') && !a.readOnly; };
+    const naTecla = e => { teclas(digitando() ? {} : e); atualizar(); };
+    const noPonteiro = e => {
+      estado.dentro = !ehDedo(e);
+      teclas(e); estado.x = e.clientX; estado.y = e.clientY;
+      atualizar();
+    };
+    const fora = () => { estado.dentro = false; atualizar(); };
+    const semFoco = () => { teclas({}); estado.dentro = false; estado.gesto = null; atualizar(); };
+    const noElemento = [['pointermove', noPonteiro], ['pointerdown', noPonteiro], ['pointerup', noPonteiro], ['pointerleave', fora]];
+    const naJanela = [['keydown', naTecla], ['keyup', naTecla], ['blur', semFoco]];
+    noElemento.forEach(([t, f]) => el.addEventListener(t, f));
+    naJanela.forEach(([t, f]) => win.addEventListener(t, f, true));
+    return {
+      gesto(g) { estado.gesto = g || null; atualizar(); },
+      atualizar,
+      destruir() {
+        noElemento.forEach(([t, f]) => el.removeEventListener(t, f));
+        naJanela.forEach(([t, f]) => win.removeEventListener(t, f, true));
+        rotulo.remove();
+      }
+    };
+  }
 
   // quanto o ponto olhado anda quando se arrasta (dx, dy) px sem girar: a cena acompanha o ponteiro
   function deslocarVista(az, el, dist, fov, alturaTela, dx, dy) {
@@ -67,5 +131,5 @@
     };
   }
 
-  return { classificar, ehCamera, ehDedo, deslocarVista, semRolagemDoMeio, usouAlt, toqueLongo };
+  return { classificar, ehCamera, ehDedo, comShift, cursorDoModo, ligarCursor, deslocarVista, semRolagemDoMeio, usouAlt, toqueLongo };
 });

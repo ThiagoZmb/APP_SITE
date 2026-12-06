@@ -6,15 +6,16 @@
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
   const lib = noNode
-    ? fabrica(require('./calculo/movel.js'), require('./calculo/movel_frentes.js'), require('./montador_envio.js'), require('./montador3d.js'), require('./montador_paineis.js'), require('./montador_biblioteca.js'), require('./montador_menu.js'), require('./montador_salvos.js'), raiz)
-    : fabrica(raiz.Movel, raiz.MovelFrentes, raiz.MontadorEnvio, raiz.Montador3D, raiz.MontadorPaineis, raiz.MontadorBiblioteca, raiz.MontadorMenu, raiz.MontadorSalvos, raiz);
+    ? fabrica(require('./calculo/movel.js'), require('./calculo/movel_frentes.js'), require('./montador_envio.js'), require('./montador3d.js'), require('./montador_paineis.js'), require('./montador_biblioteca.js'), require('./montador_menu.js'), require('./montador_salvos.js'), require('./calculo/movel_aberturas.js'), require('./calculo/movel_info.js'), require('./montador_simulador.js'), raiz)
+    : fabrica(raiz.Movel, raiz.MovelFrentes, raiz.MontadorEnvio, raiz.Montador3D, raiz.MontadorPaineis, raiz.MontadorBiblioteca, raiz.MontadorMenu, raiz.MontadorSalvos, raiz.MovelAberturas, raiz.MovelInfo, raiz.MontadorSimulador, raiz);
   if (noNode) module.exports = lib;
   else raiz.MontadorTela = lib;
-})(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, Envio, Cena, Paineis, Biblioteca, Menu, Salvos, raiz) {
+})(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, Envio, Cena, Paineis, Biblioteca, Menu, Salvos, Aberturas, Info, Simulador, raiz) {
   'use strict';
 
-  const CHAVE = 'montador_movel_rascunho';
+  const CHAVE = 'montador_movel_rascunho', CHAVE_FUNDO = 'montador_fundo';
   const FRENTES = ['Porta de giro', 'Porta basculante', 'Frente de gaveta'];
+  const DURACAO = 700; // ms do movimento de abrir ou fechar
   const copia = o => JSON.parse(JSON.stringify(o));
 
   function ligar({ doc, armazem, deps }) {
@@ -22,16 +23,33 @@
     const temWebgl = deps.webgl || (() => !!(raiz.Desenho3D && raiz.Desenho3D.webglDisponivel()));
     const confirmar = deps.confirmar || (t => raiz.confirm(t));
     const depois = deps.depois || (f => raiz.setTimeout(f, 0));
-    let hist = null, sel = null, painel = null, cena = null, abertas = false, verCotas = true, vista = 'frente';
+    let hist = null, sel = null, cena = null, verCotas = true, vista = 'frente';
+    // painel "Ferramentas – Propriedades": ferramenta escolhida ('peca' = propriedades) e se o conteúdo está recolhido
+    const estreito = deps.estreito || (() => !!(raiz.matchMedia && raiz.matchMedia('(max-width: 899px)').matches));
+    let ferramenta = 'peca', recolhido = estreito();
+    // abertura das frentes, só para ver (não é salva nem entra no Desfazer): todas, ou cada uma de 0 a 1 em `fracoes`
+    let abertas = false, fracoes = {}, animacao = 0, animando = false;
+    const semMovimento = () => !!(raiz.matchMedia && raiz.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const proximoQuadro = deps.quadro || (raiz.requestAnimationFrame ? f => { if (semMovimento()) f(null); else raiz.requestAnimationFrame(f); } : null);
     let previa = null, baseArraste = null, borda = null, guias = [];
     // armada: botão Copiar esperando o arraste ({ id, todas }); copiando/copiaEmCurso: o arraste de cópia
-    let armada = null, copiando = null, copiaEmCurso = null, menuDe = null;
+    let armada = null, copiando = null, copiaEmCurso = null, menuDe = null, arrastada = null;
+    // fundo do desenho: preferência deste navegador
+    let claro = false;
+    try { claro = armazem.getItem(CHAVE_FUNDO) === 'claro'; } catch (_) { /* sem armazenamento */ }
+    const BLOQUEADA = 'Peça bloqueada: use o botão direito (ou toque e segure) para desbloquear.';
     // menu do botão direito sobre a peça (toque longo; Shift+F10 ou a tecla de menu)
     const menu = deps.menu || Menu.ligar({ doc, janela: raiz });
     const ARRASTE_PARA_COPIAR = 'Arraste a peça para copiar.';
     // estado dos botões de vista
     const marcarVista = () => {
-      for (const [id, ligado] of [['mv-frente', vista === 'frente'], ['mv-girar', vista === 'livre'], ['mv-abrir-frentes', abertas], ['mv-cotas', verCotas]]) no(id).setAttribute('aria-pressed', String(ligado));
+      for (const [id, ligado] of [['mv-frente', vista === 'frente'], ['mv-girar', vista === 'livre'], ['mv-abrir-frentes', algumaAberta()], ['mv-cotas', verCotas], ['mv-fundo', claro]]) no(id).setAttribute('aria-pressed', String(ligado));
+      no('mv-abrir-frentes').textContent = algumaAberta() ? 'Fechar portas' : 'Abrir portas';
+    };
+    const aplicarFundo = () => {
+      no('mv-palco').className = claro ? 'mv-palco mv-claro' : 'mv-palco';
+      if (cena && cena.fundo) cena.fundo(claro);
+      marcarVista();
     };
     // "Adicionar as restantes" (deps.lote, do orcamentos.html): a pergunta e o resumo usam as janelas de sempre
     const envio = Envio.ligar({ doc, deps: { aplicar: async (g, memoria) => { fechar(); await deps.aplicar(g, memoria); },
@@ -51,8 +69,8 @@
     }
     // móvel vindo da biblioteca: um passo no Desfazer (sem móvel em montagem, começa um histórico)
     function carregarMovel(movel) {
-      menu.fechar(); desarmar(); limparArraste(); cartaoNaFrente(true);
-      sel = null; painel = null; aviso('');
+      menu.fechar(); desarmar(); limparArraste(); cartaoNaFrente(true); fecharFrentes();
+      sel = null; ferramenta = 'peca'; recolhido = estreito(); aviso('');
       if (hist) { trocarFeitos(hist.atual().vinculo, movel.vinculo); hist.aplicar(movel); }
       else { envio.restaurarFeitos([]); hist = Movel.historico(movel); }
       atualizar(); salvar();
@@ -66,7 +84,7 @@
     }
     // peça que se copia arrastando: as do móvel, menos o fundo (que não se arrasta)
     function copiavel(id) {
-      const p = Number.isInteger(id) && hist && hist.atual().pecas.find(q => q.id === id);
+      const p = Number.isInteger(id) && hist && !Movel.bloqueada(hist.atual(), id) && hist.atual().pecas.find(q => q.id === id);
       return !!cena && !!p && p.tipo !== 'fundo' ? { todas: p.tipo === 'prateleira' } : null;
     }
     function desarmar() {
@@ -82,21 +100,40 @@
       aviso(ARRASTE_PARA_COPIAR);
       atualizar();
     }
-    function abrirMenu(x, y) {
-      const item = Paineis.arvore(hist.atual()).flatMap(g => g.itens).find(i => i.id === sel);
-      if (!item) return;
+    const haBloqueadas = () => !!(hist && (hist.atual().bloqueadas || []).length);
+    // id = a peça do menu (a solta já está selecionada; a bloqueada nunca fica) ou null (o vazio do desenho)
+    function abrirMenu(x, y, id = sel) {
+      const item = id === null ? null : Paineis.arvore(hist.atual()).flatMap(g => g.itens).find(i => i.id === id);
+      if (id === null ? !haBloqueadas() : !item) return false;
       menuDe = sel;
-      menu.abrir({ titulo: item.texto, x, y, itens: Menu.itens({ id: sel, pode: copiavel(sel), armada, duplicar, copiar: armar, apagar }) });
+      const bloqueada = id !== null && Movel.bloqueada(hist.atual(), id);
+      menu.abrir({ titulo: item ? item.texto : 'Desenho', x, y, itens: Menu.itens({ id, pode: copiavel(id), armada, duplicar, copiar: armar, apagar,
+        bloqueada, bloquear: sim => bloquear(id, sim), haBloqueadas: haBloqueadas(), desbloquearTudo: () => bloquear(null, false) }) });
+      return true;
+    }
+    // id null = todas
+    function bloquear(id, sim) {
+      if (!hist) return;
+      aviso('');
+      commit(id === null ? Movel.desbloquearTudo(hist.atual()) : Movel.bloquear(hist.atual(), id, sim));
     }
     // Shift+F10 ou a tecla de menu: abre junto da peça escolhida
     function menuPeloTeclado() {
       const r = no('mv-quadro').getBoundingClientRect();
       const p = (cena && cena.posicaoSelecionada && cena.posicaoSelecionada()) || { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-      abrirMenu(p.x, p.y);
+      abrirMenu(p.x, p.y, sel);
     }
     function commit(movel) {
+      // bloqueio de peça que deixou de existir (apagada ou desligada) não fica para trás
+      if (movel.bloqueadas) {
+        const ficam = movel.bloqueadas.filter(i => existe(movel, i));
+        if (ficam.length !== movel.bloqueadas.length) {
+          movel = { ...movel, bloqueadas: ficam };
+          if (!ficam.length) delete movel.bloqueadas;
+        }
+      }
       if (JSON.stringify(movel) !== JSON.stringify(hist.atual())) hist.aplicar(movel);
-      if (sel !== null && !existe(movel, sel)) sel = null;
+      if (sel !== null && !existe(movel, sel)) soltarSelecao();
       atualizar();
       salvar();
     }
@@ -114,30 +151,141 @@
     }
     const mudar = fn => { const m = copia(hist.atual()); fn(m); return { ok: true, movel: m }; };
 
-    // ---------- cartão ----------
-    const modoDoCartao = () => sel !== null ? 'peca' : painel;
-    const selecionar = id => {
+    // ---------- painel ----------
+    const modoDoCartao = () => ferramenta;
+    const ehFrente = id => !!hist && hist.atual().frentes.some(f => f.id === id);
+    // mostra o que foi escolhido: a ferramenta Aberturas fica se o escolhido é uma frente; senão, as propriedades
+    function mostrarEscolhido(id, abrirPainel) {
+      if (!(ferramenta === 'aberturas' && ehFrente(id))) ferramenta = 'peca';
+      if (abrirPainel) recolhido = false;
+    }
+    function soltarSelecao() {
+      sel = null;
+      if (estreito() && ferramenta === 'peca') recolhido = true;
+    }
+    // pedido = veio da lista ou do resumo (abre o painel também na tela larga); do desenho, o painel recolhido na tela
+    // larga continua recolhido, senão o desenho mudaria de tamanho no meio do gesto
+    const selecionar = (id, pedido) => {
+      if (id !== null && hist && Movel.bloqueada(hist.atual(), id)) return aviso(BLOQUEADA);
+      if (no('mv-msg').textContent === BLOQUEADA) aviso('');
       const outra = id !== sel;
-      sel = id; painel = null; atualizar();
+      if (id === null) soltarSelecao();
+      else { sel = id; mostrarEscolhido(id, pedido || estreito()); }
+      atualizar();
       if (outra) no('mv-cartao-corpo').scrollTop = 0;
     };
-    // enquanto se arrasta no desenho o cartão sai da frente (o enquadramento está parado)
-    const cartaoNaFrente = sim => { no('mv-cartao').style.visibility = sim ? '' : 'hidden'; };
-    const mostrarPainel = qual => { painel = modoDoCartao() === qual ? null : qual; sel = null; atualizar(); };
-    const fecharCartao = () => { sel = null; painel = null; atualizar(); };
+    // na tela estreita o painel é uma folha por cima do desenho: enquanto se arrasta, ela sai da frente
+    const cartaoNaFrente = sim => { no('mv-cartao').style.visibility = sim || !estreito() ? '' : 'hidden'; };
+    // botão da lista de ferramentas: abre a ferramenta; tocar na que está aberta recolhe
+    const mostrarPainel = qual => {
+      if (ferramenta === qual && !recolhido) recolhido = true;
+      else { ferramenta = qual; recolhido = false; }
+      atualizar();
+      no('mv-cartao-corpo').scrollTop = 0;
+    };
+    const recolher = () => { recolhido = !recolhido; atualizar(); };
     const cartao = Paineis.ligar({ doc, ctx: {
-      movel: () => hist.atual(), sel: () => sel, selecionar, commit, tentar,
+      movel: () => hist.atual(), sel: () => sel, selecionar: id => selecionar(id, true), commit, tentar,
       apagar: () => apagar(),
       duplicar: () => duplicar(),
       copiavel, copiar: armar,
-      armada: () => armada
+      armada: () => armada,
+      desbloquear: id => bloquear(id, false),
+      abertura: id => fracaoDe(id)
+    } });
+    const simulador = Simulador.ligar({ doc, ctx: {
+      movel: () => hist.atual(), sel: () => sel, selecionar: id => selecionar(id, true),
+      abertura: id => fracaoDe(id), abrirFrente: (id, f) => abrirFrente(id, f), moverFrente: (id, f) => moverFrente(id, f),
+      abrirTodas: sim => abrirTodas(sim), batidas: () => batidasDe(atual())
     } });
 
     function paineis() {
       if (!hist) return;
       const foco = doc.activeElement && doc.activeElement.id;
       cartao.desenhar(modoDoCartao());
+      simulador.desenhar();
       if (foco && /^mvc-/.test(foco)) { const n = doc.getElementById(foco); if (n && n.focus) n.focus(); }
+    }
+    function estadoDoPainel() {
+      no('mv-cartao').className = recolhido ? 'mv-painel mv-recolhido' : 'mv-painel';
+      no('mv-cartao-corpo').hidden = recolhido;
+      const b = no('mv-cartao-fechar'), texto = recolhido ? 'Mostrar o painel' : 'Recolher o painel';
+      b.setAttribute('aria-label', texto); b.setAttribute('aria-expanded', String(!recolhido)); b.title = texto;
+      no('mv-status-sel').textContent = hist ? Info.status(atual(), sel) : '';
+    }
+
+    // ---------- abertura das frentes (só visualização) ----------
+    function fracaoDe(id) { return fracoes[id] !== undefined ? fracoes[id] : abertas ? 1 : 0; }
+    function algumaAberta() { return abertas || (!animando && Object.values(fracoes).some(f => f > 0)); }
+    function aberturasDe(m) {
+      const saida = {};
+      for (const q of Aberturas.movimentos(m)) if (fracaoDe(q.id) > 0) saida[q.id] = fracaoDe(q.id);
+      return saida;
+    }
+    const batidasDe = m => Aberturas.batidas(m, aberturasDe(m));
+    function movimentou() {
+      desenhar();
+      marcarVista();
+      simulador.atualizar();
+      cartao.atualizarAbertura();
+    }
+    // anda das aberturas atuais até `alvos`; fim() deixa o estado final
+    function animar(alvos, fim) {
+      const vez = ++animacao, ids = Object.keys(alvos);
+      const de = Object.fromEntries(ids.map(id => [id, fracaoDe(Number(id))]));
+      const terminar = () => { animando = false; fim(); movimentou(); };
+      if (!proximoQuadro || !ids.length) return terminar();
+      animando = true;
+      fracoes = { ...fracoes, ...de };
+      marcarVista();
+      let comeco = null;
+      const passo = agora => {
+        if (vez !== animacao || !hist) return;
+        if (comeco === null) comeco = agora;
+        // sem relógio (movimento reduzido): vai direto ao fim
+        const k = agora === null ? 1 : Math.min(1, (agora - comeco) / DURACAO);
+        if (k >= 1) return terminar();
+        for (const id of ids) fracoes[id] = de[id] + (alvos[id] - de[id]) * Aberturas.suave(k);
+        movimentou();
+        proximoQuadro(passo);
+      };
+      proximoQuadro(passo);
+    }
+    // de frente a gaveta andando não aparece: o movimento é visto no 3D
+    function verOMovimento() { if (cena && vista === 'frente') verDe('livre'); }
+    function abrirTodas(sim) {
+      if (!hist) return;
+      const alvos = Object.fromEntries(Aberturas.movimentos(hist.atual()).map(q => [q.id, sim ? 1 : 0]));
+      const agora = Object.fromEntries(Object.keys(alvos).map(id => [id, fracaoDe(Number(id))]));
+      abertas = sim;
+      fracoes = agora;
+      if (sim) verOMovimento();
+      animar(alvos, () => { fracoes = {}; });
+    }
+    // todas fechadas de uma vez (móvel trocado)
+    function fecharFrentes() { animacao++; animando = false; abertas = false; fracoes = {}; }
+    function guardarAbertura(id, f) {
+      if (f > 0) fracoes[id] = f;
+      else if (abertas) fracoes[id] = 0;
+      else delete fracoes[id];
+      // sem nenhuma aberta, uma frente nova não deve nascer aberta
+      if (abertas && !Aberturas.movimentos(hist.atual()).some(q => fracaoDe(q.id) > 0)) { abertas = false; fracoes = {}; }
+    }
+    // interrompe o que estiver andando, deixando cada frente onde está
+    function parar() { animacao++; animando = false; }
+    function abrirFrente(id, f) {
+      if (!hist) return;
+      parar();
+      if (f > 0 && !(fracaoDe(id) > 0)) verOMovimento();
+      guardarAbertura(id, Math.min(1, Math.max(0, f)));
+      movimentou();
+    }
+    function moverFrente(id, alvo) {
+      if (!hist) return;
+      parar();
+      if (alvo > 0) verOMovimento();
+      fracoes[id] = fracaoDe(id);
+      animar({ [id]: alvo }, () => guardarAbertura(id, alvo));
     }
 
     // diz à cena quanto do palco o cartão, os botões e o resumo cobrem, para o móvel não ficar escondido
@@ -147,7 +295,9 @@
       const quadro = medida('mv-quadro'), vistaH = alturaDaVista(), resumo = no('mv-resumo').hidden ? 0 : medida('mv-resumo').height;
       // em cima: os botões de vista
       const cima = vistaH ? vistaH + 16 : 0;
-      cena.livre(Cena.ocupado(quadro, no('mv-cartao').hidden ? null : medida('mv-cartao'), { cima, baixo: resumo ? resumo + 10 : 0 }));
+      // o painel só conta quando está por cima do desenho (folha da tela estreita)
+      const p = medida('mv-cartao'), sobre = p.width > 0 && p.left < quadro.right && p.right > quadro.left && p.top < quadro.bottom && p.bottom > quadro.top;
+      cena.livre(Cena.ocupado(quadro, sobre ? p : null, { cima, baixo: resumo ? resumo + 10 : 0 }));
     }
     const alturaDaVista = () => no('mv-vista').hidden ? 0 : no('mv-vista').getBoundingClientRect().height || 0;
     function desenhar() {
@@ -155,8 +305,19 @@
       const m = atual(), frente = m.frentes.some(f => f.id === sel) ? sel : null;
       areaLivre();
       // copiando: o móvel e a matriz ficam parados e só o fantasma anda
-      const caixas = Cena.caixasDaCena(m, { abertas, selecionado: copiaEmCurso ? null : sel, fantasmas: copiaEmCurso && copiaEmCurso.fantasmas });
-      cena.desenhar(caixas, verCotas ? Cena.cotas(m) : [], guias, frente, Frentes.medir(m));
+      const aberturas = aberturasDe(m), batendo = batidasDe(m).map(b => b.id);
+      const caixas = Cena.caixasDaCena(m, { aberturas, batendo, selecionado: copiaEmCurso ? null : sel, fantasmas: copiaEmCurso && copiaEmCurso.fantasmas });
+      cena.desenhar(caixas, verCotas ? Cena.cotas(m, Object.keys(aberturas).map(Number)) : [], guias, frente, Frentes.medir(m), cotasVivas(m), Cena.eixos(m));
+    }
+    // cotas da peça: ao vivo enquanto se move ou copia; na peça parada e escolhida, clicáveis (com "Cotas" ligado)
+    function cotasVivas(m) {
+      if (borda) return null;
+      const arrastando = !!(previa || copiaEmCurso);
+      if (!arrastando && !verCotas) return null;
+      const id = arrastando ? arrastada : sel;
+      const bloco = copiaEmCurso ? copiaEmCurso.fantasmas[0] : Number.isInteger(id) && Movel.resolver(m).blocos.find(q => q.id === id);
+      const f = bloco && Movel.folgas(copiaEmCurso ? hist.atual() : m, bloco, copiaEmCurso ? copiaEmCurso.fantasmas.slice(1) : []);
+      return f ? { id, editavel: !arrastando, linhas: Cena.cotasDaPeca(bloco, f) } : null;
     }
 
     function pendentes() {
@@ -170,10 +331,13 @@
       no('mv-corpo').hidden = !hist;
       no('mv-barra-acoes').hidden = !hist;
       const m = hist && hist.atual();
+      if (m && sel !== null && Movel.bloqueada(m, sel)) soltarSelecao();
       no('mv-titulo-medidas').textContent = m ? `A ${m.altura} × L ${m.largura} × P ${m.profundidade}` : '';
       if (armada && armada.id !== sel) desarmar();
       if (menu.aberto() && menuDe !== sel) menu.fechar();
       no('mv-desfazer').disabled = !(hist && hist.podeDesfazer());
+      estadoDoPainel();
+      marcarVista();
       // sem móvel (primeira vez ou "Novo móvel") a lista não é mexida: as marcas de "feito" são do móvel
       if (hist) pendentes();
       if (no('mv-camada').hidden || !hist) return;
@@ -186,10 +350,12 @@
       if (!hist) return;
       const m = hist.atual(), c = Movel.caixaDe(m);
       const p = ponto || { x: (c.x0 + c.x1) / 2, y: (c.y0 + c.y1) / 2 };
-      if (tipo === 'rodape') { sel = 'rodape'; painel = null; return tentar(mudar(n => { n.rodape = n.rodape || { altura: 100, recuo: 50 }; })); }
+      if (tipo === 'rodape') { sel = 'rodape'; mostrarEscolhido(sel, estreito()); return tentar(mudar(n => { n.rodape = n.rodape || { altura: 100, recuo: 50 }; })); }
+      // a frente nova ainda não está no móvel: Aberturas continua aberta para ela
+      const nova = (id, frente) => { sel = id; if (!(frente && ferramenta === 'aberturas')) ferramenta = 'peca'; if (estreito()) recolhido = false; };
       if (Paineis.NOME_FRENTE[tipo]) {
         const r = Frentes.adicionar(m, tipo, p.x, p.y);
-        if (r.ok) { sel = r.id; painel = null; }
+        if (r.ok) nova(r.id, true);
         return tentar(r);
       }
       let r = Movel.inserir(m, tipo, p.x, p.y);
@@ -203,7 +369,7 @@
         const emPe = Movel.eixoDe(tipo) === 'x';
         r = Movel.inserir(m, tipo, p.x + (emPe ? i * 100 : 0), p.y + (emPe ? 0 : i * 100));
       }
-      if (r.ok) { sel = r.id; painel = null; }
+      if (r.ok) nova(r.id, false);
       tentar(r);
     }
     function duplicar() {
@@ -219,7 +385,7 @@
       const r = id === 'rodape' ? mudar(m => { m.rodape = null; })
         : lado ? semLado()
         : { ok: true, movel: Movel.apagar(hist.atual(), id) };
-      if (r.ok) sel = null;
+      if (r.ok) soltarSelecao();
       tentar(r);
     }
     function desfazer() {
@@ -227,7 +393,7 @@
       desarmar();
       if (!hist || !hist.podeDesfazer()) return atualizar();
       const antes = hist.atual().vinculo;
-      hist.desfazer(); sel = null; aviso('');
+      hist.desfazer(); soltarSelecao(); aviso('');
       trocarFeitos(antes, hist.atual().vinculo);
       atualizar(); salvar();
     }
@@ -256,17 +422,18 @@
       const baixo = b.lado === 'esq' || b.lado === 'baixo';
       return (baixo ? b[eixo] <= r.caixa[eixo + '0'] + 60 : b[eixo] >= r.caixa[eixo + '1'] - 60) ? 'caixa' : null;
     }
-    function limparArraste() { previa = null; baseArraste = null; borda = null; guias = []; copiando = null; copiaEmCurso = null; }
+    function limparArraste() { previa = null; baseArraste = null; borda = null; guias = []; copiando = null; copiaEmCurso = null; arrastada = null; }
     // larga o arraste sem aplicar nada
     function cancelarArraste() { limparArraste(); cartaoNaFrente(true); atualizar(); }
     const avisosDaCena = {
       aoSelecionar(id) { selecionar(id); },
-      // modoTeclado: 'uma' | 'todas' | null (a cena fixa ao apertar); planoZ: na vista 3D, a face em que se arrasta
+      // modoTeclado: 'uma' | 'todas' | 'mover' | null (a cena fixa ao apertar); planoZ: na vista 3D, a face em que se arrasta
       aoArrastar(id, x, y, semIma, modoTeclado, planoZ) {
         if (!baseArraste) {
           baseArraste = hist.atual();
           const botao = armada && armada.id === id ? (armada.todas ? 'todas' : 'uma') : null;
-          copiando = copiavel(id) ? modoTeclado || botao : null;
+          copiando = copiavel(id) && modoTeclado !== 'mover' ? modoTeclado || botao : null;
+          arrastada = id;
         }
         const tolerancia = 10 * (cena.mmPorPx() || 2);
         const r = copiando ? Movel.copiarArrastando(baseArraste, id, copiando === 'todas', x, y, tolerancia, semIma)
@@ -291,7 +458,7 @@
         if (feita) {
           desarmar();
           if (!feita.ids.length) { aviso('A cópia ficaria em cima de outra peça.'); return atualizar(); }
-          sel = feita.id === null ? feita.ids[0] : feita.id; painel = null; aviso('');
+          sel = feita.id === null ? feita.ids[0] : feita.id; mostrarEscolhido(sel, false); aviso('');
           return commit(feita.movel);
         }
         if (movida) return commit(movida);
@@ -305,9 +472,17 @@
       aoCancelar() { cancelarArraste(); },
       armada: () => armada && armada.id,
       aoMenu(id, x, y) {
-        if (!hist || previa || copiaEmCurso || borda || !existe(hist.atual(), id)) return;
+        if (!hist || previa || copiaEmCurso || borda) return false;
+        if (id === null || Movel.bloqueada(hist.atual(), id)) return abrirMenu(x, y, id);
+        if (!existe(hist.atual(), id)) return false;
         selecionar(id);
-        abrirMenu(x, y);
+        return abrirMenu(x, y);
+      },
+      aoDigitarCota(id, qual, texto) {
+        if (!hist) return;
+        const r = Movel.afastar(hist.atual(), id, qual, texto);
+        tentar(r);
+        if (r.ok && r.ajustada !== null) aviso(`Distância ajustada para ${r.ajustada} mm: é o que cabe no vão.`);
       },
       aoErro(t) { aviso(t); }
     };
@@ -322,6 +497,7 @@
           no('mv-quadro').replaceChildren();
           cena = (deps.criarCena || Cena.criar)(no('mv-quadro'), avisosDaCena);
           cena.vista(vista);
+          if (cena.fundo) cena.fundo(claro);
         } else {
           no('mv-vista').hidden = true;
           const p = doc.createElement('p');
@@ -337,6 +513,7 @@
       if (doc.body) doc.body.style.overflow = '';
       menu.fechar();
       salvos.fechar();
+      parar();
       if (cena) { cena.destruir(); cena = null; }
       desarmar();
       limparArraste();
@@ -350,14 +527,16 @@
       no('mv-erro').textContent = r.ok ? '' : r.erro;
       if (!r.ok) return;
       r.movel.vinculo = Salvos.novoVinculo();
-      hist = Movel.historico(r.movel); sel = null; painel = null;
+      fecharFrentes();
+      hist = Movel.historico(r.movel); sel = null; ferramenta = 'peca'; recolhido = estreito();
       envio.restaurarFeitos([]);
       atualizar(); salvar();
       if (cena && cena.zoom) cena.zoom(0);
     });
     no('mv-novo').addEventListener('click', () => {
       if (!confirmar('Começar um móvel novo? O móvel em montagem será descartado quando você criar o outro.')) return;
-      hist = null; sel = null; painel = null; aviso('');
+      fecharFrentes();
+      hist = null; sel = null; ferramenta = 'peca'; aviso('');
       atualizar();
     });
     const verDe = nome => {
@@ -368,9 +547,14 @@
     };
     no('mv-frente').addEventListener('click', () => verDe('frente'));
     no('mv-girar').addEventListener('click', () => verDe('livre'));
-    no('mv-abrir-frentes').addEventListener('click', () => { abertas = !abertas; no('mv-abrir-frentes').textContent = abertas ? 'Fechar frentes' : 'Abrir frentes'; marcarVista(); desenhar(); });
+    no('mv-abrir-frentes').addEventListener('click', () => abrirTodas(!algumaAberta()));
+    no('mv-fundo').addEventListener('click', () => {
+      claro = !claro;
+      try { armazem.setItem(CHAVE_FUNDO, claro ? 'claro' : 'escuro'); } catch (_) { /* sem armazenamento */ }
+      aplicarFundo();
+    });
     no('mv-cotas').addEventListener('click', () => { verCotas = !verCotas; marcarVista(); desenhar(); });
-    for (const [id, passo] of [['mv-menos', -1], ['mv-ajustar', 0], ['mv-mais', 1]]) no(id).addEventListener('click', () => { if (cena && cena.zoom) cena.zoom(passo); });
+    for (const [id, passo] of [['mv-menos', -1], ['mv-mais', 1]]) no(id).addEventListener('click', () => { if (cena && cena.zoom) cena.zoom(passo); });
     const MODELOS = ['caixote', 'tamponado', 'vazio'];
     for (const nome of MODELOS) {
       no('mv-modelo-' + nome).addEventListener('click', () => {
@@ -382,10 +566,9 @@
     if (raiz.addEventListener) raiz.addEventListener('resize', () => { if (!no('mv-camada').hidden) desenhar(); });
     no('mv-desfazer').addEventListener('click', desfazer);
     no('mv-salvar').addEventListener('click', () => { menu.fechar(); salvos.salvar(); });
-    for (const id of ['mv-biblioteca-abrir', 'mv-biblioteca-inicio']) no(id).addEventListener('click', () => { menu.fechar(); salvos.abrir(); });
-    no('mv-ver-movel').addEventListener('click', () => mostrarPainel('movel'));
-    no('mv-ver-pecas').addEventListener('click', () => mostrarPainel('lista'));
-    no('mv-cartao-fechar').addEventListener('click', fecharCartao);
+    for (const id of ['mv-biblioteca-abrir', 'mv-biblioteca-inicio', 'mv-faixa-biblioteca']) no(id).addEventListener('click', () => { menu.fechar(); salvos.abrir(); });
+    for (const [id, qual] of [['mv-ver-aberturas', 'aberturas'], ['mv-ver-pecas', 'lista'], ['mv-ver-movel', 'movel'], ['mv-ver-propriedades', 'peca']]) no(id).addEventListener('click', () => mostrarPainel(qual));
+    no('mv-cartao-fechar').addEventListener('click', recolher);
     no('mv-levar').addEventListener('click', () => { fechar(); const l = no('mv-pendentes'); if (l.scrollIntoView) l.scrollIntoView({ block: 'center' }); });
     if (doc.addEventListener) doc.addEventListener('keydown', e => {
       if (no('mv-camada').hidden) return;
@@ -397,9 +580,13 @@
       if (e.key === 'Escape') {
         const naCena = !!(cena && cena.cancelar && cena.cancelar());
         if (naCena || baseArraste || borda) { desarmar(); cancelarArraste(); }
-        else if (armada) { desarmar(); atualizar(); } else if (modoDoCartao()) fecharCartao(); else fechar();
+        else if (armada) { desarmar(); atualizar(); }
+        // solta a peça; na tela estreita, depois recolhe a folha; por último sai da camada
+        else if (sel !== null) { soltarSelecao(); atualizar(); }
+        else if (estreito() && !recolhido) recolher();
+        else fechar();
       }
-      else if (!digitando && sel !== null && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) { e.preventDefault(); menuPeloTeclado(); }
+      else if (!digitando && (sel !== null || haBloqueadas()) && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) { e.preventDefault(); menuPeloTeclado(); }
       else if (!digitando && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); apagar(); }
       else if (!digitando && (e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'z') { e.preventDefault(); desfazer(); }
     });
@@ -413,6 +600,7 @@
       hist = Movel.historico(guardado.movel); envio.restaurarFeitos(guardado.feitos);
     }
     Biblioteca.ligar({ doc, deps: { inserir: tipo => inserir(tipo), soltar } });
+    aplicarFundo();
     atualizar();
 
     return {

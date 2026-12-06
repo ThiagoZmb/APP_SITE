@@ -52,6 +52,10 @@
     const cores = Object.entries(m.cores || {})
       .filter(([k, v]) => /^[a-z]{1,20}$/.test(k) && typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)).slice(0, LIMITES.cores);
     if (cores.length) s.cores = Object.fromEntries(cores);
+    // peças bloqueadas: só as que existem (rodapé e tamponamento são texto); móvel sem bloqueio não ganha o campo
+    const existentes = new Set([...s.pecas, ...s.frentes].map(p => p.id));
+    const bloqueadas = [...new Set(m.bloqueadas || [])].filter(i => typeof i === 'string' || existentes.has(i));
+    if (bloqueadas.length) s.bloqueadas = bloqueadas;
     return s;
   }
 

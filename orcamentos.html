@@ -615,7 +615,7 @@
         #toasts .toast { max-width: 380px; font-size: 14px; }
     </style>
     <link rel="stylesheet" href="auditoria_calculo.css?v=202611230900">
-    <link rel="stylesheet" href="montador.css?v=202612132200">
+    <link rel="stylesheet" href="montador.css?v=202612150000">
     <script src="layout.js?v=202612061600" defer></script>
 </head>
 <body>
@@ -1125,9 +1125,6 @@
         <div class="mv-topo">
             <h3>Montar móvel</h3><span id="mv-titulo-medidas" class="mv-titulo-medidas"></span>
             <div id="mv-barra-acoes" class="mv-barra-acoes">
-                <button type="button" class="btn-mini" id="mv-ver-movel" aria-pressed="false">Móvel</button>
-                <button type="button" class="btn-mini" id="mv-ver-pecas" aria-pressed="false">Peças</button>
-                <span class="mv-separa"></span>
                 <button type="button" class="btn-mini" id="mv-desfazer">↶ Desfazer</button>
                 <button type="button" class="btn-mini" id="mv-novo">Novo móvel</button>
                 <span class="mv-separa"></span>
@@ -1156,29 +1153,48 @@
             </div>
         </div>
         <div id="mv-corpo" class="mv-corpo" hidden>
-            <div class="mv-palco">
-                <div id="mv-quadro" class="mv-quadro"></div>
-                <div id="mv-vista" class="mv-vista mv-flutua" role="toolbar" aria-label="Vista">
-                    <button type="button" id="mv-frente" aria-pressed="true">Frente</button>
-                    <button type="button" id="mv-girar" aria-pressed="false" title="Girar: botão do meio ou Alt + arrastar (no toque, um dedo). Deslocar: com Shift junto. Copiar peça: Shift + arrastar.">3D</button>
-                    <span class="mv-separa"></span>
-                    <button type="button" id="mv-abrir-frentes" aria-pressed="false">Abrir frentes</button>
-                    <button type="button" id="mv-cotas" aria-pressed="true">Cotas</button>
-                    <span class="mv-separa"></span>
-                    <button type="button" id="mv-menos" aria-label="Afastar">−</button>
-                    <button type="button" id="mv-ajustar">Ajustar</button>
-                    <button type="button" id="mv-mais" aria-label="Aproximar">+</button>
-                </div>
-                <div id="mv-resumo" class="mv-resumo" hidden></div>
-                <aside id="mv-cartao" class="mv-cartao mv-flutua" hidden>
-                    <div class="mv-cartao-topo"><span id="mv-cartao-titulo"></span><button type="button" id="mv-cartao-fechar" aria-label="Fechar o cartão">✕</button></div>
-                    <div class="mv-cartao-corpo" id="mv-cartao-corpo"><div id="mv-propriedades"></div><div id="mv-movel"></div><div id="mv-lista"></div></div>
-                </aside>
-                <p id="mv-msg" class="mv-msg" role="status"></p>
-            </div>
             <div class="mv-biblioteca">
-                <div id="mv-grupos" class="mv-grupos" role="toolbar" aria-label="Grupos de peças"></div>
+                <div class="mv-faixa-topo">
+                    <div id="mv-grupos" class="mv-grupos" role="toolbar" aria-label="Grupos de peças"></div>
+                    <button type="button" class="mv-aba mv-aba-salvos" id="mv-faixa-biblioteca" title="Biblioteca de móveis salvos">Móveis salvos</button>
+                    <input type="search" id="mv-pesquisa" class="mv-pesquisa" placeholder="Pesquisar..." aria-label="Pesquisar peças" autocomplete="off">
+                </div>
                 <div id="mv-pecas" class="mv-pecas"></div>
+                <p id="mv-pesquisa-vazio" class="mv-dica" hidden>Nenhuma peça com esse nome.</p>
+            </div>
+            <div class="mv-meio">
+                <div class="mv-centro">
+                    <div id="mv-palco" class="mv-palco">
+                        <div id="mv-quadro" class="mv-quadro"></div>
+                        <div id="mv-vista" class="mv-vista mv-flutua" role="toolbar" aria-label="Vista">
+                            <button type="button" id="mv-frente" aria-pressed="true" title="Mover peça: Ctrl + arrastar (no toque, arrastar). Copiar: Shift + arrastar. Bloquear: botão direito na peça.">Frente</button>
+                            <button type="button" id="mv-girar" aria-pressed="false" title="Girar: botão do meio ou Alt + arrastar (no toque, um dedo). Deslocar: com Shift junto. Mover peça: Ctrl + arrastar. Copiar peça: Shift + arrastar.">3D</button>
+                            <span class="mv-separa"></span>
+                            <button type="button" id="mv-abrir-frentes" aria-pressed="false">Abrir portas</button>
+                            <button type="button" id="mv-cotas" aria-pressed="true">Cotas</button>
+                            <button type="button" id="mv-fundo" aria-pressed="false" title="Fundo do desenho claro ou escuro">Fundo claro</button>
+                            <span class="mv-separa"></span>
+                            <button type="button" id="mv-menos" aria-label="Afastar">−</button>
+                            <button type="button" id="mv-mais" aria-label="Aproximar">+</button>
+                        </div>
+                        <div id="mv-resumo" class="mv-resumo" hidden></div>
+                        <p id="mv-msg" class="mv-msg" role="status"></p>
+                    </div>
+                    <div class="mv-status">
+                        <span id="mv-status-sel"></span>
+                        <span class="mv-atalhos">Ctrl + arrastar: mover · Shift + arrastar: copiar · Alt + arrastar: girar · Roda: zoom · Botão direito: menu</span>
+                    </div>
+                </div>
+                <aside id="mv-cartao" class="mv-painel" aria-label="Ferramentas – Propriedades">
+                    <div class="mv-painel-topo"><span>Ferramentas – Propriedades</span><button type="button" id="mv-cartao-fechar" aria-label="Recolher o painel" aria-controls="mv-cartao-corpo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>
+                    <div class="mv-ferramentas" role="toolbar" aria-label="Ferramentas">
+                        <button type="button" id="mv-ver-aberturas" aria-pressed="false" title="Aberturas"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V3h10v18M3 21h18M15 5l4 2v12l-4 2M12 12h.01"/></svg><span>Aberturas</span></button>
+                        <button type="button" id="mv-ver-pecas" aria-pressed="false" title="Peças"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Peças</span></button>
+                        <button type="button" id="mv-ver-movel" aria-pressed="false" title="Móvel"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18H5zM12 3v18M9.5 11v2M14.5 11v2"/></svg><span>Móvel</span></button>
+                        <button type="button" id="mv-ver-propriedades" aria-pressed="false" title="Propriedades"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></svg><span>Propriedades</span></button>
+                    </div>
+                    <div class="mv-cartao-corpo" id="mv-cartao-corpo"><p class="mv-painel-titulo" id="mv-cartao-titulo"></p><div id="mv-propriedades"></div><div id="mv-movel"></div><div id="mv-lista"></div><div id="mv-aberturas"></div></div>
+                </aside>
             </div>
         </div>
         <div id="mv-salvos" class="mvs-fundo" hidden></div>
@@ -1187,9 +1203,9 @@
     <script src="importar_itens.js?v=202610261800"></script>
     <script src="desenhos.js?v=202610272200"></script>
     <script src="calculo/perfil_secoes.js?v=202612120100"></script>
-    <script src="gestos3d.js?v=202612130000"></script>
+    <script src="gestos3d.js?v=202612140000"></script>
     <script src="desenho3d.js?v=202612130000"></script>
-    <link rel="stylesheet" href="apresentacao3d.css?v=202612040500">
+    <link rel="stylesheet" href="apresentacao3d.css?v=202612140000">
     <script src="apresentacao_regras.js?v=202612100700"></script>
     <script src="apresentacao_ambientes.js?v=202612031300"></script>
     <script src="calculo/ambiente_formato.js?v=202612031800"></script>
@@ -1200,15 +1216,15 @@
     <script src="apresentacao_armario.js?v=202612110300"></script>
     <script src="apresentacao_decoracao.js?v=202612120500"></script>
     <script src="apresentacao_cena.js?v=202612130000"></script>
-    <link rel="stylesheet" href="porta3d_quadro.css?v=202612130000">
+    <link rel="stylesheet" href="porta3d_quadro.css?v=202612140000">
     <script src="porta3d_regras.js?v=202612120800"></script>
-    <script src="porta3d_quadro.js?v=202612130000"></script>
+    <script src="porta3d_quadro.js?v=202612140000"></script>
     <script src="apresentacao_cotas.js?v=202612110300"></script>
     <script src="apresentacao_importados.js?v=202612040300"></script>
     <script src="apresentacao_realismo.js?v=202612120500"></script>
     <script src="apresentacao_painel.js?v=202612040400"></script>
     <script src="apresentacao_pessoa.js?v=202612040600"></script>
-    <script src="apresentacao3d.js?v=202612130000"></script>
+    <script src="apresentacao3d.js?v=202612140000"></script>
     <script src="alteracao_valor.js?v=202611041200"></script>
     <script src="virar_pedido.js?v=202611231000"></script>
     <script src="impressao_pdf.js?v=202611231000"></script>
@@ -1221,17 +1237,20 @@
     <script src="calculo/porta_movel.js?v=202612031500"></script>
     <script src="porta_movel_tela.js?v=202612031500"></script>
     <script src="menu_contexto.js?v=202611271000"></script>
-    <script src="calculo/movel.js?v=202612130000"></script>
+    <script src="calculo/movel.js?v=202612140000"></script>
     <script src="calculo/movel_frentes.js?v=202612050900"></script>
+    <script src="calculo/movel_info.js?v=202612150000"></script>
+    <script src="calculo/movel_aberturas.js?v=202612150000"></script>
     <script src="montador_lote.js?v=202612052200"></script>
-    <script src="montador_menu.js?v=202612130000"></script>
-    <script src="calculo/movel_salvo.js?v=202612132200"></script>
+    <script src="montador_menu.js?v=202612140000"></script>
+    <script src="calculo/movel_salvo.js?v=202612140000"></script>
     <script src="montador_envio.js?v=202612052200"></script>
-    <script src="montador3d.js?v=202612130000"></script>
-    <script src="montador_biblioteca.js?v=202612051800"></script>
-    <script src="montador_paineis.js?v=202612130000"></script>
+    <script src="montador3d.js?v=202612150000"></script>
+    <script src="montador_biblioteca.js?v=202612150000"></script>
+    <script src="montador_paineis.js?v=202612150000"></script>
+    <script src="montador_simulador.js?v=202612150000"></script>
     <script src="montador_salvos.js?v=202612132200"></script>
-    <script src="montador_tela.js?v=202612132200"></script>
+    <script src="montador_tela.js?v=202612150000"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';

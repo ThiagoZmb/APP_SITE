@@ -111,10 +111,10 @@ test('rascunho volta ao abrir de novo; corrompido abre no começo; item adiciona
 test('orcamentos.html: IDs, scripts na ordem, altura antes da largura e a ligação com o formulário', () => {
   for (const id of ['mv-formulario', 'mv-abrir', 'mv-pendentes', 'mv-camada', 'mv-fechar', 'mv-inicio', 'mv-altura', 'mv-largura', 'mv-profundidade', 'mv-modelo', 'mv-criar', 'mv-erro',
     'mv-corpo', 'mv-pecas', 'mv-quadro', 'mv-msg', 'mv-propriedades', 'mv-movel', 'mv-frente', 'mv-girar', 'mv-abrir-frentes', 'mv-desfazer', 'mv-cotas', 'mv-novo',
-    'mv-titulo-medidas', 'mv-cartao-corpo', 'mv-barra-acoes', 'mv-ver-movel', 'mv-ver-pecas', 'mv-levar', 'mv-modelo-caixote', 'mv-modelo-tamponado', 'mv-modelo-vazio', 'mv-vista', 'mv-menos', 'mv-ajustar', 'mv-mais',
-    'mv-resumo', 'mv-cartao', 'mv-cartao-titulo', 'mv-cartao-fechar', 'mv-lista', 'mv-grupos', 'mv-salvar', 'mv-biblioteca-abrir', 'mv-biblioteca-inicio', 'mv-salvos']) assert.equal(html.split(`id="${id}"`).length, 2, id);
+    'mv-titulo-medidas', 'mv-cartao-corpo', 'mv-barra-acoes', 'mv-ver-movel', 'mv-ver-pecas', 'mv-levar', 'mv-modelo-caixote', 'mv-modelo-tamponado', 'mv-modelo-vazio', 'mv-vista', 'mv-menos', 'mv-fundo', 'mv-palco', 'mv-mais',
+    'mv-resumo', 'mv-cartao', 'mv-cartao-titulo', 'mv-cartao-fechar', 'mv-lista', 'mv-aberturas', 'mv-ver-aberturas', 'mv-ver-propriedades', 'mv-status-sel', 'mv-pesquisa', 'mv-pesquisa-vazio', 'mv-faixa-biblioteca', 'mv-grupos', 'mv-salvar', 'mv-biblioteca-abrir', 'mv-biblioteca-inicio', 'mv-salvos']) assert.equal(html.split(`id="${id}"`).length, 2, id);
   assert.doesNotMatch(html, /mv-acoes-peca|id="mv-duplicar"|id="mv-copiar|id="mv-apagar"/, 'a barrinha flutuante saiu');
-  const ordem = ['gestos3d.js', 'menu_contexto.js', 'calculo/movel.js', 'calculo/movel_frentes.js', 'montador_menu.js', 'calculo/movel_salvo.js', 'montador_envio.js', 'montador3d.js', 'montador_biblioteca.js', 'montador_paineis.js', 'montador_salvos.js', 'montador_tela.js'].map(s => html.indexOf(`<script src="${s}`));
+  const ordem = ['gestos3d.js', 'menu_contexto.js', 'calculo/movel.js', 'calculo/movel_frentes.js', 'calculo/movel_info.js', 'calculo/movel_aberturas.js', 'montador_menu.js', 'calculo/movel_salvo.js', 'montador_envio.js', 'montador3d.js', 'montador_biblioteca.js', 'montador_paineis.js', 'montador_simulador.js', 'montador_salvos.js', 'montador_tela.js'].map(s => html.indexOf(`<script src="${s}`));
   assert.ok(ordem.every((p, i) => p > 0 && (!i || p > ordem[i - 1])), String(ordem));
   assert.ok(html.indexOf('id="mv-altura"') < html.indexOf('id="mv-largura"'));
   assert.ok(html.indexOf('id="mv-camada"') > html.indexOf('</form>', html.indexOf('id="form-item"')), 'a camada fica fora do formulário (limparForm esvazia os campos dele)');
@@ -143,9 +143,9 @@ test('resumo das frentes na camada mostra o aviso de cobertura', () => {
 });
 
 // cena de mentira: guarda o último desenho e deixa o teste "clicar" numa peça
-function comCena(guardado) {
+function comCena(guardado, extra = {}) {
   const cena = {};
-  const t = tela({ guardado, webgl: true, criarCena: (_, avisos) => { cena.clicar = id => avisos.aoSelecionar(id); cena.avisos = avisos; cena.zooms = []; cena.vistas = []; cena.arrastando = false; return { zoom: p => cena.zooms.push(p), vista: v => cena.vistas.push(v), destruir() {}, ponto: () => cena.ponto || null, mmPorPx: () => 1, posicaoSelecionada: () => ({ x: 111, y: 222 }), cancelar() { const a = cena.arrastando; cena.arrastando = false; return a; }, desenhar(caixas, cotas, guias) { cena.caixas = caixas; cena.guias = guias; } }; } });
+  const t = tela({ ...extra, guardado, webgl: true, criarCena: (_, avisos) => { cena.clicar = id => avisos.aoSelecionar(id); cena.avisos = avisos; cena.zooms = []; cena.vistas = []; cena.arrastando = false; return { zoom: p => cena.zooms.push(p), vista: v => cena.vistas.push(v), destruir() {}, ponto: () => cena.ponto || null, mmPorPx: () => 1, posicaoSelecionada: () => ({ x: 111, y: 222 }), cancelar() { const a = cena.arrastando; cena.arrastando = false; return a; }, desenhar(caixas, cotas, guias) { cena.caixas = caixas; cena.guias = guias; } }; } });
   return { ...t, cena };
 }
 test('clique no tamponamento no desenho abre as propriedades daquele lado, editáveis', () => {
@@ -159,7 +159,7 @@ test('clique no tamponamento no desenho abre as propriedades daquele lado, edit�
   assert.equal(t.rascunho().movel.tamponado.recuo, 30);
   t.botao('mv-propriedades', 'Apagar').disparar('click');
   assert.equal(t.rascunho().movel.tamponado.cima.ligado, false);
-  assert.equal(t.no('mv-cartao').hidden, true);
+  assert.ok(t.semSelecao());
 });
 test('clique no rodapé no desenho abre altura e recuo; apagar tira o rodapé; desligar fora do painel limpa a seleção', () => {
   const t = comCena();
@@ -172,36 +172,58 @@ test('clique no rodapé no desenho abre altura e recuo; apagar tira o rodapé; d
   assert.ok(t.cena.caixas.some(c => c.id === 'rodape' && c.selecionada));
   const marca = t.achar('mv-movel', 'Com rodapé');
   marca.checked = false; marca.disparar('change');
-  assert.equal(t.no('mv-cartao').hidden, true);
+  assert.ok(t.semSelecao());
   t.botao('mv-pecas', 'Rodapé').disparar('click');
   t.cena.clicar('rodape');
   t.botao('mv-propriedades', 'Apagar').disparar('click');
   assert.equal(t.rascunho().movel.rodape, null);
 });
-test('cartão: fechado de início; abre com a peça, com Móvel ou com Peças; fecha no ✕', () => {
+test('painel: de início mostra o resumo do móvel; cada ferramenta troca o conteúdo; tocar na aberta recolhe', () => {
   const t = comCena();
   t.criarMovel();
-  assert.equal(t.no('mv-cartao').hidden, true);
+  const visivel = () => ['mv-propriedades', 'mv-movel', 'mv-lista', 'mv-aberturas'].filter(id => !t.no(id).hidden);
+  assert.deepEqual([t.no('mv-cartao-corpo').hidden, visivel(), t.semSelecao()], [false, ['mv-propriedades'], true]);
   t.cena.clicar(1);
-  assert.equal(t.no('mv-cartao').hidden, false);
-  assert.equal(t.no('mv-propriedades').hidden, false);
-  assert.equal(t.no('mv-movel').hidden, true);
+  assert.ok(t.textos('mv-propriedades').includes('Lateral'));
+  assert.equal(t.no('mv-status-sel').textContent, 'Selecionado: Lateral nº 1 (1200 × 18 × 450)');
   t.no('mv-ver-movel').disparar('click');
-  assert.deepEqual([t.no('mv-propriedades').hidden, t.no('mv-movel').hidden], [true, false]);
+  assert.deepEqual(visivel(), ['mv-movel']);
+  assert.equal(t.no('mv-ver-movel')['aria-pressed'], 'true');
   t.no('mv-ver-movel').disparar('click');
-  assert.equal(t.no('mv-cartao').hidden, true);
+  assert.equal(t.no('mv-cartao-corpo').hidden, true);
+  assert.match(t.no('mv-cartao').className, /mv-recolhido/);
   t.no('mv-ver-pecas').disparar('click');
   t.botao('mv-lista', 'Fundo nº 5').disparar('click');
+  assert.deepEqual(visivel(), ['mv-propriedades']);
   assert.ok(t.textos('mv-propriedades').includes('Fundo'));
   t.no('mv-cartao-fechar').disparar('click');
-  assert.equal(t.no('mv-cartao').hidden, true);
+  assert.equal(t.no('mv-cartao-corpo').hidden, true);
+  t.cena.clicar(2);
+  assert.equal(t.no('mv-cartao-corpo').hidden, true, 'na tela larga o desenho não reabre o painel recolhido');
+  t.no('mv-cartao-fechar').disparar('click');
+  assert.equal(t.no('mv-cartao-corpo').hidden, false);
+});
+test('tela estreita: o painel começa recolhido, abre ao escolher a peça e recolhe no vazio', () => {
+  const t = comCena(undefined, { estreito: true });
+  t.criarMovel();
+  assert.equal(t.no('mv-cartao-corpo').hidden, true);
+  t.cena.clicar(1);
+  assert.equal(t.no('mv-cartao-corpo').hidden, false);
+  t.cena.clicar(null);
+  assert.equal(t.no('mv-cartao-corpo').hidden, true);
+  t.no('mv-ver-propriedades').disparar('click');
+  assert.ok(t.semSelecao());
+  t.tecla('Escape');
+  assert.deepEqual([t.no('mv-cartao-corpo').hidden, t.no('mv-camada').hidden], [true, false]);
+  t.tecla('Escape');
+  assert.equal(t.no('mv-camada').hidden, true);
 });
 test('árvore: caixa, interior e frentes, com tamponamento e rodapé', () => {
   const P = require('../montador_paineis.js');
   let m = M.novo({ altura: 700, largura: 1000, profundidade: 450, modelo: 'tamponado' }).movel;
   m = { ...m, rodape: { altura: 100, recuo: 50 } };
   const a = P.arvore(m);
-  assert.deepEqual(a.map(g => g.grupo), ['Caixa', 'Interior', 'Frentes']);
+  assert.deepEqual(a.map(g => g.grupo), ['Caixa', 'MDF', 'Portas']);
   assert.ok(a[0].itens.some(i => i.id === 'tamp-cima' && i.texto === 'Tamponamento em cima'));
   assert.ok(a[0].itens.some(i => i.id === 'rodape'));
 });
@@ -228,7 +250,7 @@ test('seção aberta continua aberta depois de editar; seleção que deixa de ex
   assert.equal(secao().open, true);
   t.cena.clicar('tamp-cima');
   t.no('mv-desfazer').disparar('click');
-  assert.equal(t.no('mv-cartao').hidden, true);
+  assert.ok(t.semSelecao());
 });
 test('espessura por combobox', () => {
   const t = comCena();
@@ -241,17 +263,17 @@ test('biblioteca: a aba escolhe o grupo visível', () => {
   const t = tela();
   const visiveis = () => t.no('mv-pecas').children.map(g => !g.hidden);
   assert.deepEqual(visiveis(), [true, false, false]);
-  t.botao('mv-grupos', 'Frentes').disparar('click');
+  t.botao('mv-grupos', 'Portas').disparar('click');
   assert.deepEqual(visiveis(), [false, false, true]);
-  assert.equal(t.botao('mv-grupos', 'Frentes')['aria-pressed'], 'true');
+  assert.equal(t.botao('mv-grupos', 'Portas')['aria-pressed'], 'true');
 });
-test('Esc fecha primeiro o cartão e só depois a camada; título mostra altura antes da largura', () => {
+test('Esc solta primeiro a peça e só depois fecha a camada; título mostra altura antes da largura', () => {
   const t = comCena();
   t.criarMovel();
   assert.equal(t.no('mv-titulo-medidas').textContent, 'A 1200 × L 800 × P 450');
   t.cena.clicar(1);
   t.tecla('Escape');
-  assert.deepEqual([t.no('mv-cartao').hidden, t.no('mv-camada').hidden], [true, false]);
+  assert.deepEqual([t.semSelecao(), t.no('mv-camada').hidden], [true, false]);
   t.tecla('Escape');
   assert.equal(t.no('mv-camada').hidden, true);
 });
@@ -270,16 +292,16 @@ test('menu do botão direito: seleciona a peça e abre no ponteiro; Duplicar e A
   t.cena.avisos.aoMenu(2, 400, 300);
   assert.deepEqual([t.menu.atual.x, t.menu.atual.y, t.menu.atual.titulo], [400, 300, 'Lateral nº 2']);
   assert.ok(t.textos('mv-propriedades').includes('Lateral'));
-  assert.deepEqual(t.menu.rotulos(), ['Duplicar', 'Copiar', 'Apagar']);
+  assert.deepEqual(t.menu.rotulos(), ['Duplicar', 'Copiar', 'Bloquear peça', 'Apagar']);
   t.menu.escolher('Apagar');
   assert.equal(t.rascunho().movel.pecas.length, 4);
   t.cena.avisos.aoMenu(5, 1, 1);
-  assert.deepEqual(t.menu.rotulos(), ['Duplicar', 'Apagar']);
+  assert.deepEqual(t.menu.rotulos(), ['Duplicar', 'Bloquear peça', 'Apagar']);
   t.menu.escolher('Duplicar');
   assert.equal(t.rascunho().movel.pecas.length, 5);
   t.botao('mv-pecas', 'Rodapé').disparar('click');
   t.cena.avisos.aoMenu('rodape', 1, 1);
-  assert.deepEqual([t.menu.atual.titulo, t.menu.rotulos()], ['Rodapé', ['Apagar']]);
+  assert.deepEqual([t.menu.atual.titulo, t.menu.rotulos()], ['Rodapé', ['Bloquear peça', 'Apagar']]);
 });
 test('menu pelo teclado: Shift+F10 e a tecla de menu, com peça selecionada; Esc fecha só o menu; fechar a camada fecha o menu', () => {
   const t = comCena();
@@ -309,8 +331,8 @@ test('itens do menu: as mesmas condições de antes por tipo; o modo armado fica
   assert.equal(itens(7, { todas: true }, { id: 7, todas: true }).find(i => i.rotulo === 'Copiar todas').icone, '✔');
   assert.ok(itens(7, null, null).find(i => i.rotulo === 'Apagar').perigo);
 });
-test('arrastando no desenho o cartão sai da frente e volta ao soltar', () => {
-  const t = comCena();
+test('tela estreita: arrastando no desenho a folha sai da frente e volta ao soltar', () => {
+  const t = comCena(undefined, { estreito: true });
   t.criarMovel();
   t.botao('mv-pecas', 'Prateleira').disparar('click');
   t.cena.avisos.aoArrastar(6, 400, 300, true);

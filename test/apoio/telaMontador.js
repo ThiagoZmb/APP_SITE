@@ -4,7 +4,7 @@ const M = require('../../calculo/movel.js');
 const T = require('../../montador_tela.js');
 
 // DOM de mentira: só o que a camada usa
-function tela({ guardado = {}, webgl = false, criarCena, biblioteca, confirmar = () => true } = {}) {
+function tela({ guardado = {}, webgl = false, criarCena, biblioteca, confirmar = () => true, armazem: outroArmazem, estreito, quadro } = {}) {
   const nos = new Map(), aplicados = [];
   function criar(tag = 'div') {
     const ouvintes = {};
@@ -27,8 +27,8 @@ function tela({ guardado = {}, webgl = false, criarCena, biblioteca, confirmar =
     rotulos: () => menu.atual.itens.map(i => i.rotulo),
     escolher(rotulo) { const i = menu.atual.itens.find(q => q.rotulo === rotulo); assert.ok(i, `item ${rotulo}`); menu.atual = null; i.fn(); } };
   const mapa = new Map(Object.entries(guardado));
-  const armazem = { getItem: k => mapa.get(k) ?? null, setItem: (k, v) => mapa.set(k, v) };
-  const ctl = T.ligar({ doc, armazem, deps: { aplicar: async g => { aplicados.push(g); }, webgl: () => webgl, criarCena, menu, biblioteca, confirmar, depois: f => f() } });
+  const armazem = outroArmazem || { getItem: k => mapa.get(k) ?? null, setItem: (k, v) => mapa.set(k, v) };
+  const ctl = T.ligar({ doc, armazem, deps: { aplicar: async g => { aplicados.push(g); }, webgl: () => webgl, criarCena, menu, biblioteca, confirmar, depois: f => f(), estreito: estreito && (() => true), quadro } });
   const todos = n => [n, ...n.children.flatMap(todos)];
   const textos = id => todos(no(id)).map(n => n.textContent).filter(Boolean);
   const achar = (id, rotulo) => {
@@ -45,7 +45,9 @@ function tela({ guardado = {}, webgl = false, criarCena, biblioteca, confirmar =
     no('mv-criar').disparar('click');
   };
   const rascunho = () => M.restaurar(mapa.get('montador_movel_rascunho'));
-  return { no, ctl, mapa, aplicados, textos, achar, botao, secao, mudar, criarMovel, rascunho, tecla, menu };
+  // o painel mostra o resumo do móvel (nada escolhido)
+  const semSelecao = () => textos('mv-propriedades').includes('Resumo do móvel');
+  return { no, ctl, mapa, aplicados, textos, achar, botao, secao, mudar, criarMovel, rascunho, tecla, menu, semSelecao };
 }
 
 module.exports = { tela };

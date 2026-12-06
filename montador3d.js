@@ -2,20 +2,24 @@
 // Montador de móveis: cena 3D e arraste.
 //  1) PURA (testada no Node): caixas da cena em mm (centro e dimensões), cotas, o que o ponteiro pega.
 //  2) NAVEGADOR: criar(container, avisos) monta a cena Three.js (a mesma biblioteca do desenho3d.js).
-// Vista "frente": câmera sem perspectiva, aceita arraste. Vista "livre": clicar seleciona; Shift + arrastar copia.
+// Nas duas vistas, com o mouse: o esquerdo só seleciona; Ctrl + arrastar move; Shift + arrastar copia (fora de uma peça
+// que se copie, desloca a câmera). No toque, arrastar move na vista "frente". Peça bloqueada deixa o ponteiro passar.
 // Câmera (gestos3d.js): botão do meio ou Alt + arrastar gira (só na livre); com Shift desloca (nas duas); um dedo gira.
 // ==========================================================================
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
   const lib = fabrica(noNode ? require('./calculo/movel.js') : raiz.Movel, noNode ? require('./calculo/movel_frentes.js') : raiz.MovelFrentes,
-    noNode ? require('./gestos3d.js') : raiz.Gestos3D, raiz);
+    noNode ? require('./calculo/movel_aberturas.js') : raiz.MovelAberturas, noNode ? require('./gestos3d.js') : raiz.Gestos3D, raiz);
   if (noNode) module.exports = lib;
   else raiz.Montador3D = lib;
-})(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, Gestos, raiz) {
+})(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, Aberturas, Gestos, raiz) {
   'use strict';
 
-  const CORES = { interior: '#d6d0c4', revestimento: '#a9805a', selecao: '#d9822b', aluminio: '#c3c8cd', vidro: '#5fc9e8', divisao: '#7a8791', erro: '#c0392b', contorno: '#55585c', cota: '#c0392b', guia: '#1f7f9c' };
-  const ESP_FRENTE = 20, PERFIL = 45, ESP_VIDRO = 4, AFASTO_COTA = 70, MARGEM = 140;
+  const CORES = { interior: '#d6d0c4', revestimento: '#a9805a', selecao: '#d9822b', aluminio: '#c3c8cd', vidro: '#5fc9e8', divisao: '#7a8791', erro: '#c0392b', contorno: '#55585c', cota: '#c0392b', guia: '#1f7f9c', batida: '#e0483a',
+    contornoClaro: '#2f3236', cotaViva: '#c2410c', bloqueada: '#8d949c', contornoBloqueada: '#46617d',
+    eixoLargura: '#d93025', eixoProfundidade: '#1e9e4a', eixoAltura: '#2f7bf5' };
+  const LONGE = 30000; // comprimento dos eixos (mm)
+  const ESP_FRENTE = Aberturas.ESP_FRENTE, PERFIL = 45, ESP_VIDRO = 4, AFASTO_COTA = 70, MARGEM = 140;
   const ZOOM_MIN = 0.4, ZOOM_MAX = 4, PASSO_ZOOM = 1.25, MAX_OCUPADO = 0.6;
   const SEM_OCUPADO = { esq: 0, dir: 0, cima: 0, baixo: 0 };
   const SEM_PAN = { x: 0, y: 0 }, MAX_PAN = 4000; // px
@@ -26,20 +30,12 @@
     w: b.x1 - b.x0, h: b.y1 - b.y0, d: b.z1 - b.z0, ...extra
   });
 
-  function embutida(movel, f) {
-    const fe = f.ferragem || (f.tipo === 'gaveta' ? movel.ferragemGaveta : movel.ferragem);
-    return !!(Movel.FERRAGENS[fe.tipo] || {}).embutida;
-  }
-  function faixaZ(movel, r, f) {
-    const tamponado = r.caixa.z1 < movel.profundidade;
-    if (embutida(movel, f)) return [r.caixa.z1 - ESP_FRENTE, r.caixa.z1];
-    return tamponado ? [movel.profundidade - ESP_FRENTE, movel.profundidade] : [r.caixa.z1, r.caixa.z1 + ESP_FRENTE];
-  }
-
   // o fundo um tom abaixo das outras peças: dá profundidade na vista de frente
   const escurecer = (hex, f) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
+  const misturar = (a, b, f) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - f) + parseInt(b.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
 
-  function caixasDaCena(movel, { abertas, selecionado, fantasmas } = {}) {
+  // abertas = todas as frentes abertas; aberturas = { id: fração de 0 a 1 }; batendo = ids das que se encontram abertas
+  function caixasDaCena(movel, { abertas, aberturas, batendo, selecionado, fantasmas } = {}) {
     const r = Movel.resolver(movel), cores = { ...CORES, ...(movel.cores || {}) }, saida = [];
     for (const b of r.blocos) {
       const divisao = b.tipo === 'divisaoV' || b.tipo === 'divisaoH';
@@ -58,23 +54,23 @@
         saida.push(caixa({ id: m.id, tipo: 'erro', x0: m.x0, x1: Math.max(m.x1, m.x0 + 4), y0: m.y0, y1: Math.max(m.y1, m.y0 + 4), z0: r.caixa.z1, z1: r.caixa.z1 + 2 }, { cor: CORES.erro, opacidade: 0.35 }));
         continue;
       }
-      let [z0, z1] = faixaZ(movel, r, f);
-      let rotacao;
-      if (abertas) {
-        if (f.tipo === 'gaveta') { const avanco = Math.round(movel.profundidade * 0.7); z0 += avanco; z1 += avanco; }
-        else if (f.tipo === 'basculante') rotacao = { eixo: 'x', pivo: { x: 0, y: m.y1, z: z0 }, graus: -80 };
-        else rotacao = { eixo: 'y', pivo: { x: f.dobradica === 'direita' ? m.x1 : m.x0, y: 0, z: z0 }, graus: f.dobradica === 'direita' ? 100 : -100 };
-      }
+      let [z0, z1] = Aberturas.faixaZ(movel, r, f);
+      const aberta = aberturas && aberturas[m.id] !== undefined ? aberturas[m.id] : abertas ? 1 : 0;
+      const mov = aberta > 0 ? Aberturas.movimento(movel, m.id) : null;
+      const { rotacao, avanco } = mov ? Aberturas.transformacao(mov, aberta) : {};
+      if (avanco) { z0 += avanco; z1 += avanco; }
+      const bate = !!batendo && batendo.includes(m.id);
       const P = Math.min(PERFIL, m.largura / 3, m.altura / 3);
       const marca = m.id === selecionado ? { selecionada: true } : {};
-      const barra = (x0, x1, y0, y1) => saida.push(caixa({ id: m.id, tipo: 'frente', x0, x1, y0, y1, z0, z1 }, { cor: CORES.aluminio, ...marca, ...(rotacao ? { rotacao } : {}) }));
+      const barra = (x0, x1, y0, y1) => saida.push(caixa({ id: m.id, tipo: 'frente', x0, x1, y0, y1, z0, z1 }, { cor: bate ? CORES.batida : CORES.aluminio, ...marca, ...(rotacao ? { rotacao } : {}) }));
       barra(m.x0, m.x0 + P, m.y0, m.y1);
       barra(m.x1 - P, m.x1, m.y0, m.y1);
       barra(m.x0 + P, m.x1 - P, m.y0, m.y0 + P);
       barra(m.x0 + P, m.x1 - P, m.y1 - P, m.y1);
       const zv = (z0 + z1) / 2;
-      saida.push(caixa({ id: m.id, tipo: 'vidro', x0: m.x0 + P, x1: m.x1 - P, y0: m.y0 + P, y1: m.y1 - P, z0: zv - ESP_VIDRO / 2, z1: zv + ESP_VIDRO / 2 }, { cor: CORES.vidro, opacidade: 0.4, ...(rotacao ? { rotacao } : {}) }));
+      saida.push(caixa({ id: m.id, tipo: 'vidro', x0: m.x0 + P, x1: m.x1 - P, y0: m.y0 + P, y1: m.y1 - P, z0: zv - ESP_VIDRO / 2, z1: zv + ESP_VIDRO / 2 }, { cor: bate ? CORES.batida : CORES.vidro, opacidade: 0.4, ...(rotacao ? { rotacao } : {}) }));
     }
+    for (const k of saida) if (Movel.bloqueada(movel, k.id)) k.bloqueada = true;
     // cópias em arraste: semitransparentes, por cima do móvel, que continua como está
     for (const b of fantasmas || []) {
       const eixo = b.tipo === 'divisaoV' ? 'x' : b.tipo === 'divisaoH' ? 'y' : null;
@@ -83,22 +79,40 @@
     return saida;
   }
 
-  function cotas(movel) {
+  // ocultar = frentes abertas: a cota delas ficaria solta no ar
+  function cotas(movel, ocultar = []) {
     const z = movel.profundidade + ESP_FRENTE + 5, A = movel.altura, L = movel.largura;
     const linha = (texto, x0, y0, x1, y1) => ({ texto, de: { x: x0, y: y0, z }, ate: { x: x1, y: y1, z } });
     const saida = [linha(`A ${A}`, -AFASTO_COTA, 0, -AFASTO_COTA, A), linha(`L ${L}`, 0, A + AFASTO_COTA, L, A + AFASTO_COTA)];
     for (const f of Frentes.medir(movel)) {
-      if (f.erro) continue;
+      if (f.erro || ocultar.includes(f.id)) continue;
       const x = f.x0 + f.largura * 0.28, y = f.y0 + f.altura * 0.32;
       saida.push(linha(`A ${f.altura}`, x, f.y0, x, f.y1), linha(`L ${f.largura}`, f.x0, y, f.x1, y));
     }
     return saida;
   }
 
-  // o que está sob o ponteiro na vista de frente: a face mais à frente; o fundo só se não houver mais nada
-  function pegar(caixas, x, y, folga) {
+  // cotas ao vivo da peça (ou do fantasma): do vizinho de cada lado até ela, na face da frente (folgas de Movel.folgas)
+  function cotasDaPeca(b, f) {
+    const emY = f.eixo === 'y', meio = emY ? (b.x0 + b.x1) / 2 : (b.y0 + b.y1) / 2, z = b.z1 + 2;
+    const em = v => emY ? { x: meio, y: v, z } : { x: v, y: meio, z };
+    const linha = (qual, onde, de, ate) => ({ qual, mm: f[qual], rotulo: `Distância ${onde} da peça (mm)`, de: em(de), ate: em(ate) });
+    return [linha('antes', emY ? 'abaixo' : 'à esquerda', f.limite0, b[f.eixo + '0']), linha('depois', emY ? 'acima' : 'à direita', b[f.eixo + '1'], f.limite1)];
+  }
+
+  // eixos como no SketchUp, do canto inferior esquerdo de trás, no piso: positivo contínuo, negativo pontilhado.
+  // Vermelho = largura (x), azul = altura (y), verde = profundidade (z). Não entram no enquadramento nem no clique.
+  function eixos(movel) {
+    const origem = { x: 0, y: movel.rodape ? -movel.rodape.altura : 0, z: 0 };
+    return [['x', CORES.eixoLargura], ['y', CORES.eixoAltura], ['z', CORES.eixoProfundidade]].flatMap(([eixo, cor]) =>
+      [1, -1].map(s => ({ eixo, cor, de: { ...origem }, ate: { ...origem, [eixo]: origem[eixo] + s * LONGE }, tracejada: s < 0 })));
+  }
+
+  // o que está sob o ponteiro na vista de frente: a face mais à frente; o fundo só se não houver mais nada.
+  // A peça bloqueada deixa o ponteiro passar, menos para o menu (comBloqueadas).
+  function pegar(caixas, x, y, folga, comBloqueadas) {
     const sob = (c, f) => Math.abs(x - c.x) <= c.w / 2 + f && Math.abs(y - c.y) <= c.h / 2 + f;
-    const achados = caixas.filter(c => c.id !== undefined && !c.fantasma && sob(c, folga));
+    const achados = caixas.filter(c => c.id !== undefined && !c.fantasma && (comBloqueadas || !c.bloqueada) && sob(c, folga));
     // tamponamento e rodapé alcançados só pela folga não passam na frente da peça ao lado
     const fora = c => c.tipo === 'tamponamento' || c.tipo === 'rodape';
     const ordem = c => [c.tipo === 'fundo' ? 2 : fora(c) && !sob(c, 0) ? 1 : 0, -(c.z + c.d / 2), c.w * c.h];
@@ -163,6 +177,16 @@
 
   // Shift + arrastar copia; com Ctrl (ou Cmd) junto, todas as prateleiras do lado. Decidido ao apertar; Alt é da câmera.
   const modoDeCopia = e => e.shiftKey && !e.altKey ? (e.ctrlKey || e.metaKey ? 'todas' : 'uma') : null;
+  // o que o esquerdo (ou o dedo) faz sobre uma peça que se arrasta: 'uma' | 'todas' (copiar), 'mover' (Ctrl ou Cmd),
+  // 'armada' (botão Copiar), 'dedo' (toque na vista de frente) ou null (só seleciona)
+  function acaoNaPeca(e, { livre, armada } = {}) {
+    const copia = modoDeCopia(e);
+    if (copia) return copia;
+    if (e.altKey) return null;
+    if (e.ctrlKey || e.metaKey) return 'mover';
+    if (armada) return 'armada';
+    return Gestos.ehDedo(e) && !livre ? 'dedo' : null;
+  }
   // um tremor ainda é clique (não move nem copia)
   function passoDoArraste(a, e) {
     if (a.andou) return true;
@@ -187,7 +211,8 @@
 
   // ---------------------------------------------------------------- navegador
   function criar(container, avisos) {
-    const c = { T: null, renderer: null, cena: null, camera: null, grupo: null, malhas: [], livre: SEM_OCUPADO, emUso: SEM_OCUPADO, zoom: 1, pan: SEM_PAN, base: null, quadro: null, caixas: [], cotas: [], guias: [], vista: 'frente', az: 30, el: 15, arraste: null, dedo: false, sobODedo: null, vivo: true, obs: null };
+    const c = { T: null, renderer: null, cena: null, camera: null, grupo: null, malhas: [], livre: SEM_OCUPADO, emUso: SEM_OCUPADO, zoom: 1, pan: SEM_PAN, base: null, quadro: null, caixas: [], cotas: [], guias: [], vista: 'frente', az: 30, el: 15, arraste: null, dedo: false, sobODedo: null, vivo: true, obs: null,
+      vivas: null, eixos: [], claro: false, camada: null, rotulos: {}, cursor: null };
     const doc = container.ownerDocument;
 
     function tamanho() {
@@ -217,9 +242,9 @@
       return s;
     }
 
-    function linha(T, pontos, cor, tracejada) {
+    function linha(T, pontos, cor, tracejada, traco = 30) {
       const geom = new T.BufferGeometry().setFromPoints(pontos.map(p => new T.Vector3(p.x, p.y, p.z)));
-      const mat = tracejada ? new T.LineDashedMaterial({ color: cor, dashSize: 30, gapSize: 18, depthTest: false })
+      const mat = tracejada ? new T.LineDashedMaterial({ color: cor, dashSize: traco, gapSize: traco * 0.6, depthTest: false })
         : new T.LineBasicMaterial({ color: cor, depthTest: false });
       const l = new T.Line(geom, mat);
       if (tracejada) l.computeLineDistances();
@@ -289,7 +314,7 @@
       const g = tela.getContext('2d'), grad = g.createRadialGradient(64, 64, 8, 64, 64, 64);
       grad.addColorStop(0, 'rgba(0,0,0,.65)'); grad.addColorStop(0.55, 'rgba(0,0,0,.3)'); grad.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
-      const m = new T.Mesh(new T.PlaneGeometry((x1 - x0) * 1.9, Math.max(d, 200) * 3), new T.MeshBasicMaterial({ map: new T.CanvasTexture(tela), transparent: true, depthWrite: false }));
+      const m = new T.Mesh(new T.PlaneGeometry((x1 - x0) * 1.9, Math.max(d, 200) * 3), new T.MeshBasicMaterial({ map: new T.CanvasTexture(tela), transparent: true, opacity: c.claro ? 0.4 : 1, depthWrite: false }));
       m.rotation.x = -Math.PI / 2;
       m.position.set((x0 + x1) / 2, y0 - 1, d / 2);
       c.grupo.add(m);
@@ -300,28 +325,46 @@
       descartar();
       c.grupo = new T.Group();
       c.malhas = [];
+      const mmPorTela = (c.quadro.y1 - c.quadro.y0) / tamanho().h;
       for (const cx of c.caixas) {
         const geom = new T.BoxGeometry(Math.max(cx.w, 0.5), Math.max(cx.h, 0.5), Math.max(cx.d, 0.5));
         if (cx.fantasma) { colocar(T, fantasma(T, geom, cx), cx); continue; }
         const clara = cx.opacidade !== undefined;
-        const malha = new T.Mesh(geom, new T.MeshStandardMaterial({ color: new T.Color(cx.cor), roughness: cx.tipo === 'frente' ? 0.45 : 0.75, metalness: cx.tipo === 'frente' ? 0.4 : 0, transparent: clara, opacity: clara ? cx.opacidade : 1, depthWrite: !clara }));
-        const bordas = new T.LineSegments(new T.EdgesGeometry(geom), new T.LineBasicMaterial({ color: new T.Color(CORES.contorno), transparent: true, opacity: 0.6 }));
+        // bloqueada: cor acinzentada e arestas tracejadas, sem esconder a peça
+        const cor = cx.bloqueada ? misturar(cx.cor, CORES.bloqueada, 0.45) : cx.cor;
+        const malha = new T.Mesh(geom, new T.MeshStandardMaterial({ color: new T.Color(cor), roughness: cx.tipo === 'frente' ? 0.45 : 0.75, metalness: cx.tipo === 'frente' ? 0.4 : 0, transparent: clara, opacity: clara ? cx.opacidade : 1, depthWrite: !clara }));
+        const bordas = new T.LineSegments(new T.EdgesGeometry(geom), cx.bloqueada
+          ? new T.LineDashedMaterial({ color: new T.Color(CORES.contornoBloqueada), dashSize: 7 * mmPorTela, gapSize: 5 * mmPorTela })
+          : new T.LineBasicMaterial({ color: new T.Color(c.claro ? CORES.contornoClaro : CORES.contorno), transparent: true, opacity: c.claro ? 0.85 : 0.6 }));
+        if (cx.bloqueada) bordas.computeLineDistances();
         const no = new T.Group();
         no.add(malha, bordas);
         malha.userData.id = cx.id;
+        malha.userData.bloqueada = !!cx.bloqueada;
         c.malhas.push(malha);
         colocar(T, no, cx);
       }
-      const q = c.quadro, mmPorPx = (q.y1 - q.y0) / tamanho().h, tique = 6 * mmPorPx;
+      const q = c.quadro, mmPorPx = mmPorTela, tique = 6 * mmPorPx;
       const s = selecionadas();
       if (s) colocar(T, contorno(T, s, 3 * mmPorPx), s);
       piso(T);
-      for (const k of c.cotas) {
+      for (const e of c.eixos) {
+        // em pedaços: na perspectiva a ponta fica atrás da câmera e um traço único de 30 m não era desenhado
+        const pontos = Array.from({ length: 101 }, (_, i) => ({ x: e.de.x + (e.ate.x - e.de.x) * i / 100, y: e.de.y + (e.ate.y - e.de.y) * i / 100, z: e.de.z + (e.ate.z - e.de.z) * i / 100 }));
+        const l = linha(T, pontos, e.cor, e.tracejada, 7 * mmPorPx);
+        l.renderOrder = 6;
+        c.grupo.add(l);
+      }
+      const medida = (k, cor) => {
         const emPe = k.de.x === k.ate.x;
-        c.grupo.add(linha(T, [k.de, k.ate], CORES.cota));
+        c.grupo.add(linha(T, [k.de, k.ate], cor));
         for (const p of [k.de, k.ate]) {
-          c.grupo.add(linha(T, [{ ...p, x: p.x - (emPe ? tique : 0), y: p.y - (emPe ? 0 : tique) }, { ...p, x: p.x + (emPe ? tique : 0), y: p.y + (emPe ? 0 : tique) }], CORES.cota));
+          c.grupo.add(linha(T, [{ ...p, x: p.x - (emPe ? tique : 0), y: p.y - (emPe ? 0 : tique) }, { ...p, x: p.x + (emPe ? tique : 0), y: p.y + (emPe ? 0 : tique) }], cor));
         }
+      };
+      for (const k of c.vivas ? c.vivas.linhas : []) medida(k, CORES.cotaViva); // os números são os campos sobre o desenho
+      for (const k of c.cotas) {
+        medida(k, CORES.cota);
         const s = texto(T, k.texto, 18 * mmPorPx);
         s.position.set((k.de.x + k.ate.x) / 2, (k.de.y + k.ate.y) / 2, k.de.z);
         c.grupo.add(s);
@@ -385,6 +428,48 @@
         c.camera.setViewOffset(t.w, t.h, -(l.esq - l.dir) / 2 * t.w - c.pan.x, -(l.cima - l.baixo) / 2 * t.h - c.pan.y, t.w, t.h);
       }
       c.renderer.render(c.cena, c.camera);
+      posicionarCotas();
+    }
+
+    // ----- cotas ao vivo: campos sobre o desenho, no meio de cada trecho; clicar digita a distância -----
+    function criarRotulo(qual) {
+      const e = doc.createElement('input');
+      e.type = 'text'; e.inputMode = 'numeric'; e.readOnly = true; e.hidden = true; e.className = 'mv-cota'; e.autocomplete = 'off';
+      const aplicar = () => {
+        if (e.readOnly) return;
+        e.readOnly = true;
+        const digitado = e.value.replace(/mm/i, '').trim();
+        if (c.vivo && digitado !== '' && digitado !== e.dataset.mm && avisos.aoDigitarCota) avisos.aoDigitarCota(Number(e.dataset.peca), qual, digitado);
+        else redesenhar();
+      };
+      e.addEventListener('focus', () => {
+        if (!c.vivas || !c.vivas.editavel) return;
+        e.readOnly = false; e.dataset.peca = String(c.vivas.id); e.value = e.dataset.mm; e.select();
+      });
+      e.addEventListener('blur', aplicar);
+      e.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter') { ev.preventDefault(); e.blur(); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); e.readOnly = true; e.blur(); redesenhar(); }
+      });
+      return e;
+    }
+    function posicionarCotas() {
+      if (!c.camada) return;
+      const t = tamanho();
+      c.camera.updateMatrixWorld();
+      for (const qual of ['antes', 'depois']) {
+        const e = c.rotulos[qual], k = c.vivas && c.vivas.linhas.find(l => l.qual === qual);
+        if (!k) { e.readOnly = true; e.hidden = true; continue; }
+        const v = new c.T.Vector3((k.de.x + k.ate.x) / 2, (k.de.y + k.ate.y) / 2, k.de.z).project(c.camera);
+        e.hidden = false;
+        e.style.left = Math.round((v.x + 1) / 2 * t.w) + 'px';
+        e.style.top = Math.round((1 - v.y) / 2 * t.h) + 'px';
+        if (!e.readOnly) continue; // digitando
+        e.dataset.mm = String(k.mm);
+        e.value = k.mm + ' mm';
+        e.tabIndex = c.vivas.editavel ? 0 : -1;
+        e.setAttribute('aria-label', k.rotulo);
+      }
     }
 
     function zoom(passo) {
@@ -411,8 +496,8 @@
       return raio;
     }
     // vista livre: a peça mais próxima da câmera no ponto clicado (null = nenhuma)
-    function pecaNoRaio(clientX, clientY) {
-      const achado = raioNoPonto(clientX, clientY).intersectObjects(c.malhas, false)[0];
+    function pecaNoRaio(clientX, clientY, comBloqueadas) {
+      const achado = raioNoPonto(clientX, clientY).intersectObjects(c.malhas, false).find(h => comBloqueadas || !h.object.userData.bloqueada);
       return achado ? achado.object.userData.id : null;
     }
     function ponto3d(clientX, clientY, z) {
@@ -420,24 +505,44 @@
       return noPlano(r.origin, r.direction, z);
     }
     // o que está sob o ponteiro, em qualquer das vistas (null = nada)
-    function idEm(e) {
-      if (!c.renderer) return null;
-      if (c.vista === 'livre') return pecaNoRaio(e.clientX, e.clientY);
-      const p = ponto(e.clientX, e.clientY), achado = p && pegar(c.caixas, p.x, p.y, folgaMm(e));
+    function idEm(e, comBloqueadas) {
+      if (!c.renderer || !c.camera) return null;
+      if (c.vista === 'livre') return pecaNoRaio(e.clientX, e.clientY, comBloqueadas);
+      const p = ponto(e.clientX, e.clientY), achado = p && pegar(c.caixas, p.x, p.y, folgaMm(e), comBloqueadas);
       return achado ? achado.id : null;
     }
+    const estaArmada = id => !!avisos.armada && avisos.armada() === id;
+    // cursor e rótulo do modo (Gestos.cursorDoModo), conforme as teclas e o que há sob o ponteiro
+    function consultar(estado) {
+      if (estado.gesto) return Gestos.cursorDoModo({ gesto: estado.gesto });
+      const id = idEm({ clientX: estado.x, clientY: estado.y, pointerType: 'mouse' });
+      const pega = c.caixas.some(k => k.id === id && arrastavel(k) && !k.bloqueada);
+      return Gestos.cursorDoModo({ shift: estado.shift, ctrl: estado.ctrl, alt: estado.alt, mover: pega, copiar: pega, armada: pega && estaArmada(id), podeGirar: c.vista === 'livre' });
+    }
+    // o modo do arraste que começa ou acaba, para o cursor (o dedo não tem cursor)
+    function marcarGesto() {
+      if (!c.cursor) return;
+      const a = c.dedo ? null : c.arraste;
+      const modo = !a ? null : a.tipo === 'deslocar' ? 'deslocar' : a.tipo === 'girar' && c.vista === 'livre' ? 'girar'
+        : a.tipo !== 'peca' ? null : a.copia === 'uma' || a.copia === 'todas' || (!a.copia && estaArmada(a.id)) ? 'copiar' : 'mover';
+      c.cursor.gesto(modo);
+    }
+    function largar() { c.arraste = null; marcarGesto(); }
     // dedo parado em cima de uma peça: o menu dela
     const longo = Gestos.toqueLongo({
       disparar(onde) {
         const id = c.sobODedo, a = c.arraste;
-        if (id === null || !c.vivo) return;
-        c.arraste = null;
+        // no vazio só há menu quando existe peça bloqueada
+        if (!c.vivo || (id === null && !c.caixas.some(k => k.bloqueada))) return;
+        largar();
         if (a && a.andou) avisos.aoCancelar();
         avisos.aoMenu(id, onde.clientX, onde.clientY);
       }
     });
 
     function apertou(e) {
+      // a cota que está sendo digitada grava antes de a seleção mudar
+      if (doc.activeElement && doc.activeElement.className === 'mv-cota') doc.activeElement.blur();
       const gesto = Gestos.classificar(e); // decidido aqui, no começo do gesto
       if (e.altKey) Gestos.usouAlt(doc);
       // um segundo dedo não troca o arraste que já corre
@@ -453,22 +558,28 @@
       }
       try { e.target.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
       const base = { x: e.clientX, y: e.clientY, andou: false, pointerId: e.pointerId, folga: c.dedo ? 10 : 4 };
-      if (camera) { c.arraste = { ...base, tipo: gesto }; return; }
+      if (camera) { c.arraste = { ...base, tipo: gesto }; marcarGesto(); return; }
       longo.apertar(e);
+      if (c.dedo) c.sobODedo = idEm(e, true); // o toque longo abre o menu também da bloqueada
+      const comModo = acao => acao === 'uma' || acao === 'todas' || acao === 'mover' ? acao : null;
+      // Shift fora de uma peça que se copie: o esquerdo desloca a câmera (sem arrastar, só escolhe)
+      const peloShift = !c.dedo && e.shiftKey;
       if (c.vista === 'livre') {
-        const id = c.sobODedo = idEm(e);
-        const k = c.caixas.find(q => q.id === id && arrastavel(q)), copia = modoDeCopia(e);
-        // só se arrasta peça aqui para copiar (Shift ou o botão Copiar armado)
-        if (k && (copia || (avisos.armada && avisos.armada() === id))) {
+        const id = idEm(e);
+        const k = c.caixas.find(q => q.id === id && arrastavel(q) && !q.bloqueada);
+        const acao = k && acaoNaPeca(e, { livre: true, armada: estaArmada(id) });
+        if (acao) {
           const plano = k.z + k.d / 2, p = ponto3d(e.clientX, e.clientY, plano);
           if (p) {
-            c.arraste = { ...base, tipo: 'peca', id, plano, dx: k.x - p.x, dy: k.y - p.y, copia };
+            c.arraste = { ...base, tipo: 'peca', id, plano, dx: k.x - p.x, dy: k.y - p.y, copia: comModo(acao) };
+            marcarGesto();
             avisos.aoSelecionar(id);
             return;
           }
         }
         // o dedo gira; o mouse sem modificador só escolhe
-        c.arraste = { ...base, tipo: c.dedo ? 'girar' : 'clique', escolhe: true };
+        c.arraste = { ...base, tipo: c.dedo ? 'girar' : peloShift ? 'deslocar' : 'clique', escolhe: true };
+        marcarGesto();
         return;
       }
       const p = ponto(e.clientX, e.clientY);
@@ -478,11 +589,13 @@
       const alca = frente && alcas(frente).find(a => Math.hypot(a.x - p.x, a.y - p.y) <= folga * 2.5);
       if (alca) { longo.soltar(); c.arraste = { ...base, tipo: 'borda', id: sel, lado: alca.lado }; return; }
       const achado = pegar(c.caixas, p.x, p.y, folga);
-      c.sobODedo = achado ? achado.id : null;
       // tamponamento e rodapé se escolhem, mas não se arrastam (id em texto)
-      const peca = achado && Number.isInteger(achado.id) && !['frente', 'vidro', 'erro'].includes(achado.tipo) ? achado : null;
-      c.arraste = peca ? { ...base, tipo: 'peca', id: peca.id, dx: peca.x - p.x, dy: peca.y - p.y, copia: modoDeCopia(e) } : { ...base, tipo: 'nada' };
-      avisos.aoSelecionar(achado ? achado.id : null);
+      const peca = achado && arrastavel(achado) ? achado : null;
+      const acao = peca && acaoNaPeca(e, { armada: estaArmada(peca.id) });
+      if (acao) c.arraste = { ...base, tipo: 'peca', id: peca.id, dx: peca.x - p.x, dy: peca.y - p.y, copia: comModo(acao) };
+      else c.arraste = { ...base, tipo: peloShift ? 'deslocar' : 'nada', escolhe: peloShift };
+      marcarGesto();
+      if (c.arraste.tipo !== 'deslocar') avisos.aoSelecionar(achado ? achado.id : null);
     }
     function moveu(e) {
       longo.mover(e);
@@ -515,14 +628,13 @@
       longo.soltar();
       const a = c.arraste;
       if (!a || a.pointerId !== e.pointerId) return;
-      c.arraste = null;
-      if (a.tipo === 'girar' || a.tipo === 'clique') {
-        if (a.escolhe && !a.andou && e.type === 'pointerup' && c.renderer) avisos.aoSelecionar(pecaNoRaio(e.clientX, e.clientY));
+      largar();
+      if (a.tipo === 'girar' || a.tipo === 'clique' || a.tipo === 'deslocar') {
+        if (a.escolhe && !a.andou && e.type === 'pointerup' && c.renderer) avisos.aoSelecionar(idEm(e));
         // o enquadramento pode ter ficado parado durante o arraste
         if (a.andou) redesenhar();
         return;
       }
-      if (a.tipo === 'deslocar') return;
       if (a.andou) { if (e.type === 'pointerup') avisos.aoSoltar(); else avisos.aoCancelar(); }
       // o enquadramento ficou parado durante o toque (o cartão pode ter aberto): agora se ajusta
       redesenhar();
@@ -530,16 +642,16 @@
     // botão direito (o toque longo do dedo é tratado acima, também onde o navegador não avisa)
     function pediuMenu(e) {
       e.preventDefault();
-      if (c.dedo || (c.arraste && c.arraste.andou)) return;
-      c.arraste = null;
-      const id = idEm(e);
-      if (id !== null) avisos.aoMenu(id, e.clientX, e.clientY);
+      // no Mac, Ctrl + clique também pede o menu: aí o Ctrl é de mover a peça
+      if (c.dedo || (c.arraste && (c.arraste.andou || e.ctrlKey))) return;
+      largar();
+      avisos.aoMenu(idEm(e, true), e.clientX, e.clientY); // no vazio (null) só abre se houver bloqueada
     }
     // Esc no meio de um arraste: larga sem aplicar. Devolve se havia arraste de peça ou borda.
     function cancelar() {
       if (!c.arraste || !['peca', 'borda'].includes(c.arraste.tipo)) return false;
       longo.soltar();
-      c.arraste = null;
+      largar();
       return true;
     }
 
@@ -577,6 +689,12 @@
       el.addEventListener('contextmenu', pediuMenu);
       Gestos.semRolagemDoMeio(el);
       el.addEventListener('wheel', e => { e.preventDefault(); if (!c.arraste && e.deltaY) aplicarZoom(c.zoom * fatorDaRoda(e.deltaY * (e.deltaMode === 1 ? 33 : 1))); }, { passive: false });
+      c.camada = doc.createElement('div');
+      c.camada.className = 'mv-cotas';
+      for (const qual of ['antes', 'depois']) { c.rotulos[qual] = criarRotulo(qual); c.camada.appendChild(c.rotulos[qual]); }
+      container.appendChild(c.camada);
+      // depois dos ouvintes do desenho: o cursor do modo vale por cima
+      c.cursor = Gestos.ligarCursor({ el, caixa: container, janela: raiz, consultar });
       if (typeof ResizeObserver === 'function') { c.obs = new ResizeObserver(redesenhar); c.obs.observe(container); }
       redesenhar();
     }
@@ -585,10 +703,13 @@
 
     return {
       pronto,
-      desenhar(caixas, cotasNovas, guias, selecionado, frentes) {
+      desenhar(caixas, cotasNovas, guias, selecionado, frentes, vivas, eixosNovos) {
         c.caixas = caixas; c.cotas = cotasNovas; c.guias = guias || []; c.selecionado = selecionado || null; c.frentes = frentes || [];
+        c.vivas = vivas || null; c.eixos = eixosNovos || [];
         redesenhar();
       },
+      // fundo claro ou escuro (a cor do fundo é do CSS; aqui mudam contornos e sombra)
+      fundo(claro) { c.claro = !!claro; if (c.grupo) redesenhar(); },
       vista(nome) { c.vista = nome === 'livre' ? 'livre' : 'frente'; c.zoom = 1; c.pan = SEM_PAN; c.base = null; redesenhar(); },
       // área coberta por botões e cartão (vale no próximo desenho; durante um arraste o quadro não se mexe)
       livre(l) { c.livre = l || SEM_OCUPADO; if (!c.arraste) c.base = null; },
@@ -607,6 +728,8 @@
         c.vivo = false;
         longo.soltar();
         if (c.obs) c.obs.disconnect();
+        if (c.cursor) { c.cursor.destruir(); c.cursor = null; }
+        if (c.camada) { for (const e of Object.values(c.rotulos)) e.readOnly = true; c.camada.remove(); c.camada = null; }
         if (c.renderer) {
           descartar();
           c.renderer.dispose();
@@ -618,5 +741,5 @@
     };
   }
 
-  return { CORES, ESP_FRENTE, caixasDaCena, cotas, pegar, alcas, enquadrar, ocupado, ampliar, limitarZoom, fatorDaRoda, ancora, pontoNaVista, modoDeCopia, passoDoArraste, arrastavel, noPlano, deslocarQuadro, criar };
+  return { CORES, ESP_FRENTE, caixasDaCena, cotas, cotasDaPeca, eixos, pegar, alcas, enquadrar, ocupado, ampliar, limitarZoom, fatorDaRoda, ancora, pontoNaVista, modoDeCopia, acaoNaPeca, passoDoArraste, arrastavel, noPlano, deslocarQuadro, criar };
 });
