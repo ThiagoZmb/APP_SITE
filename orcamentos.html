@@ -615,7 +615,7 @@
         #toasts .toast { max-width: 380px; font-size: 14px; }
     </style>
     <link rel="stylesheet" href="auditoria_calculo.css?v=202611230900">
-    <link rel="stylesheet" href="montador.css?v=202612052000">
+    <link rel="stylesheet" href="montador.css?v=202612132200">
     <script src="layout.js?v=202612061600" defer></script>
 </head>
 <body>
@@ -939,7 +939,7 @@
                         <div class="viz-linha" id="quadro-3d-linha" hidden>
                             <button type="button" class="btn-mini" id="btn-3d-frente">Frente</button>
                             <button type="button" class="btn-mini" id="btn-3d-perspectiva">Perspectiva</button>
-                            <span id="quadro-3d-dica">Arraste para girar, role para aproximar, toque numa folha para abrir. Clique no puxador para ver as cotas: arraste-o ou clique numa cota e digite. O furo fica atrás da porta: gire para vê-lo e arraste para mudar a medida. Botão do meio gira a vista; Shift + botão do meio desloca.</span>
+                            <span id="quadro-3d-dica">Toque numa folha para abrir; role para aproximar. Girar a vista: botão do meio ou Alt + arrastar (no toque, um dedo); com Shift desloca. Clique no puxador para ver as cotas: arraste-o ou clique numa cota e digite. O furo fica atrás da porta: gire para vê-lo e arraste para mudar a medida.</span>
                         </div>
                         <div class="viz-linha">
                             <button class="btn-mini" id="btn-modo-pux" title="A posição do puxador é definida aqui, folha por folha: clique no botão e depois nas posições em laranja de cada folha no desenho">🎯 Posicionar puxador (clique no desenho)</button>
@@ -1130,6 +1130,9 @@
                 <span class="mv-separa"></span>
                 <button type="button" class="btn-mini" id="mv-desfazer">↶ Desfazer</button>
                 <button type="button" class="btn-mini" id="mv-novo">Novo móvel</button>
+                <span class="mv-separa"></span>
+                <button type="button" class="btn-mini" id="mv-salvar">Salvar na biblioteca</button>
+                <button type="button" class="btn-mini" id="mv-biblioteca-abrir">Biblioteca</button>
                 <button type="button" class="btn-mini mv-levar" id="mv-levar">Levar ao orçamento</button>
             </div>
             <button type="button" class="btn-mini mv-fechar" id="mv-fechar" aria-label="Fechar">✕</button>
@@ -1149,6 +1152,7 @@
                 <label class="mv-campo"><span>Profundidade (mm)</span><input type="text" inputmode="numeric" id="mv-profundidade" placeholder="0"></label>
                 <p class="mv-aviso" id="mv-erro" role="alert"></p>
                 <button type="button" class="btn-mini mv-criar" id="mv-criar">Criar móvel</button>
+                <button type="button" class="btn-mini mvs-inicio" id="mv-biblioteca-inicio">Abrir da biblioteca</button>
             </div>
         </div>
         <div id="mv-corpo" class="mv-corpo" hidden>
@@ -1156,7 +1160,7 @@
                 <div id="mv-quadro" class="mv-quadro"></div>
                 <div id="mv-vista" class="mv-vista mv-flutua" role="toolbar" aria-label="Vista">
                     <button type="button" id="mv-frente" aria-pressed="true">Frente</button>
-                    <button type="button" id="mv-girar" aria-pressed="false">3D</button>
+                    <button type="button" id="mv-girar" aria-pressed="false" title="Girar: botão do meio ou Alt + arrastar (no toque, um dedo). Deslocar: com Shift junto. Copiar peça: Shift + arrastar.">3D</button>
                     <span class="mv-separa"></span>
                     <button type="button" id="mv-abrir-frentes" aria-pressed="false">Abrir frentes</button>
                     <button type="button" id="mv-cotas" aria-pressed="true">Cotas</button>
@@ -1164,12 +1168,6 @@
                     <button type="button" id="mv-menos" aria-label="Afastar">−</button>
                     <button type="button" id="mv-ajustar">Ajustar</button>
                     <button type="button" id="mv-mais" aria-label="Aproximar">+</button>
-                </div>
-                <div id="mv-acoes-peca" class="mv-acoes-peca mv-flutua" hidden>
-                    <button type="button" id="mv-duplicar">Duplicar</button>
-                    <button type="button" id="mv-copiar" aria-pressed="false" title="Copiar arrastando. No teclado: Ctrl + arrastar.">Copiar</button>
-                    <button type="button" id="mv-copiar-todas" aria-pressed="false" title="Copiar as prateleiras deste lado. No teclado: Ctrl + Shift + arrastar.">Copiar todas</button>
-                    <button type="button" id="mv-apagar" class="mv-perigo">Apagar</button>
                 </div>
                 <div id="mv-resumo" class="mv-resumo" hidden></div>
                 <aside id="mv-cartao" class="mv-cartao mv-flutua" hidden>
@@ -1183,12 +1181,14 @@
                 <div id="mv-pecas" class="mv-pecas"></div>
             </div>
         </div>
+        <div id="mv-salvos" class="mvs-fundo" hidden></div>
     </div>
     <script src="situacoes.js?v=202612051000"></script>
     <script src="importar_itens.js?v=202610261800"></script>
     <script src="desenhos.js?v=202610272200"></script>
     <script src="calculo/perfil_secoes.js?v=202612120100"></script>
-    <script src="desenho3d.js?v=202612120800"></script>
+    <script src="gestos3d.js?v=202612130000"></script>
+    <script src="desenho3d.js?v=202612130000"></script>
     <link rel="stylesheet" href="apresentacao3d.css?v=202612040500">
     <script src="apresentacao_regras.js?v=202612100700"></script>
     <script src="apresentacao_ambientes.js?v=202612031300"></script>
@@ -1199,16 +1199,16 @@
     <script src="calculo/aparencia.js?v=202612040100"></script>
     <script src="apresentacao_armario.js?v=202612110300"></script>
     <script src="apresentacao_decoracao.js?v=202612120500"></script>
-    <script src="apresentacao_cena.js?v=202612120800"></script>
-    <link rel="stylesheet" href="porta3d_quadro.css?v=202612120800">
+    <script src="apresentacao_cena.js?v=202612130000"></script>
+    <link rel="stylesheet" href="porta3d_quadro.css?v=202612130000">
     <script src="porta3d_regras.js?v=202612120800"></script>
-    <script src="porta3d_quadro.js?v=202612120800"></script>
+    <script src="porta3d_quadro.js?v=202612130000"></script>
     <script src="apresentacao_cotas.js?v=202612110300"></script>
     <script src="apresentacao_importados.js?v=202612040300"></script>
     <script src="apresentacao_realismo.js?v=202612120500"></script>
     <script src="apresentacao_painel.js?v=202612040400"></script>
     <script src="apresentacao_pessoa.js?v=202612040600"></script>
-    <script src="apresentacao3d.js?v=202612120500"></script>
+    <script src="apresentacao3d.js?v=202612130000"></script>
     <script src="alteracao_valor.js?v=202611041200"></script>
     <script src="virar_pedido.js?v=202611231000"></script>
     <script src="impressao_pdf.js?v=202611231000"></script>
@@ -1220,14 +1220,18 @@
     <script src="kit_correr_tela.js?v=202612030900"></script>
     <script src="calculo/porta_movel.js?v=202612031500"></script>
     <script src="porta_movel_tela.js?v=202612031500"></script>
-    <script src="calculo/movel.js?v=202612052000"></script>
+    <script src="menu_contexto.js?v=202611271000"></script>
+    <script src="calculo/movel.js?v=202612130000"></script>
     <script src="calculo/movel_frentes.js?v=202612050900"></script>
     <script src="montador_lote.js?v=202612052200"></script>
+    <script src="montador_menu.js?v=202612130000"></script>
+    <script src="calculo/movel_salvo.js?v=202612132200"></script>
     <script src="montador_envio.js?v=202612052200"></script>
-    <script src="montador3d.js?v=202612052100"></script>
+    <script src="montador3d.js?v=202612130000"></script>
     <script src="montador_biblioteca.js?v=202612051800"></script>
-    <script src="montador_paineis.js?v=202612052000"></script>
-    <script src="montador_tela.js?v=202612052200"></script>
+    <script src="montador_paineis.js?v=202612130000"></script>
+    <script src="montador_salvos.js?v=202612132200"></script>
+    <script src="montador_tela.js?v=202612132200"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';
@@ -1275,6 +1279,13 @@
             verValores: () => !!(window.Acesso && Acesso.pode('valores.ver')),
             aoMudar: () => calcularPrecoAutomatico()
         }) : null;
+        // gravação e leitura que precisam do status e da mensagem do servidor (kits de correr e biblioteca de móveis)
+        async function enviarComStatus(metodo, caminho, corpo) {
+            const r = await fetch(API_BASE + caminho, { method: metodo,
+                headers: { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+            if (r.status === 401) { localStorage.removeItem('auth'); window.location.href = LOGIN_URL; }
+            return { status: r.status, json: await r.json().catch(() => ({})) };
+        }
         // Kits de porta de correr (kit_correr_tela.js): salva a montagem e preenche o formulário; o preço é o de sempre
         let faltasKit = null;      // enquanto um kit é aplicado: os combos não ganham opção ausente, anotam a falta
         let aplicandoKit = false;
@@ -1284,12 +1295,7 @@
         const kitTela = window.KitCorrerTela ? KitCorrerTela.ligar({
             api: {
                 obter: caminho => fetchAutenticado(API_BASE + caminho),
-                enviar: async (metodo, caminho, corpo) => {
-                    const r = await fetch(API_BASE + caminho, { method: metodo,
-                        headers: { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
-                    if (r.status === 401) { localStorage.removeItem('auth'); window.location.href = LOGIN_URL; }
-                    return { status: r.status, json: await r.json().catch(() => ({})) };
-                }
+                enviar: enviarComStatus
             },
             raiz: document,
             deps: {
@@ -1307,7 +1313,7 @@
         // Montador de móveis (montador_tela.js): as frentes calculadas entram pelo próprio formulário
         // um erro no montador (ex.: rascunho estragado no navegador) nunca para a tela de orçamentos
         const montador = (() => {
-            try { return window.MontadorTela ? MontadorTela.ligar({ doc: document, armazem: localStorage, deps: { aplicar: (g, memoria) => aplicarFrenteDoMovel(g, memoria), lote: criarLoteDoMontador() } }) : null; }
+            try { return window.MontadorTela ? MontadorTela.ligar({ doc: document, armazem: localStorage, deps: { aplicar: (g, memoria) => aplicarFrenteDoMovel(g, memoria), lote: criarLoteDoMontador(), biblioteca: { enviar: enviarComStatus } } }) : null; }
             catch (err) { console.error('Montador de móveis:', err); return null; }
         })();
         // Estado do frmPortasAbrir.vb (memória do projeto na RAM)

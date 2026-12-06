@@ -1,16 +1,16 @@
 // ==========================================================================
 // Montador de móveis: a camada em tela inteira de orcamentos.html (peças, quadro 3D, propriedades) e a lista de
-// frentes no formulário. As contas são as de calculo/movel*.js; o preço continua só no formulário. Nada vai ao
-// banco: o móvel em montagem é um rascunho neste navegador. Textos na tela só por textContent.
+// frentes no formulário. As contas são as de calculo/movel*.js; o preço continua só no formulário. O móvel em
+// montagem é um rascunho neste navegador; só a biblioteca (montador_salvos.js) grava no banco, quando pedido. Textos na tela só por textContent.
 // ==========================================================================
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
   const lib = noNode
-    ? fabrica(require('./calculo/movel.js'), require('./calculo/movel_frentes.js'), require('./montador_envio.js'), require('./montador3d.js'), require('./montador_paineis.js'), require('./montador_biblioteca.js'), raiz)
-    : fabrica(raiz.Movel, raiz.MovelFrentes, raiz.MontadorEnvio, raiz.Montador3D, raiz.MontadorPaineis, raiz.MontadorBiblioteca, raiz);
+    ? fabrica(require('./calculo/movel.js'), require('./calculo/movel_frentes.js'), require('./montador_envio.js'), require('./montador3d.js'), require('./montador_paineis.js'), require('./montador_biblioteca.js'), require('./montador_menu.js'), require('./montador_salvos.js'), raiz)
+    : fabrica(raiz.Movel, raiz.MovelFrentes, raiz.MontadorEnvio, raiz.Montador3D, raiz.MontadorPaineis, raiz.MontadorBiblioteca, raiz.MontadorMenu, raiz.MontadorSalvos, raiz);
   if (noNode) module.exports = lib;
   else raiz.MontadorTela = lib;
-})(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, Envio, Cena, Paineis, Biblioteca, raiz) {
+})(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, Envio, Cena, Paineis, Biblioteca, Menu, Salvos, raiz) {
   'use strict';
 
   const CHAVE = 'montador_movel_rascunho';
@@ -24,8 +24,10 @@
     const depois = deps.depois || (f => raiz.setTimeout(f, 0));
     let hist = null, sel = null, painel = null, cena = null, abertas = false, verCotas = true, vista = 'frente';
     let previa = null, baseArraste = null, borda = null, guias = [];
-    // armada: botão Copiar esperando o arraste ({ id, todas }); copiando/destaque: o arraste de cópia em curso
-    let armada = null, copiando = null, copias = null, destaque = null;
+    // armada: botão Copiar esperando o arraste ({ id, todas }); copiando/copiaEmCurso: o arraste de cópia
+    let armada = null, copiando = null, copiaEmCurso = null, menuDe = null;
+    // menu do botão direito sobre a peça (toque longo; Shift+F10 ou a tecla de menu)
+    const menu = deps.menu || Menu.ligar({ doc, janela: raiz });
     const ARRASTE_PARA_COPIAR = 'Arraste a peça para copiar.';
     // estado dos botões de vista
     const marcarVista = () => {
@@ -37,10 +39,30 @@
 
     const atual = () => previa || (hist && hist.atual());
     const aviso = t => { no('mv-msg').textContent = t || ''; };
+    // biblioteca de móveis salvos (montador_salvos.js); sem deps.biblioteca as janelas só avisam que não há servidor
+    const salvos = Salvos.ligar({ doc, armazem, deps: { api: deps.biblioteca, confirmar, avisar: aviso,
+      movel: () => hist && hist.atual(), carregar: movel => carregarMovel(movel) } });
+    // as marcas de "feito" são de cada móvel: guardadas ao trocar, para o Desfazer trazê-las de volta
+    const feitosDe = new Map();
+    function trocarFeitos(de, para) {
+      if (de === para) return;
+      feitosDe.set(de, envio.feitos());
+      envio.restaurarFeitos(feitosDe.get(para) || []);
+    }
+    // móvel vindo da biblioteca: um passo no Desfazer (sem móvel em montagem, começa um histórico)
+    function carregarMovel(movel) {
+      menu.fechar(); desarmar(); limparArraste(); cartaoNaFrente(true);
+      sel = null; painel = null; aviso('');
+      if (hist) { trocarFeitos(hist.atual().vinculo, movel.vinculo); hist.aplicar(movel); }
+      else { envio.restaurarFeitos([]); hist = Movel.historico(movel); }
+      atualizar(); salvar();
+      if (cena && cena.zoom) cena.zoom(0);
+    }
 
     function salvar() {
       if (!hist) return;
       try { armazem.setItem(CHAVE, Movel.serializar(hist.atual(), envio.feitos())); } catch (_) { /* sem armazenamento */ }
+      salvos.persistir();
     }
     // peça que se copia arrastando: as do móvel, menos o fundo (que não se arrasta)
     function copiavel(id) {
@@ -57,26 +79,20 @@
       if (!pode || (todas && !pode.todas)) return;
       if (armada && armada.id === sel && armada.todas === todas) { desarmar(); return atualizar(); }
       armada = { id: sel, todas };
-      if (vista !== 'frente') verDe('frente');
       aviso(ARRASTE_PARA_COPIAR);
       atualizar();
     }
-    // barrinha com Duplicar/Copiar/Apagar junto da peça escolhida (a posição vem da cena a cada desenho)
-    function barrinha(ancora) {
-      const b = no('mv-acoes-peca');
-      b.hidden = !ancora || sel === null || !!previa || !!borda;
-      if (b.hidden) return;
-      no('mv-duplicar').hidden = typeof sel === 'string';
-      const pode = copiavel(sel);
-      no('mv-copiar').hidden = !pode;
-      no('mv-copiar-todas').hidden = !(pode && pode.todas);
-      no('mv-copiar').setAttribute('aria-pressed', String(!!armada && !armada.todas));
-      no('mv-copiar-todas').setAttribute('aria-pressed', String(!!armada && armada.todas));
-      // não deixa metade da barrinha para fora do desenho
-      const largura = no('mv-quadro').getBoundingClientRect().width, meia = (b.offsetWidth || 200) / 2 + 4;
-      b.style.left = Math.round(largura > 2 * meia ? Math.min(largura - meia, Math.max(meia, ancora.x)) : ancora.x) + 'px';
-      // fica acima da cota da peça, sem entrar embaixo dos botões de vista
-      b.style.top = Math.round(Math.max(ancora.y, alturaDaVista() + 98)) + 'px';
+    function abrirMenu(x, y) {
+      const item = Paineis.arvore(hist.atual()).flatMap(g => g.itens).find(i => i.id === sel);
+      if (!item) return;
+      menuDe = sel;
+      menu.abrir({ titulo: item.texto, x, y, itens: Menu.itens({ id: sel, pode: copiavel(sel), armada, duplicar, copiar: armar, apagar }) });
+    }
+    // Shift+F10 ou a tecla de menu: abre junto da peça escolhida
+    function menuPeloTeclado() {
+      const r = no('mv-quadro').getBoundingClientRect();
+      const p = (cena && cena.posicaoSelecionada && cena.posicaoSelecionada()) || { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      abrirMenu(p.x, p.y);
     }
     function commit(movel) {
       if (JSON.stringify(movel) !== JSON.stringify(hist.atual())) hist.aplicar(movel);
@@ -129,8 +145,8 @@
       if (!cena.livre) return;
       const medida = id => no(id).getBoundingClientRect();
       const quadro = medida('mv-quadro'), vistaH = alturaDaVista(), resumo = no('mv-resumo').hidden ? 0 : medida('mv-resumo').height;
-      // em cima: os botões de vista e, no computador, lugar para a barrinha da peça
-      const cima = vistaH ? vistaH + (quadro.width < 700 ? 16 : 62) : 0;
+      // em cima: os botões de vista
+      const cima = vistaH ? vistaH + 16 : 0;
       cena.livre(Cena.ocupado(quadro, no('mv-cartao').hidden ? null : medida('mv-cartao'), { cima, baixo: resumo ? resumo + 10 : 0 }));
     }
     const alturaDaVista = () => no('mv-vista').hidden ? 0 : no('mv-vista').getBoundingClientRect().height || 0;
@@ -138,7 +154,9 @@
       if (!cena || !hist) return;
       const m = atual(), frente = m.frentes.some(f => f.id === sel) ? sel : null;
       areaLivre();
-      cena.desenhar(Cena.caixasDaCena(m, { abertas, selecionado: destaque === null ? sel : destaque }), verCotas ? Cena.cotas(m) : [], guias, frente, Frentes.medir(m));
+      // copiando: o móvel e a matriz ficam parados e só o fantasma anda
+      const caixas = Cena.caixasDaCena(m, { abertas, selecionado: copiaEmCurso ? null : sel, fantasmas: copiaEmCurso && copiaEmCurso.fantasmas });
+      cena.desenhar(caixas, verCotas ? Cena.cotas(m) : [], guias, frente, Frentes.medir(m));
     }
 
     function pendentes() {
@@ -154,7 +172,7 @@
       const m = hist && hist.atual();
       no('mv-titulo-medidas').textContent = m ? `A ${m.altura} × L ${m.largura} × P ${m.profundidade}` : '';
       if (armada && armada.id !== sel) desarmar();
-      if (sel === null) no('mv-acoes-peca').hidden = true;
+      if (menu.aberto() && menuDe !== sel) menu.fechar();
       no('mv-desfazer').disabled = !(hist && hist.podeDesfazer());
       // sem móvel (primeira vez ou "Novo móvel") a lista não é mexida: as marcas de "feito" são do móvel
       if (hist) pendentes();
@@ -205,9 +223,12 @@
       tentar(r);
     }
     function desfazer() {
+      menu.fechar();
       desarmar();
       if (!hist || !hist.podeDesfazer()) return atualizar();
+      const antes = hist.atual().vinculo;
       hist.desfazer(); sel = null; aviso('');
+      trocarFeitos(antes, hist.atual().vinculo);
       atualizar(); salvar();
     }
 
@@ -235,11 +256,13 @@
       const baixo = b.lado === 'esq' || b.lado === 'baixo';
       return (baixo ? b[eixo] <= r.caixa[eixo + '0'] + 60 : b[eixo] >= r.caixa[eixo + '1'] - 60) ? 'caixa' : null;
     }
-    function limparArraste() { previa = null; baseArraste = null; borda = null; guias = []; copiando = null; copias = null; destaque = null; }
+    function limparArraste() { previa = null; baseArraste = null; borda = null; guias = []; copiando = null; copiaEmCurso = null; }
+    // larga o arraste sem aplicar nada
+    function cancelarArraste() { limparArraste(); cartaoNaFrente(true); atualizar(); }
     const avisosDaCena = {
       aoSelecionar(id) { selecionar(id); },
-      // modoTeclado: 'uma' | 'todas' | null (a cena fixa no começo do arraste)
-      aoArrastar(id, x, y, semIma, modoTeclado) {
+      // modoTeclado: 'uma' | 'todas' | null (a cena fixa ao apertar); planoZ: na vista 3D, a face em que se arrasta
+      aoArrastar(id, x, y, semIma, modoTeclado, planoZ) {
         if (!baseArraste) {
           baseArraste = hist.atual();
           const botao = armada && armada.id === id ? (armada.todas ? 'todas' : 'uma') : null;
@@ -248,10 +271,9 @@
         const tolerancia = 10 * (cena.mmPorPx() || 2);
         const r = copiando ? Movel.copiarArrastando(baseArraste, id, copiando === 'todas', x, y, tolerancia, semIma)
           : Movel.mover(baseArraste, id, x, y, tolerancia, semIma);
-        previa = r.movel; guias = r.guias;
-        // copiando: o laranja acompanha a cópia (null = nada criado aqui, fica na original)
-        copias = copiando ? r.ids : null;
-        destaque = copiando && r.ids.length ? (r.id === null ? r.ids[0] : r.id) : null;
+        previa = copiando ? null : r.movel;
+        copiaEmCurso = copiando ? r : null;
+        guias = planoZ === undefined ? r.guias : r.guias.map(g => ({ ...g, z: planoZ }));
         cartaoNaFrente(false);
         desenhar();
       },
@@ -263,13 +285,14 @@
         desenhar();
       },
       aoSoltar() {
-        const movida = previa, b = borda, feitas = copias, nova = destaque;
+        const movida = previa, b = borda, feita = copiaEmCurso;
         limparArraste();
         cartaoNaFrente(true);
-        if (feitas) {
+        if (feita) {
           desarmar();
-          if (!feitas.length) { aviso('A cópia ficaria em cima de outra peça.'); return atualizar(); }
-          sel = nova; painel = null; aviso('');
+          if (!feita.ids.length) { aviso('A cópia ficaria em cima de outra peça.'); return atualizar(); }
+          sel = feita.id === null ? feita.ids[0] : feita.id; painel = null; aviso('');
+          return commit(feita.movel);
         }
         if (movida) return commit(movida);
         if (b) {
@@ -279,7 +302,13 @@
           commit(Movel.prender(hist.atual(), b.id, b.lado, ref));
         }
       },
-      aoRender(ancora) { barrinha(ancora); },
+      aoCancelar() { cancelarArraste(); },
+      armada: () => armada && armada.id,
+      aoMenu(id, x, y) {
+        if (!hist || previa || copiaEmCurso || borda || !existe(hist.atual(), id)) return;
+        selecionar(id);
+        abrirMenu(x, y);
+      },
       aoErro(t) { aviso(t); }
     };
 
@@ -306,6 +335,8 @@
     function fechar() {
       no('mv-camada').hidden = true;
       if (doc.body) doc.body.style.overflow = '';
+      menu.fechar();
+      salvos.fechar();
       if (cena) { cena.destruir(); cena = null; }
       desarmar();
       limparArraste();
@@ -318,6 +349,7 @@
       const r = Movel.novo({ altura: no('mv-altura').value, largura: no('mv-largura').value, profundidade: no('mv-profundidade').value, modelo: no('mv-modelo').value || 'caixote' });
       no('mv-erro').textContent = r.ok ? '' : r.erro;
       if (!r.ok) return;
+      r.movel.vinculo = Salvos.novoVinculo();
       hist = Movel.historico(r.movel); sel = null; painel = null;
       envio.restaurarFeitos([]);
       atualizar(); salvar();
@@ -330,8 +362,7 @@
     });
     const verDe = nome => {
       vista = nome;
-      // na vista girada não se arrasta peça
-      if (vista !== 'frente' && armada) { desarmar(); paineis(); }
+      menu.fechar();
       if (cena) cena.vista(vista);
       marcarVista(); desenhar();
     };
@@ -340,10 +371,6 @@
     no('mv-abrir-frentes').addEventListener('click', () => { abertas = !abertas; no('mv-abrir-frentes').textContent = abertas ? 'Fechar frentes' : 'Abrir frentes'; marcarVista(); desenhar(); });
     no('mv-cotas').addEventListener('click', () => { verCotas = !verCotas; marcarVista(); desenhar(); });
     for (const [id, passo] of [['mv-menos', -1], ['mv-ajustar', 0], ['mv-mais', 1]]) no(id).addEventListener('click', () => { if (cena && cena.zoom) cena.zoom(passo); });
-    no('mv-duplicar').addEventListener('click', duplicar);
-    no('mv-copiar').addEventListener('click', () => armar(false));
-    no('mv-copiar-todas').addEventListener('click', () => armar(true));
-    no('mv-apagar').addEventListener('click', apagar);
     const MODELOS = ['caixote', 'tamponado', 'vazio'];
     for (const nome of MODELOS) {
       no('mv-modelo-' + nome).addEventListener('click', () => {
@@ -354,14 +381,25 @@
     // a janela mudou de tamanho: o cartão cobre outra fração do palco
     if (raiz.addEventListener) raiz.addEventListener('resize', () => { if (!no('mv-camada').hidden) desenhar(); });
     no('mv-desfazer').addEventListener('click', desfazer);
+    no('mv-salvar').addEventListener('click', () => { menu.fechar(); salvos.salvar(); });
+    for (const id of ['mv-biblioteca-abrir', 'mv-biblioteca-inicio']) no(id).addEventListener('click', () => { menu.fechar(); salvos.abrir(); });
     no('mv-ver-movel').addEventListener('click', () => mostrarPainel('movel'));
     no('mv-ver-pecas').addEventListener('click', () => mostrarPainel('lista'));
     no('mv-cartao-fechar').addEventListener('click', fecharCartao);
     no('mv-levar').addEventListener('click', () => { fechar(); const l = no('mv-pendentes'); if (l.scrollIntoView) l.scrollIntoView({ block: 'center' }); });
     if (doc.addEventListener) doc.addEventListener('keydown', e => {
       if (no('mv-camada').hidden) return;
+      // com uma janela da biblioteca aberta as teclas não mexem no móvel
+      if (salvos.aberto()) { if (e.key === 'Escape') { e.preventDefault(); salvos.fechar(); } return; }
+      // com o menu aberto as teclas são dele; o Esc fecha só o menu
+      if (menu.aberto()) { if (e.key === 'Escape') { e.preventDefault(); menu.fechar(true); } return; }
       const digitando = /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '');
-      if (e.key === 'Escape') { if (armada) { desarmar(); atualizar(); } else if (modoDoCartao()) fecharCartao(); else fechar(); }
+      if (e.key === 'Escape') {
+        const naCena = !!(cena && cena.cancelar && cena.cancelar());
+        if (naCena || baseArraste || borda) { desarmar(); cancelarArraste(); }
+        else if (armada) { desarmar(); atualizar(); } else if (modoDoCartao()) fecharCartao(); else fechar();
+      }
+      else if (!digitando && sel !== null && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) { e.preventDefault(); menuPeloTeclado(); }
       else if (!digitando && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); apagar(); }
       else if (!digitando && (e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'z') { e.preventDefault(); desfazer(); }
     });
@@ -370,7 +408,10 @@
     no('mv-camada').hidden = true;
     let guardado = null;
     try { guardado = Movel.restaurar(armazem.getItem(CHAVE)); } catch (_) { guardado = null; }
-    if (guardado) { hist = Movel.historico(guardado.movel); envio.restaurarFeitos(guardado.feitos); }
+    if (guardado) {
+      if (typeof guardado.movel.vinculo !== 'string') guardado.movel.vinculo = Salvos.novoVinculo(); // rascunho anterior à biblioteca
+      hist = Movel.historico(guardado.movel); envio.restaurarFeitos(guardado.feitos);
+    }
     Biblioteca.ligar({ doc, deps: { inserir: tipo => inserir(tipo), soltar } });
     atualizar();
 

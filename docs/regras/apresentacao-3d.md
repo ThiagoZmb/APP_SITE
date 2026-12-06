@@ -11,6 +11,7 @@ Projeto: `docs/superpowers/specs/2026-12-02-apresentacao-3d-design.md`.
 - `apresentacao_painel.js` (UMD `ApresentacaoPainel`): painel lateral (grupos dos objetos, busca, seleção, resumos; peças `secao`, `abas` e `arvore`). Sem DOM global, rede, armazenamento nem dinheiro.
 - `apresentacao_armario.js` (UMD `ApresentacaoArmario`, puro): mover o armário (parede, posição, altura, cantos, raio do ponteiro, pessoa, vistas).
 - `desenho3d.js`: `criarMalhas` e `carregarThree` são reaproveitados; o `criar` continua usado pelo editor de perfis.
+- `gestos3d.js` (UMD `Gestos3D`): controles da câmera comuns a todas as vistas 3D (ver "Mouse"); carregado antes de `desenho3d.js` em `orcamentos.html`, `ambientes.html` e `produtos.html`.
 
 ## Regras
 
@@ -25,7 +26,7 @@ Projeto: `docs/superpowers/specs/2026-12-02-apresentacao-3d-design.md`.
 - Porta única do tamanho do vão (ou 2 num trilho) sai do vão; o trilho continua do tamanho do vão.
 - Ambiente: armário 600 mm (aéreo 350 mm a 1450 do piso; gaveteiro com gaveta a 400), divisória com móveis simples, vão na parede; pessoa de 1700 mm (ver "Pessoa").
 
-- Mover com a mão (pedido do dono; sem barra deslizante): segurar uma folha e arrastar. No correr qualquer folha corre no seu trilho dentro do vão (por fora: do fechado ao aberto), sem atravessar a do mesmo trilho; o botão "Abrir" e o seletor "Abertura" fazem o movimento pronto. Giro, basculante e gaveta seguem o ponteiro. Arrastar fora da folha gira a vista; toque curto abre ou fecha só aquela folha.
+- Mover com a mão (pedido do dono; sem barra deslizante): segurar uma folha e arrastar. No correr qualquer folha corre no seu trilho dentro do vão (por fora: do fechado ao aberto), sem atravessar a do mesmo trilho; o botão "Abrir" e o seletor "Abertura" fazem o movimento pronto. Giro, basculante e gaveta seguem o ponteiro. Fora da folha, o arraste com o dedo gira a vista (no mouse, o esquerdo sozinho não gira: ver "Mouse"); toque curto abre ou fecha só aquela folha.
 
 ## Mover o armário (cenário "Armário")
 
@@ -109,9 +110,16 @@ Desenho do painel: `docs/superpowers/specs/2026-12-03-painel-3d-design.md`.
 
 Se o trilho do sistema (classe Trilhos) tem seção cadastrada, a cena o extruda no lugar do bloco, sem entrar na altura das folhas; a estrutura abre o espaço que faltar. Regras em `docs/regras/perfil-secoes.md`, seção "Trilhos".
 
+## Controles da câmera (todas as vistas 3D, decisão do dono 2026-12-05)
+Vale para o montador, o quadro do orçamento, "Ver no ambiente" e a prévia 3D do perfil; a classificação é uma função só (`gestos3d.js`, `Gestos3D.classificar`, testada em `test/gestos3d.test.js`), decidida no começo do gesto.
+- **Girar:** botão do meio arrastando, ou Alt + arrastar com o esquerdo (touchpad). No toque, um dedo, como antes.
+- **Deslocar sem girar:** Shift + botão do meio, ou Alt + Shift + arrastar. Pinça e dois dedos como antes.
+- **O esquerdo sem modificador não gira** (seleciona, arrasta peça, furo, puxador, móvel ou armário, toca a folha). O direito não gira. Roda = zoom.
+- O "Passear" e o Ctrl + clique da apresentação não mudaram. O botão do meio não liga a rolagem automática e o Alt usado num gesto não leva o foco ao menu do navegador. Em alguns gerenciadores de janela (Linux) o Alt + arrastar é do sistema.
+
 ## Mouse
 
-Botão esquerdo: segura a porta (fora dela, gira). Botão do meio: só câmera (gira); **Shift + botão do meio** desloca a vista para os lados e para cima/baixo; roda aproxima. "Frente", "Perspectiva" e trocar de cenário voltam ao centro.
+Botão esquerdo: segura a porta ou o que estiver selecionado; fora disso não faz nada. Câmera conforme a seção acima; "Frente", "Perspectiva" e trocar de cenário voltam ao centro.
 
 ## Cotas (apresentacao_cotas.js)
 
@@ -145,13 +153,13 @@ Perfil, divisores, trilhos, puxador e vidro seguem a biblioteca de acabamentos (
 ## 3D no quadro do orçamento (`porta3d_quadro.js`, `porta3d_regras.js`)
 
 - **Contorno das peças** (2026-12-04): no quadro, perfil, puxador, divisor e trilho levam linhas de contorno escuras (claras só na peça quase preta), para o puxador não se confundir com o perfil; "Ver no ambiente" não muda.
-- **Mouse no quadro** (2026-12-04): mesmas regras do 3D grande: botão do meio só mexe na câmera (gira; a página não rola), **Shift + botão do meio** desloca a vista, roda aproxima, "Frente"/"Perspectiva" voltam ao centro. Ícone: dedo na posição laranja do puxador (que acende), seta de arraste no furo, mão na porta (não enquanto se escolhe o puxador), mover no resto.
+- **Mouse no quadro** (2026-12-04): mesmos controles de câmera do 3D grande (botão do meio ou Alt + arrastar gira; com Shift desloca; o esquerdo sozinho nunca gira), a página não rola, roda aproxima, "Frente"/"Perspectiva" voltam ao centro. Ícone: dedo na posição laranja do puxador (que acende), seta de arraste no furo, mão na porta (não enquanto se escolhe o puxador), seta comum no resto.
 
 Botões **2D / 3D** no quadro "Visualização em tempo real" de `orcamentos.html` (giro, basculante, gaveta e correr; nas demais frentes volta ao 2D). A apresentação em tela inteira abre pelo botão "Ver no ambiente". Spec e plano em `docs/superpowers/`.
 
 - **Só as portas:** folhas e, no correr com sistema, os trilhos. Sem cômodo, móveis, pessoa ou caixa de gaveta. Todas as folhas aparecem (lado a lado; par junto), até 12. Nenhum preço.
 - **Fonte única é o formulário:** o 3D é refeito a cada mudança, mantendo ângulo e zoom; nada é gravado.
-- Arrastar gira; roda ou pinça aproximam; "Frente" e "Perspectiva"; toque curto (menos de 6 px) abre e fecha a folha. Com folha aberta a câmera se afasta para ela caber. Trocar o tipo de porta (no correr, também as medidas) fecha tudo.
+- Girar: botão do meio ou Alt + arrastar (no toque, um dedo); roda ou pinça aproximam; "Frente" e "Perspectiva"; toque curto (menos de 6 px) abre e fecha a folha. Com folha aberta a câmera se afasta para ela caber. Trocar o tipo de porta (no correr, também as medidas) fecha tudo.
 - **Correr:** o toque leva a folha até onde dá; a que não se move na abertura completa vai para o outro lado; parte das posições atuais (duas do mesmo trilho nunca se atravessam).
 - **Furos só na parede de trás** (2026-12-04): o furo não atravessa o perfil; pela frente não aparece nem é pego pelo mouse, é preciso girar a porta para vê-lo e arrastá-lo. "Ver no ambiente" segue sem furos.
 - **Furos:** arrastar um furo existente muda a medida (mm inteiros, respeita a referência topo/base; basculante na largura), vale para todas as folhas e o preço só é pedido ao soltar; não cai em cima de outro. Criar e apagar continuam no formulário.

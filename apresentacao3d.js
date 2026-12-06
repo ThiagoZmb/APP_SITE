@@ -16,10 +16,11 @@
     noNode ? require('./apresentacao_painel.js') : raiz.ApresentacaoPainel,
     noNode ? require('./apresentacao_pessoa.js') : raiz.ApresentacaoPessoa,
     noNode ? require('./apresentacao_armario.js') : raiz.ApresentacaoArmario,
-    noNode ? require('./apresentacao_decoracao.js') : raiz.ApresentacaoDecoracao);
+    noNode ? require('./apresentacao_decoracao.js') : raiz.ApresentacaoDecoracao,
+    noNode ? require('./gestos3d.js') : raiz.Gestos3D);
   if (noNode) module.exports = lib;
   else raiz.Apresentacao3D = lib;
-})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas, Importados, Passeio, Realismo, Motor, Painel, Pessoa, Armario, Decoracao) {
+})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, Ambientes, Cotas, Importados, Passeio, Realismo, Motor, Painel, Pessoa, Armario, Decoracao, Gestos) {
   'use strict';
 
   let baixarPessoa = null; // um carregador só por página: o arquivo da pessoa não é pedido duas vezes
@@ -43,9 +44,9 @@
   };
   const ROTULO_CENARIO = { armario: 'Armário', divisoria: 'Divisória de ambientes', vao: 'Vão na parede' };
   const COR_SELECAO = '#ff7a1a', BORDA_SELECAO = 22; // mm de contorno em volta do móvel selecionado
-  const DICA = 'Segure uma porta e arraste. Botão do meio gira a vista; Shift + botão do meio desloca.';
-  const DICA_ARMARIO = 'Segure uma porta e arraste. Ctrl + clique no armário (ou "Mover armário") para mudar o lugar dele. Botão do meio gira a vista; Shift + botão do meio desloca.';
-  const DICA_MOVENDO = 'Arraste o armário: passando do canto ele vai para a parede do lado; para cima, fica suspenso. Toque numa porta abre; Esc solta o armário. Botão do meio gira a vista.';
+  const DICA = 'Segure uma porta e arraste. Girar a vista: botão do meio ou Alt + arrastar (no toque, um dedo); com Shift desloca.';
+  const DICA_ARMARIO = 'Segure uma porta e arraste. Ctrl + clique no armário (ou "Mover armário") para mudar o lugar dele. Girar a vista: botão do meio ou Alt + arrastar (no toque, um dedo); com Shift desloca.';
+  const DICA_MOVENDO = 'Arraste o armário: passando do canto ele vai para a parede do lado; para cima, fica suspenso. Toque numa porta abre; Esc solta o armário. Girar a vista: botão do meio ou Alt + arrastar (no toque, um dedo).';
   const DURACAO_MS = 1200, DURACAO_ARRASTE_MS = 3000, FOV = 35; // mão amiga mais lenta: dá para ver uma porta puxar a outra
 
   const limitar = (v, a, b) => Math.min(Math.max(v, a), b);
@@ -1118,9 +1119,10 @@
     }
     function pedirQuadro() { if (!v.raf && !s.fechado) v.raf = requestAnimationFrame(desenhar); }
 
-    // ----- ponteiro: segurar uma folha e arrastar move a folha (como com a mão); fora dela gira a vista; pinça/roda aproxima -----
+    // ----- ponteiro: segurar uma folha e arrastar move a folha (como com a mão); botão do meio ou Alt + arrastar gira
+    // (com Shift desloca); no toque, um dedo fora das folhas gira; pinça/roda aproxima -----
     const dedos = new Map();
-    let toque = null, mao = null, movendo = null, doMeio = false, dedoQueOlha = null;
+    let toque = null, mao = null, movendo = null, daCamera = null, dedoQueOlha = null; // daCamera: 'girar' | 'deslocar'
     tela.style.touchAction = 'none';
 
     function acertos(e) {
@@ -1265,23 +1267,29 @@
     tela.addEventListener('pointerdown', e => {
       // no passeio o clique no desenho prende o mouse de novo (e só isso)
       if (v.passeio && e.pointerType === 'mouse' && e.button === 0 && !travada()) { prenderMouse(); if (!semTrava) return; }
+      const gesto = Gestos.classificar(e); // decidido aqui, no começo do gesto
+      if (gesto === 'nada' && !v.passeio) return;
       dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const soCamera = e.button === 1; // o botão do meio é só da câmera: nunca pega uma porta
+      // gesto de câmera nunca pega uma porta; no passeio vale o de sempre (só o botão do meio fica de fora)
+      const soCamera = v.passeio ? e.button === 1 : Gestos.ehCamera(gesto);
       if (soCamera) e.preventDefault();
+      if (e.altKey) Gestos.usouAlt(document);
       // Ctrl + clique escolhe móvel: não pega porta nem abre nada
-      const escolher = e.button === 0 && (e.ctrlKey || e.metaKey) && !!(v.grupo && v.cena.ok && (v.cena.importado || v.cena.armario));
+      const escolher = !soCamera && e.button === 0 && (e.ctrlKey || e.metaKey) && !!(v.grupo && v.cena.ok && (v.cena.importado || v.cena.armario));
       mao = dedos.size !== 1 || escolher || soCamera ? null : segurar(e);
       if (dedos.size !== 1) largarMovel(false);
       movendo = dedos.size !== 1 || escolher || soCamera ? null : pegarMovel(e) || pegarArmario(e);
       if (v.passeio && dedos.size === 1) dedoQueOlha = e.pointerId;
       toque = dedos.size === 1 && !soCamera ? { x: e.clientX, y: e.clientY, andou: 0, escolher } : null;
-      doMeio = soCamera;
+      daCamera = v.passeio ? null : Gestos.ehCamera(gesto) ? gesto : null;
       if (mao || movendo) tela.style.cursor = 'grabbing';
+      else if (daCamera) tela.style.cursor = 'move';
       try { tela.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
     });
     tela.addEventListener('pointermove', e => {
       const ant = dedos.get(e.pointerId);
-      if (!ant) { tela.style.cursor = !bAbrir.disabled && sobPonteiro(e) ? 'grab' : 'move'; return; }
+      if (!ant) { tela.style.cursor = !bAbrir.disabled && sobPonteiro(e) ? 'grab' : 'default'; return; }
+      if (e.altKey) Gestos.usouAlt(document);
       if (toque) toque.andou = Math.max(toque.andou, Math.hypot(e.clientX - toque.x, e.clientY - toque.y));
       const distancia = () => { const [a, b] = Array.from(dedos.values()); return Math.hypot(a.x - b.x, a.y - b.y); };
       if (v.passeio) { // arrastar olha em volta; o toque curto na porta continua valendo
@@ -1296,10 +1304,10 @@
         dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (movendo) { if (toque && toque.andou >= 6) arrastarMovel(e); }
         else if (mao) { if (toque && toque.andou >= 6) arrastarFolha(e); }
-        else if (doMeio && e.shiftKey) { // como no 3ds Max e no SketchUp: desloca a vista sem girar
+        else if (daCamera === 'deslocar') { // como no 3ds Max e no SketchUp: desloca a vista sem girar
           const d = Cena.deslocarVista(v.az, v.el, v.dist, camera.fov, tamanho().h, e.clientX - ant.x, e.clientY - ant.y);
           v.pan = v.pan.map((x, i) => limitar(x + d[i], -8000, 8000));
-        } else {
+        } else if (daCamera === 'girar' || Gestos.ehDedo(e)) { // o esquerdo sozinho não gira
           v.az -= (e.clientX - ant.x) * 0.4;
           v.el = limitar(v.el + (e.clientY - ant.y) * 0.3, -5, 75);
         }
@@ -1315,13 +1323,13 @@
         const id = Importados.movelDoAcerto(acertos(e));
         if (id) selecionar(Importados.alternarSelecao(v.sel, id));
       }
-      mao = null; toque = null; doMeio = false;
+      mao = null; toque = null; daCamera = null;
       largarMovel(e.type === 'pointerup');
-      tela.style.cursor = 'grab';
+      tela.style.cursor = 'default';
     };
     tela.addEventListener('pointerup', soltar);
     tela.addEventListener('pointercancel', soltar);
-    tela.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
+    Gestos.semRolagemDoMeio(tela);
     tela.addEventListener('wheel', e => {
       e.preventDefault();
       if (v.passeio) return;

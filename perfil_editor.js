@@ -616,7 +616,7 @@
     const ok = await ctl3d.mostrar();
     if (!ok) return;
     if (ultimaValidacao.erros.length) { el.prevStatus.textContent = 'Prévia parada: corrija os problemas do desenho para atualizá-la.'; return; }
-    el.prevStatus.textContent = (ehPux() ? 'Um pedaço de porta com perfil de 20 mm e o puxador na lateral esquerda' : ehTrilho() ? 'Um trecho do trilho' : 'Moldura de 150 mm com cantos' + (config.junta === 'meia_esquadria' ? ' em meia-esquadria (45°)' : ' retos') + ' e vidro de 4 mm') + '. Arraste para girar; roda do mouse dá zoom.' + (noApoio() ? ' Se o puxador estiver virado, use os botões Virar e Girar.' : '');
+    el.prevStatus.textContent = (ehPux() ? 'Um pedaço de porta com perfil de 20 mm e o puxador na lateral esquerda' : ehTrilho() ? 'Um trecho do trilho' : 'Moldura de 150 mm com cantos' + (config.junta === 'meia_esquadria' ? ' em meia-esquadria (45°)' : ' retos') + ' e vidro de 4 mm') + '. Para girar: botão do meio ou Alt + arrastar (no toque, um dedo); com Shift desloca; roda do mouse dá zoom.' + (noApoio() ? ' Se o puxador estiver virado, use os botões Virar e Girar.' : '');
     ctl3d.atualizar(T.geometriaPrevia(ultimaValidacao.secao, { acabamento: el.prevAcab.value }));
   }
   function aoAtivarAba() {

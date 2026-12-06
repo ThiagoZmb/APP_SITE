@@ -5,50 +5,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const M = require('../calculo/movel.js');
 const T = require('../montador_tela.js');
+const MM = require('../montador_menu.js');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'orcamentos.html'), 'utf8').replace(/\r\n/g, '\n');
 const fonte = fs.readFileSync(path.join(__dirname, '..', 'montador_tela.js'), 'utf8');
 
-// DOM de mentira: só o que a camada usa
-function tela({ guardado = {}, webgl = false, criarCena } = {}) {
-  const nos = new Map(), aplicados = [];
-  function criar(tag = 'div') {
-    const ouvintes = {};
-    return {
-      tag, children: [], textContent: '', className: '', type: '', value: '', checked: false, disabled: false, hidden: false, style: {},
-      appendChild(c) { this.children.push(c); return c; },
-      replaceChildren(...c) { this.children = c; },
-      setAttribute(k, v) { this[k] = v; },
-      addEventListener(t, f) { (ouvintes[t] = ouvintes[t] || []).push(f); },
-      disparar(t, e = {}) { (ouvintes[t] || []).forEach(f => f({ type: t, preventDefault() {}, ...e })); },
-      getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 })
-    };
-  }
-  const no = id => { if (!nos.has(id)) { const n = criar(); n.id = id; nos.set(id, n); } return nos.get(id); };
-  const teclas = [];
-  const doc = { getElementById: no, createElement: criar, addEventListener(t, f) { if (t === 'keydown') teclas.push(f); } };
-  const tecla = key => teclas.forEach(f => f({ key, preventDefault() {}, target: {} }));
-  const mapa = new Map(Object.entries(guardado));
-  const armazem = { getItem: k => mapa.get(k) ?? null, setItem: (k, v) => mapa.set(k, v) };
-  const ctl = T.ligar({ doc, armazem, deps: { aplicar: async g => { aplicados.push(g); }, webgl: () => webgl, criarCena, confirmar: () => true, depois: f => f() } });
-  const todos = n => [n, ...n.children.flatMap(todos)];
-  const textos = id => todos(no(id)).map(n => n.textContent).filter(Boolean);
-  const achar = (id, rotulo) => {
-    const l = todos(no(id)).find(n => n.tag === 'label' && n.children[0] && n.children[0].textContent === rotulo);
-    assert.ok(l, `campo ${rotulo} em ${id}`);
-    return l.children[1];
-  };
-  const botao = (id, texto) => { const b = todos(no(id)).find(n => n.tag === 'button' && n.textContent === texto); assert.ok(b, `botão ${texto} em ${id}`); return b; };
-  const mudar = (campo, valor) => { campo.value = valor; campo.disparar('change'); };
-  const secao = (id, titulo) => { const d = todos(no(id)).find(n => n.tag === 'details' && n.children[0].textContent === titulo); assert.ok(d, `seção ${titulo} em ${id}`); return d; };
-  const criarMovel = (a = '1200', l = '800', p = '450', modelo = 'caixote') => {
-    no('mv-abrir').disparar('click');
-    Object.entries({ 'mv-altura': a, 'mv-largura': l, 'mv-profundidade': p, 'mv-modelo': modelo }).forEach(([id, v]) => { no(id).value = v; });
-    no('mv-criar').disparar('click');
-  };
-  const rascunho = () => M.restaurar(mapa.get('montador_movel_rascunho'));
-  return { no, ctl, mapa, aplicados, textos, achar, botao, secao, mudar, criarMovel, rascunho, tecla };
-}
+const { tela } = require('./apoio/telaMontador.js');
 
 test('botão "Montar móvel" só em giro, basculante e frente de gaveta', () => {
   const t = tela();
@@ -150,8 +112,9 @@ test('orcamentos.html: IDs, scripts na ordem, altura antes da largura e a ligaç
   for (const id of ['mv-formulario', 'mv-abrir', 'mv-pendentes', 'mv-camada', 'mv-fechar', 'mv-inicio', 'mv-altura', 'mv-largura', 'mv-profundidade', 'mv-modelo', 'mv-criar', 'mv-erro',
     'mv-corpo', 'mv-pecas', 'mv-quadro', 'mv-msg', 'mv-propriedades', 'mv-movel', 'mv-frente', 'mv-girar', 'mv-abrir-frentes', 'mv-desfazer', 'mv-cotas', 'mv-novo',
     'mv-titulo-medidas', 'mv-cartao-corpo', 'mv-barra-acoes', 'mv-ver-movel', 'mv-ver-pecas', 'mv-levar', 'mv-modelo-caixote', 'mv-modelo-tamponado', 'mv-modelo-vazio', 'mv-vista', 'mv-menos', 'mv-ajustar', 'mv-mais',
-    'mv-acoes-peca', 'mv-duplicar', 'mv-copiar', 'mv-copiar-todas', 'mv-apagar', 'mv-resumo', 'mv-cartao', 'mv-cartao-titulo', 'mv-cartao-fechar', 'mv-lista', 'mv-grupos']) assert.equal(html.split(`id="${id}"`).length, 2, id);
-  const ordem = ['calculo/movel.js', 'calculo/movel_frentes.js', 'montador_envio.js', 'montador3d.js', 'montador_biblioteca.js', 'montador_paineis.js', 'montador_tela.js'].map(s => html.indexOf(`<script src="${s}`));
+    'mv-resumo', 'mv-cartao', 'mv-cartao-titulo', 'mv-cartao-fechar', 'mv-lista', 'mv-grupos', 'mv-salvar', 'mv-biblioteca-abrir', 'mv-biblioteca-inicio', 'mv-salvos']) assert.equal(html.split(`id="${id}"`).length, 2, id);
+  assert.doesNotMatch(html, /mv-acoes-peca|id="mv-duplicar"|id="mv-copiar|id="mv-apagar"/, 'a barrinha flutuante saiu');
+  const ordem = ['gestos3d.js', 'menu_contexto.js', 'calculo/movel.js', 'calculo/movel_frentes.js', 'montador_menu.js', 'calculo/movel_salvo.js', 'montador_envio.js', 'montador3d.js', 'montador_biblioteca.js', 'montador_paineis.js', 'montador_salvos.js', 'montador_tela.js'].map(s => html.indexOf(`<script src="${s}`));
   assert.ok(ordem.every((p, i) => p > 0 && (!i || p > ordem[i - 1])), String(ordem));
   assert.ok(html.indexOf('id="mv-altura"') < html.indexOf('id="mv-largura"'));
   assert.ok(html.indexOf('id="mv-camada"') > html.indexOf('</form>', html.indexOf('id="form-item"')), 'a camada fica fora do formulário (limparForm esvazia os campos dele)');
@@ -163,6 +126,7 @@ test('orcamentos.html: IDs, scripts na ordem, altura antes da largura e a ligaç
 });
 test('a camada não usa innerHTML nem mostra dinheiro', () => {
   assert.equal(/innerHTML/.test(fonte), false);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'montador_menu.js'), 'utf8'), /MenuContexto\.montar\(/);
   assert.equal(/R\$|f-valor|formatCurrency/.test(fonte), false);
 });
 test('resumo das frentes na camada mostra o aviso de cobertura', () => {
@@ -181,7 +145,7 @@ test('resumo das frentes na camada mostra o aviso de cobertura', () => {
 // cena de mentira: guarda o último desenho e deixa o teste "clicar" numa peça
 function comCena(guardado) {
   const cena = {};
-  const t = tela({ guardado, webgl: true, criarCena: (_, avisos) => { cena.clicar = id => avisos.aoSelecionar(id); cena.render = a => avisos.aoRender(a); cena.avisos = avisos; cena.zooms = []; return { zoom: p => cena.zooms.push(p), vista() {}, destruir() {}, ponto: () => cena.ponto || null, mmPorPx: () => 1, desenhar(caixas) { cena.caixas = caixas; } }; } });
+  const t = tela({ guardado, webgl: true, criarCena: (_, avisos) => { cena.clicar = id => avisos.aoSelecionar(id); cena.avisos = avisos; cena.zooms = []; cena.vistas = []; cena.arrastando = false; return { zoom: p => cena.zooms.push(p), vista: v => cena.vistas.push(v), destruir() {}, ponto: () => cena.ponto || null, mmPorPx: () => 1, posicaoSelecionada: () => ({ x: 111, y: 222 }), cancelar() { const a = cena.arrastando; cena.arrastando = false; return a; }, desenhar(caixas, cotas, guias) { cena.caixas = caixas; cena.guias = guias; } }; } });
   return { ...t, cena };
 }
 test('clique no tamponamento no desenho abre as propriedades daquele lado, editáveis', () => {
@@ -298,19 +262,52 @@ test('cartões de modelo escolhem o começo', () => {
   assert.equal(t.no('mv-modelo').value, 'tamponado');
   assert.equal(t.no('mv-modelo-tamponado')['aria-pressed'], 'true');
 });
-test('barrinha da peça: acompanha a seleção, some sem ela; no rodapé só Apagar', () => {
+test('menu do botão direito: seleciona a peça e abre no ponteiro; Duplicar e Apagar; no rodapé só Apagar', () => {
   const t = comCena();
   t.criarMovel();
   t.cena.clicar(1);
-  t.cena.render({ x: 400, y: 300 });
-  assert.deepEqual([t.no('mv-acoes-peca').hidden, t.no('mv-duplicar').hidden, t.no('mv-acoes-peca').style.left], [false, false, '400px']);
-  t.no('mv-apagar').disparar('click');
-  assert.equal(t.no('mv-acoes-peca').hidden, true);
+  assert.equal(t.menu.aberto(), false, 'só selecionar não abre menu');
+  t.cena.avisos.aoMenu(2, 400, 300);
+  assert.deepEqual([t.menu.atual.x, t.menu.atual.y, t.menu.atual.titulo], [400, 300, 'Lateral nº 2']);
+  assert.ok(t.textos('mv-propriedades').includes('Lateral'));
+  assert.deepEqual(t.menu.rotulos(), ['Duplicar', 'Copiar', 'Apagar']);
+  t.menu.escolher('Apagar');
   assert.equal(t.rascunho().movel.pecas.length, 4);
+  t.cena.avisos.aoMenu(5, 1, 1);
+  assert.deepEqual(t.menu.rotulos(), ['Duplicar', 'Apagar']);
+  t.menu.escolher('Duplicar');
+  assert.equal(t.rascunho().movel.pecas.length, 5);
   t.botao('mv-pecas', 'Rodapé').disparar('click');
-  t.cena.clicar('rodape');
-  t.cena.render({ x: 400, y: 300 });
-  assert.equal(t.no('mv-duplicar').hidden, true);
+  t.cena.avisos.aoMenu('rodape', 1, 1);
+  assert.deepEqual([t.menu.atual.titulo, t.menu.rotulos()], ['Rodapé', ['Apagar']]);
+});
+test('menu pelo teclado: Shift+F10 e a tecla de menu, com peça selecionada; Esc fecha só o menu; fechar a camada fecha o menu', () => {
+  const t = comCena();
+  t.criarMovel();
+  t.tecla('ContextMenu');
+  assert.equal(t.menu.aberto(), false, 'sem peça selecionada não abre');
+  t.cena.clicar(1);
+  t.tecla('F10');
+  assert.equal(t.menu.aberto(), false, 'F10 sem Shift não');
+  t.tecla('F10', { shiftKey: true });
+  assert.deepEqual([t.menu.atual.x, t.menu.atual.y], [111, 222]);
+  const antes = t.rascunho().movel.pecas.length;
+  t.tecla('Delete');
+  assert.equal(t.rascunho().movel.pecas.length, antes, 'com o menu aberto as teclas são dele');
+  t.tecla('Escape');
+  assert.deepEqual([t.menu.aberto(), t.no('mv-cartao').hidden, t.no('mv-camada').hidden], [false, false, false]);
+  t.tecla('ContextMenu');
+  t.no('mv-fechar').disparar('click');
+  assert.equal(t.menu.aberto(), false);
+});
+test('itens do menu: as mesmas condições de antes por tipo; o modo armado fica marcado', () => {
+  const nada = () => {};
+  const itens = (id, pode, armada) => MM.itens({ id, pode, armada, duplicar: nada, copiar: nada, apagar: nada });
+  assert.deepEqual(itens(7, { todas: true }, null).map(i => i.rotulo), ['Duplicar', 'Copiar', 'Copiar todas', 'Apagar']);
+  assert.deepEqual(itens(5, null, null).map(i => i.rotulo), ['Duplicar', 'Apagar']);
+  assert.deepEqual(itens('tamp-cima', null, null).map(i => i.rotulo), ['Apagar']);
+  assert.equal(itens(7, { todas: true }, { id: 7, todas: true }).find(i => i.rotulo === 'Copiar todas').icone, '✔');
+  assert.ok(itens(7, null, null).find(i => i.rotulo === 'Apagar').perigo);
 });
 test('arrastando no desenho o cartão sai da frente e volta ao soltar', () => {
   const t = comCena();
@@ -382,48 +379,52 @@ function comPrateleiras() {
   const pecas = () => t.rascunho().movel.pecas;
   const quantas = () => pecas().filter(p => p.tipo === 'prateleira').length;
   const marcadas = () => t.cena.caixas.filter(c => c.selecionada).map(c => c.id);
-  const armado = id => t.no(id)['aria-pressed'] === 'true';
   const arrastar = (id, x, y, modo) => { t.cena.avisos.aoSelecionar(id); t.cena.avisos.aoArrastar(id, x, y, false, modo); };
-  const escolher = id => { t.cena.clicar(id); t.cena.render({ x: 400, y: 300 }); };
-  return { ...t, pecas, quantas, marcadas, armado, arrastar, escolher };
+  return { ...t, pecas, quantas, marcadas, arrastar };
 }
 const ARME = 'Arraste a peça para copiar.';
 
-test('Ctrl + Shift + arrastar copia as prateleiras do lado; destaque na cópia; um passo de desfazer', () => {
+test('Ctrl + Shift + arrastar copia as prateleiras do lado; fantasma de todas e a matriz parada; um passo de desfazer', () => {
   const t = comPrateleiras();
+  const matriz = () => t.cena.caixas.filter(c => (c.id === 7 || c.id === 8) && !c.fantasma).map(c => [c.x, c.y]);
+  t.cena.clicar(7);
+  const antes = matriz();
   t.arrastar(7, 600, 400, 'todas');
-  assert.deepEqual(t.marcadas(), [9], 'durante a prévia o laranja fica na cópia');
+  assert.deepEqual(t.cena.caixas.filter(c => c.fantasma).map(c => c.id), [9, 10], 'fantasma de todas');
+  assert.deepEqual(matriz(), antes, 'a matriz não anda');
+  assert.deepEqual(t.marcadas(), []);
   assert.equal(t.quantas(), 2, 'nada gravado antes de soltar');
   t.cena.avisos.aoSoltar();
   assert.equal(t.quantas(), 4);
   assert.deepEqual(t.marcadas(), [9]);
+  assert.equal(t.cena.caixas.some(c => c.fantasma), false);
   t.no('mv-desfazer').disparar('click');
   assert.equal(t.quantas(), 2);
   assert.equal(t.no('mv-desfazer').disabled, true);
 });
-test('Ctrl + clique sem arrastar não copia; soltar no mesmo lugar avisa e não entra no desfazer', () => {
+test('Shift + clique sem arrastar não copia; soltar em cima da matriz avisa e não entra no desfazer', () => {
   const t = comPrateleiras();
   t.cena.clicar(7);
   assert.equal(t.quantas(), 2);
   t.arrastar(7, 204.5, 400, 'uma');
-  assert.deepEqual(t.marcadas(), [7]);
+  assert.equal(t.cena.caixas.filter(c => c.fantasma).length, 1, 'o fantasma aparece alinhado na matriz');
+  assert.equal(t.cena.guias.length, 1);
   t.cena.avisos.aoSoltar();
   assert.equal(t.quantas(), 2);
   assert.equal(t.no('mv-msg').textContent, 'A cópia ficaria em cima de outra peça.');
   assert.equal(t.no('mv-desfazer').disabled, true);
 });
-test('botão Copiar da barrinha arma, desarma, e o próximo arraste copia uma vez', () => {
+test('Copiar pelo menu arma, desarma, e o próximo arraste copia uma vez', () => {
   const t = comPrateleiras();
-  t.escolher(7);
-  assert.deepEqual([t.no('mv-copiar').hidden, t.no('mv-copiar-todas').hidden, t.armado('mv-copiar')], [false, false, false]);
-  t.no('mv-copiar').disparar('click'); t.cena.render({ x: 400, y: 300 });
-  assert.deepEqual([t.armado('mv-copiar'), t.armado('mv-copiar-todas'), t.no('mv-msg').textContent], [true, false, ARME]);
-  t.no('mv-copiar').disparar('click'); t.cena.render({ x: 400, y: 300 });
-  assert.deepEqual([t.armado('mv-copiar'), t.no('mv-msg').textContent], [false, '']);
-  t.no('mv-copiar').disparar('click');
+  const menu = rotulo => { t.cena.avisos.aoMenu(7, 1, 1); t.menu.escolher(rotulo); };
+  menu('Copiar');
+  assert.deepEqual([t.cena.avisos.armada(), t.no('mv-msg').textContent], [7, ARME]);
+  menu('Copiar');
+  assert.deepEqual([t.cena.avisos.armada(), t.no('mv-msg').textContent], [null, '']);
+  menu('Copiar');
   t.arrastar(7, 600, 400, null);
-  t.cena.avisos.aoSoltar(); t.cena.render({ x: 400, y: 300 });
-  assert.deepEqual([t.quantas(), t.armado('mv-copiar'), t.no('mv-msg').textContent], [3, false, '']);
+  t.cena.avisos.aoSoltar();
+  assert.deepEqual([t.quantas(), t.cena.avisos.armada(), t.no('mv-msg').textContent], [3, null, '']);
   t.arrastar(7, 204.5, 500, null);
   t.cena.avisos.aoSoltar();
   assert.equal(t.quantas(), 3, 'o arraste seguinte só move');
@@ -440,7 +441,7 @@ test('botões do cartão (toque): Copiar todas arma, mostra o estado e o arraste
   assert.equal(t.quantas(), 4);
   assert.equal(t.botao('mv-propriedades', 'Copiar todas')['aria-pressed'], 'false');
 });
-test('o modo armado cai ao mudar a seleção, no Esc (sem fechar o cartão), no desfazer, no 3D e ao fechar', () => {
+test('o modo armado cai ao mudar a seleção, no Esc (sem fechar o cartão), no desfazer e ao fechar', () => {
   const t = comPrateleiras();
   const armar = () => { t.cena.clicar(7); t.botao('mv-propriedades', 'Copiar').disparar('click'); };
   const solto = motivo => {
@@ -454,27 +455,44 @@ test('o modo armado cai ao mudar a seleção, no Esc (sem fechar o cartão), no 
   assert.deepEqual([t.no('mv-cartao').hidden, t.no('mv-camada').hidden], [false, false], 'o Esc só desarma');
   solto('Esc');
   armar(); t.no('mv-desfazer').disparar('click'); solto('desfazer');
-  armar(); t.no('mv-girar').disparar('click'); solto('3D');
   armar(); t.no('mv-fechar').disparar('click'); solto('fechar');
 });
-test('armar na vista em 3D volta para a vista de frente', () => {
+test('armar na vista em 3D fica no 3D, e trocar de vista não desarma; o arraste lá copia, com a guia no plano da peça', () => {
   const t = comPrateleiras();
   t.no('mv-girar').disparar('click');
   t.cena.clicar(7);
   t.botao('mv-propriedades', 'Copiar').disparar('click');
-  assert.equal(t.no('mv-frente')['aria-pressed'], 'true');
+  assert.equal(t.no('mv-girar')['aria-pressed'], 'true');
+  t.no('mv-frente').disparar('click'); t.no('mv-girar').disparar('click');
+  assert.equal(t.cena.avisos.armada(), 7);
+  t.cena.avisos.aoArrastar(7, 600, 404, false, null, 430);
+  assert.ok(t.cena.guias.length && t.cena.guias.every(g => g.z === 430));
+  t.cena.avisos.aoSoltar();
+  assert.equal(t.quantas(), 3);
+});
+test('Esc no meio do arraste não cria nada, não fecha o cartão nem a camada; arraste interrompido também não grava', () => {
+  const t = comPrateleiras();
+  t.cena.arrastando = true;
+  t.arrastar(7, 600, 400, 'uma');
+  t.tecla('Escape');
+  assert.deepEqual([t.quantas(), t.cena.caixas.some(c => c.fantasma), t.no('mv-cartao').hidden, t.no('mv-camada').hidden, t.no('mv-cartao').style.visibility], [2, false, false, false, '']);
+  t.cena.avisos.aoSoltar();
+  assert.equal(t.quantas(), 2);
+  t.arrastar(7, 600, 400, 'uma');
+  t.cena.avisos.aoCancelar();
+  t.cena.avisos.aoSoltar();
+  assert.equal(t.quantas(), 2);
+  assert.equal(t.no('mv-desfazer').disabled, true);
 });
 test('quem se copia: peça arrastável; Copiar todas só em prateleira; nunca fundo, frente, tamponamento ou rodapé', () => {
   const t = comPrateleiras();
   const rotulos = () => t.textos('mv-propriedades').filter(s => /^Copiar/.test(s));
-  t.escolher(1);
+  t.cena.clicar(1);
   assert.deepEqual(rotulos(), ['Copiar']);
-  assert.deepEqual([t.no('mv-copiar').hidden, t.no('mv-copiar-todas').hidden], [false, true]);
-  t.escolher(5);
+  t.cena.clicar(5);
   assert.deepEqual(rotulos(), []);
-  assert.equal(t.no('mv-copiar').hidden, true);
-  t.botao('mv-pecas', 'Rodapé').disparar('click'); t.cena.render({ x: 400, y: 300 });
-  assert.deepEqual([rotulos(), t.no('mv-copiar').hidden], [[], true]);
-  t.botao('mv-pecas', 'Porta').disparar('click'); t.cena.render({ x: 400, y: 300 });
-  assert.deepEqual([rotulos(), t.no('mv-copiar').hidden], [[], true]);
+  t.botao('mv-pecas', 'Rodapé').disparar('click');
+  assert.deepEqual(rotulos(), []);
+  t.botao('mv-pecas', 'Porta').disparar('click');
+  assert.deepEqual(rotulos(), []);
 });

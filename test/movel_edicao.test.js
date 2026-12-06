@@ -270,3 +270,34 @@ test('copiar: outra peça vai sozinha com a regra de mover; fundo e id inexisten
     assert.deepEqual(r.movel, movel);
   }
 });
+
+// ---------- fantasma da cópia e ímã na matriz ----------
+test('copiar: os fantasmas são todas as cópias pretendidas, mesmo a que cairia em cima da original', () => {
+  const { movel, ids: [p] } = comDivisoria(600);
+  const longe = M.copiarArrastando(movel, p, false, 600, 760, 10, false);
+  assert.deepEqual(longe.fantasmas.map(b => [b.x0, b.x1, b.y0]), [[409, 782, 751]]);
+  const emCima = M.copiarArrastando(movel, p, false, 204.5, 603, 10, false);
+  assert.deepEqual([emCima.ids, emCima.fantasmas.map(b => [b.x0, b.x1, b.y0])], [[], [[18, 391, 591]]]);
+  assert.deepEqual(M.copiarArrastando(movel, 5, false, 600, 600, 10, false).fantasmas, []);
+  const duas = comDivisoria(300, 900);
+  assert.deepEqual(M.copiarArrastando(duas.movel, duas.ids[0], true, 600, 300, 10, false).fantasmas.map(b => b.y0).sort((a, b) => a - b), [291, 891]);
+});
+test('copiar: perto da altura da matriz o fantasma alinha nela, com guia, também no mesmo vão (nunca meio por cima)', () => {
+  const { movel, ids: [p] } = comDivisoria(600);
+  for (const y of [607, 611, 589]) {
+    const r = M.copiarArrastando(movel, p, false, 204.5, y, 20, false);
+    assert.deepEqual([r.fantasmas[0].y0, r.guias, r.ids], [591, [{ eixo: 'y', mm: 591 }], []], String(y));
+  }
+  const encostada = M.copiarArrastando(movel, p, false, 204.5, 618, 20, false);
+  assert.equal(bloco(encostada.movel, encostada.id).y0, 609, 'o ímã de encostar na peça continua');
+  const solta = M.copiarArrastando(movel, p, false, 204.5, 607, 20, true);
+  assert.equal(bloco(solta.movel, solta.id).y0, 598, 'Alt durante o arraste desliga o ímã');
+});
+test('copiar divisória para o vão de cima: perto do prumo da matriz, fica no mesmo prumo, com guia', () => {
+  const corte = inserir(caixa(), 'divisaoH', 400, 600);
+  const div = inserir(corte.movel, 'divisoria', 300, 300);
+  const x0 = bloco(div.movel, div.id).x0;
+  const r = M.copiarArrastando(div.movel, div.id, false, x0 + 9 + 7, 900, 10, false);
+  assert.deepEqual([bloco(r.movel, r.id).x0, r.guias], [x0, [{ eixo: 'x', mm: x0 }]]);
+  assert.equal(r.fantasmas[0].z1, bloco(div.movel, div.id).z1, 'a profundidade é a da matriz');
+});

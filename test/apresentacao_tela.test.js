@@ -137,13 +137,13 @@ test('configurações agrupadas num painel lateral, que pode ser escondido', () 
   assert.match(css, /\.ap3d-painel \{[^}]*overflow: auto/); assert.match(css, /@media \(max-width: 860px\)/);
 });
 
-test('botão do meio é só da câmera: gira, e com Shift desloca; nunca segura uma porta', () => {
+test('gesto de câmera nunca segura uma porta; o esquerdo sozinho não gira; no passeio vale o de sempre', () => {
   const js = ler('apresentacao3d.js');
-  assert.match(js, /e\.button === 1/);
+  assert.match(js, /const soCamera = v\.passeio \? e\.button === 1 : Gestos\.ehCamera\(gesto\);/);
   assert.match(js, /mao = [^;]*soCamera \? null : segurar\(e\)/);
-  assert.match(js, /e\.shiftKey/); assert.match(js, /deslocarVista/);
-  assert.match(js, /Shift \+ botão do meio/);
-  assert.match(js, /addEventListener\('mousedown'[^\n]*button === 1[^\n]*preventDefault/); // sem a rolagem automática do navegador
+  assert.match(js, /daCamera === 'deslocar'/); assert.match(js, /deslocarVista/);
+  assert.match(js, /else if \(daCamera === 'girar' \|\| Gestos\.ehDedo\(e\)\)/);
+  assert.match(js, /Gestos\.semRolagemDoMeio\(tela\)/);
 });
 
 test('a tela azul da varanda mostra o mar, desenhado na hora, com o horizonte na altura dos olhos', () => {

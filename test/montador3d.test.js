@@ -118,17 +118,33 @@ test('roda do mouse: o zoom é proporcional ao giro, no máximo um passo por eve
   assert.ok(C.fatorDaRoda(-10) < 1.03);
 });
 
-test('arraste: abaixo do limiar não é arraste (Ctrl + clique não copia)', () => {
+test('arraste: abaixo do limiar não é arraste; no toque o limiar é maior (cabe o toque longo)', () => {
   const a = { x: 100, y: 100, andou: false };
-  assert.equal(C.passoDoArraste(a, { clientX: 102, clientY: 101, ctrlKey: true }), false);
-  assert.deepEqual([a.andou, a.copia], [false, undefined]);
+  assert.equal(C.passoDoArraste(a, { clientX: 102, clientY: 101 }), false);
+  assert.equal(C.passoDoArraste({ x: 100, y: 100, andou: false, folga: 10 }, { clientX: 108, clientY: 100 }), false);
+  assert.equal(C.passoDoArraste(a, { clientX: 108, clientY: 100 }), true);
+  assert.equal(C.passoDoArraste(a, { clientX: 100, clientY: 100 }), true, 'depois de andar, voltar perto continua arraste');
 });
-test('arraste: Ctrl ou Cmd copiam, com Shift todas; o modo fica o do primeiro movimento', () => {
-  for (const [tecla, modo] of [[{}, null], [{ shiftKey: true }, null], [{ ctrlKey: true }, 'uma'], [{ metaKey: true }, 'uma'], [{ ctrlKey: true, shiftKey: true }, 'todas'], [{ metaKey: true, shiftKey: true }, 'todas']]) {
-    const a = { x: 0, y: 0, andou: false };
-    assert.equal(C.passoDoArraste(a, { clientX: 20, clientY: 0, ...tecla }), true);
-    assert.equal(a.copia, modo, JSON.stringify(tecla));
-    assert.equal(C.passoDoArraste(a, { clientX: 1, clientY: 0, ctrlKey: !tecla.ctrlKey }), true, 'depois de andar, voltar perto continua arraste');
-    assert.equal(a.copia, modo);
+test('cópia: Shift + arrastar copia; com Ctrl (ou Cmd) junto, todas; Ctrl sozinho não copia mais', () => {
+  for (const [tecla, modo] of [[{}, null], [{ ctrlKey: true }, null], [{ metaKey: true }, null], [{ shiftKey: true }, 'uma'], [{ ctrlKey: true, shiftKey: true }, 'todas'], [{ metaKey: true, shiftKey: true }, 'todas'], [{ shiftKey: true, altKey: true }, null]]) {
+    assert.equal(C.modoDeCopia(tecla), modo, JSON.stringify(tecla));
   }
+});
+test('ponteiro na vista 3D: raio contra o plano da face da peça; de perfil ou para trás não há ponto', () => {
+  assert.deepEqual(C.noPlano({ x: 0, y: 0, z: 1000 }, { x: 0.6, y: 0, z: -0.8 }, 200), { x: 600, y: 0 });
+  assert.equal(C.noPlano({ x: 0, y: 0, z: 1000 }, { x: 0.99, y: 0, z: -0.1 }, 200), null, 'quase paralelo: a peça não salta');
+  assert.equal(C.noPlano({ x: 0, y: 0, z: 1000 }, { x: 0, y: 0, z: 1 }, 200), null, 'plano atrás de quem olha');
+});
+test('deslocar a vista de frente: o desenho acompanha o ponteiro', () => {
+  assert.deepEqual(C.deslocarQuadro({ x0: 0, x1: 100, y0: 0, y1: 200 }, { x: 10, y: 5 }, 2), { x0: -20, x1: 80, y0: 10, y1: 210 });
+});
+test('fantasma da cópia: caixas semitransparentes a mais, que não se pegam; o móvel fica como estava', () => {
+  const m = M.inserir(novo('caixote', 1200, 800), 'prateleira', 400, 600).movel;
+  const r = M.copiarArrastando(m, 6, false, 400, 900, 10, true);
+  const sem = C.caixasDaCena(m, {}), com = C.caixasDaCena(m, { fantasmas: r.fantasmas });
+  assert.deepEqual(com.slice(0, sem.length), sem);
+  const f = com.slice(sem.length);
+  assert.equal(f.length, 1);
+  assert.ok(f[0].fantasma && f[0].opacidade > 0 && f[0].opacidade < 1 && !f[0].selecionada);
+  assert.equal(C.pegar(com, 400, f[0].y, 2).tipo, 'fundo');
 });

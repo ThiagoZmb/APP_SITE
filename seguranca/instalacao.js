@@ -745,6 +745,23 @@ const TABELAS = [
      alterado_por VARCHAR(190) NULL,
      UNIQUE KEY uq_kit_correr_nome (nome)
    ) ${OPCOES}`,
+  // biblioteca de móveis do montador: o móvel já validado (calculo/movel_salvo.js), sem preço; nada é apagado
+  `CREATE TABLE IF NOT EXISTS \`web_moveis\` (
+     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+     nome VARCHAR(80) NOT NULL,
+     ativo TINYINT(1) NOT NULL DEFAULT 1,
+     versao INT NOT NULL DEFAULT 1,
+     altura INT NOT NULL,
+     largura INT NOT NULL,
+     profundidade INT NOT NULL,
+     dados MEDIUMTEXT NOT NULL,
+     criado_por INT NOT NULL,
+     criado_nome VARCHAR(190) NOT NULL,
+     criado_em DATETIME NOT NULL,
+     alterado_por VARCHAR(190) NULL,
+     alterado_em DATETIME NULL,
+     UNIQUE KEY uq_movel_nome (nome)
+   ) ${OPCOES}`,
   // ambientes importados do 3D: o arquivo de ambiente já validado (calculo/ambiente_formato.js)
   `CREATE TABLE IF NOT EXISTS \`web_ambientes\` (
      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -1161,6 +1178,9 @@ const acrescentarPermissoesProdutosProntos = pool => darAoAdministrador(pool, 'p
 
 // Kits de porta de correr: salvar e gerenciar começa só no perfil Administrador
 const acrescentarPermissoesKitsCorrer = pool => darAoAdministrador(pool, 'permissoes_kits_correr', ['kits_correr.gerir']);
+
+// Biblioteca de móveis: alterar o móvel dos outros começa só no perfil Administrador (cada um altera os seus)
+const acrescentarPermissoesMoveisBiblioteca = pool => darAoAdministrador(pool, 'permissoes_moveis_biblioteca', ['moveis_biblioteca.gerir']);
 
 // Ambientes do 3D: importar e gerenciar começa só no perfil Administrador
 const acrescentarPermissoesAmbientes = pool => darAoAdministrador(pool, 'permissoes_ambientes', ['ambientes.gerir']);
@@ -1694,4 +1714,4 @@ const acrescentarPermissoesPedidosAcoes = pool => desdobrarPermissoes(pool, 'per
 const REGRAS_COMPRAS = [{ de: 'estoque.editar', para: ['compras.ver', 'compras.criar'] }];
 const acrescentarPermissoesCompras = pool => desdobrarPermissoes(pool, 'permissoes_compras', REGRAS_COMPRAS);
 
-module.exports = { acrescentarPermissoesAcabamentos, acrescentarPermissoesAmbientes, acrescentarPermissoesKitsCorrer, acrescentarPermissoesProdutosProntos, acrescentarPermissoesEpi, acrescentarPermissoesCompras, acrescentarPermissoesTarefasAdmin, unificarCategoriasAgendas, MARCADOR_CATEGORIAS, desdobrarPermissoes, REGRAS_ENTREGAS_ACOES, REGRAS_PEDIDOS_ACOES, acrescentarPermissoesEntregasAcoes, acrescentarPermissoesPedidosAcoes, acrescentarPermissoesProdutosDependencias, acrescentarPermissoesChecklistEntregas, acrescentarPermissoesAdministrativo, acrescentarPermissoesIndicadores, acrescentarPermissoesEtapas, acrescentarPermissoesPerfisDesenho, semearPerfilSecoes, acrescentarPermissoesChecklist, acrescentarPermissoesPortal, acrescentarPermissoesOrcSituacao, instalarTabelas, acrescentarPermissoesNotas, acrescentarPermissoesComprasNfe,acrescentarPermissoesPesos, acrescentarPermissoesDanfe, acrescentarPermissoesAtendimento, acrescentarPermissoesCorte, acrescentarPermissoesGestao, acrescentarPermissoesTintas, acrescentarPermissoesSituacao, acrescentarPermissoesCadastros, migrarAcessos, garantirAdministrador, acrescentarPermissoesEstoque, acrescentarPermissoesEntregas, acrescentarPermissoesPedOrc, acrescentarPermissoesPrecos, acrescentarPermissoesPrecosGravar, acrescentarPermissoesCancelarExcluir };
+module.exports = { acrescentarPermissoesMoveisBiblioteca, acrescentarPermissoesAcabamentos, acrescentarPermissoesAmbientes, acrescentarPermissoesKitsCorrer, acrescentarPermissoesProdutosProntos, acrescentarPermissoesEpi, acrescentarPermissoesCompras, acrescentarPermissoesTarefasAdmin, unificarCategoriasAgendas, MARCADOR_CATEGORIAS, desdobrarPermissoes, REGRAS_ENTREGAS_ACOES, REGRAS_PEDIDOS_ACOES, acrescentarPermissoesEntregasAcoes, acrescentarPermissoesPedidosAcoes, acrescentarPermissoesProdutosDependencias, acrescentarPermissoesChecklistEntregas, acrescentarPermissoesAdministrativo, acrescentarPermissoesIndicadores, acrescentarPermissoesEtapas, acrescentarPermissoesPerfisDesenho, semearPerfilSecoes, acrescentarPermissoesChecklist, acrescentarPermissoesPortal, acrescentarPermissoesOrcSituacao, instalarTabelas, acrescentarPermissoesNotas, acrescentarPermissoesComprasNfe,acrescentarPermissoesPesos, acrescentarPermissoesDanfe, acrescentarPermissoesAtendimento, acrescentarPermissoesCorte, acrescentarPermissoesGestao, acrescentarPermissoesTintas, acrescentarPermissoesSituacao, acrescentarPermissoesCadastros, migrarAcessos, garantirAdministrador, acrescentarPermissoesEstoque, acrescentarPermissoesEntregas, acrescentarPermissoesPedOrc, acrescentarPermissoesPrecos, acrescentarPermissoesPrecosGravar, acrescentarPermissoesCancelarExcluir };

@@ -265,8 +265,9 @@
 
   // arrastar copiando: as originais ficam (e servem de alvo ao ímã). (x, y) = centro da cópia da peça pega.
   // todas = leva junto as prateleiras do mesmo lado. id = cópia da peça pega (null se não foi criada).
+  // fantasmas = onde cada cópia pretendida está (inclusive a que não será criada), para desenhar durante o arraste.
   function copiarArrastando(movel, id, todas, x, y, tolerancia, semIma) {
-    const nada = (guias = []) => ({ movel: copia(movel), guias, id: null, ids: [] });
+    const nada = (guias = [], fantasmas = []) => ({ movel: copia(movel), guias, id: null, ids: [], fantasmas });
     const p = pecaDe(movel, id);
     if (!p || p.tipo === 'fundo') return nada();
     const grupo = todas && p.tipo === 'prateleira' ? [id, ...prateleirasDoLado(movel, id).filter(i => i !== id)] : [id];
@@ -282,8 +283,10 @@
     const maior = caixa[eixo + '1'] - Math.max(...pecas.map(q => comeco(q) + q.espessura));
     const antes = resolver(movel).blocos.find(b => b.id === id), outro = eixo === 'x' ? 'y' : 'x', ponto = { x, y };
     const solta = !antes || ponto[outro] < antes[outro + '0'] || ponto[outro] > antes[outro + '1'];
-    // levada para outro vão quase na mesma altura: vale a altura exata da original, antes de qualquer outro ímã
-    const mantem = !semIma && solta && Math.abs(ponto[eixo] - p.espessura / 2 - comeco(p)) <= tolerancia;
+    // quase na mesma altura (ou prumo) da original, a matriz: vale a posição exata dela, antes de qualquer outro ímã
+    // (no mesmo vão o alcance fica menor que a chapa, para ainda dar para encostar a cópia nela)
+    const alcance = solta || !p.espessura ? tolerancia : Math.min(tolerancia, p.espessura * 0.75);
+    const mantem = !semIma && Math.abs(ponto[eixo] - p.espessura / 2 - comeco(p)) <= alcance;
     if (mantem) porPosicao(m, c, comeco(p));
     const livre = comeco(c) - comeco(p), passo = grupo.length > 1 ? limitar(livre, menor, maior) : livre;
     if (passo !== livre) porPosicao(m, c, comeco(p) + passo);
@@ -296,14 +299,15 @@
     }
     // cópia exatamente em cima de uma peça igual (ou sem medida no destino) não é criada
     const { blocos } = resolver(m), ficam = blocos.filter(b => !novos.includes(b.id) && pecaDe(m, b.id)), ids = [];
+    const fantasmas = novos.map(i => blocos.find(q => q.id === i)).filter(Boolean);
     for (const novoId of novos) {
       const b = blocos.find(q => q.id === novoId);
       if (b && !ficam.some(q => mesmoBloco(q, b))) { ficam.push(b); ids.push(novoId); }
     }
     const guias = passo !== livre ? [] : mantem ? [{ eixo, mm: comeco(p) }] : movida.guias;
-    if (!ids.length) return nada(guias);
+    if (!ids.length) return nada(guias, fantasmas);
     m.pecas = m.pecas.filter(q => !novos.includes(q.id) || ids.includes(q.id));
-    return { movel: m, guias, id: ids.includes(arrastada) ? arrastada : null, ids };
+    return { movel: m, guias, id: ids.includes(arrastada) ? arrastada : null, ids, fantasmas };
   }
 
   const CAMPOS = { altura: 'a altura', largura: 'a largura', profundidade: 'a profundidade', espessura: 'a espessura', posicao: 'a posição', recuoFrente: 'o recuo na frente' };

@@ -7,10 +7,11 @@
   const noNode = typeof module === 'object' && module.exports;
   const lib = fabrica(raiz, noNode ? require('./apresentacao_cena.js') : raiz.ApresentacaoCena,
     noNode ? require('./desenho3d.js') : raiz.Desenho3D,
-    noNode ? require('./porta3d_regras.js') : raiz.Porta3DRegras);
+    noNode ? require('./porta3d_regras.js') : raiz.Porta3DRegras,
+    noNode ? require('./gestos3d.js') : raiz.Gestos3D);
   if (noNode) module.exports = lib;
   else raiz.Porta3DQuadro = lib;
-})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, R) {
+})(typeof self !== 'undefined' ? self : this, function (raiz, Cena, D3, R, Gestos) {
   'use strict';
 
   const MAX_FOLHAS = 12;
@@ -75,16 +76,15 @@
     return Cena.arrastarCorrer(cena, xs, i, destino);
   }
 
-  // ícone do mouse conforme o que está sob ele: posição do puxador se clica; furo se arrasta no sentido dele; porta se pega
-  // (menos enquanto se escolhe o puxador); no resto o arraste só mexe na vista
+  // ícone do mouse conforme o que está sob ele: posição do puxador se clica; furo se arrasta no sentido dele; porta se toca
+  // (menos enquanto se escolhe o puxador); no resto o botão esquerdo não faz nada
   function cursorSobre(peca, posicionando, pressionado, escolhido) {
-    if (!peca) return 'move';
+    if (!peca) return 'default';
     if (peca.tipo === 'fantasma') return 'pointer';
     // puxador: clica-se; já escolhido (ou pego) mostra o sentido em que corre
     if (peca.tipo === 'puxador') return peca.movel && (pressionado || escolhido) ? (/^(Topo|Base)/i.test(peca.nome) ? 'ew-resize' : 'ns-resize') : 'pointer';
     if (peca.tipo === 'furo') return /^(Topo|Base)$/.test(peca.folha.ladoFuro) ? 'ew-resize' : 'ns-resize';
-    if (posicionando) return 'move';
-    return pressionado ? 'grabbing' : 'grab';
+    return posicionando ? 'default' : 'pointer';
   }
 
   // contorno das peças, como num desenho técnico: linha escura; só na peça quase preta ela precisa ser clara
@@ -381,15 +381,18 @@
     }
 
     function aoPressionar(e) {
+      const gesto = Gestos.classificar(e); // decidido aqui, no começo do gesto
+      if (gesto === 'nada') return;
       c.ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY });
       try { e.target.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
-      const soCamera = e.button === 1; // o botão do meio é só da câmera, como no 3D grande
+      const soCamera = Gestos.ehCamera(gesto); // nunca pega furo, puxador ou porta
       if (soCamera) e.preventDefault();
+      if (e.altKey) Gestos.usouAlt(document);
       if (c.ponteiros.size > 1) { c.mao = null; return; }
-      const peca = e.button ? null : sob(e);
-      c.mao = { x: e.clientX, y: e.clientY, peca, arrastou: false, ultima: null, meio: soCamera };
+      const peca = soCamera ? null : sob(e);
+      c.mao = { x: e.clientX, y: e.clientY, peca, arrastou: false, ultima: null, gesto };
       if (peca && peca.tipo === 'puxador' && peca.movel) pegarPuxador(e, c.mao, peca.pux);
-      apontar(peca, true);
+      if (soCamera) c.renderer.domElement.style.cursor = 'move'; else apontar(peca, true);
     }
     function aoMover(e) {
       const ant = c.ponteiros.get(e.pointerId);
@@ -404,13 +407,14 @@
       }
       c.ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY });
       const m = c.mao;
-      if (!m) { girar(e, ant); return; }
+      if (e.altKey) Gestos.usouAlt(document);
+      if (!m) { if (Gestos.ehDedo(e)) girar(e, ant); return; } // o dedo que sobrou da pinça
       if (!m.arrastou && R.foiToque(e.clientX - m.x, e.clientY - m.y)) return;
       m.arrastou = true;
       if (m.peca && m.peca.tipo === 'furo') { arrastarFuro(e, m); return; }
       if (m.pux) { arrastarPuxador(e, m); return; }
-      if (m.meio && e.shiftKey) { deslocar(e, ant); return; } // como no 3ds Max e no SketchUp: desloca a vista sem girar
-      girar(e, ant);
+      if (m.gesto === 'deslocar') deslocar(e, ant);
+      else if (m.gesto === 'girar' || m.gesto === 'toque') girar(e, ant); // o esquerdo sozinho não mexe na vista
     }
     function distanciaEntre() {
       const [a, b] = Array.from(c.ponteiros.values());
@@ -456,7 +460,7 @@
       c.ponteiros.delete(e.pointerId);
       const m = c.mao; c.mao = null;
       if (e.type === 'pointerup' && e.pointerType === 'mouse') apontar(sob(e), false);
-      if (!m || e.type !== 'pointerup') return;
+      if (!m || e.type !== 'pointerup' || Gestos.ehCamera(m.gesto)) return;
       if (m.arrastou) {
         if (m.peca && m.peca.tipo === 'furo' && cb.aoSoltarFuro) cb.aoSoltarFuro();
         if (m.mudou && cb.aoSoltarPuxador) cb.aoSoltarPuxador();
@@ -498,7 +502,7 @@
       tela.addEventListener('pointermove', aoMover);
       tela.addEventListener('pointerup', aoSoltar);
       tela.addEventListener('pointercancel', aoSoltar);
-      tela.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); }); // sem a rolagem automática da página
+      Gestos.semRolagemDoMeio(tela);
       tela.addEventListener('pointerleave', () => { if (!c.mao) apontar(null, false); });
       tela.addEventListener('wheel', aoRolar, { passive: false });
       c.camada = document.createElement('div');

@@ -13,10 +13,11 @@
     noNode ? require('./calculo/ambiente_motor.js') : raiz.AmbienteMotor,
     noNode ? require('./calculo/aparencia.js') : raiz.Aparencia,
     noNode ? require('./apresentacao_armario.js') : raiz.ApresentacaoArmario,
-    noNode ? require('./apresentacao_decoracao.js') : raiz.ApresentacaoDecoracao);
+    noNode ? require('./apresentacao_decoracao.js') : raiz.ApresentacaoDecoracao,
+    noNode ? require('./gestos3d.js') : raiz.Gestos3D);
   if (noNode) module.exports = lib;
   else raiz.ApresentacaoCena = lib;
-})(typeof self !== 'undefined' ? self : this, function (Regras, D3, Ambientes, Motor, Aparencia, Armario, Decoracao) {
+})(typeof self !== 'undefined' ? self : this, function (Regras, D3, Ambientes, Motor, Aparencia, Armario, Decoracao, Gestos) {
   'use strict';
 
   const PAINEL = 18;            // chapa do móvel
@@ -418,12 +419,7 @@
   const moverConjunto = (cena, xs, d) => Regras.moverConjunto(cena.plano, xs, d, cena.vao.largura);
 
   // quanto o ponto olhado deve andar (mm) para a imagem acompanhar o ponteiro que andou (dx, dy) px; az/el em graus
-  function deslocarVista(az, el, dist, fov, alturaTela, dx, dy) {
-    const k = 2 * dist * Math.tan(fov * Math.PI / 360) / Math.max(1, alturaTela);
-    const a = az * Math.PI / 180, e = el * Math.PI / 180;
-    const direita = [Math.cos(a), 0, -Math.sin(a)], cima = [-Math.sin(a) * Math.sin(e), Math.cos(e), -Math.cos(a) * Math.sin(e)];
-    return direita.map((d, i) => (-d * dx + cima[i] * dy) * k);
-  }
+  const deslocarVista = Gestos.deslocarVista;
 
   // mão no giro/basculante/gaveta: caminho = posições na tela do ponto segurado, de fechada (início) a aberta (fim);
   // d = quanto o ponteiro andou desde que segurou; t0 = abertura naquele momento

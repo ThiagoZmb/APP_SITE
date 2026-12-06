@@ -39,6 +39,7 @@ const CATALOGO = [
   { codigo: 'produtos.dependencias', nome: 'Editar as dependências do perfil (tipos de produto, acabamentos, puxadores, revestimentos e divisores permitidos)', area: 'Produtos' },
   { codigo: 'produtos_prontos.gerir', nome: 'Cadastrar e editar modelos de produtos prontos (o percentual do modelo só aparece com esta permissão)', area: 'Produtos' },
   { codigo: 'kits_correr.gerir', nome: 'Salvar e gerenciar kits de porta de correr', area: 'Produtos' },
+  { codigo: 'moveis_biblioteca.gerir', nome: 'Gerenciar a biblioteca de móveis do montador', area: 'Produtos' },
   { codigo: 'ambientes.gerir', nome: 'Importar e gerenciar ambientes do 3D', area: 'Produtos' },
   { codigo: 'acabamentos.gerir', nome: 'Cadastrar a aparência de acabamentos e revestimentos', area: 'Produtos' },
   { codigo: 'financeiro.ver', nome: 'Ver fluxo de caixa (também exige Valores financeiros)', area: 'Financeiro' },
@@ -132,6 +133,7 @@ const DESCRICOES = {
   'produtos.dependencias': 'Define quais tipos de produto, acabamentos, puxadores, revestimentos e divisores cada perfil aceita.',
   'produtos_prontos.gerir': 'Cadastra e edita os modelos de produtos prontos e vê o percentual de cada modelo. Só vale com Acesso administrativo.',
   'kits_correr.gerir': 'Salva a montagem de uma porta de correr como kit e renomeia, substitui ou desativa kits. Usar os kits só exige criar orçamentos.',
+  'moveis_biblioteca.gerir': 'Salva por cima, renomeia, desativa e reativa móveis salvos por outras pessoas no "Montar móvel". Abrir, salvar móvel novo e alterar os próprios só exigem criar orçamentos.',
   'acabamentos.gerir': 'Define como cada acabamento e revestimento aparece no 3D (superfície, cor, brilho e transparência). Não muda preço nem o cadastro antigo.',
   'ambientes.gerir': 'Importa, renomeia, substitui e desativa os ambientes do 3D. Usar os ambientes no orçamento só exige criar orçamentos.',
   'financeiro.ver': 'Abre o fluxo de caixa. Só vale com Acesso administrativo.',
@@ -208,7 +210,7 @@ const TODAS = CATALOGO.map(p => p.codigo);
 
 const PERFIS_INICIAIS = [
   { nome: 'Administrador', descricao: 'Acesso total, inclusive usuários e permissões', permissoes: TODAS.filter(c => c !== 'atendimento.modo') },
-  { nome: 'Interno completo', descricao: 'Tudo, menos administrar usuários', permissoes: TODAS.filter(c => c !== 'acabamentos.gerir' && c !== 'ambientes.gerir' && c !== 'kits_correr.gerir' && c !== 'admin.usuarios' && c !== 'pedidos.criar' && c !== 'pedidos.cancelar' && c !== 'pedidos.situacao' && c !== 'pedidos.data_pronto' && c !== 'pedidos.excluir' &&c !== 'precos.editar' && c !== 'precos.gravar' && c !== 'entregas.baixar' && c !== 'funcionarios.ver' && c !== 'funcionarios.editar' && c !== 'gestao.ver' && c !== 'gestao.editar' && c !== 'corte.parametros' && c !== 'danfe.enviar' && c !== 'danfe.vincular' && c !== 'portal.gerir' && c !== 'etapas.finalizar' && c !== 'etapas.gerir' && c !== 'indicadores.ver' && c !== 'produtos.dependencias' && c !== 'tarefas_admin.usar' && c !== 'produtos_prontos.gerir' && !c.startsWith('epi.')) },
+  { nome: 'Interno completo', descricao: 'Tudo, menos administrar usuários', permissoes: TODAS.filter(c => c !== 'acabamentos.gerir' && c !== 'ambientes.gerir' && c !== 'kits_correr.gerir' && c !== 'moveis_biblioteca.gerir' && c !== 'admin.usuarios' && c !== 'pedidos.criar' && c !== 'pedidos.cancelar' && c !== 'pedidos.situacao' && c !== 'pedidos.data_pronto' && c !== 'pedidos.excluir' &&c !== 'precos.editar' && c !== 'precos.gravar' && c !== 'entregas.baixar' && c !== 'funcionarios.ver' && c !== 'funcionarios.editar' && c !== 'gestao.ver' && c !== 'gestao.editar' && c !== 'corte.parametros' && c !== 'danfe.enviar' && c !== 'danfe.vincular' && c !== 'portal.gerir' && c !== 'etapas.finalizar' && c !== 'etapas.gerir' && c !== 'indicadores.ver' && c !== 'produtos.dependencias' && c !== 'tarefas_admin.usar' && c !== 'produtos_prontos.gerir' && !c.startsWith('epi.')) },
   { nome: 'Vendedor', descricao: 'Pedidos, orçamentos e clientes, com valores',
     permissoes: ['paineis.ver', 'pedidos.ver', 'pedidos.pdf', 'orcamentos.criar', 'orcamentos.salvar', 'pedidos.desconto', 'clientes.ver', 'clientes.editar', 'valores.ver', 'atendimento.modo'] },
   { nome: 'Estoquista', descricao: 'Estoque sem valores financeiros', permissoes: ['estoque.ver', 'estoque.movimentar'] },

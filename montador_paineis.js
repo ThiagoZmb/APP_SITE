@@ -191,7 +191,7 @@
         b.title = dica;
         b.setAttribute('aria-pressed', String(!!armada && armada.todas === todas));
       };
-      if (pode) copiar('Copiar', false, 'Copiar arrastando. No teclado: Ctrl + arrastar.');
+      if (pode) copiar('Copiar', false, 'Copiar arrastando. No teclado: Shift + arrastar.');
       if (pode && pode.todas) copiar('Copiar todas', true, 'Copiar as prateleiras deste lado. No teclado: Ctrl + Shift + arrastar.');
       botao(acoes, 'Apagar', () => ctx.apagar(), 'btn-mini mv-perigo');
     }

@@ -2,20 +2,24 @@
 // Montador de móveis: cena 3D e arraste.
 //  1) PURA (testada no Node): caixas da cena em mm (centro e dimensões), cotas, o que o ponteiro pega.
 //  2) NAVEGADOR: criar(container, avisos) monta a cena Three.js (a mesma biblioteca do desenho3d.js).
-// Vista "frente": câmera sem perspectiva, aceita arraste. Vista "livre": arrastar gira; clicar seleciona a peça.
+// Vista "frente": câmera sem perspectiva, aceita arraste. Vista "livre": clicar seleciona; Shift + arrastar copia.
+// Câmera (gestos3d.js): botão do meio ou Alt + arrastar gira (só na livre); com Shift desloca (nas duas); um dedo gira.
 // ==========================================================================
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
-  const lib = fabrica(noNode ? require('./calculo/movel.js') : raiz.Movel, noNode ? require('./calculo/movel_frentes.js') : raiz.MovelFrentes, raiz);
+  const lib = fabrica(noNode ? require('./calculo/movel.js') : raiz.Movel, noNode ? require('./calculo/movel_frentes.js') : raiz.MovelFrentes,
+    noNode ? require('./gestos3d.js') : raiz.Gestos3D, raiz);
   if (noNode) module.exports = lib;
   else raiz.Montador3D = lib;
-})(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, raiz) {
+})(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, Gestos, raiz) {
   'use strict';
 
   const CORES = { interior: '#d6d0c4', revestimento: '#a9805a', selecao: '#d9822b', aluminio: '#c3c8cd', vidro: '#5fc9e8', divisao: '#7a8791', erro: '#c0392b', contorno: '#55585c', cota: '#c0392b', guia: '#1f7f9c' };
   const ESP_FRENTE = 20, PERFIL = 45, ESP_VIDRO = 4, AFASTO_COTA = 70, MARGEM = 140;
   const ZOOM_MIN = 0.4, ZOOM_MAX = 4, PASSO_ZOOM = 1.25, MAX_OCUPADO = 0.6;
   const SEM_OCUPADO = { esq: 0, dir: 0, cima: 0, baixo: 0 };
+  const SEM_PAN = { x: 0, y: 0 }, MAX_PAN = 4000; // px
+  const MIN_CONTRA_PLANO = 0.15; // abaixo disso o raio corre quase junto do plano e o ponto fugiria
 
   const caixa = (b, extra) => ({
     id: b.id, tipo: b.tipo, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, z: (b.z0 + b.z1) / 2,
@@ -35,7 +39,7 @@
   // o fundo um tom abaixo das outras peças: dá profundidade na vista de frente
   const escurecer = (hex, f) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
 
-  function caixasDaCena(movel, { abertas, selecionado } = {}) {
+  function caixasDaCena(movel, { abertas, selecionado, fantasmas } = {}) {
     const r = Movel.resolver(movel), cores = { ...CORES, ...(movel.cores || {}) }, saida = [];
     for (const b of r.blocos) {
       const divisao = b.tipo === 'divisaoV' || b.tipo === 'divisaoH';
@@ -71,6 +75,11 @@
       const zv = (z0 + z1) / 2;
       saida.push(caixa({ id: m.id, tipo: 'vidro', x0: m.x0 + P, x1: m.x1 - P, y0: m.y0 + P, y1: m.y1 - P, z0: zv - ESP_VIDRO / 2, z1: zv + ESP_VIDRO / 2 }, { cor: CORES.vidro, opacidade: 0.4, ...(rotacao ? { rotacao } : {}) }));
     }
+    // cópias em arraste: semitransparentes, por cima do móvel, que continua como está
+    for (const b of fantasmas || []) {
+      const eixo = b.tipo === 'divisaoV' ? 'x' : b.tipo === 'divisaoH' ? 'y' : null;
+      saida.push(caixa(eixo ? { ...b, [eixo + '0']: b[eixo + '0'] - 1, [eixo + '1']: b[eixo + '1'] + 1 } : b, { cor: CORES.selecao, opacidade: 0.45, fantasma: true }));
+    }
     return saida;
   }
 
@@ -89,7 +98,7 @@
   // o que está sob o ponteiro na vista de frente: a face mais à frente; o fundo só se não houver mais nada
   function pegar(caixas, x, y, folga) {
     const sob = (c, f) => Math.abs(x - c.x) <= c.w / 2 + f && Math.abs(y - c.y) <= c.h / 2 + f;
-    const achados = caixas.filter(c => c.id !== undefined && sob(c, folga));
+    const achados = caixas.filter(c => c.id !== undefined && !c.fantasma && sob(c, folga));
     // tamponamento e rodapé alcançados só pela folga não passam na frente da peça ao lado
     const fora = c => c.tipo === 'tamponamento' || c.tipo === 'rodape';
     const ordem = c => [c.tipo === 'fundo' ? 2 : fora(c) && !sob(c, 0) ? 1 : 0, -(c.z + c.d / 2), c.w * c.h];
@@ -152,20 +161,33 @@
     };
   }
 
-  // Ctrl (ou Cmd) + arrastar copia; com Shift, todas as prateleiras do lado
-  const modoDeCopia = e => e.ctrlKey || e.metaKey ? (e.shiftKey ? 'todas' : 'uma') : null;
-  // um tremor ainda é clique (não move nem copia); o modo de cópia é o do primeiro movimento de verdade
+  // Shift + arrastar copia; com Ctrl (ou Cmd) junto, todas as prateleiras do lado. Decidido ao apertar; Alt é da câmera.
+  const modoDeCopia = e => e.shiftKey && !e.altKey ? (e.ctrlKey || e.metaKey ? 'todas' : 'uma') : null;
+  // um tremor ainda é clique (não move nem copia)
   function passoDoArraste(a, e) {
     if (a.andou) return true;
-    if (Math.hypot(e.clientX - a.x, e.clientY - a.y) < 4) return false;
+    if (Math.hypot(e.clientX - a.x, e.clientY - a.y) < (a.folga || 4)) return false;
     a.andou = true;
-    a.copia = modoDeCopia(e);
     return true;
+  }
+  // peça que se pega para arrastar: as de número, menos o fundo (as frentes e o fantasma não)
+  const arrastavel = k => Number.isInteger(k.id) && !k.fantasma && !['fundo', 'frente', 'vidro', 'erro'].includes(k.tipo);
+  // vista 3D: onde o raio do ponteiro corta o plano z (a face da peça); null se o plano está de perfil ou atrás
+  function noPlano(origem, direcao, z) {
+    const n = Math.hypot(direcao.x, direcao.y, direcao.z);
+    if (!n || Math.abs(direcao.z) / n < MIN_CONTRA_PLANO) return null;
+    const t = (z - origem.z) / direcao.z;
+    return t > 0 ? { x: origem.x + direcao.x * t, y: origem.y + direcao.y * t } : null;
+  }
+  // vista de frente deslocada de (x, y) px: o desenho acompanha o ponteiro
+  function deslocarQuadro(q, pan, mmPorPx) {
+    const dx = pan.x * mmPorPx, dy = pan.y * mmPorPx;
+    return { x0: q.x0 - dx, x1: q.x1 - dx, y0: q.y0 + dy, y1: q.y1 + dy };
   }
 
   // ---------------------------------------------------------------- navegador
   function criar(container, avisos) {
-    const c = { T: null, renderer: null, cena: null, camera: null, grupo: null, malhas: [], livre: SEM_OCUPADO, zoom: 1, quadro: null, caixas: [], cotas: [], guias: [], vista: 'frente', az: 30, el: 15, arraste: null, vivo: true, obs: null };
+    const c = { T: null, renderer: null, cena: null, camera: null, grupo: null, malhas: [], livre: SEM_OCUPADO, emUso: SEM_OCUPADO, zoom: 1, pan: SEM_PAN, base: null, quadro: null, caixas: [], cotas: [], guias: [], vista: 'frente', az: 30, el: 15, arraste: null, dedo: false, sobODedo: null, vivo: true, obs: null };
     const doc = container.ownerDocument;
 
     function tamanho() {
@@ -203,6 +225,16 @@
       if (tracejada) l.computeLineDistances();
       l.renderOrder = 9;
       return l;
+    }
+
+    // cópia em arraste: aparece por cima de tudo e não recebe clique (fica fora de c.malhas)
+    function fantasma(T, geom, k) {
+      const no = new T.Group(), cor = new T.Color(k.cor);
+      const corpo = new T.Mesh(geom, new T.MeshBasicMaterial({ color: cor, transparent: true, opacity: k.opacidade, depthTest: false, depthWrite: false }));
+      const bordas = new T.LineSegments(new T.EdgesGeometry(geom), new T.LineBasicMaterial({ color: cor, depthTest: false }));
+      corpo.renderOrder = 8; bordas.renderOrder = 9;
+      no.add(corpo, bordas);
+      return no;
     }
 
     // barras finas nas 12 arestas: contorno visível da peça escolhida, sem trocar o material dela
@@ -270,6 +302,7 @@
       c.malhas = [];
       for (const cx of c.caixas) {
         const geom = new T.BoxGeometry(Math.max(cx.w, 0.5), Math.max(cx.h, 0.5), Math.max(cx.d, 0.5));
+        if (cx.fantasma) { colocar(T, fantasma(T, geom, cx), cx); continue; }
         const clara = cx.opacidade !== undefined;
         const malha = new T.Mesh(geom, new T.MeshStandardMaterial({ color: new T.Color(cx.cor), roughness: cx.tipo === 'frente' ? 0.45 : 0.75, metalness: cx.tipo === 'frente' ? 0.4 : 0, transparent: clara, opacity: clara ? cx.opacidade : 1, depthWrite: !clara }));
         const bordas = new T.LineSegments(new T.EdgesGeometry(geom), new T.LineBasicMaterial({ color: new T.Color(CORES.contorno), transparent: true, opacity: 0.6 }));
@@ -295,7 +328,8 @@
       }
       const z = (c.cotas[0] && c.cotas[0].de.z) || 0;
       for (const g of c.guias) {
-        const pontos = g.eixo === 'x' ? [{ x: g.mm, y: q.y0, z }, { x: g.mm, y: q.y1, z }] : [{ x: q.x0, y: g.mm, z }, { x: q.x1, y: g.mm, z }];
+        const gz = g.z === undefined ? z : g.z;
+        const pontos = g.eixo === 'x' ? [{ x: g.mm, y: q.y0, z: gz }, { x: g.mm, y: q.y1, z: gz }] : [{ x: q.x0, y: g.mm, z: gz }, { x: q.x1, y: g.mm, z: gz }];
         c.grupo.add(linha(T, pontos, CORES.guia, true));
       }
       c.cena.add(c.grupo);
@@ -304,15 +338,17 @@
     function quadroAtual() {
       const t = tamanho();
       // durante o arraste o enquadramento não muda, senão a peça foge do ponteiro
-      if (!c.arraste || !c.quadro) {
-        const q = enquadrar(c.caixas, t.w / t.h, c.livre), l = c.livre;
-        c.quadro = ampliar(q, c.zoom, meioLivre(q, l));
+      if (!c.arraste || !c.base) {
+        const l = c.emUso = c.livre, q = enquadrar(c.caixas, t.w / t.h, l);
+        c.base = ampliar(q, c.zoom, meioLivre(q, l));
       }
+      // o deslocamento da vista entra aqui na de frente; na livre, na projeção da câmera
+      c.quadro = c.vista === 'frente' ? deslocarQuadro(c.base, c.pan, (c.base.y1 - c.base.y0) / t.h) : c.base;
       return c.quadro;
     }
     const meioLivre = (q, l) => ({ x: q.x0 + (0.5 + (l.esq - l.dir) / 2) * (q.x1 - q.x0), y: q.y0 + (0.5 + (l.baixo - l.cima) / 2) * (q.y1 - q.y0) });
 
-    // posição (px) da peça escolhida na tela, para a barrinha de ações
+    // posição (px) da peça escolhida no quadro, para o menu aberto pelo teclado
     function posicaoDaSelecionada() {
       const s = selecionadas();
       if (!s) return null;
@@ -341,23 +377,25 @@
       } else {
         c.camera = new T.PerspectiveCamera(35, t.w / t.h, 10, 100000);
         const dist = h / 2 / Math.tan(35 * Math.PI / 360) * 1.15, a = c.az * Math.PI / 180, e = c.el * Math.PI / 180;
-        const l = c.livre, m = meioLivre(q, l);
+        const l = c.emUso, m = meioLivre(q, l);
         centro.set(m.x, m.y, 200);
         c.camera.position.set(centro.x + dist * Math.sin(a) * Math.cos(e), centro.y + dist * Math.sin(e), centro.z + dist * Math.cos(a) * Math.cos(e));
         c.camera.lookAt(centro);
         // o centro do giro aparece no meio da área livre, não no meio do quadro
-        c.camera.setViewOffset(t.w, t.h, -(l.esq - l.dir) / 2 * t.w, -(l.cima - l.baixo) / 2 * t.h, t.w, t.h);
+        c.camera.setViewOffset(t.w, t.h, -(l.esq - l.dir) / 2 * t.w - c.pan.x, -(l.cima - l.baixo) / 2 * t.h - c.pan.y, t.w, t.h);
       }
       c.renderer.render(c.cena, c.camera);
-      if (avisos.aoRender) avisos.aoRender(posicaoDaSelecionada());
     }
 
     function zoom(passo) {
+      if (passo === 0) c.pan = SEM_PAN;
       aplicarZoom(passo === 0 ? 1 : c.zoom * (passo > 0 ? PASSO_ZOOM : 1 / PASSO_ZOOM));
     }
     function aplicarZoom(valor) {
-      c.zoom = limitarZoom(valor);
-      c.quadro = null;
+      const novo = limitarZoom(valor), k = novo / c.zoom;
+      c.pan = { x: c.pan.x * k, y: c.pan.y * k }; // o que estava no meio continua no meio
+      c.zoom = novo;
+      c.base = null;
       redesenhar();
     }
 
@@ -366,67 +404,143 @@
       return pontoNaVista(c.renderer.domElement.getBoundingClientRect(), c.quadro, clientX, clientY);
     }
     const folgaMm = e => (e.pointerType === 'touch' ? 18 : 6) * (c.quadro.y1 - c.quadro.y0) / tamanho().h;
-    // vista livre: a peça mais próxima da câmera no ponto clicado (null = nenhuma)
-    function pecaNoRaio(clientX, clientY) {
+    function raioNoPonto(clientX, clientY) {
       const r = c.renderer.domElement.getBoundingClientRect();
       const raio = new c.T.Raycaster();
       raio.setFromCamera(new c.T.Vector2((clientX - r.left) / r.width * 2 - 1, 1 - (clientY - r.top) / r.height * 2), c.camera);
-      const achado = raio.intersectObjects(c.malhas, false)[0];
+      return raio;
+    }
+    // vista livre: a peça mais próxima da câmera no ponto clicado (null = nenhuma)
+    function pecaNoRaio(clientX, clientY) {
+      const achado = raioNoPonto(clientX, clientY).intersectObjects(c.malhas, false)[0];
       return achado ? achado.object.userData.id : null;
     }
+    function ponto3d(clientX, clientY, z) {
+      const r = raioNoPonto(clientX, clientY).ray;
+      return noPlano(r.origin, r.direction, z);
+    }
+    // o que está sob o ponteiro, em qualquer das vistas (null = nada)
+    function idEm(e) {
+      if (!c.renderer) return null;
+      if (c.vista === 'livre') return pecaNoRaio(e.clientX, e.clientY);
+      const p = ponto(e.clientX, e.clientY), achado = p && pegar(c.caixas, p.x, p.y, folgaMm(e));
+      return achado ? achado.id : null;
+    }
+    // dedo parado em cima de uma peça: o menu dela
+    const longo = Gestos.toqueLongo({
+      disparar(onde) {
+        const id = c.sobODedo, a = c.arraste;
+        if (id === null || !c.vivo) return;
+        c.arraste = null;
+        if (a && a.andou) avisos.aoCancelar();
+        avisos.aoMenu(id, onde.clientX, onde.clientY);
+      }
+    });
 
     function apertou(e) {
-      if (e.button > 0) return;
-      // com tecla de cópia o navegador não pode selecionar texto; o campo aberto no cartão ainda precisa gravar
-      if (e.shiftKey || e.ctrlKey || e.metaKey) {
+      const gesto = Gestos.classificar(e); // decidido aqui, no começo do gesto
+      if (e.altKey) Gestos.usouAlt(doc);
+      // um segundo dedo não troca o arraste que já corre
+      if (c.arraste && c.arraste.pointerId !== e.pointerId) { longo.soltar(); return; }
+      c.dedo = Gestos.ehDedo(e);
+      c.sobODedo = null;
+      if (gesto === 'nada') return; // o direito é do menu (contextmenu)
+      const camera = Gestos.ehCamera(gesto);
+      // com tecla ou botão do meio o navegador não pode selecionar texto nem rolar; o campo aberto no cartão ainda precisa gravar
+      if (camera || e.shiftKey || e.ctrlKey || e.metaKey) {
         e.preventDefault();
         if (doc.activeElement && doc.activeElement.blur) doc.activeElement.blur();
       }
       try { e.target.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
-      if (c.vista === 'livre') { c.arraste = { tipo: 'girar', x: e.clientX, y: e.clientY, andou: false, folga: e.pointerType === 'touch' ? 10 : 4 }; return; }
+      const base = { x: e.clientX, y: e.clientY, andou: false, pointerId: e.pointerId, folga: c.dedo ? 10 : 4 };
+      if (camera) { c.arraste = { ...base, tipo: gesto }; return; }
+      longo.apertar(e);
+      if (c.vista === 'livre') {
+        const id = c.sobODedo = idEm(e);
+        const k = c.caixas.find(q => q.id === id && arrastavel(q)), copia = modoDeCopia(e);
+        // só se arrasta peça aqui para copiar (Shift ou o botão Copiar armado)
+        if (k && (copia || (avisos.armada && avisos.armada() === id))) {
+          const plano = k.z + k.d / 2, p = ponto3d(e.clientX, e.clientY, plano);
+          if (p) {
+            c.arraste = { ...base, tipo: 'peca', id, plano, dx: k.x - p.x, dy: k.y - p.y, copia };
+            avisos.aoSelecionar(id);
+            return;
+          }
+        }
+        // o dedo gira; o mouse sem modificador só escolhe
+        c.arraste = { ...base, tipo: c.dedo ? 'girar' : 'clique', escolhe: true };
+        return;
+      }
       const p = ponto(e.clientX, e.clientY);
       if (!p) return;
       const folga = folgaMm(e);
       const sel = c.selecionado, frente = sel && c.frentes.find(f => f.id === sel && !f.erro);
       const alca = frente && alcas(frente).find(a => Math.hypot(a.x - p.x, a.y - p.y) <= folga * 2.5);
-      if (alca) { c.arraste = { tipo: 'borda', id: sel, lado: alca.lado, x: e.clientX, y: e.clientY, andou: false }; return; }
+      if (alca) { longo.soltar(); c.arraste = { ...base, tipo: 'borda', id: sel, lado: alca.lado }; return; }
       const achado = pegar(c.caixas, p.x, p.y, folga);
+      c.sobODedo = achado ? achado.id : null;
       // tamponamento e rodapé se escolhem, mas não se arrastam (id em texto)
       const peca = achado && Number.isInteger(achado.id) && !['frente', 'vidro', 'erro'].includes(achado.tipo) ? achado : null;
-      c.arraste = peca ? { tipo: 'peca', id: peca.id, dx: peca.x - p.x, dy: peca.y - p.y, x: e.clientX, y: e.clientY, andou: false } : { tipo: 'nada' };
+      c.arraste = peca ? { ...base, tipo: 'peca', id: peca.id, dx: peca.x - p.x, dy: peca.y - p.y, copia: modoDeCopia(e) } : { ...base, tipo: 'nada' };
       avisos.aoSelecionar(achado ? achado.id : null);
     }
     function moveu(e) {
+      longo.mover(e);
       const a = c.arraste;
-      if (!a) return;
-      if (a.tipo === 'girar') {
-        // um tremor pequeno ainda é clique: não gira nem perde a seleção
-        if (!a.andou && Math.hypot(e.clientX - a.x, e.clientY - a.y) < a.folga) return;
-        a.andou = true;
-        c.az -= (e.clientX - a.x) * 0.5;
-        c.el = Math.min(80, Math.max(-20, c.el + (e.clientY - a.y) * 0.5));
-        a.x = e.clientX; a.y = e.clientY;
-        render();
-        return;
-      }
+      if (!a || a.pointerId !== e.pointerId) return;
+      if (e.altKey) Gestos.usouAlt(doc);
       if (a.tipo === 'nada') return;
       if (!passoDoArraste(a, e)) return;
-      const p = ponto(e.clientX, e.clientY);
-      if (!p) return;
-      if (a.tipo === 'peca') avisos.aoArrastar(a.id, p.x + a.dx, p.y + a.dy, e.altKey, a.copia);
+      longo.soltar();
+      if (a.tipo === 'girar' || a.tipo === 'deslocar' || a.tipo === 'clique') {
+        const dx = e.clientX - a.x, dy = e.clientY - a.y;
+        a.x = e.clientX; a.y = e.clientY;
+        if (a.tipo === 'girar' && c.vista === 'livre') {
+          c.az -= dx * 0.5;
+          c.el = Math.min(80, Math.max(-20, c.el + dy * 0.5));
+          redesenhar();
+        } else if (a.tipo === 'deslocar') {
+          const lim = v => Math.min(MAX_PAN, Math.max(-MAX_PAN, v));
+          c.pan = { x: lim(c.pan.x + dx), y: lim(c.pan.y + dy) };
+          redesenhar();
+        }
+        return;
+      }
+      const p = a.plano === undefined ? ponto(e.clientX, e.clientY) : ponto3d(e.clientX, e.clientY, a.plano);
+      if (!p) return; // plano de perfil: a peça fica onde estava
+      if (a.tipo === 'peca') avisos.aoArrastar(a.id, p.x + a.dx, p.y + a.dy, e.altKey, a.copia, a.plano);
       else avisos.aoArrastarBorda(a.id, a.lado, p.x, p.y);
     }
     function soltou(e) {
+      longo.soltar();
       const a = c.arraste;
+      if (!a || a.pointerId !== e.pointerId) return;
       c.arraste = null;
-      if (!a) return;
-      if (a.tipo === 'girar') {
-        if (!a.andou && e.type === 'pointerup' && c.renderer) avisos.aoSelecionar(pecaNoRaio(e.clientX, e.clientY));
+      if (a.tipo === 'girar' || a.tipo === 'clique') {
+        if (a.escolhe && !a.andou && e.type === 'pointerup' && c.renderer) avisos.aoSelecionar(pecaNoRaio(e.clientX, e.clientY));
+        // o enquadramento pode ter ficado parado durante o arraste
+        if (a.andou) redesenhar();
         return;
       }
-      if (a.andou) avisos.aoSoltar();
+      if (a.tipo === 'deslocar') return;
+      if (a.andou) { if (e.type === 'pointerup') avisos.aoSoltar(); else avisos.aoCancelar(); }
       // o enquadramento ficou parado durante o toque (o cartão pode ter aberto): agora se ajusta
       redesenhar();
+    }
+    // botão direito (o toque longo do dedo é tratado acima, também onde o navegador não avisa)
+    function pediuMenu(e) {
+      e.preventDefault();
+      if (c.dedo || (c.arraste && c.arraste.andou)) return;
+      c.arraste = null;
+      const id = idEm(e);
+      if (id !== null) avisos.aoMenu(id, e.clientX, e.clientY);
+    }
+    // Esc no meio de um arraste: larga sem aplicar. Devolve se havia arraste de peça ou borda.
+    function cancelar() {
+      if (!c.arraste || !['peca', 'borda'].includes(c.arraste.tipo)) return false;
+      longo.soltar();
+      c.arraste = null;
+      return true;
     }
 
     function marcarAlcas() {
@@ -460,8 +574,8 @@
       el.addEventListener('pointermove', moveu);
       el.addEventListener('pointerup', soltou);
       el.addEventListener('pointercancel', soltou);
-      // no Mac, Ctrl + clique abriria o menu do navegador em cima do arraste
-      el.addEventListener('contextmenu', e => e.preventDefault());
+      el.addEventListener('contextmenu', pediuMenu);
+      Gestos.semRolagemDoMeio(el);
       el.addEventListener('wheel', e => { e.preventDefault(); if (!c.arraste && e.deltaY) aplicarZoom(c.zoom * fatorDaRoda(e.deltaY * (e.deltaMode === 1 ? 33 : 1))); }, { passive: false });
       if (typeof ResizeObserver === 'function') { c.obs = new ResizeObserver(redesenhar); c.obs.observe(container); }
       redesenhar();
@@ -475,14 +589,23 @@
         c.caixas = caixas; c.cotas = cotasNovas; c.guias = guias || []; c.selecionado = selecionado || null; c.frentes = frentes || [];
         redesenhar();
       },
-      vista(nome) { c.vista = nome === 'livre' ? 'livre' : 'frente'; c.zoom = 1; c.quadro = null; redesenhar(); },
+      vista(nome) { c.vista = nome === 'livre' ? 'livre' : 'frente'; c.zoom = 1; c.pan = SEM_PAN; c.base = null; redesenhar(); },
       // área coberta por botões e cartão (vale no próximo desenho; durante um arraste o quadro não se mexe)
-      livre(l) { c.livre = l || SEM_OCUPADO; if (!c.arraste) c.quadro = null; },
+      livre(l) { c.livre = l || SEM_OCUPADO; if (!c.arraste) c.base = null; },
       zoom,
       ponto,
+      cancelar,
+      // onde está a peça escolhida, em coordenadas da janela
+      posicaoSelecionada() {
+        const p = c.renderer && c.quadro ? posicaoDaSelecionada() : null;
+        if (!p) return null;
+        const r = c.renderer.domElement.getBoundingClientRect();
+        return { x: r.left + p.x, y: r.top + p.y };
+      },
       mmPorPx: () => c.quadro ? (c.quadro.y1 - c.quadro.y0) / tamanho().h : 0,
       destruir() {
         c.vivo = false;
+        longo.soltar();
         if (c.obs) c.obs.disconnect();
         if (c.renderer) {
           descartar();
@@ -495,5 +618,5 @@
     };
   }
 
-  return { CORES, ESP_FRENTE, caixasDaCena, cotas, pegar, alcas, enquadrar, ocupado, ampliar, limitarZoom, fatorDaRoda, ancora, pontoNaVista, modoDeCopia, passoDoArraste, criar };
+  return { CORES, ESP_FRENTE, caixasDaCena, cotas, pegar, alcas, enquadrar, ocupado, ampliar, limitarZoom, fatorDaRoda, ancora, pontoNaVista, modoDeCopia, passoDoArraste, arrastavel, noPlano, deslocarQuadro, criar };
 });

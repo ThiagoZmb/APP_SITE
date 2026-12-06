@@ -6,7 +6,7 @@
 //     calculam a câmera. As regras de medida espelham o desenho 2D (desenharVisualizacao em orcamentos.html);
 //     quem lê o formulário é geometria3D() lá, o mesmo estado que o 2D usa.
 //  2) NAVEGADOR: criar(container, opcoes) monta a cena Three.js (carregada sob demanda, com SRI) e controles
-//     próprios de girar/zoom (mouse e toque). Não grava nada, não toca no 2D, no PNG do PDF nem no rascunho.
+//     próprios de girar/deslocar/zoom (gestos3d.js). Não grava nada, não toca no 2D, no PNG do PDF nem no rascunho.
 // Trilhos do correr: com seção cadastrada (tipo 'trilho', pelo modelo do acessório) são extrudados no comprimento; sem ela, bloco.
 // Eixos da cena: x = direita, y = para cima (base da porta em y = 0), z = para o observador. Unidade: mm.
 // ==========================================================================
@@ -20,6 +20,10 @@
   // seções transversais dos perfis (calculo/perfil_secoes.js): require no Node, global PerfilSecoes no navegador
   let SECOES = raiz.PerfilSecoes || null;
   if (!SECOES && typeof require === 'function') { try { SECOES = require('./calculo/perfil_secoes.js'); } catch (_) { SECOES = null; } }
+
+  // controles das vistas 3D (gestos3d.js): require no Node, global Gestos3D no navegador
+  let GESTOS = raiz.Gestos3D || null;
+  if (!GESTOS && typeof require === 'function') { try { GESTOS = require('./gestos3d.js'); } catch (_) { GESTOS = null; } }
 
   // ----- constantes (as mesmas do 2D quando existem lá) -----
   const PERFIL_MM = 45;          // largura do perfil (fixa no 2D)
@@ -557,7 +561,7 @@
       geo: null, visivel: false, THREE: null,
       renderer: null, cena: null, camera: null, grupo: null,
       az: VISTAS.perspectiva.az, el: VISTAS.perspectiva.el, dist: 3000, distBase: 3000,
-      auto: false, raf: 0, sujo: false, obs: null, ponteiros: new Map(), limites: null, vistaAtual: 'perspectiva'
+      auto: false, raf: 0, sujo: false, obs: null, ponteiros: new Map(), limites: null, vistaAtual: 'perspectiva', pan: [0, 0, 0]
     };
 
     function tamanhoCanvas() {
@@ -595,9 +599,10 @@
 
     function aplicarCamera() {
       if (!c.camera || !c.limites) return;
-      const p = posicaoCamera(c.limites.centro, c.az, c.el, c.dist);
+      const m = c.limites.centro, alvo = { x: m.x + c.pan[0], y: m.y + c.pan[1], z: m.z + c.pan[2] };
+      const p = posicaoCamera(alvo, c.az, c.el, c.dist);
       c.camera.position.set(p.x, p.y, p.z);
-      c.camera.lookAt(c.limites.centro.x, c.limites.centro.y, c.limites.centro.z);
+      c.camera.lookAt(alvo.x, alvo.y, alvo.z);
     }
 
     function enquadrar() {
@@ -605,6 +610,7 @@
       const t = tamanhoCanvas();
       c.distBase = distanciaEnquadrar(c.limites, c.camera.fov, t.w / t.h);
       c.dist = c.distBase;
+      c.pan = [0, 0, 0];
     }
 
     function desenhar() {
@@ -632,9 +638,13 @@
       c.camera.updateProjectionMatrix();
     }
 
-    // ----- controles próprios: arrastar gira, roda/pinça dá zoom -----
+    // ----- controles próprios: botão do meio ou Alt + arrastar gira (com Shift desloca); um dedo gira; roda/pinça dá zoom -----
     function aoPressionar(e) {
-      c.ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const gesto = GESTOS.classificar(e);
+      if (gesto !== 'toque' && !GESTOS.ehCamera(gesto)) return; // aqui não há o que pegar: o esquerdo sozinho não faz nada
+      if (GESTOS.ehCamera(gesto)) e.preventDefault();
+      if (e.altKey) GESTOS.usouAlt(document);
+      c.ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY, gesto });
       try { e.target.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
     }
     function aoMover(e) {
@@ -643,14 +653,19 @@
       if (c.ponteiros.size === 2) {
         const [a, b] = Array.from(c.ponteiros.values());
         const antes = Math.hypot(a.x - b.x, a.y - b.y);
-        c.ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        c.ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY, gesto: ant.gesto });
         const [a2, b2] = Array.from(c.ponteiros.values());
         const agora = Math.hypot(a2.x - b2.x, a2.y - b2.y);
         if (antes > 0 && agora > 0) c.dist = limitar(c.dist * antes / agora, c.distBase * 0.25, c.distBase * 4);
       } else {
-        c.az -= (e.clientX - ant.x) * 0.5;
-        c.el = limitar(c.el + (e.clientY - ant.y) * 0.5, -85, 85);
-        c.ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (ant.gesto === 'deslocar') {
+          const d = GESTOS.deslocarVista(c.az, c.el, c.dist, c.camera.fov, tamanhoCanvas().h, e.clientX - ant.x, e.clientY - ant.y);
+          c.pan = c.pan.map((x, i) => limitar(x + d[i], -8000, 8000));
+        } else {
+          c.az -= (e.clientX - ant.x) * 0.5;
+          c.el = limitar(c.el + (e.clientY - ant.y) * 0.5, -85, 85);
+        }
+        c.ponteiros.set(e.pointerId, { x: e.clientX, y: e.clientY, gesto: ant.gesto });
       }
       pedirQuadro();
     }
@@ -667,6 +682,7 @@
       el.addEventListener('pointermove', aoMover);
       el.addEventListener('pointerup', aoSoltar);
       el.addEventListener('pointercancel', aoSoltar);
+      GESTOS.semRolagemDoMeio(el);
       el.addEventListener('wheel', aoRolar, { passive: false });
     }
 
@@ -733,6 +749,7 @@
         const v = VISTAS[nome]; if (!v) return;
         c.az = v.az; c.el = v.el; c.vistaAtual = nome;
         c.dist = c.distBase;
+        c.pan = [0, 0, 0];
         pedirQuadro();
       },
       girarAuto(ligado) { c.auto = !!ligado; pedirQuadro(); },

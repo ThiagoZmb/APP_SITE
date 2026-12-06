@@ -116,26 +116,26 @@ test('o quadro 3D tem fundo claro, como o desenho 2D', () => {
   assert.match(css, /#quadro-3d \{[^}]*background: #eef1f4;/);
 });
 
-test('cursor: posição do puxador é clicável (dedo), furo mostra o sentido do arraste, porta é mão, o resto gira', () => {
+test('cursor: posição do puxador e porta são clicáveis (dedo), furo mostra o sentido do arraste, o resto fica parado', () => {
   const folhaV = { ladoFuro: 'Esquerda' }, folhaH = { ladoFuro: 'Topo' };
   assert.strictEqual(Q.cursorSobre({ tipo: 'fantasma', folha: folhaV }, true, false), 'pointer');
   assert.strictEqual(Q.cursorSobre({ tipo: 'fantasma', folha: folhaV }, true, true), 'pointer');
   assert.strictEqual(Q.cursorSobre({ tipo: 'furo', folha: folhaV }, false, false), 'ns-resize');
   assert.strictEqual(Q.cursorSobre({ tipo: 'furo', folha: folhaH }, false, true), 'ew-resize');
-  assert.strictEqual(Q.cursorSobre({ tipo: 'perfil', folha: folhaV }, false, false), 'grab');
-  assert.strictEqual(Q.cursorSobre({ tipo: 'perfil', folha: folhaV }, false, true), 'grabbing');
-  assert.strictEqual(Q.cursorSobre({ tipo: 'perfil', folha: folhaV }, true, false), 'move', 'escolhendo o puxador a porta não abre');
-  assert.strictEqual(Q.cursorSobre(null, false, false), 'move');
+  assert.strictEqual(Q.cursorSobre({ tipo: 'perfil', folha: folhaV }, false, false), 'pointer');
+  assert.strictEqual(Q.cursorSobre({ tipo: 'perfil', folha: folhaV }, false, true), 'pointer');
+  assert.strictEqual(Q.cursorSobre({ tipo: 'perfil', folha: folhaV }, true, false), 'default', 'escolhendo o puxador a porta não abre');
+  assert.strictEqual(Q.cursorSobre(null, false, false), 'default');
 });
 
-test('botão do meio, como no 3D grande: só câmera, Shift desloca, e a página não rola', () => {
+test('câmera, como no 3D grande: gesto decidido no começo, nunca pega peça, o esquerdo sozinho não gira e a página não rola', () => {
   const js = ler('porta3d_quadro.js');
-  assert.match(js, /const soCamera = e\.button === 1;/);
-  assert.match(js, /c\.mao\.meio && e\.shiftKey|m\.meio && e\.shiftKey/);
+  assert.match(js, /const gesto = Gestos\.classificar\(e\)/);
+  assert.match(js, /const peca = soCamera \? null : sob\(e\);/);
+  assert.match(js, /if \(m\.gesto === 'deslocar'\) deslocar\(e, ant\);\s*else if \(m\.gesto === 'girar' \|\| m\.gesto === 'toque'\) girar\(e, ant\);/);
   assert.match(js, /Cena\.deslocarVista\(/);
-  assert.match(js, /addEventListener\('mousedown', e => \{ if \(e\.button === 1\) e\.preventDefault\(\); \}\)/);
+  assert.match(js, /Gestos\.semRolagemDoMeio\(tela\)/);
   assert.match(js, /c\.zoom = 1; c\.pan = \[0, 0, 0\];/, 'Frente e Perspectiva voltam ao centro');
-  assert.match(ler('orcamentos.html'), /id="quadro-3d-dica">[^<]*Botão do meio gira a vista; Shift \+ botão do meio desloca\./);
 });
 
 test('contorno do quadro: linha escura nas peças claras e médias, clara nas quase pretas', () => {
