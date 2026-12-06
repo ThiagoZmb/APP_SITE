@@ -615,7 +615,7 @@
         #toasts .toast { max-width: 380px; font-size: 14px; }
     </style>
     <link rel="stylesheet" href="auditoria_calculo.css?v=202611230900">
-    <link rel="stylesheet" href="montador.css?v=202612150000">
+    <link rel="stylesheet" href="montador.css?v=202612161400">
     <script src="layout.js?v=202612061600" defer></script>
 </head>
 <body>
@@ -1163,6 +1163,21 @@
                 <p id="mv-pesquisa-vazio" class="mv-dica" hidden>Nenhuma peça com esse nome.</p>
             </div>
             <div class="mv-meio">
+                <!-- barra vertical de ferramentas (só no computador): o modo do esquerdo, a câmera e as vistas prontas -->
+                <nav id="mv-ferr" class="mv-ferr" aria-label="Ferramentas do desenho">
+                    <button type="button" id="mv-f-selecionar" aria-pressed="true" data-tip="Selecionar (V)" aria-label="Selecionar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l12 9-5.5 1.3L15 19.5l-2.6 1-2.5-6.2L6 17z"/></svg></button>
+                    <button type="button" id="mv-f-mover" aria-pressed="false" data-tip="Mover peça (M) · arraste a peça" aria-label="Mover peça"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></button>
+                    <button type="button" id="mv-f-copiar" aria-pressed="false" data-tip="Copiar peça (C) · arraste a peça" aria-label="Copiar peça"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15V4h11"/></svg></button>
+                    <span class="mv-f-sep"></span>
+                    <button type="button" id="mv-f-orbita" aria-pressed="false" data-tip="Órbita (O) · girar a câmera no 3D" aria-label="Órbita"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5M20 4v4h-4M20 12a8 8 0 0 1-14 5M4 20v-4h4"/></svg></button>
+                    <button type="button" id="mv-f-mao" aria-pressed="false" data-tip="Mão (H) · deslocar a vista" aria-label="Deslocar a vista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6.5a1.5 1.5 0 0 1 3 0V15c0 3.5-2 6-5 6-2.5 0-3.800-1-5.500-3.500L4.500 14.500a1.500 1.500 0 0 1 2.500-1.500L8 14.500"/></svg></button>
+                    <button type="button" id="mv-f-enquadrar" aria-pressed="false" data-tip="Enquadrar tudo" aria-label="Enquadrar tudo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M9 9h6v6H9z"/></svg></button>
+                    <span class="mv-f-sep"></span>
+                    <button type="button" id="mv-f-iso" aria-pressed="false" data-tip="Vista isométrica" aria-label="Vista isométrica"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM12 12l8-4.500M12 12v9M12 12L4 7.500"/></svg></button>
+                    <button type="button" id="mv-f-frontal" aria-pressed="false" data-tip="Vista frontal (3D)" aria-label="Vista frontal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 8h6v8H9z"/></svg></button>
+                    <button type="button" id="mv-f-lado" aria-pressed="false" data-tip="Vista lateral" aria-label="Vista lateral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v16H9zM4 4v16"/></svg></button>
+                    <button type="button" id="mv-f-topo" aria-pressed="false" data-tip="Vista de cima" aria-label="Vista de cima"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v10H4zM4 11h16"/></svg></button>
+                </nav>
                 <div class="mv-centro">
                     <div id="mv-palco" class="mv-palco">
                         <div id="mv-quadro" class="mv-quadro"></div>
@@ -1245,12 +1260,12 @@
     <script src="montador_menu.js?v=202612160000"></script>
     <script src="calculo/movel_salvo.js?v=202612140000"></script>
     <script src="montador_envio.js?v=202612052200"></script>
-    <script src="montador3d.js?v=202612160000"></script>
+    <script src="montador3d.js?v=202612161400"></script>
     <script src="montador_biblioteca.js?v=202612150000"></script>
     <script src="montador_paineis.js?v=202612160000"></script>
     <script src="montador_simulador.js?v=202612150000"></script>
     <script src="montador_salvos.js?v=202612132200"></script>
-    <script src="montador_tela.js?v=202612160000"></script>
+    <script src="montador_tela.js?v=202612161400"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';

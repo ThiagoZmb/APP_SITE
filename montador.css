@@ -248,3 +248,47 @@ html body .mv-camada .mvs-inicio { grid-column: 1 / -1; justify-self: center; mi
   .mvs-acoes { width: 100%; }
   .mvs-acoes .btn-mini { flex: 1 1 auto; }
 }
+
+/* ===== Ambiente de trabalho (computador): barra fina, bandeja de peças à esquerda, desenho com o máximo de área =====
+   Mesma ideia do SketchUp/Promob/3ds Max: a biblioteca vira uma bandeja vertical ao lado do desenho, em vez de uma faixa que o empurra para baixo.
+   Celular e tablet pequeno continuam com o layout de antes (regras acima). */
+@media (min-width: 900px) and (min-height: 521px) {
+  .mv-topo { gap: 4px 12px; padding: 0 8px; min-height: 40px; background: var(--bg); }
+  .mv-topo h3 { font-size: 13px; letter-spacing: .02em; }
+  .mv-titulo-medidas { font-size: 12px; }
+  .mv-barra-acoes { gap: 4px; }
+  html body .mv-camada .mv-topo .btn-mini { min-height: 28px; height: 28px; padding: 0 10px !important; font-size: 12px !important; border-radius: 5px; }
+  html body .mv-camada .mv-topo .mv-fechar { min-width: 30px; padding: 0 !important; }
+
+  .mv-corpo { flex-direction: row; }
+  .mv-biblioteca { flex: 0 0 188px; width: 188px; min-height: 0; padding: 8px; gap: 8px; border-bottom: 0; border-right: 1px solid var(--border-color); overflow: hidden; background: var(--bg); }
+  .mv-faixa-topo { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 6px; }
+  .mv-grupos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; background: var(--surface-2); border-radius: 6px; }
+  html body .mv-camada .mv-aba { min-height: 26px; padding: 0 4px; font-size: 11.5px; text-align: center; }
+  html body .mv-camada .mv-aba-salvos { border-color: var(--border-color); }
+  html body .mv-camada .mv-pesquisa { flex: none; width: 100%; min-height: 28px; height: 28px; margin: 0; font-size: 12.5px; }
+  .mv-pecas { flex: 1; flex-direction: column; min-height: 0; overflow-x: hidden; overflow-y: auto; padding-right: 2px; }
+  .mv-grupo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding-bottom: 0; }
+  html body .mv-camada .mv-peca { touch-action: pan-y; width: auto; height: 68px; font-size: 10.5px; border-radius: 6px; }
+  .mv-peca svg { width: 30px; height: 30px; }
+
+  .mv-flutua { border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, .3); }
+  .mv-vista { top: 6px; left: 6px; padding: 2px; }
+  html body .mv-camada .mv-vista button { min-height: 26px; min-width: 26px; padding: 0 8px; font-size: 12px; border-radius: 5px; }
+  .mv-status { height: 24px; font-size: 11.5px; }
+}
+
+/* ===== Barra vertical de ferramentas (computador) ===== */
+.mv-ferr { display: none; }
+@media (min-width: 900px) and (min-height: 521px) {
+  .mv-ferr { position: relative; z-index: 6; flex: 0 0 44px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 0; background: var(--bg); border-right: 1px solid var(--border-color); }
+  html body .mv-camada .mv-ferr button { position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; cursor: pointer; color: var(--text-mid); background: transparent; border: 1px solid transparent; border-radius: 6px; }
+  .mv-ferr button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  html body .mv-camada .mv-ferr button:hover { color: var(--text-dark); background: var(--surface-3); }
+  html body .mv-camada .mv-ferr button[aria-pressed="true"] { color: var(--on-primary); background: var(--primary-color); border-color: var(--primary-color); }
+  html body .mv-camada .mv-ferr button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
+  .mv-f-sep { width: 22px; height: 1px; margin: 5px 0; background: var(--border-strong); }
+  /* dica ao lado do botão (como nos programas de modelagem) */
+  .mv-ferr button:hover::after, .mv-ferr button:focus-visible::after { content: attr(data-tip); position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); z-index: 20; padding: 4px 9px; font-size: 12px; font-weight: 600; white-space: nowrap; color: #fff; background: rgba(17, 20, 26, .96); border: 1px solid var(--border-strong); border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); pointer-events: none; }
+  /* a ferramenta "Mão" e "Órbita" só valem no desenho: nas vistas prontas o botão da vista fica sem destaque fixo */
+}

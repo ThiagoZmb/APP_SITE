@@ -211,7 +211,7 @@
 
   // ---------------------------------------------------------------- navegador
   function criar(container, avisos) {
-    const c = { T: null, renderer: null, cena: null, camera: null, grupo: null, malhas: [], livre: SEM_OCUPADO, emUso: SEM_OCUPADO, zoom: 1, pan: SEM_PAN, base: null, quadro: null, caixas: [], cotas: [], guias: [], vista: 'frente', az: 30, el: 15, arraste: null, dedo: false, sobODedo: null, vivo: true, obs: null,
+    const c = { T: null, renderer: null, cena: null, camera: null, grupo: null, malhas: [], livre: SEM_OCUPADO, emUso: SEM_OCUPADO, zoom: 1, pan: SEM_PAN, base: null, quadro: null, caixas: [], cotas: [], guias: [], vista: 'frente', ferr: 'selecionar', az: 30, el: 15, arraste: null, dedo: false, sobODedo: null, vivo: true, obs: null,
       vivas: null, eixos: [], claro: false, camada: null, rotulos: {}, cursor: null };
     const doc = container.ownerDocument;
 
@@ -383,6 +383,7 @@
       // durante o arraste o enquadramento não muda, senão a peça foge do ponteiro
       if (!c.arraste || !c.base) {
         const l = c.emUso = c.livre, q = enquadrar(c.caixas, t.w / t.h, l);
+        c.hSemZoom = q.y1 - q.y0; // vista livre: o zoom amplia a imagem (camera.zoom); a câmera não se aproxima
         c.base = ampliar(q, c.zoom, meioLivre(q, l));
       }
       // o deslocamento da vista entra aqui na de frente; na livre, na projeção da câmera
@@ -419,7 +420,9 @@
         c.camera.lookAt(centro.x, centro.y, 0);
       } else {
         c.camera = new T.PerspectiveCamera(35, t.w / t.h, 10, 100000);
-        const dist = h / 2 / Math.tan(35 * Math.PI / 360) * 1.15, a = c.az * Math.PI / 180, e = c.el * Math.PI / 180;
+        c.camera.zoom = c.zoom;
+        c.camera.updateProjectionMatrix();
+        const dist = (c.hSemZoom || h) / 2 / Math.tan(35 * Math.PI / 360) * 1.15, a = c.az * Math.PI / 180, e = c.el * Math.PI / 180;
         const l = c.emUso, m = meioLivre(q, l);
         centro.set(m.x, m.y, 200);
         c.camera.position.set(centro.x + dist * Math.sin(a) * Math.cos(e), centro.y + dist * Math.sin(e), centro.z + dist * Math.cos(a) * Math.cos(e));
@@ -517,7 +520,26 @@
       if (estado.gesto) return Gestos.cursorDoModo({ gesto: estado.gesto });
       const id = idEm({ clientX: estado.x, clientY: estado.y, pointerType: 'mouse' });
       const pega = c.caixas.some(k => k.id === id && arrastavel(k) && !k.bloqueada);
-      return Gestos.cursorDoModo({ shift: estado.shift, ctrl: estado.ctrl, alt: estado.alt, mover: pega, copiar: pega, armada: pega && estaArmada(id), podeGirar: c.vista === 'livre' });
+      // a ferramenta da barra faz o papel da tecla que falta (a tecla de verdade sempre vale)
+      const o = estado.shift || estado.ctrl || estado.alt ? {} : modificadoresDaFerramenta(c.ferr, pega);
+      return Gestos.cursorDoModo({ shift: estado.shift || !!o.shiftKey, ctrl: estado.ctrl || !!o.ctrlKey, alt: estado.alt || !!o.altKey, mover: pega, copiar: pega, armada: pega && estaArmada(id), podeGirar: c.vista === 'livre' });
+    }
+    // ferramentas da barra vertical = teclas simuladas: mover (Ctrl), copiar (Shift), órbita (Alt), mão (Alt + Shift).
+    // Mover e copiar só valem sobre uma peça que se arraste; fora dela o esquerdo continua só escolhendo.
+    function modificadoresDaFerramenta(ferr, sobrePeca) {
+      if (ferr === 'mover') return sobrePeca ? { ctrlKey: true } : {};
+      if (ferr === 'copiar') return sobrePeca ? { shiftKey: true } : {};
+      if (ferr === 'orbita') return { altKey: true };
+      if (ferr === 'mao') return { altKey: true, shiftKey: true };
+      return {};
+    }
+    function comFerramenta(e) {
+      if (c.ferr === 'selecionar' || e.button !== 0 || e.altKey || e.shiftKey || e.ctrlKey || e.metaKey || Gestos.ehDedo(e)) return e;
+      let sobrePeca = false;
+      if (c.ferr === 'mover' || c.ferr === 'copiar') { const id = idEm(e); sobrePeca = c.caixas.some(k => k.id === id && arrastavel(k) && !k.bloqueada); }
+      const o = modificadoresDaFerramenta(c.ferr, sobrePeca);
+      if (!Object.keys(o).length) return e;
+      return new Proxy(e, { get(alvo, k) { if (k in o) return o[k]; const v = alvo[k]; return typeof v === 'function' ? v.bind(alvo) : v; } });
     }
     // o modo do arraste que começa ou acaba, para o cursor (o dedo não tem cursor)
     function marcarGesto() {
@@ -541,6 +563,7 @@
     });
 
     function apertou(e) {
+      e = comFerramenta(e);
       // a cota que está sendo digitada grava antes de a seleção mudar
       if (doc.activeElement && doc.activeElement.className === 'mv-cota') doc.activeElement.blur();
       const gesto = Gestos.classificar(e); // decidido aqui, no começo do gesto
@@ -711,6 +734,10 @@
       // fundo claro ou escuro (a cor do fundo é do CSS; aqui mudam contornos e sombra)
       fundo(claro) { c.claro = !!claro; if (c.grupo) redesenhar(); },
       vista(nome) { c.vista = nome === 'livre' ? 'livre' : 'frente'; c.zoom = 1; c.pan = SEM_PAN; c.base = null; redesenhar(); },
+      // ferramenta da barra vertical: 'selecionar' | 'mover' | 'copiar' | 'orbita' | 'mao'
+      ferramenta(nome) { c.ferr = ['mover', 'copiar', 'orbita', 'mao'].includes(nome) ? nome : 'selecionar'; if (c.cursor) c.cursor.atualizar(); },
+      // vista 3D com a câmera num ângulo pronto (graus): isométrica, de cima, de lado...
+      angulo(az, el) { c.vista = 'livre'; c.az = az; c.el = Math.min(80, Math.max(-20, el)); c.zoom = 1; c.pan = SEM_PAN; c.base = null; redesenhar(); },
       // área coberta por botões e cartão (vale no próximo desenho; durante um arraste o quadro não se mexe)
       livre(l) { c.livre = l || SEM_OCUPADO; if (!c.arraste) c.base = null; },
       zoom,

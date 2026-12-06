@@ -46,6 +46,11 @@
       for (const [id, ligado] of [['mv-frente', vista === 'frente'], ['mv-girar', vista === 'livre'], ['mv-abrir-frentes', algumaAberta()], ['mv-cotas', verCotas], ['mv-fundo', claro]]) no(id).setAttribute('aria-pressed', String(ligado));
       no('mv-abrir-frentes').textContent = algumaAberta() ? 'Fechar portas' : 'Abrir portas';
     };
+    // barra vertical de ferramentas: o modo do esquerdo no desenho (a tecla de verdade sempre vale por cima)
+    const FERRAMENTAS = { selecionar: 'mv-f-selecionar', mover: 'mv-f-mover', copiar: 'mv-f-copiar', orbita: 'mv-f-orbita', mao: 'mv-f-mao' };
+    const ATALHOS = { v: 'selecionar', m: 'mover', c: 'copiar', o: 'orbita', h: 'mao' };
+    let ferr = 'selecionar';
+    const marcarFerr = () => { for (const [nome, id] of Object.entries(FERRAMENTAS)) no(id).setAttribute('aria-pressed', String(nome === ferr)); };
     const aplicarFundo = () => {
       no('mv-palco').className = claro ? 'mv-palco mv-claro' : 'mv-palco';
       if (cena && cena.fundo) cena.fundo(claro);
@@ -500,6 +505,7 @@
           no('mv-quadro').replaceChildren();
           cena = (deps.criarCena || Cena.criar)(no('mv-quadro'), avisosDaCena);
           cena.vista(vista);
+          if (cena.ferramenta) cena.ferramenta(ferr);
           if (cena.fundo) cena.fundo(claro);
         } else {
           no('mv-vista').hidden = true;
@@ -548,6 +554,23 @@
       if (cena) cena.vista(vista);
       marcarVista(); desenhar();
     };
+    const escolherFerr = nome => {
+      ferr = nome;
+      if (nome === 'orbita' && vista !== 'livre') verDe('livre'); // girar só existe no 3D
+      if (cena && cena.ferramenta) cena.ferramenta(ferr);
+      marcarFerr();
+    };
+    for (const [nome, id] of Object.entries(FERRAMENTAS)) no(id).addEventListener('click', () => escolherFerr(nome));
+    no('mv-f-enquadrar').addEventListener('click', () => { if (cena && cena.zoom) cena.zoom(0); });
+    // vistas prontas (azimute, elevação em graus)
+    for (const [id, az, el] of [['mv-f-iso', 35, 25], ['mv-f-frontal', 0, 0], ['mv-f-lado', 90, 0], ['mv-f-topo', 0, 80]]) {
+      no(id).addEventListener('click', () => {
+        vista = 'livre'; menu.fechar();
+        if (cena && cena.angulo) cena.angulo(az, el);
+        marcarVista(); desenhar();
+      });
+    }
+    marcarFerr();
     no('mv-frente').addEventListener('click', () => verDe('frente'));
     no('mv-girar').addEventListener('click', () => verDe('livre'));
     no('mv-abrir-frentes').addEventListener('click', () => abrirTodas(!algumaAberta()));
@@ -587,11 +610,13 @@
         // solta a peça; na tela estreita, depois recolhe a folha; por último sai da camada
         else if (sel !== null) { soltarSelecao(); atualizar(); }
         else if (estreito() && !recolhido) recolher();
+        else if (ferr !== 'selecionar') escolherFerr('selecionar');
         else fechar();
       }
       else if (!digitando && (sel !== null || haBloqueadas()) && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) { e.preventDefault(); menuPeloTeclado(); }
       else if (!digitando && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); apagar(); }
       else if (!digitando && (e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'z') { e.preventDefault(); desfazer(); }
+      else if (!digitando && !e.ctrlKey && !e.metaKey && !e.altKey && ATALHOS[String(e.key).toLowerCase()]) { e.preventDefault(); escolherFerr(ATALHOS[String(e.key).toLowerCase()]); }
     });
 
     // rascunho: a lista de frentes volta ao formulário mesmo antes de abrir a camada

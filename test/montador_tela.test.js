@@ -529,3 +529,25 @@ test('quem se copia: peça arrastável; Copiar todas só em prateleira; nunca fu
   t.botao('mv-pecas', 'Porta').disparar('click');
   assert.deepEqual(rotulos(), []);
 });
+
+test('barra vertical: ferramenta escolhida vai à cena; órbita liga o 3D; vistas prontas; atalhos; Esc volta a Selecionar', () => {
+  const log = { ferr: [], ang: [], vistas: [] };
+  const t = tela({ webgl: true, criarCena: () => ({ zoom() {}, vista: v => log.vistas.push(v), ferramenta: f => log.ferr.push(f), angulo: (a, e) => log.ang.push([a, e]), destruir() {}, ponto: () => null, mmPorPx: () => 1, posicaoSelecionada: () => null, cancelar: () => false, desenhar() {} }) });
+  t.criarMovel();
+  t.no('mv-abrir').disparar('click');
+  assert.deepEqual(log.ferr, ['selecionar'], 'a cena nasce com a ferramenta atual');
+  t.no('mv-f-mover').disparar('click');
+  assert.equal(log.ferr.at(-1), 'mover');
+  assert.equal(t.no('mv-f-mover')['aria-pressed'], 'true');
+  assert.equal(t.no('mv-f-selecionar')['aria-pressed'], 'false');
+  t.no('mv-f-orbita').disparar('click');
+  assert.equal(log.vistas.at(-1), 'livre', 'girar só existe no 3D');
+  t.no('mv-f-iso').disparar('click');
+  t.no('mv-f-topo').disparar('click');
+  assert.deepEqual(log.ang, [[35, 25], [0, 80]]);
+  t.tecla('h');
+  assert.equal(log.ferr.at(-1), 'mao');
+  t.tecla('Escape');
+  assert.equal(log.ferr.at(-1), 'selecionar');
+  assert.equal(t.no('mv-camada').hidden, false, 'o Esc só voltou à ferramenta, não fechou');
+});
