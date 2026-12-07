@@ -76,3 +76,62 @@ test('secaoDaBarra: biblioteca primeiro, depois a seção digitada vira retângu
 test('inteiro: mesma regra do Movel', () => {
   assert.equal(E.inteiro('12'), 12); assert.ok(Number.isNaN(E.inteiro('1.5'))); assert.ok(Number.isNaN(E.inteiro(undefined)));
 });
+
+// ---- Task 4: resolução das barras ----
+const corteDe = (r, eixo) => r.barras.filter(b => b.eixo === eixo).map(b => b.corte);
+test('cortes da caixa 800 × 1200 × 400, seção 20 × 20, em 90°: montante contínuo, as outras descontam', () => {
+  const r = E.resolver(E.novo(base(), semSecao).estrutura, semSecao);
+  assert.deepEqual(corteDe(r, 'y'), [800, 800, 800, 800]);
+  assert.deepEqual(corteDe(r, 'x'), [1160, 1160, 1160, 1160]);
+  assert.deepEqual(corteDe(r, 'z'), [360, 360, 360, 360]);
+  assert.ok(r.barras.every(b => b.ini === '90' && b.fim === '90' && b.erro === null));
+});
+test('em 45° todas vão até a quina externa', () => {
+  const r = E.resolver(E.novo(base({ ligacao: '45' }), semSecao).estrutura, semSecao);
+  assert.deepEqual([corteDe(r, 'y')[0], corteDe(r, 'x')[0], corteDe(r, 'z')[0]], [800, 1200, 400]);
+  assert.ok(r.barras.every(b => b.ini === '45' && b.fim === '45'));
+});
+test('seção 20 × 40 deitada: travessa desconta a medida do montante no eixo x (40)', () => {
+  const est = E.novo(base({ secao: { largura: 20, altura: 40 } }), semSecao).estrutura;
+  assert.equal(corteDe(E.resolver(est, semSecao), 'x')[0], 1200 - 2 * 40);
+});
+test('pendências: barra sem seção, de comprimento zero e fora da caixa', () => {
+  const est = E.novo(base(), semSecao).estrutura;
+  est.secoesDigitadas = {};
+  assert.match(E.resolver(est, semSecao).pendencias[0], /^Barra nº 1 \(P20\): informe a largura e a altura da seção\.$/);
+  const r0 = E.resolver(est, semSecao);
+  assert.equal(r0.pendencias.length, 12);
+  assert.deepEqual([r0.barras[0].x0, r0.barras[0].corte], [null, null]);
+
+  // comprimento zero: travessa da face esquerda da caixa até a face mais próxima (x = 0) do montante 1 em 90°
+  const e2 = JSON.parse(JSON.stringify(E.novo(base(), semSecao).estrutura));
+  e2.barras.push({ id: 13, eixo: 'x', produto: 'P20', acabamento: null, giro: 0, virar: false,
+    pos: { z: { de: 'inicio', mm: 100 }, y: { de: 'inicio', mm: 100 } },
+    ini: { ref: 'caixa', ligacao: '90' }, fim: { ref: 1, ligacao: '90' } });
+  // fora da caixa: montante empurrado para além da largura
+  e2.barras.push({ id: 14, eixo: 'y', produto: 'P20', acabamento: null, giro: 0, virar: false,
+    pos: { z: { de: 'inicio', mm: 100 }, x: { de: 'inicio', mm: 1190 } },
+    ini: { ref: 'caixa', ligacao: '90' }, fim: { ref: 'caixa', ligacao: '90' } });
+  const r = E.resolver(e2, semSecao);
+  assert.deepEqual(r.pendencias, [
+    'Barra nº 13: comprimento de corte 0 mm (precisa ser maior que zero).',
+    'Barra nº 14 fora da estrutura.'
+  ]);
+  assert.equal(r.barras[12].erro, 'Barra nº 13: comprimento de corte 0 mm (precisa ser maior que zero).');
+  assert.equal(r.barras[13].erro, 'Barra nº 14 fora da estrutura.');
+  assert.deepEqual(r.caixa, { x0: 0, x1: 1200, y0: 0, y1: 800, z0: 0, z1: 400 });
+  assert.deepEqual(r.avisos, []);
+});
+test('ref para barra que não existe = trata como caixa (nunca lança)', () => {
+  const est = E.novo(base(), semSecao).estrutura;
+  const t = est.barras.find(b => b.eixo === 'x');
+  t.ini.ref = 999;
+  const r = E.resolver(est, semSecao);
+  const rt = r.barras.find(b => b.id === t.id);
+  assert.deepEqual([rt.x0, rt.x1, rt.corte, rt.erro], [0, 1180, 1180, null]);
+});
+test('posições cruzadas: de "fim" mede da face máxima da caixa', () => {
+  const r = E.resolver(E.novo(base(), semSecao).estrutura, semSecao);
+  const m = r.barras.find(b => b.id === 4); // montante x fim, z fim
+  assert.deepEqual([m.x0, m.x1, m.z0, m.z1, m.y0, m.y1], [1180, 1200, 380, 400, 0, 800]);
+});

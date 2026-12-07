@@ -127,9 +127,80 @@
     return r;
   }
 
+  // Resolução: posição de cada barra (caixa x0..z1), comprimento de corte e pendências.
+  // Passo 1: medidas cruzadas (u, v) de todas as barras, que dependem só de pos e da seção.
+  // Passo 2: pontas no eixo da barra. Ponta 'caixa' = face da caixa; ponta presa à barra B:
+  // '90' = face de B mais próxima (a voltada para a outra ponta), '45' = face mais distante (quina externa).
+  // Ref inexistente, sem seção ou paralela (mesmo eixo) = trata como 'caixa'. Nunca lança.
+  function resolver(est, secaoDe) {
+    const dim = { x: est.largura, y: est.altura, z: est.profundidade };
+    const caixa = { x0: 0, x1: dim.x, y0: 0, y1: dim.y, z0: 0, z1: dim.z };
+    const lig = l => LIGACOES.includes(String(l)) ? String(l) : String(est.ligacaoPadrao);
+    const barras = Array.isArray(est.barras) ? est.barras : [];
+
+    // passo 1: medidas cruzadas
+    const cruz = new Map();
+    for (const b of barras) {
+      const secao = secaoDaBarra(est, b, secaoDe);
+      if (!secao) { cruz.set(b.id, null); continue; }
+      const o = secaoOrientada(b, secao);
+      const [u, v] = CRUZADOS[b.eixo];
+      const faixa = (eixo, med) => {
+        const p = (b.pos && b.pos[eixo]) || { de: 'inicio', mm: 0 };
+        const mm = Number(p.mm) || 0;
+        return p.de === 'fim' ? [dim[eixo] - mm - med, dim[eixo] - mm] : [mm, mm + med];
+      };
+      cruz.set(b.id, { [u]: faixa(u, o.du), [v]: faixa(v, o.dv) });
+    }
+
+    const pendencias = [];
+    const resolvidas = barras.map(b => {
+      const r = { id: b.id, eixo: b.eixo, x0: null, x1: null, y0: null, y1: null, z0: null, z1: null, corte: null,
+        ini: lig(b.ini && b.ini.ligacao), fim: lig(b.fim && b.fim.ligacao), erro: null };
+      const c = cruz.get(b.id);
+      if (!c) {
+        r.erro = `Barra nº ${b.id} (${b.produto}): informe a largura e a altura da seção.`;
+        pendencias.push(r.erro);
+        return r;
+      }
+      const e = b.eixo;
+      // faixa da barra B no eixo e, ou null se a ponta deve ser tratada como 'caixa'
+      const faixaRef = ponta => {
+        const ref = ponta && ponta.ref;
+        if (ref === 'caixa' || ref === undefined || ref === null) return null;
+        const alvo = barras.find(x => x.id === ref);
+        if (!alvo || alvo.eixo === e) return null;
+        const cb = cruz.get(alvo.id);
+        return cb && cb[e] ? cb[e] : null;
+      };
+      const fIni = faixaRef(b.ini), fFim = faixaRef(b.fim);
+      const centro = f => (f[0] + f[1]) / 2;
+      const outroIni = fFim ? centro(fFim) : dim[e];   // referência da ponta oposta à inicial
+      const outroFim = fIni ? centro(fIni) : 0;
+      const face = (f, outro, ligacao) => {
+        const perto = Math.abs(f[0] - outro) <= Math.abs(f[1] - outro) ? f[0] : f[1];
+        const longe = perto === f[0] ? f[1] : f[0];
+        return ligacao === '45' ? longe : perto;
+      };
+      const e0 = fIni ? face(fIni, outroIni, r.ini) : 0;
+      const e1 = fFim ? face(fFim, outroFim, r.fim) : dim[e];
+      const pos = { ...c, [e]: [e0, e1] };
+      for (const eixo of EIXOS) { r[eixo + '0'] = pos[eixo][0]; r[eixo + '1'] = pos[eixo][1]; }
+      r.corte = Math.round(e1 - e0);
+      if (!(r.corte > 0)) {
+        r.erro = `Barra nº ${b.id}: comprimento de corte ${r.corte} mm (precisa ser maior que zero).`;
+      } else if (EIXOS.some(eixo => r[eixo + '0'] < 0 || r[eixo + '1'] > dim[eixo])) {
+        r.erro = `Barra nº ${b.id} fora da estrutura.`;
+      }
+      if (r.erro) pendencias.push(r.erro);
+      return r;
+    });
+    return { caixa, barras: resolvidas, pendencias, avisos: [] };
+  }
+
   return {
     MEDIDA_MAX, LIGACOES, GIROS, CRUZADOS, EIXOS,
-    inteiro, novo, secaoDaBarra, secaoOrientada,
+    inteiro, novo, secaoDaBarra, secaoOrientada, resolver,
     // reaproveitados do montador de móveis (usados pelas próximas etapas)
     historico: Movel && Movel.historico, ima: Movel && Movel.ima
   };
