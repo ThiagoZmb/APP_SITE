@@ -1226,6 +1226,7 @@
             <div id="es-barra-acoes" class="mv-barra-acoes">
                 <button type="button" class="btn-mini" id="es-desfazer">↶ Desfazer</button>
                 <button type="button" class="btn-mini" id="es-novo">Nova estrutura</button>
+                <button type="button" class="btn-mini" id="es-ir-mdf">Móvel em MDF</button>
                 <span class="mv-separa"></span>
                 <button type="button" class="btn-mini" id="es-salvar">Salvar na biblioteca</button>
                 <button type="button" class="btn-mini" id="es-biblioteca-abrir">Biblioteca</button>
@@ -1363,7 +1364,7 @@
     <script src="js/montador_paineis.js?v=202612160000"></script>
     <script src="js/montador_simulador.js?v=202612150000"></script>
     <script src="js/montador_salvos.js?v=202612170000"></script>
-    <script src="js/montador_tela.js?v=202612170000"></script>
+    <script src="js/montador_tela.js?v=202612180000"></script>
     <script src="calculo/estrutura.js?v=202612070000"></script>
     <script src="calculo/estrutura_pecas.js?v=202612070000"></script>
     <script src="calculo/estrutura_materiais.js?v=202612070000"></script>
@@ -1372,7 +1373,7 @@
     <script src="js/estrutura_catalogo.js?v=202612070000"></script>
     <script src="js/estrutura_menu.js?v=202612070000"></script>
     <script src="js/estrutura_paineis.js?v=202612070000"></script>
-    <script src="js/estrutura_tela.js?v=202612070000"></script>
+    <script src="js/estrutura_tela.js?v=202612180000"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';
@@ -1458,6 +1459,7 @@
                 catalogo: EstruturaCatalogo.criar({ obter: c => fetchAutenticado(API_BASE + c) }),
                 biblioteca: { enviar: enviarComStatus },
                 secaoDe: m => PerfilSecoes.porModelo(m) || PerfilSecoes.trilhoPorModelo(m) || PerfilSecoes.puxadorPorModelo(m),
+                carregarSecoes: carregarSecoesPerfis,
                 voltarAoMdf: () => montador && montador.abrirInicio() } }) : null; }
             catch (err) { console.error('Estrutura de alumínio:', err); return null; }
         })();

@@ -28,7 +28,7 @@ function cenaFalsa() {
   return { cena, criar: (container, avisos) => { cena.avisos = avisos; return cena; } };
 }
 
-function tela({ guardado = {}, webgl = false, catalogo = catalogoFalso(), secaoDe = () => null, confirmar = () => true } = {}) {
+function tela({ guardado = {}, webgl = false, catalogo = catalogoFalso(), secaoDe = () => null, confirmar = () => true, carregarSecoes } = {}) {
   const { no, doc, teclas, todos } = domFalso();
   const tecla = (key, extra = {}) => teclas.forEach(f => f({ key, preventDefault() {}, target: {}, ...extra }));
   const menu = { atual: null, aberto: () => !!menu.atual, fechar() { menu.atual = null; }, abrir(o) { menu.atual = o; },
@@ -39,7 +39,7 @@ function tela({ guardado = {}, webgl = false, catalogo = catalogoFalso(), secaoD
   const falsa = cenaFalsa();
   const voltas = [];
   const ctl = T.ligar({ doc, armazem, deps: { catalogo, secaoDe, menu, confirmar, webgl: () => webgl, criarCena: falsa.criar,
-    voltarAoMdf: () => voltas.push(1), estreito: () => false } });
+    voltarAoMdf: () => voltas.push(1), estreito: () => false, ...(carregarSecoes ? { carregarSecoes } : {}) } });
   const textos = id => todos(no(id)).map(n => n.textContent).filter(Boolean);
   const botao = (id, texto) => { const b = todos(no(id)).find(n => n.tag === 'button' && n.textContent === texto); assert.ok(b, `botão ${texto} em ${id}`); return b; };
   const clicar = id => no(id).disparar('click');

@@ -259,3 +259,88 @@ test('não há botão Levar ao orçamento nem texto com R$', async () => {
   assert.equal(T.IDS.some(id => /levar/.test(id)), false);
   assert.equal(/R\$|Levar ao orçamento|levar|innerHTML|VALOR_FIXO/.test(fonte), false);
 });
+
+// ---------- revisão final: biblioteca de seções, troca de tipo sem perder o rascunho, "Móvel em MDF" no topo ----------
+const secaoRet = (altura, largura) => ({ largura, altura, contorno: [[0, 0], [largura, 0], [largura, altura], [0, altura]], vazados: [] });
+
+test('abrir a camada pede a biblioteca de seções junto com o catálogo; o perfil com desenho deixa de pedir a seção', async () => {
+  const biblioteca = new Map();
+  let pedidos = 0;
+  const t = tela({ secaoDe: p => biblioteca.get(p) || null,
+    carregarSecoes: () => { pedidos++; biblioteca.set('P20', secaoRet(20, 20)); return Promise.resolve(true); } });
+  t.ctl.comecar();
+  await espera(); await espera();
+  assert.equal(pedidos, 1, 'pedida ao abrir');
+  assert.equal(t.no('es-perfil').value, 'P20');
+  assert.equal(t.no('es-secao').hidden, true, 'P20 tem desenho na biblioteca: não pede a seção');
+  // lida uma vez: abrir de novo não pede outra vez
+  t.ctl.fechar(); t.ctl.abrir(); await espera();
+  assert.equal(pedidos, 1);
+});
+
+test('biblioteca de seções que falha não trava a camada (vale a seção digitada); a próxima abertura tenta de novo', async () => {
+  let pedidos = 0;
+  const t = tela({ carregarSecoes: () => { pedidos++; return Promise.reject(new Error('rede')); } });
+  t.ctl.comecar();
+  await espera(); await espera();
+  assert.equal(t.no('es-erro').textContent, '');
+  assert.deepEqual(t.no('es-perfil').children.map(o => o.value), ['P20', 'P30']);
+  assert.equal(t.no('es-secao').hidden, false, 'sem desenho: pede a seção');
+  t.criar();
+  assert.equal(t.no('es-corpo').hidden, false, 'a estrutura é criada com a seção digitada');
+  t.ctl.fechar(); t.ctl.abrir(); await espera(); await espera();
+  assert.equal(pedidos, 2);
+  assert.equal(t.catalogo.leituras, 1, 'o catálogo não é lido de novo');
+});
+
+test('seção digitada trocada pela biblioteca: aviso nas pendências com Altura × Largura das duas', async () => {
+  const biblioteca = new Map();
+  const t = tela({ secaoDe: p => biblioteca.get(p) || null, carregarSecoes: () => Promise.resolve(true) });
+  t.ctl.comecar();
+  await espera(); await espera();
+  t.criar(); // P20 digitado 20 × 20
+  assert.equal(t.textos('es-pendencias').some(s => /foi trocada/.test(s)), false);
+  // a biblioteca passa a ter o P20 com outra medida (outro computador, ou lida depois)
+  biblioteca.set('P20', secaoRet(30, 25));
+  t.ctl.fechar(); t.ctl.abrir();
+  assert.ok(t.textos('es-pendencias').includes('Perfil P20: a medida digitada (20 × 20 mm) foi trocada pelo desenho da biblioteca (30 × 25 mm).'));
+  // mesma medida: sem aviso
+  biblioteca.set('P20', secaoRet(20, 20));
+  t.ctl.fechar(); t.ctl.abrir();
+  assert.equal(t.textos('es-pendencias').some(s => /foi trocada/.test(s)), false);
+  // a função pura: uma linha por produto, mesmo com várias barras
+  const est = t.rascunho();
+  assert.deepEqual(T.secoesTrocadas(est, () => secaoRet(22.5, 20)), ['Perfil P20: a medida digitada (20 × 20 mm) foi trocada pelo desenho da biblioteca (22,5 × 20 mm).']);
+  assert.deepEqual(T.secoesTrocadas(est, () => null), []);
+});
+
+test('MDF -> Estrutura (comecar) com uma estrutura em montagem: abre o desenho e o rascunho não muda', async () => {
+  const est = E.novo({ altura: 800, largura: 1200, profundidade: 400, inicio: 'caixa', ligacao: '90', produto: 'P20', acabamento: 'Bronze', secao: { largura: 20, altura: 20 } }).estrutura;
+  const guardado = E.serializar(est);
+  const t = tela({ guardado: { montador_estrutura_rascunho: guardado, montador_tipo_ativo: 'mdf' } });
+  t.ctl.comecar();
+  await espera();
+  assert.equal(t.mapa.get('montador_tipo_ativo'), 'estrutura');
+  assert.equal(t.no('es-inicio').hidden, true, 'não volta ao começo');
+  assert.equal(t.no('es-corpo').hidden, false);
+  assert.equal(t.mapa.get(T.CHAVE), guardado, 'o rascunho guardado é o mesmo');
+  assert.equal(t.catalogo.leituras, 1, 'o catálogo é carregado');
+});
+
+test('"Móvel em MDF" na barra do topo: grava mdf, fecha, chama voltarAoMdf e guarda a estrutura em montagem', async () => {
+  const t = tela();
+  t.ctl.comecar();
+  await espera();
+  t.criar();
+  const guardado = t.mapa.get(T.CHAVE);
+  assert.equal(t.no('es-barra-acoes').hidden, false);
+  t.clicar('es-ir-mdf');
+  assert.equal(t.mapa.get('montador_tipo_ativo'), 'mdf');
+  assert.equal(t.no('es-camada').hidden, true);
+  assert.equal(t.voltas.length, 1);
+  assert.equal(t.mapa.get(T.CHAVE), guardado);
+  // voltar pela estrutura: o mesmo desenho
+  t.ctl.comecar();
+  assert.equal(t.no('es-corpo').hidden, false);
+  assert.equal(t.no('es-titulo-medidas').textContent, 'A 800 × L 1200 × P 400');
+});

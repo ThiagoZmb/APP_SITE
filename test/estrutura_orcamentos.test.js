@@ -44,7 +44,9 @@ test('orcamentos.html: scripts da estrutura depois do montador e de desenho3d/pe
   let antes = tela.pos;
   for (const src of NOVOS) {
     const s = script(src);
-    assert.equal(s.v, 202612070000, `?v de ${src}`);
+    // estrutura_tela.js subiu depois (revisão final: biblioteca de seções e troca de tipo)
+    if (src === 'js/estrutura_tela.js') assert.ok(s.v > 202612070000, `?v de ${src}`);
+    else assert.equal(s.v, 202612070000, `?v de ${src}`);
     assert.ok(s.pos > antes, `${src} na ordem, depois do anterior`);
     antes = s.pos;
   }
@@ -113,6 +115,9 @@ test('orcamentos.html: nenhum script inline novo; ligação da estrutura em try/
   assert.match(corpo, /biblioteca: \{ enviar: enviarComStatus \}/);
   assert.match(corpo, /secaoDe: m => PerfilSecoes\.porModelo\(m\) \|\| PerfilSecoes\.trilhoPorModelo\(m\) \|\| PerfilSecoes\.puxadorPorModelo\(m\)/);
   assert.match(corpo, /voltarAoMdf: \(\) => montador && montador\.abrirInicio\(\)/);
+  // a estrutura carrega a biblioteca de seções dos perfis (a mesma da aba 3D) ao abrir
+  assert.match(corpo, /carregarSecoes: carregarSecoesPerfis/);
+  assert.match(html, /function carregarSecoesPerfis\(\)/);
   assert.doesNotMatch(corpo, /MontadorTela\.ligar/, 'a do montador fica no try/catch dela');
   assert.match(captura, /console\.error\('Estrutura de alumínio:', err\); return null;/);
   // a estrutura é ligada antes do montador, que a recebe em deps.estrutura
@@ -188,7 +193,8 @@ test('montador_tela com deps.estrutura ativa: Montar móvel delega; botão Estru
   assert.equal(u.no('mv-corpo').hidden, false);
 });
 
-test('abrirInicio: abre a camada do MDF no começo, sem móvel, mesmo com um móvel em montagem', () => {
+// revisão final (mudança de propósito): a volta da estrutura não descarta o móvel em montagem; sem móvel, o começo
+test('abrirInicio (Estrutura -> MDF): com um móvel em montagem abre o desenho e o rascunho não muda; sem móvel, o começo', () => {
   const t = telaMdf(estruturaFalsa(false));
   t.no('mv-abrir').disparar('click');
   t.no('mv-altura').value = '700'; t.no('mv-largura').value = '600'; t.no('mv-profundidade').value = '500'; t.no('mv-modelo').value = 'caixote';
@@ -199,9 +205,31 @@ test('abrirInicio: abre a camada do MDF no começo, sem móvel, mesmo com um mó
   assert.equal(t.no('mv-camada').hidden, true);
   t.ctl.abrirInicio();
   assert.equal(t.no('mv-camada').hidden, false);
-  assert.equal(t.no('mv-inicio').hidden, false);
-  assert.equal(t.no('mv-corpo').hidden, true);
-  assert.equal(t.no('mv-titulo-medidas').textContent, '');
-  // o rascunho guardado não é apagado (só é trocado ao criar outro, como no "Novo móvel")
+  assert.equal(t.no('mv-inicio').hidden, true, 'não volta ao começo');
+  assert.equal(t.no('mv-corpo').hidden, false);
+  assert.equal(t.no('mv-titulo-medidas').textContent !== '', true);
+  assert.equal(t.mapa.get('montador_movel_rascunho'), rascunho, 'o rascunho guardado é o mesmo');
+  // sem móvel em montagem: o começo, com o MDF marcado no par de tipos
+  const u = telaMdf(estruturaFalsa(false));
+  u.ctl.abrirInicio();
+  assert.equal(u.no('mv-inicio').hidden, false);
+  assert.equal(u.no('mv-corpo').hidden, true);
+  assert.equal(u.no('mv-tipo-mdf')['aria-pressed'], 'true');
+  assert.equal(u.no('mv-tipo-estrutura')['aria-pressed'], 'false');
+});
+
+test('MDF -> Estrutura -> MDF: o botão de tipo não apaga o móvel em montagem', () => {
+  const est = estruturaFalsa(false);
+  const t = telaMdf(est);
+  t.no('mv-abrir').disparar('click');
+  t.no('mv-altura').value = '700'; t.no('mv-largura').value = '600'; t.no('mv-profundidade').value = '500'; t.no('mv-modelo').value = 'caixote';
+  t.no('mv-criar').disparar('click');
+  const rascunho = t.mapa.get('montador_movel_rascunho');
+  t.no('mv-tipo-estrutura').disparar('click');
+  assert.deepEqual(est.chamadas, ['comecar']);
+  assert.equal(t.no('mv-camada').hidden, true);
+  assert.equal(t.mapa.get('montador_movel_rascunho'), rascunho);
+  t.ctl.abrirInicio(); // "Móvel em MDF" da estrutura
+  assert.equal(t.no('mv-corpo').hidden, false);
   assert.equal(t.mapa.get('montador_movel_rascunho'), rascunho);
 });

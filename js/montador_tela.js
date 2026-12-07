@@ -536,14 +536,18 @@
     const usarMdf = () => { if (estrutura) { try { armazem.setItem(CHAVE_TIPO, 'mdf'); } catch (_) { /* sem armazenamento */ } } };
     no('mv-tipo-mdf').hidden = !estrutura;
     no('mv-tipo-estrutura').hidden = !estrutura;
-    no('mv-tipo-mdf').setAttribute('aria-pressed', 'true');
-    no('mv-tipo-estrutura').setAttribute('aria-pressed', 'false');
-    no('mv-tipo-mdf').addEventListener('click', usarMdf);
+    // o par funciona como alternância: nesta camada o MDF é o tipo em uso (Estrutura sai para a outra camada)
+    const marcarTipo = () => {
+      no('mv-tipo-mdf').setAttribute('aria-pressed', 'true');
+      no('mv-tipo-estrutura').setAttribute('aria-pressed', 'false');
+    };
+    marcarTipo();
+    no('mv-tipo-mdf').addEventListener('click', () => { usarMdf(); marcarTipo(); });
     no('mv-tipo-estrutura').addEventListener('click', () => { if (!estrutura) return; fechar(); estrutura.comecar(); });
-    // a camada no começo, sem móvel (volta da estrutura); o rascunho guardado só muda quando outro móvel é criado
+    // volta da estrutura: o móvel em montagem continua (descartar só por "Novo móvel"); sem móvel, o começo
     function abrirInicio() {
-      menu.fechar(); desarmar(); limparArraste(); fecharFrentes();
-      hist = null; sel = null; ferramenta = 'peca'; aviso('');
+      menu.fechar(); desarmar(); limparArraste();
+      marcarTipo();
       abrir();
     }
     no('mv-abrir').addEventListener('click', () => {

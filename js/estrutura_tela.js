@@ -7,7 +7,7 @@
 //
 // ligar({ doc, armazem, deps }) -> { abrir(), comecar(), fechar(), ativa() }
 //   deps = { catalogo (EstruturaCatalogo.criar), biblioteca ({ enviar }), secaoDe(produto), voltarAoMdf(),
-//            criarCena?, webgl?, menu?, confirmar?, estreito? }
+//            carregarSecoes? (biblioteca de seções dos perfis; falhar não trava a camada), criarCena?, webgl?, menu?, confirmar?, estreito? }
 // ==========================================================================
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
@@ -34,7 +34,7 @@
   // ids da camada (a Tarefa 16 cria todos em orcamentos.html)
   const IDS = ['es-camada', 'es-fechar', 'es-inicio', 'es-altura', 'es-largura', 'es-profundidade', 'es-partida-caixa', 'es-partida-vazio',
     'es-ligacao-90', 'es-ligacao-45', 'es-perfil', 'es-acabamento', 'es-secao', 'es-secao-altura', 'es-secao-largura', 'es-criar',
-    'es-biblioteca-inicio', 'es-mdf', 'es-erro', 'es-corpo', 'es-barra-acoes', 'es-titulo-medidas', 'es-desfazer', 'es-novo', 'es-salvar',
+    'es-biblioteca-inicio', 'es-mdf', 'es-erro', 'es-corpo', 'es-barra-acoes', 'es-titulo-medidas', 'es-desfazer', 'es-novo', 'es-ir-mdf', 'es-salvar',
     'es-biblioteca-abrir', 'es-grupos', 'es-pecas', 'es-pesquisa', 'es-pesquisa-vazio', 'es-quadro', 'es-vista', 'es-frente', 'es-girar',
     'es-cotas', 'es-menos', 'es-mais', 'es-f-selecionar', 'es-f-mover', 'es-f-copiar', 'es-f-orbita', 'es-f-mao', 'es-f-enquadrar',
     'es-msg', 'es-pendencias', 'es-cartao', 'es-ver-peca', 'es-ver-lista', 'es-ver-estrutura', 'es-ver-materiais',
@@ -60,10 +60,24 @@
     }
     return saida;
   }
-  // PURO: pendências e avisos que a camada mostra sempre (materiais + 45°)
+  // PURO: perfis com medida digitada que a biblioteca de seções desenha com outra Altura × Largura
+  // (secaoDaBarra prefere a biblioteca: cortes e vidros mudam sem que ninguém mexa na estrutura)
+  const mm = v => String(v).replace('.', ',');
+  function secoesTrocadas(est, secaoDe) {
+    const saida = [], vistos = new Set(), digitadas = (est && est.secoesDigitadas) || {};
+    for (const b of (est && est.barras) || []) {
+      if (vistos.has(b.produto)) continue;
+      vistos.add(b.produto);
+      const d = digitadas[b.produto], s = d ? secaoDe(b.produto) : null;
+      if (!s || (Number(s.altura) === Number(d.altura) && Number(s.largura) === Number(d.largura))) continue;
+      saida.push(`Perfil ${b.produto}: a medida digitada (${mm(d.altura)} × ${mm(d.largura)} mm) foi trocada pelo desenho da biblioteca (${mm(s.altura)} × ${mm(s.largura)} mm).`);
+    }
+    return saida;
+  }
+  // PURO: pendências e avisos que a camada mostra sempre (materiais + 45° + seção digitada trocada pela biblioteca)
   function pendencias(est, secaoDe) {
     const l = Materiais.listar(est, secaoDe);
-    return [...l.pendencias, ...l.avisos, ...avisos45(est, secaoDe)];
+    return [...l.pendencias, ...l.avisos, ...avisos45(est, secaoDe), ...secoesTrocadas(est, secaoDe)];
   }
   // PURO: apaga vidro, LED ou acessório (a barra é Estrutura.apagar)
   function apagarPeca(est, id) {
@@ -161,11 +175,27 @@
       s.value = barras.includes(antes) ? antes : barras[0] || '';
       mudouPerfil();
     }
-    // uma leitura por sessão; se falhar, a próxima abertura tenta de novo
+    // biblioteca de seções dos perfis (deps.carregarSecoes, a mesma da aba 3D): sem ela, ou se falhar, valem as seções digitadas.
+    // Lida uma vez; se falhar, a próxima abertura tenta de novo.
+    let secoesLidas = false, lendoSecoes = null;
+    function carregarSecoes() {
+      if (secoesLidas || typeof deps.carregarSecoes !== 'function') return Promise.resolve(false);
+      if (!lendoSecoes) {
+        lendoSecoes = Promise.resolve().then(() => deps.carregarSecoes()).then(ok => {
+          lendoSecoes = null;
+          secoesLidas = ok !== false;
+          return secoesLidas;
+        }, () => { lendoSecoes = null; return false; });
+      }
+      return lendoSecoes;
+    }
+    const depoisDasSecoes = () => carregarSecoes().then(ok => { if (ok) { preencherInicio(); atualizar(); } });
+    // catálogo: uma leitura por sessão, junto com as seções; se falhar, a próxima abertura tenta de novo
     function carregarCatalogo() {
-      if (cat || carregando) return;
-      if (!deps.catalogo || typeof deps.catalogo.carregar !== 'function') { cat = {}; return; }
-      carregando = Promise.resolve().then(() => deps.catalogo.carregar()).then(c => {
+      if (carregando) return;
+      if (cat) { if (!secoesLidas) depoisDasSecoes(); return; }
+      if (!deps.catalogo || typeof deps.catalogo.carregar !== 'function') { cat = {}; depoisDasSecoes(); return; }
+      carregando = Promise.all([Promise.resolve().then(() => deps.catalogo.carregar()), carregarSecoes()]).then(([c]) => {
         cat = c && typeof c === 'object' ? c : {};
         carregando = null;
         preencherInicio();
@@ -440,10 +470,11 @@
       noInicio = !hist;
       atualizar();
     }
+    // botão "Estrutura de alumínio" do MDF: a estrutura em montagem continua (descartar só por "Nova estrutura")
     function comecar() {
       guardar(CHAVE_TIPO, 'estrutura');
       mostrarCamada();
-      noInicio = true;
+      noInicio = !hist;
       menu.fechar(); desarmar(); limparArraste();
       atualizar();
     }
@@ -478,11 +509,13 @@
       atualizar(); salvar();
       if (cena && cena.zoom) cena.zoom(0);
     });
-    no('es-mdf').addEventListener('click', () => {
+    // ir ao MDF (no começo ou na barra do topo): a estrutura em montagem fica guardada
+    const irAoMdf = () => {
       guardar(CHAVE_TIPO, 'mdf');
       fechar();
       if (typeof deps.voltarAoMdf === 'function') deps.voltarAoMdf();
-    });
+    };
+    for (const id of ['es-mdf', 'es-ir-mdf']) no(id).addEventListener('click', irAoMdf);
     no('es-fechar').addEventListener('click', fechar);
     no('es-novo').addEventListener('click', () => {
       if (!confirmar('Começar uma estrutura nova? A estrutura em montagem será descartada quando você criar a outra.')) return;
@@ -564,5 +597,5 @@
     };
   }
 
-  return { ligar, CHAVE, CHAVE_TIPO, CATALOGO_PECAS, IDS, avisos45, pendencias, apagarPeca };
+  return { ligar, CHAVE, CHAVE_TIPO, CATALOGO_PECAS, IDS, avisos45, secoesTrocadas, pendencias, apagarPeca };
 });
