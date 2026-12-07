@@ -153,6 +153,10 @@
       const larguras = lados.map(l => l.largura).filter(w => w !== null && v.espessura > w);
       if (larguras.length) base.aviso = `Vidro nº ${v.id}: espessura ${v.espessura} mm maior que o canal (${Math.min(...larguras)} mm).`;
     }
+    // nunca zero nem negativo: folga ou recuo maior que o quadro vira pendência, sem medida
+    if (!(pos[B][1] - pos[B][0] > 0 && pos[A][1] - pos[A][0] > 0)) {
+      return { ...vazioV, plano: q.plano, nomes: NOMES[q.plano].slice(), erro: `Vidro nº ${v.id}: folga ou recuo maior que o quadro.` };
+    }
     for (const a of ['x', 'y', 'z']) { base[a + '0'] = pos[a][0]; base[a + '1'] = pos[a][1]; }
     base.dim1 = pos[B][1] - pos[B][0];
     base.dim2 = pos[A][1] - pos[A][0];

@@ -178,3 +178,26 @@ test('LED na travessa de cima da frente = 1,16 m; comprimento digitado manda; ac
   assert.equal(P.editarAcessorio(a, 99, 'quantidade', '2').erro, 'Acessório não encontrado.');
   assert.deepEqual(base.leds.concat(base.acessorios), []);
 });
+test('folga ou recuo maior que o quadro = pendência, sem medida (nunca zero nem negativo)', () => {
+  const estreita = largura => E.novo({ altura: '800', largura, profundidade: '400', inicio: 'caixa', ligacao: '90', produto: 'P20', secao: { largura: 20, altura: 20 } }, semSecao).estrutura;
+  // encaixado: vão 10 (largura 50), canal 0, folga 100 -> 10 + 0 - 100 = -90
+  let est = P.inserirVidro(estreita('50'), 'xy', 25, 400, 'Incolor 4', semSecao).estrutura;
+  est = P.editarVidro(est, 13, 'canal', '0').estrutura;
+  est = P.editarVidro(est, 13, 'folga', '100').estrutura;
+  let m = medir(est);
+  assert.deepEqual(m.pendencias, ['Vidro nº 13: folga ou recuo maior que o quadro.']);
+  assert.deepEqual([m.vidros[0].plano, m.vidros[0].dim1, m.vidros[0].dim2, m.vidros[0].x0, m.vidros[0].z1, m.vidros[0].aviso], ['xy', null, null, null, null, null]);
+  // a mesma com folga 2: 10 + 0 - 2 = 8
+  m = medir(P.editarVidro(est, 13, 'folga', '2').estrutura);
+  assert.deepEqual([m.vidros[0].dim1, m.vidros[0].dim2, m.pendencias], [758, 8, []]);
+  // sobreposto: externa 41 (largura 41), recuo 100 -> 41 - 200 = -159
+  est = P.inserirVidro(estreita('41'), 'xy', 20.5, 400, 'Incolor 4', semSecao).estrutura;
+  est = P.editarVidro(est, 13, 'montagem', 'sobreposto').estrutura;
+  est = P.editarVidro(est, 13, 'recuo', '100').estrutura;
+  m = medir(est);
+  assert.deepEqual(m.pendencias, ['Vidro nº 13: folga ou recuo maior que o quadro.']);
+  assert.deepEqual([m.vidros[0].dim1, m.vidros[0].dim2, m.vidros[0].y0], [null, null, null]);
+  // recuo 20: 41 - 40 = 1 e 800 - 40 = 760
+  m = medir(P.editarVidro(est, 13, 'recuo', '20').estrutura);
+  assert.deepEqual([m.vidros[0].dim1, m.vidros[0].dim2, m.pendencias], [760, 1, []]);
+});
