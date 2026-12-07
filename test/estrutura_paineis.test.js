@@ -102,7 +102,7 @@ test('painel da barra: trocar o acabamento aplica Estrutura.trocarProduto; perfi
   t.botao('Girar 90°').disparar('click');
   assert.equal(t.estado.est.barras.find(b => b.id === 5).giro, 90);
   t.ctl.mostrar('peca');
-  t.mudar(t.campo('Virada'), true);
+  t.mudar(t.campo('Espelhar'), true);
   assert.equal(t.estado.est.barras.find(b => b.id === 5).virar, true);
   // com desenho na biblioteca: sem Medidas da seção
   const d = painel({ est: caixa(comDesenho), sel: 5, secaoDe: comDesenho });

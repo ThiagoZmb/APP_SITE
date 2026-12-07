@@ -159,7 +159,7 @@
       alvo.appendChild(elem('h4', '', 'Posição'));
       dado(alvo, 'Giro', `${b.giro || 0}°`);
       botao(alvo, 'Girar 90°', () => aplicar(Estrutura.girar(est(), b.id)));
-      marca(alvo, 'Virada', b.virar === true, () => aplicar(Estrutura.virar(est(), b.id)));
+      marca(alvo, 'Espelhar', b.virar === true, () => aplicar(Estrutura.virar(est(), b.id)));
       escolha(alvo, 'Ligação no início', LIGACOES, b.ini && b.ini.ligacao, v => aplicar(Estrutura.mudarLigacao(est(), b.id, 'ini', v, ctx.secaoDe)));
       escolha(alvo, 'Ligação no fim', LIGACOES, b.fim && b.fim.ligacao, v => aplicar(Estrutura.mudarLigacao(est(), b.id, 'fim', v, ctx.secaoDe)));
       // dados
