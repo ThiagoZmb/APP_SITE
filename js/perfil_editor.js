@@ -872,7 +872,7 @@
     lerPaleta();
     reiniciarEditor();
     ligarEventos();
-    aviso('Abra um produto da classe Perfil, Trilhos ou Puxador para cadastrar o desenho.');
+    aviso('Abra um produto da classe Perfil, Perfil AC, Trilhos ou Puxador para cadastrar o desenho.');
   }
 
   // ----------------------------------------------------------------------------------------------------------------

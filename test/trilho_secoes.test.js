@@ -356,7 +356,7 @@ test('todas as páginas que carregam os scripts alterados usam a versão nova', 
     ['ambientes.html', ['js/apresentacao3d.js'], '202612140000'],
     ['produtos.html', ['calculo/perfil_secoes.js', 'js/desenho3d.js']],
     ['produtos.html', ['calculo/perfil_imagem.js', 'calculo/perfil_pixels.js'], '202612120100'],
-    ['produtos.html', ['js/perfil_editor.js'], '202612130000'],
+    ['produtos.html', ['js/perfil_editor.js'], '202612180000'],
     ['produtos.html', ['js/gestos3d.js'], '202612140000'],
     ['produtos.html', ['calculo/perfil_traco.js'], '202612120600'],
     ['produtos.html', ['js/perfil_auto.js'], '202612120300']
