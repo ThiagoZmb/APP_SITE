@@ -389,14 +389,15 @@
   // `triangular(contorno, buracos)` devolve triângulos [i,j,k] sobre contorno+buracos concatenados (no navegador:
   // THREE.ShapeUtils.triangulateShape). Devolve { posicoes, normais } ([x,y,z,...], 3 vértices por triângulo, enrolamento
   // voltado para fora: contorno anti-horário, buracos horários) e { arestas } (pares de pontos das linhas de contorno:
-  // o contorno inteiro nas duas pontas e, ao longo da peça, só os cantos principais).
-  function montarMalhaPeca(secao, comprimento, triangular) {
+  // o contorno inteiro nas duas pontas e, ao longo da peça, só os cantos principais). `pontasDadas(q) => [inicio, fim]`
+  // (opcional) substitui a regra da junta (PerfilSecoes.pontasPeca); sem ele, o resultado é o de sempre.
+  function montarMalhaPeca(secao, comprimento, triangular, pontasDadas) {
     const area2 = r => r.reduce((a, q, i) => { const w = r[(i + 1) % r.length]; return a + q[0] * w[1] - w[0] * q[1]; }, 0);
     const horario = r => area2(r) < 0 ? r : r.slice().reverse();
     const anti = r => area2(r) > 0 ? r : r.slice().reverse();
     const contorno = anti(secao.contorno);
     const buracos = (secao.vazados || []).map(horario);
-    const pontas = q => (SECOES ? SECOES.pontasPeca(secao, q[1], comprimento) : [0, comprimento]);
+    const pontas = pontasDadas || (q => (SECOES ? SECOES.pontasPeca(secao, q[1], comprimento) : [0, comprimento]));
     const pos = [], nor = [], arestas = [];
     const tri = (a, b, c, na, nb, nc) => { pos.push(...a, ...b, ...c); nor.push(...na, ...(nb || na), ...(nc || na)); };
     const v0 = q => [q[0], q[1], pontas(q)[0]], v1 = q => [q[0], q[1], pontas(q)[1]];

@@ -8,6 +8,8 @@ const D3 = require('../js/desenho3d.js');
 
 const perto = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol, `${a} != ${b}`);
 const por = (r, tipo) => r.caixas.filter(c => c.tipo === tipo);
+const volume = pos => { let v = 0; for (let i = 0; i < pos.length; i += 9) { const a = pos.slice(i, i + 3), b = pos.slice(i + 3, i + 6), c = pos.slice(i + 6, i + 9);
+  v += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; } return v; };
 const giro1 = (extra = {}) => ({
   correr: false, altura: 2100, largura: 800,
   folhas: [{ largura: 800, posicoes: [], puxadorTotal: false, ladoFuro: '' }],
@@ -158,11 +160,17 @@ test('montarMalhaPeca: malha fechada (volume bate com a área x comprimento méd
   // seção retangular 10 x 20 (y = 0 externo), triangulação em leque (convexa)
   const sec = j => ({ junta: j, contorno: [[0, 0], [10, 0], [10, 20], [0, 20]], vazados: [] });
   const leque = c => c.slice(2).map((_, i) => [0, i + 1, i + 2]);
-  const volume = pos => { let v = 0; for (let i = 0; i < pos.length; i += 9) { const a = pos.slice(i, i + 3), b = pos.slice(i + 3, i + 6), c = pos.slice(i + 6, i + 9);
-    v += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6; } return v; };
   perto(volume(D3.montarMalhaPeca(sec('reta'), 100, leque).posicoes), 10 * 20 * 100, 1e-6);
   // 45°: comprimento médio = 100 - 2 * (y médio = 10) = 80
   perto(volume(D3.montarMalhaPeca(sec('meia_esquadria'), 100, leque).posicoes), 10 * 20 * 80, 1e-6);
+});
+
+test('montarMalhaPeca com pontas próprias: 45° só no início desconta metade', () => {
+  const sec = { junta: 'reta', contorno: [[0, 0], [10, 0], [10, 20], [0, 20]], vazados: [] };
+  const leque = c => c.slice(2).map((_, i) => [0, i + 1, i + 2]);
+  // início em 45° (recua y), fim reto: comprimento médio = 100 - 10
+  perto(volume(D3.montarMalhaPeca(sec, 100, leque, q => [q[1], 100]).posicoes), 10 * 20 * 90, 1e-6);
+  assert.deepEqual(D3.montarMalhaPeca(sec, 100, leque), D3.montarMalhaPeca(sec, 100, leque, undefined));
 });
 
 
