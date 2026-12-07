@@ -292,3 +292,18 @@ html body .mv-camada .mvs-inicio { grid-column: 1 / -1; justify-self: center; mi
   .mv-ferr button:hover::after, .mv-ferr button:focus-visible::after { content: attr(data-tip); position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); z-index: 20; padding: 4px 9px; font-size: 12px; font-weight: 600; white-space: nowrap; color: #fff; background: rgba(17, 20, 26, .96); border: 1px solid var(--border-strong); border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); pointer-events: none; }
   /* a ferramenta "Mão" e "Órbita" só valem no desenho: nas vistas prontas o botão da vista fica sem destaque fixo */
 }
+
+/* ===== Tipo do "Novo móvel" (MDF ou estrutura de alumínio) e a camada da estrutura (#es-camada, estrutura_tela.js) =====
+   A estrutura usa as mesmas classes mv-* da camada do MDF; aqui só o que ela tem a mais. Cores do tema. */
+.mv-tipos { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.mv-tipos:not(:has(> :not([hidden]))) { display: none; }
+html body .mv-camada .mv-tipo { min-height: 40px; padding: 0 16px; font-size: 13.5px; font-weight: 600; cursor: pointer; color: var(--text-mid); background: var(--white); border: 1px solid var(--border-color); border-radius: 999px; }
+html body .mv-camada .mv-tipo:hover { color: var(--text-dark); border-color: var(--border-control); }
+/* o tipo em que se está (texto, não botão), com o mesmo destaque do botão marcado */
+html body .mv-camada .mv-tipo.mv-tipo-atual { display: inline-flex; align-items: center; cursor: default; color: var(--primary-color); background: var(--primary-light); border-color: var(--primary-borda); }
+.mv-medidas-iniciais .es-largo { grid-column: 1 / -1; margin-bottom: 0; }
+.es-secao { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.es-secao > .mv-dica { grid-column: 1 / -1; margin: 0 0 6px; }
+/* pendências da estrutura: faixa abaixo do desenho, com rolagem própria */
+.es-pendencias { flex: none; max-height: 96px; overflow-y: auto; padding: 4px 12px; background: var(--warning-bg); border-top: 1px solid var(--warning-borda); }
+.es-pendencias .mv-aviso { margin: 3px 0; }

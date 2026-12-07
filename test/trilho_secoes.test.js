@@ -337,22 +337,26 @@ test('orcamentos.html passa o modelo e a quantidade do trilho ao 3D', () => {
 });
 
 test('todas as páginas que carregam os scripts alterados usam a versão nova', () => {
-  for (const [pagina, scripts, v = '202612120100'] of [
+  // perfil_secoes.js e desenho3d.js subiram para 202612170000 com a estrutura de alumínio (Tarefa 16)
+  for (const [pagina, scripts, v = '202612170000'] of [
     ['orcamentos.html', ['calculo/perfil_secoes.js']],
     ['orcamentos.html', ['js/porta3d_regras.js'], '202612120800'],
-    ['orcamentos.html', ['js/desenho3d.js', 'js/apresentacao_cena.js'], '202612130000'],
+    ['orcamentos.html', ['js/desenho3d.js']],
+    ['orcamentos.html', ['js/apresentacao_cena.js'], '202612130000'],
     ['orcamentos.html', ['js/gestos3d.js', 'js/porta3d_quadro.js'], '202612140000'],
     ['orcamentos.html', ['js/apresentacao_decoracao.js', 'js/apresentacao_realismo.js'], '202612120500'],
     ['orcamentos.html', ['js/apresentacao_armario.js'], '202612110300'],
     ['orcamentos.html', ['js/apresentacao3d.js'], '202612140000'],
     ['ambientes.html', ['calculo/perfil_secoes.js']],
-    ['ambientes.html', ['js/desenho3d.js', 'js/apresentacao_cena.js'], '202612130000'],
+    ['ambientes.html', ['js/desenho3d.js']],
+    ['ambientes.html', ['js/apresentacao_cena.js'], '202612130000'],
     ['ambientes.html', ['js/gestos3d.js'], '202612140000'],
     ['ambientes.html', ['js/apresentacao_decoracao.js', 'js/apresentacao_realismo.js'], '202612120500'],
     ['ambientes.html', ['js/apresentacao_armario.js'], '202612110300'],
     ['ambientes.html', ['js/apresentacao3d.js'], '202612140000'],
-    ['produtos.html', ['calculo/perfil_secoes.js', 'calculo/perfil_imagem.js', 'calculo/perfil_pixels.js']],
-    ['produtos.html', ['js/desenho3d.js', 'js/perfil_editor.js'], '202612130000'],
+    ['produtos.html', ['calculo/perfil_secoes.js', 'js/desenho3d.js']],
+    ['produtos.html', ['calculo/perfil_imagem.js', 'calculo/perfil_pixels.js'], '202612120100'],
+    ['produtos.html', ['js/perfil_editor.js'], '202612130000'],
     ['produtos.html', ['js/gestos3d.js'], '202612140000'],
     ['produtos.html', ['calculo/perfil_traco.js'], '202612120600'],
     ['produtos.html', ['js/perfil_auto.js'], '202612120300']

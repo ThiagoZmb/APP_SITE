@@ -14,6 +14,8 @@
   'use strict';
 
   const CHAVE = 'montador_movel_rascunho', CHAVE_FUNDO = 'montador_fundo';
+  // tipo do "Novo móvel" em uso (o mesmo de js/estrutura_tela.js): 'mdf' ou 'estrutura'
+  const CHAVE_TIPO = 'montador_tipo_ativo';
   const FRENTES = ['Porta de giro', 'Porta basculante', 'Frente de gaveta'];
   const DURACAO = 700; // ms do movimento de abrir ou fechar
   const copia = o => JSON.parse(JSON.stringify(o));
@@ -529,13 +531,32 @@
       cartaoNaFrente(true);
     }
 
-    no('mv-abrir').addEventListener('click', abrir);
+    // estrutura de alumínio (deps.estrutura, opcional): sem ela o MDF é o de sempre e os botões de tipo somem
+    const estrutura = deps.estrutura || null;
+    const usarMdf = () => { if (estrutura) { try { armazem.setItem(CHAVE_TIPO, 'mdf'); } catch (_) { /* sem armazenamento */ } } };
+    no('mv-tipo-mdf').hidden = !estrutura;
+    no('mv-tipo-estrutura').hidden = !estrutura;
+    no('mv-tipo-mdf').setAttribute('aria-pressed', 'true');
+    no('mv-tipo-estrutura').setAttribute('aria-pressed', 'false');
+    no('mv-tipo-mdf').addEventListener('click', usarMdf);
+    no('mv-tipo-estrutura').addEventListener('click', () => { if (!estrutura) return; fechar(); estrutura.comecar(); });
+    // a camada no começo, sem móvel (volta da estrutura); o rascunho guardado só muda quando outro móvel é criado
+    function abrirInicio() {
+      menu.fechar(); desarmar(); limparArraste(); fecharFrentes();
+      hist = null; sel = null; ferramenta = 'peca'; aviso('');
+      abrir();
+    }
+    no('mv-abrir').addEventListener('click', () => {
+      if (estrutura && estrutura.ativa()) { estrutura.abrir(); return; }
+      abrir();
+    });
     no('mv-fechar').addEventListener('click', fechar);
     no('mv-criar').addEventListener('click', () => {
       const r = Movel.novo({ altura: no('mv-altura').value, largura: no('mv-largura').value, profundidade: no('mv-profundidade').value, modelo: no('mv-modelo').value || 'caixote' });
       no('mv-erro').textContent = r.ok ? '' : r.erro;
       if (!r.ok) return;
       r.movel.vinculo = Salvos.novoVinculo();
+      usarMdf();
       fecharFrentes();
       hist = Movel.historico(r.movel); sel = null; ferramenta = 'peca'; recolhido = estreito();
       envio.restaurarFeitos([]);
@@ -632,6 +653,7 @@
     atualizar();
 
     return {
+      abrirInicio,
       mostrar(frente) { no('mv-formulario').hidden = !FRENTES.includes(frente); },
       itemAdicionado(item) { envio.itemAdicionado(item); salvar(); }
     };

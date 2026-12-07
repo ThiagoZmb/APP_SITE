@@ -615,7 +615,7 @@
         #toasts .toast { max-width: 380px; font-size: 14px; }
     </style>
     <link rel="stylesheet" href="css/auditoria_calculo.css?v=202611230900">
-    <link rel="stylesheet" href="css/montador.css?v=202612161400">
+    <link rel="stylesheet" href="css/montador.css?v=202612170000">
     <script src="js/layout.js?v=202612061600" defer></script>
 </head>
 <body>
@@ -1136,6 +1136,11 @@
         </div>
         <div id="mv-inicio" class="mv-inicio">
             <h4>Comece o móvel</h4>
+            <!-- tipo do móvel: MDF (esta camada) ou estrutura de alumínio e vidro (#es-camada); montador_tela.js mostra o par só com a estrutura ligada -->
+            <div class="mv-tipos" role="group" aria-label="Tipo de móvel">
+                <button type="button" class="mv-tipo" id="mv-tipo-mdf" aria-pressed="true" hidden>Móvel em MDF</button>
+                <button type="button" class="mv-tipo" id="mv-tipo-estrutura" aria-pressed="false" hidden>Estrutura de alumínio</button>
+            </div>
             <div class="mv-modelos">
                 <button type="button" class="mv-modelo" id="mv-modelo-caixote" aria-pressed="true"><svg viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M18 22H66V82H18Z"/><path d="M18 22L32 12H80L66 22M80 12V70L66 82"/><path d="M24 28H60V76H24Z" opacity=".45"/></svg><strong>Caixote simples</strong><span>Laterais, tampo, base e fundo</span></button>
                 <button type="button" class="mv-modelo" id="mv-modelo-tamponado" aria-pressed="false"><svg viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M16 22H68V82H16Z" fill="currentColor" fill-opacity=".22"/><path d="M16 22L30 12H82L68 22M82 12V70L68 82"/><path d="M26 32H58V72H26Z" fill="currentColor" fill-opacity=".1"/></svg><strong>Tamponado</strong><span>Caixa revestida, interior recuado</span></button>
@@ -1214,12 +1219,105 @@
         </div>
         <div id="mv-salvos" class="mvs-fundo" hidden></div>
     </div>
+    <!-- ESTRUTURA DE ALUMÍNIO E VIDRO (estrutura_tela.js): camada própria, nas classes do montador; sem dinheiro e sem mandar nada ao orçamento -->
+    <div id="es-camada" class="mv-camada" role="dialog" aria-modal="true" aria-label="Estrutura de alumínio" hidden>
+        <div class="mv-topo">
+            <h3>Estrutura de alumínio</h3><span id="es-titulo-medidas" class="mv-titulo-medidas"></span>
+            <div id="es-barra-acoes" class="mv-barra-acoes">
+                <button type="button" class="btn-mini" id="es-desfazer">↶ Desfazer</button>
+                <button type="button" class="btn-mini" id="es-novo">Nova estrutura</button>
+                <span class="mv-separa"></span>
+                <button type="button" class="btn-mini" id="es-salvar">Salvar na biblioteca</button>
+                <button type="button" class="btn-mini" id="es-biblioteca-abrir">Biblioteca</button>
+            </div>
+            <button type="button" class="btn-mini mv-fechar" id="es-fechar" aria-label="Fechar">✕</button>
+        </div>
+        <div id="es-inicio" class="mv-inicio">
+            <h4>Comece a estrutura</h4>
+            <div class="mv-tipos" role="group" aria-label="Tipo de móvel">
+                <button type="button" class="mv-tipo" id="es-mdf" aria-pressed="false">Móvel em MDF</button>
+                <span class="mv-tipo mv-tipo-atual">Estrutura de alumínio</span>
+            </div>
+            <div class="mv-modelos">
+                <button type="button" class="mv-modelo" id="es-partida-caixa" aria-pressed="true"><svg viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M18 22H66V82H18Z"/><path d="M18 22L32 12H80L66 22M80 12V70L66 82"/></svg><strong>Caixa de barras</strong><span>As 12 barras do contorno</span></button>
+                <button type="button" class="mv-modelo" id="es-partida-vazio" aria-pressed="false"><svg viewBox="0 0 96 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M18 22H66V82H18ZM18 22L32 12H80L66 22M80 12V70L66 82" stroke-dasharray="5 5"/><path d="M42 40V64M30 52H54"/></svg><strong>Vazia</strong><span>Só as medidas: monte barra por barra</span></button>
+            </div>
+            <div class="mv-tipos" role="group" aria-label="Ligação nos cantos">
+                <button type="button" class="mv-tipo" id="es-ligacao-90" aria-pressed="true">Cantos a 90°</button>
+                <button type="button" class="mv-tipo" id="es-ligacao-45" aria-pressed="false">Cantos a 45°</button>
+            </div>
+            <p class="mv-dica">Medidas externas da estrutura.</p>
+            <div class="mv-medidas-iniciais">
+                <label class="mv-campo"><span>Altura (mm)</span><input type="text" inputmode="numeric" id="es-altura" placeholder="0"></label>
+                <label class="mv-campo"><span>Largura (mm)</span><input type="text" inputmode="numeric" id="es-largura" placeholder="0"></label>
+                <label class="mv-campo"><span>Profundidade (mm)</span><input type="text" inputmode="numeric" id="es-profundidade" placeholder="0"></label>
+                <label class="mv-campo es-largo"><span>Perfil</span><select id="es-perfil"></select></label>
+                <label class="mv-campo es-largo"><span>Acabamento</span><select id="es-acabamento"></select></label>
+                <div id="es-secao" class="es-secao" hidden>
+                    <p class="mv-dica">Este perfil não tem desenho cadastrado: informe a seção.</p>
+                    <label class="mv-campo"><span>Altura da seção (mm)</span><input type="text" inputmode="numeric" id="es-secao-altura" placeholder="0"></label>
+                    <label class="mv-campo"><span>Largura da seção (mm)</span><input type="text" inputmode="numeric" id="es-secao-largura" placeholder="0"></label>
+                </div>
+                <p class="mv-aviso" id="es-erro" role="alert"></p>
+                <button type="button" class="btn-mini mv-criar" id="es-criar">Criar estrutura</button>
+                <button type="button" class="btn-mini mvs-inicio" id="es-biblioteca-inicio">Abrir da biblioteca</button>
+            </div>
+        </div>
+        <div id="es-corpo" class="mv-corpo" hidden>
+            <div class="mv-biblioteca">
+                <div class="mv-faixa-topo">
+                    <div id="es-grupos" class="mv-grupos" role="toolbar" aria-label="Grupos de peças"></div>
+                    <input type="search" id="es-pesquisa" class="mv-pesquisa" placeholder="Pesquisar..." aria-label="Pesquisar peças" autocomplete="off">
+                </div>
+                <div id="es-pecas" class="mv-pecas"></div>
+                <p id="es-pesquisa-vazio" class="mv-dica" hidden>Nenhuma peça com esse nome.</p>
+            </div>
+            <div class="mv-meio">
+                <nav class="mv-ferr" aria-label="Ferramentas do desenho">
+                    <button type="button" id="es-f-selecionar" aria-pressed="true" data-tip="Selecionar (V)" aria-label="Selecionar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l12 9-5.5 1.3L15 19.5l-2.6 1-2.5-6.2L6 17z"/></svg></button>
+                    <button type="button" id="es-f-mover" aria-pressed="false" data-tip="Mover barra (M) · arraste a barra" aria-label="Mover barra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></button>
+                    <button type="button" id="es-f-copiar" aria-pressed="false" data-tip="Copiar barra (C) · arraste a barra" aria-label="Copiar barra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15V4h11"/></svg></button>
+                    <span class="mv-f-sep"></span>
+                    <button type="button" id="es-f-orbita" aria-pressed="false" data-tip="Órbita (O) · girar a câmera no 3D" aria-label="Órbita"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5M20 4v4h-4M20 12a8 8 0 0 1-14 5M4 20v-4h4"/></svg></button>
+                    <button type="button" id="es-f-mao" aria-pressed="false" data-tip="Mão (H) · deslocar a vista" aria-label="Deslocar a vista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V6a1.5 1.5 0 0 1 3 0v5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11V6.5a1.5 1.5 0 0 1 3 0V15c0 3.5-2 6-5 6-2.5 0-3.8-1-5.5-3.5L4.5 14.5a1.5 1.5 0 0 1 2.5-1.5L8 14.5"/></svg></button>
+                    <button type="button" id="es-f-enquadrar" aria-pressed="false" data-tip="Enquadrar tudo" aria-label="Enquadrar tudo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M9 9h6v6H9z"/></svg></button>
+                </nav>
+                <div class="mv-centro">
+                    <div class="mv-palco">
+                        <div id="es-quadro" class="mv-quadro"></div>
+                        <div id="es-vista" class="mv-vista mv-flutua" role="toolbar" aria-label="Vista">
+                            <button type="button" id="es-frente" aria-pressed="true" title="Mover barra: Ctrl + arrastar (no toque, arrastar). Copiar: Shift + arrastar.">Frente</button>
+                            <button type="button" id="es-girar" aria-pressed="false" title="Girar: botão do meio ou Alt + arrastar (no toque, um dedo). Deslocar: com Shift junto.">3D</button>
+                            <span class="mv-separa"></span>
+                            <button type="button" id="es-cotas" aria-pressed="true">Cotas</button>
+                            <span class="mv-separa"></span>
+                            <button type="button" id="es-menos" aria-label="Afastar">−</button>
+                            <button type="button" id="es-mais" aria-label="Aproximar">+</button>
+                        </div>
+                        <p id="es-msg" class="mv-msg" role="status"></p>
+                    </div>
+                    <div id="es-pendencias" class="es-pendencias" role="status" aria-label="Pendências da estrutura" hidden></div>
+                </div>
+                <aside id="es-cartao" class="mv-painel" aria-label="Ferramentas – Propriedades">
+                    <div class="mv-painel-topo"><span>Ferramentas – Propriedades</span></div>
+                    <div class="mv-ferramentas" role="toolbar" aria-label="Ferramentas">
+                        <button type="button" id="es-ver-peca" aria-pressed="false" title="Propriedades"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></svg><span>Propriedades</span></button>
+                        <button type="button" id="es-ver-lista" aria-pressed="true" title="Peças"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Peças</span></button>
+                        <button type="button" id="es-ver-estrutura" aria-pressed="false" title="Estrutura"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18H5zM5 12h14"/></svg><span>Estrutura</span></button>
+                        <button type="button" id="es-ver-materiais" aria-pressed="false" title="Materiais"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v4H8zM6 8h12v12H6zM10 12h4M10 16h4"/></svg><span>Materiais</span></button>
+                    </div>
+                    <div class="mv-cartao-corpo"><p class="mv-painel-titulo" id="es-painel-titulo"></p><div id="es-painel"></div></div>
+                </aside>
+            </div>
+        </div>
+        <div id="es-salvos" class="mvs-fundo" hidden></div>
+    </div>
     <script src="js/situacoes.js?v=202612051000"></script>
     <script src="js/importar_itens.js?v=202610261800"></script>
     <script src="js/desenhos.js?v=202610272200"></script>
-    <script src="calculo/perfil_secoes.js?v=202612120100"></script>
+    <script src="calculo/perfil_secoes.js?v=202612170000"></script>
     <script src="js/gestos3d.js?v=202612140000"></script>
-    <script src="js/desenho3d.js?v=202612130000"></script>
+    <script src="js/desenho3d.js?v=202612170000"></script>
     <link rel="stylesheet" href="css/apresentacao3d.css?v=202612140000">
     <script src="js/apresentacao_regras.js?v=202612100700"></script>
     <script src="js/apresentacao_ambientes.js?v=202612031300"></script>
@@ -1260,12 +1358,21 @@
     <script src="js/montador_menu.js?v=202612160000"></script>
     <script src="calculo/movel_salvo.js?v=202612140000"></script>
     <script src="js/montador_envio.js?v=202612052200"></script>
-    <script src="js/montador3d.js?v=202612161500"></script>
-    <script src="js/montador_biblioteca.js?v=202612150100"></script>
+    <script src="js/montador3d.js?v=202612170000"></script>
+    <script src="js/montador_biblioteca.js?v=202612170000"></script>
     <script src="js/montador_paineis.js?v=202612160000"></script>
     <script src="js/montador_simulador.js?v=202612150000"></script>
-    <script src="js/montador_salvos.js?v=202612150100"></script>
-    <script src="js/montador_tela.js?v=202612161400"></script>
+    <script src="js/montador_salvos.js?v=202612170000"></script>
+    <script src="js/montador_tela.js?v=202612170000"></script>
+    <script src="calculo/estrutura.js?v=202612070000"></script>
+    <script src="calculo/estrutura_pecas.js?v=202612070000"></script>
+    <script src="calculo/estrutura_materiais.js?v=202612070000"></script>
+    <script src="calculo/estrutura_salva.js?v=202612070000"></script>
+    <script src="js/estrutura3d.js?v=202612070000"></script>
+    <script src="js/estrutura_catalogo.js?v=202612070000"></script>
+    <script src="js/estrutura_menu.js?v=202612070000"></script>
+    <script src="js/estrutura_paineis.js?v=202612070000"></script>
+    <script src="js/estrutura_tela.js?v=202612070000"></script>
     <script>
         const API_BASE = 'https://elegance-server-backend.onrender.com';
         const LOGIN_URL = 'https://thiagozmb.github.io/APP_SITE/login.html';
@@ -1344,10 +1451,20 @@
         }) : null;
         // Portas pelo tamanho do móvel (porta_movel_tela.js): preenche Altura, Largura e Qtd como se fossem digitadas
         const portaMovel = window.PortaMovelTela ? PortaMovelTela.ligar({ doc: document, armazem: localStorage }) : null;
+        // Estrutura de alumínio e vidro (estrutura_tela.js): outro tipo do "Novo móvel" do montador; sem dinheiro, nada vai ao formulário
+        // um erro na estrutura nunca para a tela de orçamentos (o montador de MDF segue sem o botão de tipo)
+        const estrutura = (() => {
+            try { return window.EstruturaTela ? EstruturaTela.ligar({ doc: document, armazem: localStorage, deps: {
+                catalogo: EstruturaCatalogo.criar({ obter: c => fetchAutenticado(API_BASE + c) }),
+                biblioteca: { enviar: enviarComStatus },
+                secaoDe: m => PerfilSecoes.porModelo(m) || PerfilSecoes.trilhoPorModelo(m) || PerfilSecoes.puxadorPorModelo(m),
+                voltarAoMdf: () => montador && montador.abrirInicio() } }) : null; }
+            catch (err) { console.error('Estrutura de alumínio:', err); return null; }
+        })();
         // Montador de móveis (montador_tela.js): as frentes calculadas entram pelo próprio formulário
         // um erro no montador (ex.: rascunho estragado no navegador) nunca para a tela de orçamentos
         const montador = (() => {
-            try { return window.MontadorTela ? MontadorTela.ligar({ doc: document, armazem: localStorage, deps: { aplicar: (g, memoria) => aplicarFrenteDoMovel(g, memoria), lote: criarLoteDoMontador(), biblioteca: { enviar: enviarComStatus } } }) : null; }
+            try { return window.MontadorTela ? MontadorTela.ligar({ doc: document, armazem: localStorage, deps: { aplicar: (g, memoria) => aplicarFrenteDoMovel(g, memoria), lote: criarLoteDoMontador(), biblioteca: { enviar: enviarComStatus }, estrutura: estrutura || undefined } }) : null; }
             catch (err) { console.error('Montador de móveis:', err); return null; }
         })();
         // Estado do frmPortasAbrir.vb (memória do projeto na RAM)
