@@ -16,6 +16,7 @@
 //     estimada:[...campos estimados] }
 // Seção versão 1 (sem versao/cores) continua válida: registrar() a normaliza para a versão 2.
 //
+// SEÇÃO DE PERFIL AC (classe 'Perfil AC'): é seção de perfil comum (sem tipo, mesma biblioteca de porta); a classe só entra aqui por tipoDaClasse.
 // SEÇÃO DE TRILHO (produtos da classe Trilhos): o mesmo JSON com tipo:'trilho'; SEM canalVidro e com junta sempre 'reta'.
 // Sem o campo tipo a seção é de perfil (todas as gravadas antes). x = profundidade do trilho (0 = lado de trás),
 // y = altura como no corte do cadastro (y = 0 embaixo). Trilho duplo é um contorno só. As duas bibliotecas são separadas:
@@ -40,7 +41,7 @@
   const REGEX_COR = /^#[0-9a-fA-F]{6}$/;
   const EPS = 1e-9;
 
-  const TIPOS_DA_CLASSE = { PERFIL: 'perfil', TRILHOS: 'trilho', PUXADOR: 'puxador' };
+  const TIPOS_DA_CLASSE = { PERFIL: 'perfil', 'PERFIL AC': 'perfil', TRILHOS: 'trilho', PUXADOR: 'puxador' };
   const norm = s => String(s == null ? '' : s).trim().toUpperCase();
   // chave de acabamento: sem acento, maiúscula, espaços unificados ("Anodizado Fosco" == "ANODIZADO  FOSCO")
   const chaveAcabamento = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();

@@ -53,7 +53,7 @@ function registrarPerfilSecoes({ rota, pool }) {
       const [[prod]] = await conn.execute('SELECT CODIGO, MODELO, CLASSE, TIPO_PUXADOR FROM cadastro_de_produtos WHERE CODIGO = ?', [codigo]);
       if (!prod) throw new ErroUsuario(404, 'Produto não encontrado.');
       const tipo = PerfilSecoes.tipoDaClasse(prod.CLASSE);
-      if (!tipo) throw new ErroUsuario(422, 'Só produtos da classe Perfil, Trilhos ou Puxador têm desenho de seção.');
+      if (!tipo) throw new ErroUsuario(422, 'Só produtos da classe Perfil, Perfil AC, Trilhos ou Puxador têm desenho de seção.');
       const encaixe = tipo === 'puxador' ? PerfilSecoes.encaixeDoTipo(prod.TIPO_PUXADOR) : null;
       if (tipo === 'puxador' && !encaixe) throw new ErroUsuario(422, 'Escolha o Tipo de puxador no cadastro (Total, Sobreposto ou Embutido), salve o produto e volte ao desenho.');
       const modelo = String(prod.MODELO || '').trim();

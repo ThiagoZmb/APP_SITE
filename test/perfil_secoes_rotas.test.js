@@ -22,7 +22,7 @@ const PERFIS = {
 };
 const PRODUTOS = { 13: { CODIGO: 13, MODELO: '1036', CLASSE: 'Perfil' }, 14: { CODIGO: 14, MODELO: 'P-14', CLASSE: 'Perfil' }, 80: { CODIGO: 80, MODELO: 'PUX', CLASSE: 'Puxador', TIPO_PUXADOR: 'Total' },
   81: { CODIGO: 81, MODELO: 'SOB', CLASSE: 'Puxador', TIPO_PUXADOR: 'Sobreposto' }, 82: { CODIGO: 82, MODELO: 'SEM', CLASSE: 'Puxador', TIPO_PUXADOR: '' },
-  83: { CODIGO: 83, MODELO: 'ZERO', CLASSE: 'Puxador', TIPO_PUXADOR: '0' }, 90: { CODIGO: 90, MODELO: 'VID', CLASSE: 'Revestimento' } };
+  83: { CODIGO: 83, MODELO: 'ZERO', CLASSE: 'Puxador', TIPO_PUXADOR: '0' }, 15: { CODIGO: 15, MODELO: 'AC-15', CLASSE: 'Perfil AC' }, 90: { CODIGO: 90, MODELO: 'VID', CLASSE: 'Revestimento' } };
 const clone = o => JSON.parse(JSON.stringify(o));
 const secaoBoa = (extra = {}) => ({
   versao: 2, largura: 20, altura: 40, parede: 1.5,
@@ -267,4 +267,16 @@ test('PUT puxador: o cadastro decide o encaixe', async t => {
   r = await put('/perfil_secoes/14', secaoBoa({ tipo: 'puxador', apoio: [1, 1] })); // o tipo do corpo não vale
   assert.equal(r.status, 200); s = (await r.json()).secao;
   assert.equal(s.tipo, undefined); assert.equal(s.apoio, undefined);
+});
+
+test('PUT /perfil_secoes/:codigo: Perfil AC grava como seção de perfil (sem tipo); 422 cita Perfil AC', async t => {
+  const { estado, put } = await preparar(t);
+  const r = await put('/perfil_secoes/15', secaoBoa());
+  assert.equal(r.status, 200);
+  const gravada = estado.linhas.get(15);
+  assert.equal(gravada.modelo, 'AC-15');
+  assert.equal(JSON.parse(gravada.secao).tipo, undefined);
+  const r422 = await put('/perfil_secoes/90', secaoBoa());
+  assert.equal(r422.status, 422);
+  assert.equal((await r422.json()).error, 'Só produtos da classe Perfil, Perfil AC, Trilhos ou Puxador têm desenho de seção.');
 });

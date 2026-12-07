@@ -280,3 +280,10 @@ test('orcamentos.html: carrega GET /perfil_secoes uma vez, antes do 3D, com rese
   assert.ok(h.includes("acabamento: val('f-acab')"));
   assert.ok(/function aoMudarAcabPerfil\(\) \{[^}]*agendar3D\(\)/.test(h));
 });
+
+test('Perfil AC tem seção do tipo perfil; classe sem desenho continua null', () => {
+  assert.equal(PS.tipoDaClasse('Perfil AC'), 'perfil');
+  assert.equal(PS.tipoDaClasse('  perfil ac '), 'perfil');
+  assert.equal(PS.especieDoDesenho('Perfil AC', ''), 'perfil');
+  assert.equal(PS.tipoDaClasse('Revestimento'), null);
+});
