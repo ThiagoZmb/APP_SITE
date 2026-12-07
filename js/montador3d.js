@@ -195,7 +195,36 @@
     return true;
   }
   // peça que se pega para arrastar: as de número, menos o fundo (as frentes e o fantasma não)
-  const arrastavel = k => Number.isInteger(k.id) && !k.fantasma && !['fundo', 'frente', 'vidro', 'erro'].includes(k.tipo);
+  const arrastavel = k => Number.isInteger(k.id) && !k.fantasma && !['fundo', 'frente', 'vidro', 'erro', 'led'].includes(k.tipo);
+
+  // Estrutura de alumínio: caixa com `forma` (estrutura3d.js) vira o perfil extrudado, em mm, com origem no centro da
+  // caixa. Local da malha (Desenho3D.montarMalhaPeca): x = u, y = v, z = ao longo do eixo; daí a permutação fixa
+  // (u, v, eixo) -> (x, y, z) de Estrutura.CRUZADOS. Ponta de 45°: { eixo: 'u'|'v', base, sinal } recua sinal × (q − base).
+  // `triangular(contorno, buracos)` como em montarMalhaPeca. Sem Desenho3D carregado: null (fica a caixa de sempre).
+  const CRUZADOS = { x: ['z', 'y'], y: ['z', 'x'], z: ['x', 'y'] };
+  function malhaDaForma(forma, triangular) {
+    const D = typeof module === 'object' && module.exports ? require('./desenho3d.js') : raiz.Desenho3D;
+    if (!D || !forma || !CRUZADOS[forma.eixo]) return null;
+    const L = forma.comprimento, p = forma.pontas || {};
+    const recuo = (pt, q) => pt ? pt.sinal * (q[pt.eixo === 'u' ? 0 : 1] - pt.base) : 0;
+    const pontas = q => [recuo(p.ini, q), L - recuo(p.fim, q)];
+    // junta meia_esquadria só para montarMalhaPeca tirar a normal das tampas inclinadas dos próprios vértices
+    const secao = { contorno: forma.contorno, vazados: forma.vazados || [], junta: p.ini || p.fim ? 'meia_esquadria' : 'reta' };
+    const m = D.montarMalhaPeca(secao, L, triangular, pontas);
+    const [u, v] = CRUZADOS[forma.eixo], indice = { x: 0, y: 1, z: 2 };
+    const iu = indice[u], iv = indice[v], iw = indice[forma.eixo];
+    const cu = forma.du / 2, cv = forma.dv / 2, cw = L / 2;
+    // eixo x: (u, v, eixo) -> (z, y, x) é uma troca (reflexão); os triângulos invertem para seguir voltados para fora
+    const reflete = forma.eixo === 'x';
+    const posicoes = new Array(m.posicoes.length), normais = new Array(m.normais.length);
+    for (let k = 0; k < m.posicoes.length / 3; k++) {
+      const r = k % 3, origem = reflete && r ? k - r + 3 - r : k; // troca o 2º e o 3º vértice do triângulo
+      const a = origem * 3, b = k * 3;
+      posicoes[b + iu] = m.posicoes[a] - cu; posicoes[b + iv] = m.posicoes[a + 1] - cv; posicoes[b + iw] = m.posicoes[a + 2] - cw;
+      normais[b + iu] = m.normais[a]; normais[b + iv] = m.normais[a + 1]; normais[b + iw] = m.normais[a + 2];
+    }
+    return { posicoes, normais };
+  }
   // vista 3D: onde o raio do ponteiro corta o plano z (a face da peça); null se o plano está de perfil ou atrás
   function noPlano(origem, direcao, z) {
     const n = Math.hypot(direcao.x, direcao.y, direcao.z);
@@ -326,8 +355,17 @@
       c.grupo = new T.Group();
       c.malhas = [];
       const mmPorTela = (c.quadro.y1 - c.quadro.y0) / tamanho().h;
+      const pt = q => new T.Vector2(q[0], q[1]);
+      const triangular = (cont, bur) => T.ShapeUtils.triangulateShape(cont.map(pt), bur.map(b => b.map(pt)));
       for (const cx of c.caixas) {
-        const geom = new T.BoxGeometry(Math.max(cx.w, 0.5), Math.max(cx.h, 0.5), Math.max(cx.d, 0.5));
+        // barra da estrutura: o perfil extrudado; sem forma ou sem Desenho3D, a caixa de sempre
+        const perfil = cx.forma && raiz.Desenho3D ? malhaDaForma(cx.forma, triangular) : null;
+        let geom;
+        if (perfil) {
+          geom = new T.BufferGeometry();
+          geom.setAttribute('position', new T.Float32BufferAttribute(perfil.posicoes, 3));
+          geom.setAttribute('normal', new T.Float32BufferAttribute(perfil.normais, 3));
+        } else geom = new T.BoxGeometry(Math.max(cx.w, 0.5), Math.max(cx.h, 0.5), Math.max(cx.d, 0.5));
         if (cx.fantasma) { colocar(T, fantasma(T, geom, cx), cx); continue; }
         const clara = cx.opacidade !== undefined;
         // bloqueada: cor acinzentada e arestas tracejadas, sem esconder a peça
@@ -768,5 +806,5 @@
     };
   }
 
-  return { CORES, ESP_FRENTE, caixasDaCena, cotas, cotasDaPeca, eixos, pegar, alcas, enquadrar, ocupado, ampliar, limitarZoom, fatorDaRoda, ancora, pontoNaVista, modoDeCopia, acaoNaPeca, passoDoArraste, arrastavel, noPlano, deslocarQuadro, criar };
+  return { CORES, ESP_FRENTE, caixasDaCena, cotas, cotasDaPeca, eixos, pegar, alcas, enquadrar, ocupado, ampliar, limitarZoom, fatorDaRoda, ancora, pontoNaVista, modoDeCopia, acaoNaPeca, passoDoArraste, arrastavel, malhaDaForma, noPlano, deslocarQuadro, criar };
 });
