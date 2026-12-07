@@ -8,7 +8,7 @@ const MovelSalvo = require('../calculo/movel_salvo.js');
 const semSecao = () => null;
 const caixa = (extra = {}) => E.novo({ altura: '800', largura: '1200', profundidade: '400', inicio: 'caixa', ligacao: '90', produto: 'P20', acabamento: 'Bronze', secao: { largura: 20, altura: 20 }, ...extra }, semSecao).estrutura;
 const GRANDE = 'A estrutura é grande demais para a biblioteca.';
-const QTD = 'A biblioteca aceita até 300 barras, 80 vidros, 40 LEDs e 60 acessórios por estrutura.';
+const QTD = 'A biblioteca aceita até 240 barras, 80 vidros, 40 LEDs e 60 acessórios por estrutura.';
 const INVALIDA = 'A estrutura não pôde ser lida.';
 const recusa = erro => ({ ok: false, erros: [erro] });
 
@@ -24,7 +24,7 @@ const acessorio = id => ({ id, produto: 'A1', quantidade: 1, ligadoA: null });
 const barra = id => ({ id, eixo: 'x', produto: 'P', acabamento: null, giro: 0, virar: false, pos: { z: { de: 'inicio', mm: 0 }, y: { de: 'inicio', mm: 0 } }, ini: { ref: 'caixa', ligacao: '90' }, fim: { ref: 'caixa', ligacao: '90' } });
 
 test('LIMITES e reexportações', () => {
-  assert.deepEqual(S.LIMITES, { nome: 80, bytes: 60000, barras: 300, vidros: 80, leds: 40, acessorios: 60, secoesDigitadas: 30, numero: 100000 });
+  assert.deepEqual(S.LIMITES, { nome: 80, bytes: 60000, barras: 240, vidros: 80, leds: 40, acessorios: 60, secoesDigitadas: 30, numero: 100000 });
   assert.equal(S.validarNome, MovelSalvo.validarNome);
   assert.equal(S.filtrar, MovelSalvo.filtrar);
   assert.deepEqual(S.validarNome('  Prateleira  '), { ok: true, nome: 'Prateleira' });
@@ -76,11 +76,17 @@ test('recusa móvel de MDF, tipo errado, id repetido e acima dos limites', () =>
   assert.deepEqual(S.validarEstrutura(longe), recusa(INVALIDA));
 });
 
-test('limite de barras: 300 passa da contagem, 301 recusa', () => {
-  assert.deepEqual(S.validarEstrutura(comItens('barras', 301 - 12, barra)), recusa(QTD));
-  // 300 barras não esbarram na contagem (o tamanho em bytes é conferido depois)
-  const r = S.validarEstrutura(comItens('barras', 300 - 12, barra));
-  assert.notDeepEqual(r, recusa(QTD));
+test('limite de barras com barras reais: 240 passa, 241 recusa com a mensagem de quantidade', () => {
+  const real = n => {
+    const e = caixa({ produto: 'PERFIL-1036', acabamento: 'Preto Fosco' });
+    for (let i = e.barras.length; i < n; i++) e.barras.push({ ...barra(e.proximoId++), produto: 'PERFIL-1036', acabamento: 'Preto Fosco' });
+    return e;
+  };
+  assert.equal(real(240).barras.length, 240);
+  const r = S.validarEstrutura(real(240));
+  assert.equal(r.ok, true);
+  assert.equal(r.estrutura.barras.length, 240);
+  assert.deepEqual(S.validarEstrutura(real(241)), recusa(QTD));
 });
 
 test('limite de vidros: 80 passa, 81 recusa', () => {

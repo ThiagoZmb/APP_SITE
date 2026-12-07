@@ -13,7 +13,7 @@
   'use strict';
 
   // bytes fica abaixo do limite de corpo do servidor (100 KB)
-  const LIMITES = { nome: 80, bytes: 60000, barras: 300, vidros: 80, leds: 40, acessorios: 60, secoesDigitadas: 30, numero: 100000 };
+  const LIMITES = { nome: 80, bytes: 60000, barras: 240, vidros: 80, leds: 40, acessorios: 60, secoesDigitadas: 30, numero: 100000 };
   const INVALIDA = 'A estrutura não pôde ser lida.';
   const GRANDE = 'A estrutura é grande demais para a biblioteca.';
   const QTD = `A biblioteca aceita até ${LIMITES.barras} barras, ${LIMITES.vidros} vidros, ${LIMITES.leds} LEDs e ${LIMITES.acessorios} acessórios por estrutura.`;
