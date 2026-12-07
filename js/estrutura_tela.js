@@ -33,12 +33,14 @@
   const PLANO_DA_PECA = { vidroXY: 'xy', vidroYZ: 'yz', vidroXZ: 'xz' };
   // ids da camada (a Tarefa 16 cria todos em orcamentos.html)
   const IDS = ['es-camada', 'es-fechar', 'es-inicio', 'es-altura', 'es-largura', 'es-profundidade', 'es-partida-caixa', 'es-partida-vazio',
-    'es-ligacao-90', 'es-ligacao-45', 'es-perfil', 'es-acabamento', 'es-secao', 'es-secao-altura', 'es-secao-largura', 'es-criar',
+    'es-perfil', 'es-acabamento', 'es-secao', 'es-secao-altura', 'es-secao-largura', 'es-criar',
     'es-biblioteca-inicio', 'es-mdf', 'es-erro', 'es-corpo', 'es-barra-acoes', 'es-titulo-medidas', 'es-desfazer', 'es-novo', 'es-ir-mdf', 'es-salvar',
     'es-biblioteca-abrir', 'es-grupos', 'es-pecas', 'es-pesquisa', 'es-pesquisa-vazio', 'es-quadro', 'es-vista', 'es-frente', 'es-girar',
     'es-cotas', 'es-menos', 'es-mais', 'es-f-selecionar', 'es-f-mover', 'es-f-copiar', 'es-f-orbita', 'es-f-mao', 'es-f-enquadrar',
     'es-msg', 'es-pendencias', 'es-cartao', 'es-ver-peca', 'es-ver-lista', 'es-ver-estrutura', 'es-ver-materiais',
     'es-painel-titulo', 'es-painel', 'es-salvos'];
+  // a caixa de barras nasce sempre com as pontas em 90°
+  const LIGACAO_INICIAL = '90';
   const MSG_CATALOGO = 'Não foi possível carregar os produtos do cadastro.';
   const SEM_WEBGL = 'Este navegador não tem WebGL: o desenho 3D não está disponível. As peças, as propriedades e a lista continuam funcionando.';
   const ARRASTE_PARA_COPIAR = 'Arraste a barra para copiar.';
@@ -97,8 +99,8 @@
     let hist = null, sel = null, cena = null, noInicio = true, verCotas = true, vista = 'frente', modo = 'lista';
     let previa = null, baseArraste = null, guias = [], copiando = false, copiaEmCurso = null, arrastada = null, armada = null, menuDe = null;
     let cat = null, carregando = null;
-    // começo: ponto de partida e ligação escolhidos nos botões
-    let partida = 'caixa', ligacao = '90';
+    // começo: ponto de partida escolhido nos botões; o canto (45°/90°) é escolhido por ponta na montagem (menu da barra)
+    let partida = 'caixa';
 
     const atual = () => previa || (hist && hist.atual());
     const aviso = t => { no('es-msg').textContent = t || ''; };
@@ -491,14 +493,12 @@
     // ---------- começo ----------
     function marcarInicio() {
       for (const nome of ['caixa', 'vazio']) no('es-partida-' + nome).setAttribute('aria-pressed', String(partida === nome));
-      for (const l of ['90', '45']) no('es-ligacao-' + l).setAttribute('aria-pressed', String(ligacao === l));
     }
     for (const nome of ['caixa', 'vazio']) no('es-partida-' + nome).addEventListener('click', () => { partida = nome; marcarInicio(); });
-    for (const l of ['90', '45']) no('es-ligacao-' + l).addEventListener('click', () => { ligacao = l; marcarInicio(); });
     no('es-perfil').addEventListener('change', mudouPerfil);
     no('es-criar').addEventListener('click', () => {
       const r = Estrutura.novo({ altura: no('es-altura').value, largura: no('es-largura').value, profundidade: no('es-profundidade').value,
-        inicio: partida, ligacao, produto: no('es-perfil').value, acabamento: no('es-acabamento').value || null,
+        inicio: partida, ligacao: LIGACAO_INICIAL, produto: no('es-perfil').value, acabamento: no('es-acabamento').value || null,
         secao: { largura: no('es-secao-largura').value, altura: no('es-secao-altura').value } }, secaoDe);
       no('es-erro').textContent = r.ok ? '' : r.erro;
       if (!r.ok) return;

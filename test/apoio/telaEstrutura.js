@@ -45,10 +45,9 @@ function tela({ guardado = {}, webgl = false, catalogo = catalogoFalso(), secaoD
   const clicar = id => no(id).disparar('click');
   const rascunho = () => { const r = E.restaurar(mapa.get(T.CHAVE)); return r && r.estrutura; };
   // preenche o começo e cria (caixa 800 × 1200 × 400, P20 sem desenho, seção 20 × 20)
-  const criar = ({ altura = '800', largura = '1200', profundidade = '400', partida = 'caixa', ligacao = '90', acabamento = 'Bronze' } = {}) => {
+  const criar = ({ altura = '800', largura = '1200', profundidade = '400', partida = 'caixa', acabamento = 'Bronze' } = {}) => {
     Object.entries({ 'es-altura': altura, 'es-largura': largura, 'es-profundidade': profundidade }).forEach(([id, v]) => { no(id).value = v; });
     clicar('es-partida-' + partida);
-    clicar('es-ligacao-' + ligacao);
     no('es-perfil').value = 'P20'; no('es-perfil').disparar('change');
     no('es-acabamento').value = acabamento;
     no('es-secao-altura').value = '20'; no('es-secao-largura').value = '20';

@@ -45,11 +45,9 @@ test('comecar: grava o tipo ativo, abre o início e carrega o catálogo uma vez'
   assert.deepEqual(t.no('es-perfil').children.map(o => o.value), ['P20', 'P30']);
   assert.equal(t.no('es-perfil').value, 'P20');
   assert.deepEqual(t.no('es-acabamento').children.map(o => o.value), ['', 'Bronze', 'Preto']);
-  // padrões: caixa com as 12 barras e ligação 90°
+  // padrões: caixa com as 12 barras; sem escolha de canto no começo
   assert.equal(t.no('es-partida-caixa')['aria-pressed'], 'true');
   assert.equal(t.no('es-partida-vazio')['aria-pressed'], 'false');
-  assert.equal(t.no('es-ligacao-90')['aria-pressed'], 'true');
-  assert.equal(t.no('es-ligacao-45')['aria-pressed'], 'false');
   // P20 sem desenho pede as medidas da seção; P30 com desenho não
   assert.equal(t.no('es-secao').hidden, false);
   t.no('es-perfil').value = 'P30'; t.no('es-perfil').disparar('change');
@@ -173,7 +171,7 @@ test('ligação 45° sem barra encontrando aparece nas pendências', async () =>
   const t = tela({ webgl: true });
   t.ctl.comecar();
   await espera();
-  t.criar({ partida: 'vazio', ligacao: '45' });
+  t.criar({ partida: 'vazio' });
   assert.equal(t.rascunho().barras.length, 0);
   t.botao('es-pecas', 'Barra deitada (largura)').disparar('click');
   assert.equal(t.rascunho().barras.length, 1);
@@ -343,4 +341,16 @@ test('"Móvel em MDF" na barra do topo: grava mdf, fecha, chama voltarAoMdf e gu
   t.ctl.comecar();
   assert.equal(t.no('es-corpo').hidden, false);
   assert.equal(t.no('es-titulo-medidas').textContent, 'A 800 × L 1200 × P 400');
+});
+
+test('canto escolhido só na montagem: sem es-ligacao-* nos IDS e a caixa nasce com todas as pontas em 90°', async () => {
+  assert.equal(T.IDS.some(id => id.startsWith('es-ligacao-')), false);
+  const t = tela({ webgl: true });
+  t.ctl.comecar();
+  await espera();
+  t.criar();
+  const est = t.rascunho();
+  assert.equal(est.barras.length, 12);
+  assert.equal(est.ligacaoPadrao, '90');
+  assert.ok(est.barras.every(b => b.ini.ligacao === '90' && b.fim.ligacao === '90'));
 });

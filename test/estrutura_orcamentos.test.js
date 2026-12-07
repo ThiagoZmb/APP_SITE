@@ -78,8 +78,9 @@ test('orcamentos.html: scripts da estrutura depois do montador e de desenho3d/pe
   assert.ok(a > 0 && a < l && l < p, 'Altura, Largura, Profundidade nessa ordem');
   assert.match(bloco('es-partida-caixa'), /aria-pressed="true"/);
   assert.match(bloco('es-partida-vazio'), /aria-pressed="false"/);
-  assert.match(bloco('es-ligacao-90'), /aria-pressed="true"/);
-  assert.match(bloco('es-ligacao-45'), /aria-pressed="false"/);
+  // o canto (45°/90°) não é escolhido no começo: só por ponta, no menu da barra
+  assert.doesNotMatch(html, /id="es-ligacao-/);
+  assert.doesNotMatch(inicio, /Cantos a/);
   // sem dinheiro e sem mandar nada ao orçamento
   assert.doesNotMatch(camada, /levar|Levar ao orçamento|R\$/i);
   // fora da camada nenhum es-* (a biblioteca e o menu usam os próprios ids)
