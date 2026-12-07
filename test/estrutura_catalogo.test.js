@@ -28,12 +28,40 @@ test('montar: classes certas, sem repetição, em ordem', () => {
   assert.deepStrictEqual(r.vidros, ['Vidro Incolor', 'Espelho']);
   assert.deepStrictEqual(r.acessorios, ['Fita LED', 'Fonte 12V']);
   assert.deepStrictEqual(r.acabamentosGerais, ['Anodizado', 'Preto fosco']);
+  assert.deepStrictEqual(r.leds, ['Ângulo 20', 'Perfil 1036', 'Perfil Ômega']); // sem LED: toda a lista de perfis
 });
 
 test('montar: listas ausentes ou com lixo viram vazias', () => {
   const r = C.montar({ catalogos: { perfis: ['A', '', null, 5] }, trilhos: null, acessorios: undefined });
-  assert.deepStrictEqual(r, { barras: [{ produto: 'A', classe: 'Perfil' }], vidros: [], acessorios: [], acabamentosGerais: [] });
-  assert.deepStrictEqual(C.montar({}), { barras: [], vidros: [], acessorios: [], acabamentosGerais: [] });
+  assert.deepStrictEqual(r, { barras: [{ produto: 'A', classe: 'Perfil' }], vidros: [], acessorios: [], acabamentosGerais: [], leds: ['A'] });
+  assert.deepStrictEqual(C.montar({}), { barras: [], vidros: [], acessorios: [], acabamentosGerais: [], leds: [] });
+});
+
+test('montar: LED (palavra inteira, sem acento e sem caixa) vem da classe Perfil e sai das barras', () => {
+  const r = C.montar({ catalogos: { perfis: ['Fita LED 24V', 'Perfil 20x20', 'fita led rgb'] }, trilhos: [], acessorios: [] });
+  assert.deepStrictEqual(r.leds, ['Fita LED 24V', 'fita led rgb']);
+  assert.deepStrictEqual(r.barras, [{ produto: 'Perfil 20x20', classe: 'Perfil' }]);
+});
+
+test('montar: sem nenhum nome com LED, leds é a lista de perfis inteira e as barras não mudam', () => {
+  const r = C.montar({
+    catalogos: { perfis: ['Perfil Ômega', 'Perfil 1036'], materiais_serr: ['Tubo 20x20'], puxadores: [] },
+    trilhos: ['T1'],
+    acessorios: []
+  });
+  assert.deepStrictEqual(r.leds, ['Perfil 1036', 'Perfil Ômega']);
+  assert.deepStrictEqual(r.barras, [
+    { produto: 'Perfil 1036', classe: 'Perfil' },
+    { produto: 'Perfil Ômega', classe: 'Perfil' },
+    { produto: 'T1', classe: 'Trilhos' },
+    { produto: 'Tubo 20x20', classe: 'Perfil AC' }
+  ]);
+});
+
+test('montar: PELEDRO não é LED (LED precisa ser palavra inteira)', () => {
+  const r = C.montar({ catalogos: { perfis: ['PELEDRO', 'Fita LED'] }, trilhos: [], acessorios: [] });
+  assert.deepStrictEqual(r.leds, ['Fita LED']);
+  assert.deepStrictEqual(r.barras, [{ produto: 'PELEDRO', classe: 'Perfil' }]);
 });
 
 test('acabamentos: os permitidos do produto; lista vazia = gerais', () => {
@@ -94,7 +122,7 @@ test('criar: três leituras juntas e uma vez só; acabamentos em cache; falha pe
   ]);
   assert.deepStrictEqual(a, {
     barras: [{ produto: 'P1', classe: 'Perfil' }, { produto: 'T1', classe: 'Trilhos' }],
-    vidros: ['Vidro'], acessorios: ['Fita LED'], acabamentosGerais: ['Anodizado', 'Preto']
+    vidros: ['Vidro'], acessorios: ['Fita LED'], acabamentosGerais: ['Anodizado', 'Preto'], leds: ['P1']
   });
 
   api.chamadas.length = 0;

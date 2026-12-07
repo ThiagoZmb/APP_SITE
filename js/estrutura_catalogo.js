@@ -12,8 +12,8 @@
 
   const CAMINHO_CATALOGOS = '/catalogos';
   const CAMINHO_TRILHOS = '/catalogos_filtro?campo=avulsos&chave=Trilhos';
-  // LED, fonte e touch: o dono ainda não confirmou a classe do cadastro; por ora vêm dos avulsos "Acessório"
-  // (CLASSE 'Acessórios' ou 'Acessório'). Trocar aqui se mudar.
+  // Decisão do dono confirmada: fonte e touch = classe 'Acessórios' (avulsos "Acessório", esta rota);
+  // LED = classe 'Perfil' (lista `leds`, de catalogos.perfis; sem rota nova).
   const CAMINHO_ACESSORIOS = '/catalogos_filtro?campo=avulsos&chave=' + encodeURIComponent('Acessório');
   const MSG_FALHA = 'Não foi possível carregar os produtos do cadastro.';
 
@@ -26,6 +26,8 @@
     const x = semAcento(a), y = semAcento(b);
     return x < y ? -1 : x > y ? 1 : (a < b ? -1 : a > b ? 1 : 0);
   };
+  // LED como palavra inteira, sem acento e sem caixa ('PELEDRO' não é LED)
+  const ehLed = nome => /\bled\b/.test(semAcento(nome));
 
   function montar(entrada) {
     const { catalogos, trilhos, acessorios } = entrada || {};
@@ -40,11 +42,18 @@
     FONTES_BARRAS.forEach(([chave, classe]) => juntar(cat[chave], classe));
     juntar(trilhos, 'Trilhos');
     barras.sort((a, b) => comparar(a.produto, b.produto));
+    // LED vem de catalogos.perfis (classe Perfil); se nenhum nome tiver a palavra LED, vai a lista inteira
+    // e as barras ficam como estavam
+    const perfis = nomes(cat.perfis);
+    const comLed = perfis.filter(ehLed);
+    const leds = (comLed.length ? comLed : perfis).slice().sort(comparar);
+    const tirar = new Set(comLed);
     return {
-      barras,
+      barras: tirar.size ? barras.filter(b => !tirar.has(b.produto)) : barras,
       vidros: nomes(cat.revestimentos),
       acessorios: nomes(acessorios),
-      acabamentosGerais: nomes(cat.acabamentos)
+      acabamentosGerais: nomes(cat.acabamentos),
+      leds
     };
   }
 
