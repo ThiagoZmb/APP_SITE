@@ -22,6 +22,9 @@
 
   const CORES = Montador3D.CORES;
   const COR_LED = '#ffe08a';
+  // barra sem cor na biblioteca de seções: cinza-alumínio; arestas grafite, iguais com ou sem seleção (DESIGN.md)
+  const COR_ALUMINIO = '#b9bec6';
+  const COR_ARESTA = '#1d2129';
   const FINO = 4;                      // caixa de erro: 4 mm na linha da barra
   const LED_LARGURA = 8, LED_ESPESSURA = 3;
   const AFASTO_COTA = 70;              // o mesmo afastamento das cotas do montador
@@ -123,7 +126,7 @@
 
   // fantasmas = barras resolvidas (as de Estrutura.copiarArrastando): semitransparentes, por cima da estrutura
   function caixasDaCena(est, secaoDe, { selecionado, fantasmas, cores } = {}) {
-    const paleta = { ...CORES, ...(cores || {}) };
+    const paleta = { ...CORES, aluminio: COR_ALUMINIO, ...(cores || {}) };
     const r = Estrutura.resolver(est, secaoDe), saida = [];
     const marca = id => id === selecionado ? { selecionada: true } : {};
     for (const b of est.barras || []) {
@@ -137,7 +140,7 @@
         u0: rb[u + '0'], v0: rb[v + '0'], contorno: o.contorno, vazados: o.vazados,
         pontas: { ini: pontas.ini, fim: pontas.fim }
       };
-      saida.push(caixa({ ...rb, tipo: 'barra' }, { cor: corDaBarra(secao, b, paleta), forma, ...marca(b.id) }));
+      saida.push(caixa({ ...rb, tipo: 'barra' }, { cor: corDaBarra(secao, b, paleta), corAresta: COR_ARESTA, forma, ...marca(b.id) }));
     }
     const pecas = EstruturaPecas.medir(est, r, secaoDe);
     for (const m of pecas.vidros) {
@@ -165,5 +168,5 @@
 
   const eixos = () => Montador3D.eixos({ rodape: null });
 
-  return { COR_LED, caixasDaCena, pontasDaBarra, cotas, eixos };
+  return { COR_LED, COR_ALUMINIO, COR_ARESTA, caixasDaCena, pontasDaBarra, cotas, eixos };
 });

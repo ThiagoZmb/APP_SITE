@@ -88,3 +88,45 @@ test('arrastavel: barra sim; vidro, led e erro não; tipos do MDF como antes', (
   assert.equal(C.arrastavel({ id: 1, tipo: 'fundo' }), false);
   assert.equal(C.arrastavel({ id: 1, tipo: 'frente' }), false);
 });
+
+// ---- arestas "de verdade" da barra (arestasDaForma): sem diagonais de triangulação nem segmentos repetidos
+function segmentos(a) {
+  const s = [];
+  for (let i = 0; i < a.length; i += 6) s.push([a.slice(i, i + 3), a.slice(i + 3, i + 6)]);
+  return s;
+}
+const chave = ([p, q]) => [p, q].map(v => v.map(n => Math.round(n * 1e6) / 1e6).join(',')).sort().join('|');
+
+test('arestasDaForma: 20 × 20 com vazado, eixo y: anéis nas duas pontas + 4 linhas ao longo, sem diagonais', () => {
+  const f = { ...forma('y', 20, 20, 800), vazados: [[[5, 5], [15, 5], [15, 15], [5, 15]]] };
+  const seg = segmentos(C.arestasDaForma(f));
+  // contorno 4 + vazado 4, em cada ponta = 16; cantos do contorno ao longo = 4
+  assert.equal(seg.length, 20);
+  assert.equal(new Set(seg.map(chave)).size, seg.length, 'segmento repetido');
+  for (const [p, q] of seg) {
+    const muda = [0, 1, 2].filter(k => Math.abs(p[k] - q[k]) > 1e-9);
+    // eixo y: ao longo = índice 1; nas pontas, só um dos eixos da seção muda (lados retos, nada na diagonal)
+    assert.ok(muda.length === 1, `diagonal: ${p} -> ${q}`);
+    if (muda[0] === 1) assert.ok(Math.abs(Math.abs(p[1] - q[1]) - 800) < 1e-9);
+    else assert.ok(Math.abs(Math.abs(p[1]) - 400) < 1e-9);
+  }
+  // todas as linhas cabem na caixa da malha
+  for (const v of seg.flat()) { assert.ok(Math.abs(v[0]) <= 10 && Math.abs(v[2]) <= 10 && Math.abs(v[1]) <= 400); }
+});
+
+test('arestasDaForma: ponto colinear no contorno não vira linha ao longo; 45° segue a ponta cortada', () => {
+  const contorno = [[0, 0], [10, 0], [20, 0], [20, 40], [0, 40]]; // (10,0) é colinear
+  const f = { ...forma('y', 20, 40, 800, { ini: { eixo: 'v', base: 0, sinal: 1 }, fim: null }), contorno };
+  const seg = segmentos(C.arestasDaForma(f));
+  const aoLongo = seg.filter(([p, q]) => Math.abs(p[1] - q[1]) > 1e-9 && Math.abs(p[0] - q[0]) < 1e-9 && Math.abs(p[2] - q[2]) < 1e-9);
+  assert.equal(aoLongo.length, 4);
+  // ponta inicial em 45°: o lado v = 40 (x = +20) recua 40 mm (começa em −400 + 40)
+  const ini = aoLongo.map(([p, q]) => [p[0], Math.min(p[1], q[1])]);
+  assert.ok(ini.some(([x, y]) => x === 20 && Math.abs(y - (-360)) < 1e-9));
+  assert.ok(ini.some(([x, y]) => x === -20 && Math.abs(y - (-400)) < 1e-9));
+});
+
+test('arestasDaForma: sem forma válida devolve lista vazia', () => {
+  assert.deepEqual(C.arestasDaForma(null), []);
+  assert.deepEqual(C.arestasDaForma({ eixo: 'w' }), []);
+});

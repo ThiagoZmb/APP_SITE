@@ -225,6 +225,43 @@
     }
     return { posicoes, normais };
   }
+  // Arestas "de verdade" da barra da estrutura, no mesmo referencial de malhaDaForma ([x,y,z, x,y,z, ...], pares = um
+  // segmento): o contorno da seção e dos vazados nas duas pontas (já cortadas em 45°, se for o caso) e as linhas ao
+  // longo da barra só nos cantos vivos do contorno (virada >= LIMIAR_CANTO). Sem triangulação: nunca há diagonais.
+  const LIMIAR_CANTO = 25; // graus
+  function arestasDaForma(forma) {
+    if (!forma || !CRUZADOS[forma.eixo] || !Array.isArray(forma.contorno) || forma.contorno.length < 3) return [];
+    const L = forma.comprimento, p = forma.pontas || {};
+    const recuo = (pt, q) => pt ? pt.sinal * (q[pt.eixo === 'u' ? 0 : 1] - pt.base) : 0;
+    const z0 = q => recuo(p.ini, q), z1 = q => L - recuo(p.fim, q);
+    const [u, v] = CRUZADOS[forma.eixo], indice = { x: 0, y: 1, z: 2 };
+    const iu = indice[u], iv = indice[v], iw = indice[forma.eixo];
+    const cu = forma.du / 2, cv = forma.dv / 2, cw = L / 2;
+    const saida = [];
+    const ponto = (q, w) => { const r = [0, 0, 0]; r[iu] = q[0] - cu; r[iv] = q[1] - cv; r[iw] = w - cw; saida.push(...r); };
+    const seg = (a, wa, b, wb) => { ponto(a, wa); ponto(b, wb); };
+    const mesmo = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+    const aneis = [forma.contorno, ...(forma.vazados || [])]
+      .map(a => a.filter((q, i) => !mesmo(q, a[(i + 1) % a.length]))).filter(a => a.length >= 3);
+    for (const anel of aneis) {
+      for (let i = 0; i < anel.length; i++) {
+        const a = anel[i], b = anel[(i + 1) % anel.length];
+        seg(a, z0(a), b, z0(b));
+        seg(a, z1(a), b, z1(b));
+      }
+    }
+    const c = aneis[0];
+    if (c) {
+      const cosLim = Math.cos(LIMIAR_CANTO * Math.PI / 180);
+      for (let i = 0; i < c.length; i++) {
+        const a = c[(i - 1 + c.length) % c.length], q = c[i], b = c[(i + 1) % c.length];
+        const d1 = [q[0] - a[0], q[1] - a[1]], d2 = [b[0] - q[0], b[1] - q[1]];
+        const cos = (d1[0] * d2[0] + d1[1] * d2[1]) / (Math.hypot(...d1) * Math.hypot(...d2));
+        if (cos <= cosLim) seg(q, z0(q), q, z1(q));
+      }
+    }
+    return saida;
+  }
   // vista 3D: onde o raio do ponteiro corta o plano z (a face da peça); null se o plano está de perfil ou atrás
   function noPlano(origem, direcao, z) {
     const n = Math.hypot(direcao.x, direcao.y, direcao.z);
@@ -291,8 +328,11 @@
       return no;
     }
 
-    // barras finas nas 12 arestas: contorno visível da peça escolhida, sem trocar o material dela
-    function contorno(T, k, espessura) {
+    // barras finas nas 12 arestas: contorno visível da peça escolhida, sem trocar o material dela.
+    // `leve` (barras da estrutura): sem o preenchimento laranja e um pouco afastado da peça, para as arestas escuras
+    // do perfil continuarem legíveis por dentro do destaque
+    function contorno(T, k, espessura, leve) {
+      if (leve) { const f = espessura * 3; k = { ...k, w: k.w + f, h: k.h + f, d: k.d + f }; }
       const no = new T.Group(), mat = new T.MeshBasicMaterial({ color: new T.Color(CORES.selecao), depthTest: false });
       const medidas = [k.w, k.h, k.d];
       for (let eixo = 0; eixo < 3; eixo++) {
@@ -309,7 +349,8 @@
       // preenchimento semitransparente da caixa inteira (fora de c.malhas: não recebe clique)
       const preenchimento = new T.Mesh(new T.BoxGeometry(Math.max(k.w, 0.5), Math.max(k.h, 0.5), Math.max(k.d, 0.5)), new T.MeshBasicMaterial({ color: new T.Color(CORES.selecao), transparent: true, opacity: 0.4, depthTest: false, depthWrite: false }));
       preenchimento.renderOrder = 7;
-      no.add(preenchimento);
+      if (leve) preenchimento.geometry.dispose();
+      else no.add(preenchimento);
       return no;
     }
 
@@ -319,7 +360,7 @@
       if (!s.length) return null;
       const faixa = (p, t) => { const a = Math.min(...s.map(k => k[p] - k[t] / 2)), b = Math.max(...s.map(k => k[p] + k[t] / 2)); return [(a + b) / 2, b - a]; };
       const [x, w] = faixa('x', 'w'), [y, h] = faixa('y', 'h'), [z, d] = faixa('z', 'd');
-      return { x, y, z, w, h, d, rotacao: s[0].rotacao };
+      return { x, y, z, w, h, d, rotacao: s[0].rotacao, leve: s.every(k => !!k.corAresta) };
     }
 
     // coloca o nó no centro da caixa; frente aberta gira em volta da dobradiça
@@ -370,10 +411,20 @@
         const clara = cx.opacidade !== undefined;
         // bloqueada: cor acinzentada e arestas tracejadas, sem esconder a peça
         const cor = cx.bloqueada ? misturar(cx.cor, CORES.bloqueada, 0.45) : cx.cor;
-        const malha = new T.Mesh(geom, new T.MeshStandardMaterial({ color: new T.Color(cor), roughness: cx.tipo === 'frente' ? 0.45 : 0.75, metalness: cx.tipo === 'frente' ? 0.4 : 0, transparent: clara, opacity: clara ? cx.opacidade : 1, depthWrite: !clara }));
-        const bordas = new T.LineSegments(new T.EdgesGeometry(geom), cx.bloqueada
+        const mat = new T.MeshStandardMaterial({ color: new T.Color(cor), roughness: cx.tipo === 'frente' ? 0.45 : perfil ? 0.5 : 0.75, metalness: cx.tipo === 'frente' ? 0.4 : perfil ? 0.15 : 0, transparent: clara, opacity: clara ? cx.opacidade : 1, depthWrite: !clara });
+        // barra da estrutura escolhida: material e arestas não mudam (alumínio continua alumínio); o destaque é o contorno laranja afastado
+        const malha = new T.Mesh(geom, mat);
+        // barra da estrutura: só as arestas de verdade (contorno nas pontas e cantos vivos ao longo), sem diagonais
+        const linhasPerfil = perfil ? arestasDaForma(cx.forma) : null;
+        let geomBordas;
+        if (linhasPerfil && linhasPerfil.length) {
+          geomBordas = new T.BufferGeometry();
+          geomBordas.setAttribute('position', new T.Float32BufferAttribute(linhasPerfil, 3));
+        } else geomBordas = new T.EdgesGeometry(geom, cx.corAresta ? LIMIAR_CANTO : 1);
+        const corBorda = cx.corAresta || (c.claro ? CORES.contornoClaro : CORES.contorno);
+        const bordas = new T.LineSegments(geomBordas, cx.bloqueada
           ? new T.LineDashedMaterial({ color: new T.Color(CORES.contornoBloqueada), dashSize: 7 * mmPorTela, gapSize: 5 * mmPorTela })
-          : new T.LineBasicMaterial({ color: new T.Color(c.claro ? CORES.contornoClaro : CORES.contorno), transparent: true, opacity: c.claro ? 0.85 : 0.6 }));
+          : new T.LineBasicMaterial({ color: new T.Color(corBorda), transparent: !cx.corAresta, opacity: cx.corAresta ? 1 : c.claro ? 0.85 : 0.6 }));
         if (cx.bloqueada) bordas.computeLineDistances();
         const no = new T.Group();
         no.add(malha, bordas);
@@ -384,7 +435,7 @@
       }
       const q = c.quadro, mmPorPx = mmPorTela, tique = 6 * mmPorPx;
       const s = selecionadas();
-      if (s) colocar(T, contorno(T, s, 3 * mmPorPx), s);
+      if (s) colocar(T, contorno(T, s, (s.leve ? 2 : 3) * mmPorPx, s.leve), s);
       piso(T);
       for (const e of c.eixos) {
         // em pedaços: na perspectiva a ponta fica atrás da câmera e um traço único de 30 m não era desenhado
@@ -806,5 +857,5 @@
     };
   }
 
-  return { CORES, ESP_FRENTE, caixasDaCena, cotas, cotasDaPeca, eixos, pegar, alcas, enquadrar, ocupado, ampliar, limitarZoom, fatorDaRoda, ancora, pontoNaVista, modoDeCopia, acaoNaPeca, passoDoArraste, arrastavel, malhaDaForma, noPlano, deslocarQuadro, criar };
+  return { CORES, ESP_FRENTE, caixasDaCena, cotas, cotasDaPeca, eixos, pegar, alcas, enquadrar, ocupado, ampliar, limitarZoom, fatorDaRoda, ancora, pontoNaVista, modoDeCopia, acaoNaPeca, passoDoArraste, arrastavel, malhaDaForma, arestasDaForma, LIMIAR_CANTO, noPlano, deslocarQuadro, criar };
 });

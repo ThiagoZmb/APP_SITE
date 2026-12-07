@@ -44,8 +44,8 @@ test('orcamentos.html: scripts da estrutura depois do montador e de desenho3d/pe
   let antes = tela.pos;
   for (const src of NOVOS) {
     const s = script(src);
-    // estrutura_tela.js subiu depois (revisão final: biblioteca de seções e troca de tipo)
-    if (src === 'js/estrutura_tela.js') assert.ok(s.v > 202612070000, `?v de ${src}`);
+    // estrutura_tela.js subiu depois (revisão final: biblioteca de seções e troca de tipo); estrutura3d.js (cores e arestas)
+    if (src === 'js/estrutura_tela.js' || src === 'js/estrutura3d.js') assert.ok(s.v > 202612070000, `?v de ${src}`);
     else assert.equal(s.v, 202612070000, `?v de ${src}`);
     assert.ok(s.pos > antes, `${src} na ordem, depois do anterior`);
     antes = s.pos;

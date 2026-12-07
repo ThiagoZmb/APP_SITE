@@ -336,6 +336,7 @@ Padrão para painel lateral cheio (aba 3D de orçamentos, bloco da apresentaçã
 - **Ações de vista** ficam numa barra junto do desenho, não dentro do painel.
 - Linhas de 32px no computador, 44px com alvos de 40px no toque.
 - Laranja só no selecionado ou ligado.
+- **Estrutura de alumínio (montador):** barra em cinza-alumínio `#b9bec6` (`Estrutura3D.COR_ALUMINIO`; a cor da biblioteca de seções, quando houver, vale por cima) e arestas grafite `#1d2129` (`COR_ARESTA`), só as de verdade (contorno da seção nas pontas e cantos vivos ao longo, `Montador3D.arestasDaForma`). A barra escolhida **não muda de cor nem de aresta**: o destaque é um contorno laranja fino afastado da peça, sem preenchimento. O montador de MDF segue como antes.
 
 ## Do's and Don'ts
 

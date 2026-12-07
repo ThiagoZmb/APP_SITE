@@ -13,7 +13,7 @@ const geo = c => [c.x, c.y, c.z, c.w, c.h, c.d];
 test('caixa 90°: 12 caixas de barra com forma; nenhuma de erro; montante 20 × 800 × 20', () => {
   const caixas = E3.caixasDaCena(nova(), semSecao);
   assert.equal(caixas.length, 12);
-  assert.ok(caixas.every(c => c.tipo === 'barra' && c.cor === M3.CORES.aluminio && c.forma));
+  assert.ok(caixas.every(c => c.tipo === 'barra' && c.cor === E3.COR_ALUMINIO && c.corAresta === E3.COR_ARESTA && c.forma));
   assert.equal(caixas.filter(c => c.tipo === 'erro').length, 0);
   // montante 1: esquerda, de trás (x 0..20, z 0..20), de ponta a ponta
   const m1 = caixas.find(c => c.id === 1);
@@ -122,7 +122,7 @@ test('fantasmas e selecionada seguem o padrão do montador (fantasma: true, sele
   assert.deepEqual([f.w, f.h, f.d], [1160, 20, 20]);
 });
 
-test('cor: a da biblioteca pelo acabamento; senão cores.aluminio (opção) ou CORES.aluminio', () => {
+test('cor: a da biblioteca pelo acabamento; senão cores.aluminio (opção) ou E3.COR_ALUMINIO', () => {
   const lib = { largura: 20, altura: 20, contorno: [[0, 0], [20, 0], [20, 20], [0, 20]], vazados: [[[5, 5], [15, 5], [15, 15], [5, 15]]],
     cores: { padrao: '#111111', porAcabamento: { Bronze: '#7a5c3a' } } };
   const est = nova();
@@ -140,4 +140,19 @@ test('cotas (Altura antes) e eixos sem rodapé', () => {
     { texto: 'L 1200', de: { x: 0, y: 870, z: 405 }, ate: { x: 1200, y: 870, z: 405 } }
   ]);
   assert.deepEqual(E3.eixos(nova()), M3.eixos({ rodape: null }));
+});
+
+test('cores da barra: alumínio (não madeira), aresta grafite escura e a seleção não troca a cor da aresta', () => {
+  assert.notEqual(E3.COR_ALUMINIO, M3.CORES.revestimento);
+  assert.notEqual(E3.COR_ARESTA, M3.CORES.selecao);
+  // aresta bem mais escura que o material: contraste visível nos dois fundos
+  const luz = h => [1, 3, 5].reduce((a, i) => a + parseInt(h.slice(i, i + 2), 16), 0) / 3;
+  assert.ok(luz(E3.COR_ALUMINIO) - luz(E3.COR_ARESTA) > 120);
+  const sem = E3.caixasDaCena(nova(), semSecao);
+  const com = E3.caixasDaCena(nova(), semSecao, { selecionado: 5 });
+  const b5 = com.find(c => c.id === 5);
+  assert.equal(b5.selecionada, true);
+  assert.equal(b5.corAresta, E3.COR_ARESTA);
+  assert.equal(b5.cor, sem.find(c => c.id === 5).cor);
+  assert.ok(com.filter(c => c.tipo === 'barra').every(c => c.corAresta === E3.COR_ARESTA));
 });
