@@ -397,7 +397,8 @@
     const avisosDaCena = {
       aoSelecionar(id) { selecionar(id); },
       // modoTeclado: 'uma' | 'todas' | 'mover' | null; planoZ: na vista 3D, a face em que se arrasta
-      aoArrastar(id, x, y, semIma, modoTeclado, planoZ) {
+      // noEixo: { eixo, mm } quando vem da seta do gizmo (anda só nesse eixo, inclusive na profundidade e no próprio eixo da barra)
+      aoArrastar(id, x, y, semIma, modoTeclado, planoZ, noEixo) {
         if (!hist || noInicio) return;
         if (!baseArraste) {
           if (!ehBarra(hist.atual(), id)) return;
@@ -406,8 +407,10 @@
           arrastada = id;
         }
         const tolerancia = 10 * ((cena && cena.mmPorPx && cena.mmPorPx()) || 2);
-        const r = copiando ? Estrutura.copiarArrastando(baseArraste, id, x, y, tolerancia, semIma, secaoDe)
-          : Estrutura.mover(baseArraste, id, x, y, tolerancia, semIma, secaoDe);
+        const r = noEixo
+          ? (copiando ? Estrutura.copiarNoEixo : Estrutura.moverNoEixo)(baseArraste, id, noEixo.eixo, noEixo.mm, tolerancia, semIma, secaoDe)
+          : copiando ? Estrutura.copiarArrastando(baseArraste, id, x, y, tolerancia, semIma, secaoDe)
+            : Estrutura.mover(baseArraste, id, x, y, tolerancia, semIma, secaoDe);
         previa = copiando ? null : r.estrutura;
         copiaEmCurso = copiando ? r : null;
         guias = planoZ === undefined ? r.guias : r.guias.map(g => ({ ...g, z: planoZ }));

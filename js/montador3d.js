@@ -6,7 +6,7 @@
 // que se copie, desloca a câmera). No toque, arrastar move na vista "frente". Peça bloqueada não é alcançada por ponteiro nenhum (clique, menu, toque ou cursor): o ponteiro passa por ela.
 // Câmera (gestos3d.js): botão do meio ou Alt + arrastar gira (só na livre); com Shift desloca (nas duas); um dedo gira.
 // Gizmo de mover (gizmo3d.js): na UMA peça escolhida e solta, setas dos 3 eixos; arrastar uma seta (mouse ou dedo) move
-// só naquele eixo pelo mesmo avisos.aoArrastar (com Shift, copia no eixo). Sem Gizmo3D carregado, tudo segue como antes.
+// só naquele eixo pelo mesmo avisos.aoArrastar, que recebe também { eixo, mm } (com Shift, copia no eixo). Sem Gizmo3D carregado, tudo segue como antes.
 // ==========================================================================
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
@@ -463,6 +463,7 @@
       }
       const z = (c.cotas[0] && c.cotas[0].de.z) || 0;
       for (const g of c.guias) {
+        if (g.eixo !== 'x' && g.eixo !== 'y') continue; // guia de profundidade não tem linha na vista
         const gz = g.z === undefined ? z : g.z;
         const pontos = g.eixo === 'x' ? [{ x: g.mm, y: q.y0, z: gz }, { x: g.mm, y: q.y1, z: gz }] : [{ x: q.x0, y: g.mm, z: gz }, { x: q.x1, y: g.mm, z: gz }];
         c.grupo.add(linha(T, pontos, CORES.guia, true));
@@ -500,13 +501,13 @@
     }
 
     // ----- gizmo de mover (gizmo3d.js): na UMA peça escolhida, solta e que anda em algum eixo; tamanho constante na tela -----
-    // Só x e y: o aoArrastar das telas recebe o centro em (x, y); a profundidade (z) aparece apagada e não se escolhe.
+    // Setas ativas = avisos.eixosDoGizmo(id) (sem ele, x e y); as outras aparecem apagadas e não se escolhem.
     function colocarGizmo() {
       const antes = c.gizmo && c.gizmo.id;
       c.gizmo = null;
       if (!Gizmo || !c.grupo || !c.camera) return;
       const k = Gizmo.pecaDoGizmo(c.caixas, arrastavel);
-      const ativos = k && !k.rotacao ? (avisos.eixosDoGizmo ? avisos.eixosDoGizmo(k.id) || [] : ['x', 'y']).filter(e => e === 'x' || e === 'y') : [];
+      const ativos = k && !k.rotacao ? (avisos.eixosDoGizmo ? avisos.eixosDoGizmo(k.id) || [] : ['x', 'y']).filter(e => e === 'x' || e === 'y' || e === 'z') : [];
       if (!ativos.length) { c.gizmoSobre = null; return; }
       if (antes !== k.id) c.gizmoSobre = null;
       const centro = { x: k.x, y: k.y, z: k.z }, h = tamanho().h;
@@ -797,7 +798,8 @@
         if (t === null) return; // olhando ao longo do eixo: a peça fica onde estava
         const novo = { ...a.centro };
         novo[a.eixo] += t - a.t0;
-        avisos.aoArrastar(a.id, novo.x, novo.y, e.altKey, a.copia, a.plano);
+        // o 7º argumento ({ eixo, mm }) leva também a profundidade; quem não o usa segue com (x, y)
+        avisos.aoArrastar(a.id, novo.x, novo.y, e.altKey, a.copia, a.plano, { eixo: a.eixo, mm: novo[a.eixo] });
         return;
       }
       const p = a.plano === undefined ? ponto(e.clientX, e.clientY) : ponto3d(e.clientX, e.clientY, a.plano);

@@ -300,19 +300,22 @@
   }
   function desbloquearTudo(est) { const m = copia(est); delete m.bloqueadas; return m; }
 
-  // (x, y) = onde o centro da barra deve ficar. As barras presas a ela acompanham (as refs não mudam).
-  function mover(est, id, x, y, tolerancia, semIma, secaoDe) {
+  // Núcleo de mover: alvo = { x?, y?, z? } (centro desejado), só nos eixos dados. As barras presas a ela acompanham.
+  //  - eixo cruzado (u, v): a barra anda inteira, dentro da caixa, com ímã na caixa e nas faces/centros das outras barras;
+  //  - eixo da própria barra: o comprimento vem dos apoios, então ela vai de vão em vão: as pontas se prendem de novo
+  //    aos apoios em volta do centro pedido (como inserirBarra), sem ímã; sem apoio, a face da caixa (nunca sai dela).
+  function moverNosEixos(est, id, alvo, eixos, tolerancia, semIma, secaoDe) {
     const m = copia(est), b = barraDe(m, id), guias = [];
     if (!b || bloqueada(m, id)) return { estrutura: m, guias };
     const r = resolver(m, secaoDe), atual = r.barras.find(q => q.id === id);
     if (!temMedida(atual)) return { estrutura: m, guias };
-    const dim = dimDe(m), ponto = { x, y }, presas = presasA(m, id);
+    const dim = dimDe(m), presas = presasA(m, id);
     // alvos do ímã: a caixa e as outras barras (menos as que andam junto com esta)
     const outras = r.barras.filter(q => q.id !== id && !presas.includes(q.id) && temMedida(q));
-    for (const a of MOVE[b.eixo]) {
-      if (!Number.isFinite(ponto[a])) continue;
+    for (const a of eixos) {
+      if (a === b.eixo || !Number.isFinite(alvo[a])) continue;
       const med = atual[a + '1'] - atual[a + '0'];
-      let inicio = ponto[a] - med / 2;
+      let inicio = alvo[a] - med / 2;
       if (!semIma) {
         const candidatos = [0, dim[a], dim[a] / 2, ...outras.flatMap(q => [q[a + '0'], q[a + '1'], centroDe(q, a)])];
         let melhor = null;
@@ -325,26 +328,66 @@
       }
       posicionar(m, b, a, inicio, med);
     }
+    if (eixos.includes(b.eixo) && Number.isFinite(alvo[b.eixo])) vaoNoEixo(m, b, alvo[b.eixo], [id, ...presas], secaoDe);
     reencaixar(m, [id, ...presas], secaoDe);
     return { estrutura: m, guias };
   }
 
-  // eixos em que mover() leva a barra (gizmo de mover): os de MOVE; bloqueada ou que não existe: nenhum
+  // barra no próprio eixo: prende as pontas aos apoios do vão (entre duas barras que cruzam a linha dela, ou a caixa)
+  // que contém c; vão que daria comprimento inválido ou barra fora da caixa é pulado (vai para o válido mais perto).
+  // Nenhum válido: as pontas ficam como estavam.
+  function vaoNoEixo(m, b, c, ignorar, secaoDe) {
+    const e = b.eixo, dim = dimDe(m)[e], antes = { ini: b.ini, fim: b.fim };
+    const r = resolver(m, secaoDe), linha = linhaDe(r.barras.find(q => q.id === b.id), e);
+    const marcos = [0, ...r.barras.filter(q => !ignorar.includes(q.id) && cruza(q, e, linha)).map(q => centroDe(q, e)), dim]
+      .filter((v, i, l) => l.indexOf(v) === i).sort((p, q) => p - q);
+    const vaos = [];
+    for (let i = 0; i + 1 < marcos.length; i++) vaos.push((marcos[i] + marcos[i + 1]) / 2);
+    const dentro = (i) => marcos[i] <= c && c <= marcos[i + 1];
+    const ordem = vaos.map((meio, i) => ({ meio, d: dentro(i) ? -1 : Math.abs(meio - c) })).sort((p, q) => p.d - q.d);
+    for (const { meio } of ordem) {
+      for (const p of PONTAS) b[p] = { ref: apoio(r, e, linha, p, meio, ignorar), ligacao: antes[p] ? antes[p].ligacao : m.ligacaoPadrao };
+      const rb = resolver(m, secaoDe).barras.find(q => q.id === b.id);
+      if (temMedida(rb) && !rb.erro) return;
+    }
+    b.ini = antes.ini; b.fim = antes.fim;
+  }
+
+  // arrasto livre (Ctrl + arrastar): (x, y) = onde o centro da barra deve ficar, nos eixos de MOVE (o plano de sempre)
+  function mover(est, id, x, y, tolerancia, semIma, secaoDe) {
+    const b = barraDe(est, id);
+    return moverNosEixos(est, id, { x, y }, b ? MOVE[b.eixo] : [], tolerancia, semIma, secaoDe);
+  }
+
+  // gizmo de mover: só o eixo dado ('x' | 'y' | 'z'), mm = onde o centro da barra deve ficar nesse eixo
+  function moverNoEixo(est, id, eixo, mm, tolerancia, semIma, secaoDe) {
+    if (!EIXOS.includes(eixo)) return { estrutura: copia(est), guias: [] };
+    return moverNosEixos(est, id, { [eixo]: mm }, [eixo], tolerancia, semIma, secaoDe);
+  }
+
+  // eixos do gizmo de mover: toda barra anda nos três (altura, largura, profundidade); bloqueada ou que não existe: nenhum
   function eixosDoMover(est, id) {
     const b = barraDe(est, id);
-    return !b || bloqueada(est, id) || !MOVE[b.eixo] ? [] : MOVE[b.eixo].slice();
+    return !b || bloqueada(est, id) ? [] : EIXOS.slice();
   }
 
   const mesmaCaixa = (a, b) => a.eixo === b.eixo && ['x0', 'x1', 'y0', 'y1', 'z0', 'z1'].every(k => a[k] === b[k]);
 
   // arrastar copiando: a original fica. (x, y) = centro da cópia. Cópia exatamente sobre uma barra igual não é criada.
   function copiarArrastando(est, id, x, y, tolerancia, semIma, secaoDe) {
+    return copiarCom(est, id, (base, cid) => mover(base, cid, x, y, tolerancia, semIma, secaoDe), secaoDe);
+  }
+  // copiar pela seta do gizmo: a cópia anda só no eixo dado
+  function copiarNoEixo(est, id, eixo, mm, tolerancia, semIma, secaoDe) {
+    return copiarCom(est, id, (base, cid) => moverNoEixo(base, cid, eixo, mm, tolerancia, semIma, secaoDe), secaoDe);
+  }
+  function copiarCom(est, id, andar, secaoDe) {
     const nada = (guias = [], fantasmas = []) => ({ estrutura: copia(est), guias, id: null, ids: [], fantasmas });
     const b = barraDe(est, id);
     if (!b || bloqueada(est, id)) return nada();
     const base = copia(est), c = { ...copia(b), id: base.proximoId++ };
     base.barras.push(c);
-    const movida = mover(base, c.id, x, y, tolerancia, semIma, secaoDe), m = movida.estrutura;
+    const movida = andar(base, c.id), m = movida.estrutura;
     const r = resolver(m, secaoDe), f = r.barras.find(q => q.id === c.id);
     const fantasmas = temMedida(f) ? [f] : [];
     if (!temMedida(f)) return nada(movida.guias, fantasmas);
@@ -544,7 +587,7 @@
   return {
     MEDIDA_MAX, LIGACOES, GIROS, CRUZADOS, EIXOS,
     inteiro, novo, secaoDaBarra, secaoOrientada, resolver,
-    inserirBarra, mover, eixosDoMover, copiarArrastando, duplicar, apagar, girar, virar, trocarProduto, digitarSecao, mudarLigacao,
+    inserirBarra, mover, moverNoEixo, eixosDoMover, copiarArrastando, copiarNoEixo, duplicar, apagar, girar, virar, trocarProduto, digitarSecao, mudarLigacao,
     redimensionar, bloquear, bloqueada, desbloquearTudo, folgas, afastar, serializar, restaurar,
     // reaproveitados do montador de móveis
     historico: Movel && Movel.historico, ima

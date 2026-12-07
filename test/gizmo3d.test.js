@@ -112,7 +112,7 @@ test('arrastar pela seta usa o mover de sempre: o centro só anda no eixo e resp
   assert.ok(pf.y1 <= fora.caixa.y1, 'prateleira dentro do móvel');
 });
 
-test('eixosDoMover: bloqueada ou inexistente não anda; lateral só no próprio eixo; estrutura segue MOVE', () => {
+test('eixosDoMover: bloqueada ou inexistente não anda; lateral só no próprio eixo; na estrutura, os três eixos', () => {
   const movel = { pecas: [{ id: 1, tipo: 'lateral' }, { id: 2, tipo: 'prateleira' }, { id: 3, tipo: 'fundo' }, { id: 4, tipo: 'divisoria' }], bloqueadas: [2] };
   assert.deepStrictEqual(Movel.eixosDoMover(movel, 1), ['x']);
   assert.deepStrictEqual(Movel.eixosDoMover(movel, 2), []);
@@ -120,9 +120,93 @@ test('eixosDoMover: bloqueada ou inexistente não anda; lateral só no próprio 
   assert.deepStrictEqual(Movel.eixosDoMover(movel, 4), ['x', 'y']);
   assert.deepStrictEqual(Movel.eixosDoMover(movel, 99), []);
   const est = { barras: [{ id: 1, eixo: 'x' }, { id: 2, eixo: 'y' }, { id: 3, eixo: 'z' }, { id: 4, eixo: 'x' }], bloqueadas: [4] };
-  assert.deepStrictEqual(Estrutura.eixosDoMover(est, 1), ['y']);
-  assert.deepStrictEqual(Estrutura.eixosDoMover(est, 2), ['x']);
-  assert.deepStrictEqual(Estrutura.eixosDoMover(est, 3), ['x', 'y']);
+  // estrutura: toda barra anda nos três eixos pela seta
+  assert.deepStrictEqual(Estrutura.eixosDoMover(est, 1), ['x', 'y', 'z']);
+  assert.deepStrictEqual(Estrutura.eixosDoMover(est, 2), ['x', 'y', 'z']);
+  assert.deepStrictEqual(Estrutura.eixosDoMover(est, 3), ['x', 'y', 'z']);
   assert.deepStrictEqual(Estrutura.eixosDoMover(est, 4), []);
   assert.deepStrictEqual(Estrutura.eixosDoMover(est, 9), []);
+});
+
+// ---- estrutura: mover pela seta nos 3 eixos (Estrutura.moverNoEixo) ----
+const QUAD = { largura: 20, altura: 20, contorno: [[0, 0], [20, 0], [20, 20], [0, 20]], vazados: [] };
+const secaoDe = () => QUAD;
+const caixaEst = () => Estrutura.novo({ altura: '800', largura: '1200', profundidade: '400', inicio: 'caixa', ligacao: '90', produto: 'P20', acabamento: '', secao: { largura: 20, altura: 20 } }, secaoDe).estrutura;
+const rb = (est, id) => Estrutura.resolver(est, secaoDe).barras.find(b => b.id === id);
+const inserir = (est, eixo, x, y) => { const r = Estrutura.inserirBarra(est, eixo, x, y, secaoDe); assert.ok(r.ok, r.erro); return r; };
+
+test('estrutura: montante (barra em pé) sobe e desce pela seta, de vão em vão, sem sair da caixa', () => {
+  let est = caixaEst();
+  est = inserir(est, 'x', 600, 400).estrutura;            // travessa do meio, na altura 400
+  const m = inserir(est, 'y', 300, 200); est = m.estrutura; // montante curto: da travessa de baixo até a do meio
+  const antes = rb(est, m.id);
+  assert.ok(antes.y1 <= 400 && !antes.erro);
+  const subiu = Estrutura.moverNoEixo(est, m.id, 'y', 600, 0, true, secaoDe).estrutura;
+  const s = rb(subiu, m.id);
+  assert.ok(s.y0 >= 400 && s.y1 <= 800 && !s.erro, 'subiu para o vão de cima');
+  assert.strictEqual(s.x0, antes.x0); assert.strictEqual(s.z0, antes.z0); // só a altura mudou
+  const desceu = rb(Estrutura.moverNoEixo(subiu, m.id, 'y', 100, 0, true, secaoDe).estrutura, m.id);
+  assert.deepStrictEqual([desceu.y0, desceu.y1], [antes.y0, antes.y1]);
+  // além da caixa: fica no último vão, nunca fora
+  const alto = rb(Estrutura.moverNoEixo(est, m.id, 'y', 99999, 0, true, secaoDe).estrutura, m.id);
+  assert.ok(alto.y1 <= 800 && !alto.erro);
+});
+
+test('estrutura: barra de profundidade anda na profundidade', () => {
+  let est = caixaEst();
+  const t = inserir(est, 'x', 600, 400); est = t.estrutura;
+  est = Estrutura.moverNoEixo(est, t.id, 'z', 150, 0, true, secaoDe).estrutura; // travessa a 150 mm do fundo
+  const p = inserir(est, 'z', 600, 400); est = p.estrutura;
+  const antes = rb(est, p.id);
+  assert.ok(antes.z0 >= 150 && !antes.erro, 'da travessa até a face da frente');
+  const depois = rb(Estrutura.moverNoEixo(est, p.id, 'z', 50, 0, true, secaoDe).estrutura, p.id);
+  assert.ok(depois.z0 >= 0 && depois.z1 <= 150 && !depois.erro, 'foi para trás da travessa');
+  assert.strictEqual(depois.x0, antes.x0); assert.strictEqual(depois.y0, antes.y0);
+});
+
+test('estrutura: travessa anda na largura e na profundidade', () => {
+  let est = caixaEst();
+  est = inserir(est, 'y', 600, 400).estrutura;            // montante do meio, na frente
+  const t = inserir(est, 'x', 300, 400); est = t.estrutura; // travessa entre o montante da esquerda e o do meio
+  const antes = rb(est, t.id);
+  assert.ok(antes.x1 <= 600);
+  const lado = rb(Estrutura.moverNoEixo(est, t.id, 'x', 900, 0, true, secaoDe).estrutura, t.id);
+  assert.ok(lado.x0 >= 600 && lado.x1 <= 1200 && !lado.erro, 'foi para o vão da direita');
+  assert.strictEqual(lado.y0, antes.y0);
+  const fundo = rb(Estrutura.moverNoEixo(est, t.id, 'z', 150, 0, true, secaoDe).estrutura, t.id);
+  assert.strictEqual(fundo.z0 + 10, 150);
+  assert.strictEqual(fundo.y0, antes.y0);
+  assert.ok(!fundo.erro && fundo.z0 >= 0);
+});
+
+test('estrutura: ímã na seta da profundidade, cópia pela seta e desfazer', () => {
+  let est = caixaEst();
+  const t = inserir(est, 'x', 600, 400); est = t.estrutura;
+  const r = Estrutura.moverNoEixo(est, t.id, 'z', 195, 10, false, secaoDe);
+  assert.strictEqual((rb(r.estrutura, t.id).z0 + rb(r.estrutura, t.id).z1) / 2, 200, 'preso no meio da profundidade');
+  assert.ok(r.guias.some(g => g.eixo === 'z' && g.mm === 200));
+  const semIma = Estrutura.moverNoEixo(est, t.id, 'z', 195, 10, true, secaoDe);
+  assert.strictEqual((rb(semIma.estrutura, t.id).z0 + rb(semIma.estrutura, t.id).z1) / 2, 195);
+  // cópia no eixo: a original fica
+  const c = Estrutura.copiarNoEixo(est, t.id, 'z', 100, 0, true, secaoDe);
+  assert.strictEqual(c.ids.length, 1);
+  assert.deepStrictEqual(rb(c.estrutura, t.id), rb(est, t.id));
+  assert.strictEqual((rb(c.estrutura, c.id).z0 + rb(c.estrutura, c.id).z1) / 2, 100);
+  // bloqueada não anda
+  const bloq = Estrutura.bloquear(est, t.id);
+  assert.deepStrictEqual(rb(Estrutura.moverNoEixo(bloq, t.id, 'z', 100, 0, true, secaoDe).estrutura, t.id), rb(bloq, t.id));
+  // desfazer: o histórico de sempre volta ao estado antes do arraste
+  const h = Estrutura.historico(est);
+  h.aplicar(r.estrutura);
+  assert.ok(h.podeDesfazer());
+  assert.strictEqual(h.desfazer(), est);
+});
+
+test('estrutura: arrasto livre (Ctrl + arrastar) segue no plano de sempre', () => {
+  const est = caixaEst();
+  // montante da frente à esquerda (id 2: x início, z fim): o arrasto livre não muda a altura nem a profundidade
+  const antes = rb(est, 2);
+  const d = rb(Estrutura.mover(est, 2, 300, 650, 0, true, secaoDe).estrutura, 2);
+  assert.strictEqual(d.y0, antes.y0); assert.strictEqual(d.y1, antes.y1); assert.strictEqual(d.z0, antes.z0);
+  assert.strictEqual((d.x0 + d.x1) / 2, 300);
 });
