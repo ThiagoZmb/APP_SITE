@@ -745,10 +745,12 @@ const TABELAS = [
      alterado_por VARCHAR(190) NULL,
      UNIQUE KEY uq_kit_correr_nome (nome)
    ) ${OPCOES}`,
-  // biblioteca de móveis do montador: o móvel já validado (calculo/movel_salvo.js), sem preço; nada é apagado
+  // biblioteca de móveis do montador: o móvel já validado (calculo/movel_salvo.js ou, tipo estrutura, calculo/estrutura_salva.js),
+  // sem preço; nada é apagado; o nome é único entre os dois tipos
   `CREATE TABLE IF NOT EXISTS \`web_moveis\` (
      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
      nome VARCHAR(80) NOT NULL,
+     tipo VARCHAR(12) NOT NULL DEFAULT 'mdf',
      ativo TINYINT(1) NOT NULL DEFAULT 1,
      versao INT NOT NULL DEFAULT 1,
      altura INT NOT NULL,
@@ -830,6 +832,10 @@ async function instalarTabelas(pool) {
   const [[pc] = []] = await pool.execute(
     "SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'web_pesos' AND COLUMN_NAME = 'confianca'");
   if (!Number(pc?.n)) await pool.execute('ALTER TABLE web_pesos ADD COLUMN confianca VARCHAR(10) NULL AFTER origem');
+  // web_moveis criada antes do tipo (mdf | estrutura): acrescenta a coluna na tabela da web; as linhas antigas ficam mdf
+  const [[mt] = []] = await pool.execute(
+    "SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'web_moveis' AND COLUMN_NAME = 'tipo'");
+  if (!Number(mt?.n)) await pool.execute("ALTER TABLE web_moveis ADD COLUMN tipo VARCHAR(12) NOT NULL DEFAULT 'mdf' AFTER nome");
   // notas fiscais criadas antes da coluna chave_original (liberada ao cancelar): acrescenta na tabela da web
   const [[nf] = []] = await pool.execute(
     "SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'web_notas_fiscais' AND COLUMN_NAME = 'chave_original'");

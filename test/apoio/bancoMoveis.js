@@ -20,16 +20,17 @@ function bancoMoveis() {
   const semDados = ({ dados, ...k }) => k;
   const regras = [
     [/INSERT INTO web_auditoria/, (sql, [quando, quem, acao, alvo, detalhe]) => { auditoria.push({ quem, acao, alvo, detalhe: JSON.parse(detalhe) }); return { affectedRows: 1 }; }],
-    [/^SELECT id, nome, ativo, versao, altura, largura, profundidade, criado_por, criado_nome, criado_em FROM web_moveis/, (sql, params) => moveis
-      .filter(k => /criado_por = \?/.test(sql) ? k.ativo === 1 || k.criado_por === params[0] : !/WHERE ativo = 1/.test(sql) || k.ativo === 1)
+    [/^SELECT id, nome, tipo, ativo, versao, altura, largura, profundidade, criado_por, criado_nome, criado_em FROM web_moveis WHERE tipo = \?/, (sql, [tipo, criadoPor]) => moveis
+      .filter(k => k.tipo === tipo)
+      .filter(k => /criado_por = \?/.test(sql) ? k.ativo === 1 || k.criado_por === criadoPor : !/AND ativo = 1/.test(sql) || k.ativo === 1)
       .map(semDados).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))],
-    [/^SELECT id, nome, ativo, versao, altura, largura, profundidade, criado_por, criado_nome, criado_em, dados FROM web_moveis WHERE id = \?/, (sql, [id]) => moveis.filter(k => k.id === Number(id)).map(k => ({ ...k }))],
+    [/^SELECT id, nome, tipo, ativo, versao, altura, largura, profundidade, criado_por, criado_nome, criado_em, dados FROM web_moveis WHERE id = \?/, (sql, [id]) => moveis.filter(k => k.id === Number(id)).map(k => ({ ...k }))],
     [/^SELECT id, ativo FROM web_moveis WHERE LOWER\(TRIM\(nome\)\) = LOWER\(\?\) AND id <> \?/, (sql, [nome, id]) =>
       moveis.filter(k => k.id !== id && chave(k.nome) === chave(nome)).map(k => ({ id: k.id, ativo: k.ativo }))],
-    [/^INSERT INTO web_moveis/, (sql, [nome, ativo, versao, altura, largura, profundidade, dados, criado_por, criado_nome, criado_em]) => {
+    [/^INSERT INTO web_moveis/, (sql, [nome, tipo, ativo, versao, altura, largura, profundidade, dados, criado_por, criado_nome, criado_em]) => {
       nomeLivre(nome, 0);
       const id = moveis.reduce((m, k) => Math.max(m, k.id), 0) + 1;
-      moveis.push({ id, nome, ativo, versao, altura, largura, profundidade, dados, criado_por, criado_nome, criado_em });
+      moveis.push({ id, nome, tipo, ativo, versao, altura, largura, profundidade, dados, criado_por, criado_nome, criado_em });
       return { insertId: id, affectedRows: 1 };
     }],
     [/^UPDATE web_moveis SET versao = \?, altura = \?/, (sql, [versao, altura, largura, profundidade, dados, por, em, id]) => { Object.assign(achar(id), { versao, altura, largura, profundidade, dados }); return { affectedRows: 1 }; }],

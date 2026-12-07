@@ -2,14 +2,32 @@
 // Biblioteca de móveis do montador (web_moveis): móveis salvos, compartilhados pela empresa.
 // Ler e salvar um móvel novo: orcamentos.criar. Alterar (salvar por cima, renomear, desativar/reativar): o autor
 // (com orcamentos.criar) ou moveis_biblioteca.gerir. Nada é apagado; não há dinheiro nem tabela do VB.
+// Dois tipos na mesma tabela (coluna tipo): mdf (montador de móveis) e estrutura (alumínio + vidro); o nome é único entre os dois.
+// O corpo sempre manda o desenho no campo movel; cada tipo tem o seu validador; o tipo de uma linha nunca muda.
 // Regras: docs/regras/montador-movel.md
 // ==========================================================================
 const { emTransacao, ErroUsuario, agoraLocal } = require('./transacao');
-const { validarNome, validarMovel, resumo } = require('../calculo/movel_salvo');
+const MovelSalvo = require('../calculo/movel_salvo');
+const EstruturaSalva = require('../calculo/estrutura_salva');
+const { validarNome } = MovelSalvo;
+
+// adaptador por tipo: os dois validadores devolvem o desenho em chaves diferentes
+const TIPOS = {
+  mdf: { validar: MovelSalvo.validarMovel, chave: 'movel', resumo: MovelSalvo.resumo },
+  estrutura: { validar: EstruturaSalva.validarEstrutura, chave: 'estrutura', resumo: EstruturaSalva.resumo }
+};
+const TIPO_INVALIDO = 'Tipo de móvel inválido.';
+// ausente = mdf; outro valor (ou nome herdado do Object) = null
+const tipoDe = v => v === undefined ? 'mdf' : (typeof v === 'string' && Object.hasOwn(TIPOS, v) ? v : null);
+// valida o desenho pelo tipo: { ok, desenho } | { ok:false, erros }
+function validarDesenho(tipo, v) {
+  const t = TIPOS[tipo], r = t.validar(v);
+  return r.ok ? { ok: true, desenho: r[t.chave] } : r;
+}
 
 const VER = ['orcamentos.criar'];
 const ALTERAR = [{ algum: ['orcamentos.criar', 'moveis_biblioteca.gerir'] }];
-const COLUNAS = 'id, nome, ativo, versao, altura, largura, profundidade, criado_por, criado_nome, criado_em';
+const COLUNAS = 'id, nome, tipo, ativo, versao, altura, largura, profundidade, criado_por, criado_nome, criado_em';
 
 function idValido(v) {
   const n = typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : NaN;
@@ -24,7 +42,7 @@ const nomeRepetido = (nome, desativado) => new ErroUsuario(409,
 const gere = req => !!req.acesso?.permissoes?.has('moveis_biblioteca.gerir');
 const podeAlterar = (req, linha) => gere(req) ||
   (!!req.acesso?.permissoes?.has('orcamentos.criar') && Number(linha.criado_por) === Number(req.user.id));
-const publico = (req, l) => ({ id: Number(l.id), nome: l.nome, ativo: !!Number(l.ativo), versao: Number(l.versao),
+const publico = (req, l) => ({ id: Number(l.id), nome: l.nome, tipo: l.tipo, ativo: !!Number(l.ativo), versao: Number(l.versao),
   altura: Number(l.altura), largura: Number(l.largura), profundidade: Number(l.profundidade),
   autor: l.criado_nome, criadoEm: l.criado_em, podeAlterar: podeAlterar(req, l) });
 
@@ -59,11 +77,13 @@ function registrarMoveis({ rota, pool }) {
   };
 
   rota('get', '/moveis', VER, async (req, res) => {
+    const tipo = tipoDe(req.query.tipo);
+    if (!tipo) return recusar(res, [TIPO_INVALIDO]);
     try {
-      let where = ' WHERE ativo = 1', params = [];
+      let where = ' WHERE tipo = ? AND ativo = 1', params = [tipo];
       if (req.query.todos === '1') {
-        if (gere(req)) where = '';
-        else { where = ' WHERE (ativo = 1 OR criado_por = ?)'; params = [req.user.id]; }
+        if (gere(req)) where = ' WHERE tipo = ?';
+        else { where = ' WHERE tipo = ? AND (ativo = 1 OR criado_por = ?)'; params = [tipo, req.user.id]; }
       }
       const [linhas] = await pool.execute(`SELECT ${COLUNAS} FROM web_moveis${where} ORDER BY nome`, params);
       res.json({ moveis: linhas.map(l => publico(req, l)) });
@@ -81,34 +101,39 @@ function registrarMoveis({ rota, pool }) {
   });
 
   rota('post', '/moveis', VER, async (req, res) => {
+    const tipo = tipoDe(req.body?.tipo);
+    if (!tipo) return recusar(res, [TIPO_INVALIDO]);
     const nome = validarNome(req.body?.nome);
-    const m = validarMovel(req.body?.movel);
+    const m = validarDesenho(tipo, req.body?.movel);
     if (!nome.ok || !m.ok) return recusar(res, [...(nome.ok ? [] : [nome.erro]), ...(m.ok ? [] : m.erros)]);
     const r = await emTransacao(pool, res, 'POST /moveis', async conn => {
       await conferirNome(conn, nome.nome, 0);
-      const { altura, largura, profundidade } = m.movel;
+      const { altura, largura, profundidade } = m.desenho;
       const { insertId } = await gravarNome(conn, nome.nome,
-        'INSERT INTO web_moveis (nome, ativo, versao, altura, largura, profundidade, dados, criado_por, criado_nome, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [nome.nome, 1, 1, altura, largura, profundidade, JSON.stringify(m.movel), req.user.id, quem(req), agoraLocal()]);
-      await auditar(conn, req, 'movel_biblioteca_criado', nome.nome, { id: insertId, ...resumo(m.movel) });
+        'INSERT INTO web_moveis (nome, tipo, ativo, versao, altura, largura, profundidade, dados, criado_por, criado_nome, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [nome.nome, tipo, 1, 1, altura, largura, profundidade, JSON.stringify(m.desenho), req.user.id, quem(req), agoraLocal()]);
+      await auditar(conn, req, 'movel_biblioteca_criado', nome.nome, { id: insertId, ...TIPOS[tipo].resumo(m.desenho) });
       return { id: insertId, versao: 1 };
     });
     if (r) res.status(201).json(r);
   });
 
-  // a versão enviada é a que a pessoa viu: se outra gravou no meio, nada é sobrescrito
+  // a versão enviada é a que a pessoa viu: se outra gravou no meio, nada é sobrescrito.
+  // O desenho é validado pelo tipo da LINHA (o tipo do corpo é ignorado; uma linha nunca muda de tipo).
   rota('put', '/moveis/:id', ALTERAR, async (req, res) => {
     const id = idValido(req.params.id);
     if (!id) return naoEncontrado(res);
-    const m = validarMovel(req.body?.movel);
-    if (!m.ok) return recusar(res, m.erros);
-    if (!Number.isInteger(req.body.versao)) return recusar(res, [SEM_VERSAO]);
+    if (!Number.isInteger(req.body?.versao)) return recusar(res, [SEM_VERSAO]);
     const r = await emTransacao(pool, res, 'PUT /moveis/:id', async conn => {
       const l = await travar(conn, req, id, req.body.versao);
-      const versao = req.body.versao + 1, { altura, largura, profundidade } = m.movel;
+      const tipo = Object.hasOwn(TIPOS, l.tipo) ? l.tipo : 'mdf';
+      const m = validarDesenho(tipo, req.body.movel);
+      if (!m.ok) throw new ErroUsuario(400, m.erros.join(' '), { erros: m.erros });
+      const versao = req.body.versao + 1, { altura, largura, profundidade } = m.desenho;
       await conn.execute('UPDATE web_moveis SET versao = ?, altura = ?, largura = ?, profundidade = ?, dados = ?, alterado_por = ?, alterado_em = ? WHERE id = ?',
-        [versao, altura, largura, profundidade, JSON.stringify(m.movel), quem(req), agoraLocal(), id]);
-      await auditar(conn, req, 'movel_biblioteca_alterado', l.nome, { id, versaoPara: versao, antes: resumo(JSON.parse(l.dados)), depois: resumo(m.movel) });
+        [versao, altura, largura, profundidade, JSON.stringify(m.desenho), quem(req), agoraLocal(), id]);
+      const resumo = TIPOS[tipo].resumo;
+      await auditar(conn, req, 'movel_biblioteca_alterado', l.nome, { id, versaoPara: versao, antes: resumo(JSON.parse(l.dados)), depois: resumo(m.desenho) });
       return { id, versao };
     });
     if (r) res.json(r);
