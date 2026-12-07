@@ -99,6 +99,29 @@ test('editar: medidas, posição e espessura', () => {
   const fundo = editar(caixa(), 5, 'altura', '500');
   assert.deepEqual([bloco(fundo, 5).y0, bloco(fundo, 5).y1], [18, 518]);
 });
+test('espessura: a face do lado de fora do móvel fica parada e a peça diminui para dentro', () => {
+  const m = caixa(); // laterais 1 e 2, tampo 3, base 4; largura 800, altura 1200
+  const esq = editar(m, 1, 'espessura', '15');
+  assert.deepEqual([bloco(esq, 1).x0, bloco(esq, 1).x1], [0, 15]);
+  assert.equal(bloco(esq, 3).x0, 15, 'o tampo acompanha a face interna');
+  const dir = editar(m, 2, 'espessura', '15');
+  assert.deepEqual([bloco(dir, 2).x0, bloco(dir, 2).x1], [785, 800]);
+  assert.equal(bloco(dir, 3).x1, 785);
+  const tampo = editar(m, 3, 'espessura', '15');
+  assert.deepEqual([bloco(tampo, 3).y0, bloco(tampo, 3).y1], [1185, 1200]);
+  const base = editar(m, 4, 'espessura', '15');
+  assert.deepEqual([bloco(base, 4).y0, bloco(base, 4).y1], [0, 15]);
+});
+test('espessura: lateral levada para a outra borda (Ctrl + arrastar) mantém a face daquela borda', () => {
+  const praEsquerda = M.mover(caixa(), 2, 9, 600, 10, true).movel; // a lateral direita (presa no fim) foi para a esquerda
+  assert.deepEqual([bloco(praEsquerda, 2).x0, bloco(praEsquerda, 2).x1], [0, 18]);
+  const e = editar(praEsquerda, 2, 'espessura', '15');
+  assert.deepEqual([bloco(e, 2).x0, bloco(e, 2).x1], [0, 15]);
+  const praDireita = M.mover(caixa(), 1, 791, 600, 10, true).movel; // a esquerda (presa no início) foi para a direita
+  assert.deepEqual([bloco(praDireita, 1).x0, bloco(praDireita, 1).x1], [782, 800]);
+  const d = editar(praDireita, 1, 'espessura', '12');
+  assert.deepEqual([bloco(d, 1).x0, bloco(d, 1).x1], [788, 800]);
+});
 test('prender o lado de cima das portas numa prateleira interna muda a altura da pilha toda', () => {
   const p = inserir(caixa(), 'prateleira', 400, 791);
   assert.deepEqual([bloco(p.movel, p.id).y0, bloco(p.movel, p.id).y1], [782, 800]);

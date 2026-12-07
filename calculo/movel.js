@@ -377,7 +377,11 @@
     if (campo === 'espessura') {
       if (p.espessura === 0) return falha('A divisão de frentes não tem chapa.');
       if (!ESPESSURAS.includes(v)) return falha(`Espessura de MDF: ${ESPESSURAS.join(', ')} mm.`);
+      // fica parada a face do lado da borda do móvel mais próxima; a peça cresce ou diminui para dentro
+      const [a0, a1] = faixaDe(caixa, p), lo = caixa[eixo + '0'], hi = caixa[eixo + '1'];
+      const inicio = a0 - lo <= hi - a1 ? a0 : a1 - v;
       p.espessura = v;
+      porPosicao(m, p, inicio);
     } else if (campo === 'posicao') {
       const max = caixa[eixo + '1'] - caixa[eixo + '0'] - p.espessura;
       if (v > max) return falha(`A posição vai de 0 a ${max} mm.`);
