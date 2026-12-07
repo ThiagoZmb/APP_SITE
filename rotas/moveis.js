@@ -36,8 +36,14 @@ function idValido(v) {
 const recusar = (res, erros) => res.status(400).json({ error: erros.join(' '), erros });
 const naoEncontrado = res => res.status(404).json({ error: 'Móvel não encontrado.' });
 const SEM_VERSAO = 'Informe a versão do móvel que está sendo alterado.';
-const nomeRepetido = (nome, desativado) => new ErroUsuario(409,
-  `Já existe um móvel chamado "${nome}"${desativado ? ' (desativado)' : ''}. Escolha outro nome.`, { erro: 'nome_repetido' });
+// o nome é único entre os tipos: se o outro é do outro tipo (fora da lista que a pessoa vê), a mensagem diz qual é
+const DO_OUTRO_TIPO = {
+  estrutura: (nome, desativado) => `Já existe uma estrutura de alumínio chamada "${nome}"${desativado ? ' (desativada)' : ''}. Escolha outro nome.`,
+  mdf: (nome, desativado) => `Já existe um móvel de MDF chamado "${nome}"${desativado ? ' (desativado)' : ''}. Escolha outro nome.`
+};
+const nomeRepetido = (nome, desativado, tipoOutro, tipo) => new ErroUsuario(409,
+  tipo && tipoOutro && tipoOutro !== tipo && DO_OUTRO_TIPO[tipoOutro] ? DO_OUTRO_TIPO[tipoOutro](nome, desativado)
+    : `Já existe um móvel chamado "${nome}"${desativado ? ' (desativado)' : ''}. Escolha outro nome.`, { erro: 'nome_repetido' });
 
 const gere = req => !!req.acesso?.permissoes?.has('moveis_biblioteca.gerir');
 const podeAlterar = (req, linha) => gere(req) ||
@@ -46,9 +52,9 @@ const publico = (req, l) => ({ id: Number(l.id), nome: l.nome, tipo: l.tipo, ati
   altura: Number(l.altura), largura: Number(l.largura), profundidade: Number(l.profundidade),
   autor: l.criado_nome, criadoEm: l.criado_em, podeAlterar: podeAlterar(req, l) });
 
-async function conferirNome(conn, nome, id) {
-  const [[outro]] = await conn.execute('SELECT id, ativo FROM web_moveis WHERE LOWER(TRIM(nome)) = LOWER(?) AND id <> ?', [nome, id]);
-  if (outro) throw nomeRepetido(nome, !Number(outro.ativo));
+async function conferirNome(conn, nome, id, tipo) {
+  const [[outro]] = await conn.execute('SELECT id, ativo, tipo FROM web_moveis WHERE LOWER(TRIM(nome)) = LOWER(?) AND id <> ?', [nome, id]);
+  if (outro) throw nomeRepetido(nome, !Number(outro.ativo), outro.tipo, tipo);
 }
 // o índice único decide quando duas pessoas gravam o mesmo nome ao mesmo tempo
 async function gravarNome(conn, nome, sql, params) {
@@ -107,7 +113,7 @@ function registrarMoveis({ rota, pool }) {
     const m = validarDesenho(tipo, req.body?.movel);
     if (!nome.ok || !m.ok) return recusar(res, [...(nome.ok ? [] : [nome.erro]), ...(m.ok ? [] : m.erros)]);
     const r = await emTransacao(pool, res, 'POST /moveis', async conn => {
-      await conferirNome(conn, nome.nome, 0);
+      await conferirNome(conn, nome.nome, 0, tipo);
       const { altura, largura, profundidade } = m.desenho;
       const { insertId } = await gravarNome(conn, nome.nome,
         'INSERT INTO web_moveis (nome, tipo, ativo, versao, altura, largura, profundidade, dados, criado_por, criado_nome, criado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -147,7 +153,7 @@ function registrarMoveis({ rota, pool }) {
     if (!Number.isInteger(req.body.versao)) return recusar(res, [SEM_VERSAO]);
     const r = await emTransacao(pool, res, 'POST /moveis/:id/renomear', async conn => {
       const l = await travar(conn, req, id, req.body.versao);
-      await conferirNome(conn, nome.nome, id);
+      await conferirNome(conn, nome.nome, id, Object.hasOwn(TIPOS, l.tipo) ? l.tipo : 'mdf');
       const versao = req.body.versao + 1;
       await gravarNome(conn, nome.nome, 'UPDATE web_moveis SET nome = ?, versao = ?, alterado_por = ?, alterado_em = ? WHERE id = ?',
         [nome.nome, versao, quem(req), agoraLocal(), id]);

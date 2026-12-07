@@ -108,6 +108,19 @@ test('nome único entre os tipos: estrutura "Balcão" com MDF "Balcão" existent
   assert.equal(r.status, 409);
   const j = await r.json();
   assert.equal(j.erro, 'nome_repetido');
-  assert.equal(j.error, 'Já existe um móvel chamado "balcão". Escolha outro nome.');
+  // o outro é de outro tipo (não está na lista que a pessoa vê): a mensagem diz qual é
+  assert.equal(j.error, 'Já existe um móvel de MDF chamado "balcão". Escolha outro nome.');
   assert.equal(banco.moveis.length, 1);
+  // o contrário: MDF com o nome de uma estrutura
+  await chamar('/moveis', 'POST', { nome: 'Vitrine', tipo: 'estrutura', movel: estrutura() });
+  const m = await chamar('/moveis', 'POST', { nome: 'vitrine', movel: movel() });
+  assert.equal(m.status, 409);
+  const jm = await m.json();
+  assert.equal(jm.erro, 'nome_repetido');
+  assert.equal(jm.error, 'Já existe uma estrutura de alumínio chamada "vitrine". Escolha outro nome.');
+  // mesmo tipo: a mensagem de sempre
+  const e = await chamar('/moveis', 'POST', { nome: 'VITRINE', tipo: 'estrutura', movel: estrutura() });
+  assert.equal(e.status, 409);
+  assert.equal((await e.json()).error, 'Já existe um móvel chamado "VITRINE". Escolha outro nome.');
+  assert.equal(banco.moveis.length, 2);
 });

@@ -25,8 +25,8 @@ function bancoMoveis() {
       .filter(k => /criado_por = \?/.test(sql) ? k.ativo === 1 || k.criado_por === criadoPor : !/AND ativo = 1/.test(sql) || k.ativo === 1)
       .map(semDados).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))],
     [/^SELECT id, nome, tipo, ativo, versao, altura, largura, profundidade, criado_por, criado_nome, criado_em, dados FROM web_moveis WHERE id = \?/, (sql, [id]) => moveis.filter(k => k.id === Number(id)).map(k => ({ ...k }))],
-    [/^SELECT id, ativo FROM web_moveis WHERE LOWER\(TRIM\(nome\)\) = LOWER\(\?\) AND id <> \?/, (sql, [nome, id]) =>
-      moveis.filter(k => k.id !== id && chave(k.nome) === chave(nome)).map(k => ({ id: k.id, ativo: k.ativo }))],
+    [/^SELECT id, ativo, tipo FROM web_moveis WHERE LOWER\(TRIM\(nome\)\) = LOWER\(\?\) AND id <> \?/, (sql, [nome, id]) =>
+      moveis.filter(k => k.id !== id && chave(k.nome) === chave(nome)).map(k => ({ id: k.id, ativo: k.ativo, tipo: k.tipo }))],
     [/^INSERT INTO web_moveis/, (sql, [nome, tipo, ativo, versao, altura, largura, profundidade, dados, criado_por, criado_nome, criado_em]) => {
       nomeLivre(nome, 0);
       const id = moveis.reduce((m, k) => Math.max(m, k.id), 0) + 1;
