@@ -5,8 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const M = require('../calculo/movel.js');
 const F = require('../calculo/movel_frentes.js');
-const B = require('../montador_biblioteca.js');
-const S = require('../montador_simulador.js');
+const B = require('../js/montador_biblioteca.js');
+const S = require('../js/montador_simulador.js');
 const { tela } = require('./apoio/telaMontador.js');
 
 const novo = () => M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'caixote' }).movel;
@@ -121,7 +121,7 @@ test('Aberturas: o ângulo atual aparece nas propriedades; batida entre portas a
   assert.ok(t.textos('mv-propriedades').includes('110°'));
   t.no('mv-ver-aberturas').disparar('click');
   assert.ok(t.textos('mv-aberturas').some(s => new RegExp(`Bate em Porta de giro nº ${b}`).test(s)));
-  assert.equal(t.cena.caixas.find(c => c.id === a && c.tipo === 'frente').cor, require('../montador3d.js').CORES.batida);
+  assert.equal(t.cena.caixas.find(c => c.id === a && c.tipo === 'frente').cor, require('../js/montador3d.js').CORES.batida);
 });
 test('Aberturas sem frente: explica; móvel novo começa fechado', () => {
   const t = montar(novo());
@@ -143,7 +143,7 @@ test('o botão "Móveis salvos" da faixa abre a biblioteca', () => {
   assert.equal(t.no('mv-salvos').hidden, false);
 });
 test('painel e simulador sem innerHTML e sem dinheiro', () => {
-  for (const n of ['montador_simulador.js', 'montador_paineis.js', 'montador_biblioteca.js']) {
+  for (const n of ['js/montador_simulador.js', 'js/montador_paineis.js', 'js/montador_biblioteca.js']) {
     const fonte = fs.readFileSync(path.join(__dirname, '..', n), 'utf8');
     assert.doesNotMatch(fonte, /innerHTML|R\$|formatCurrency/, n);
   }

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const T = require('../corte_vidros.js');
+const T = require('../js/corte_vidros.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
@@ -200,22 +200,22 @@ test('exclusão: confirmação mais forte quando há plano conferido', () => {
 
 // ---- arquivos ----
 test('HTML: todo id usado pelo JS existe, CSP presente, três abas, scripts carregados', () => {
-  const html = ler('corte_vidros.html'), js = ler('corte_vidros.js');
+  const html = ler('corte_vidros.html'), js = ler('js/corte_vidros.js');
   const usados = [...js.matchAll(/\$\('([\w-]+)'\)/g)].map(m => m[1]);
   assert.ok(usados.length > 15);
   for (const id of new Set(usados)) assert.ok(html.includes(`id="${id}"`), `falta id="${id}" em corte_vidros.html`);
   assert.match(html, /Content-Security-Policy/);
   for (const aba of ['plano', 'retalhos', 'config']) assert.match(html, new RegExp(`data-aba="${aba}"`));
-  assert.match(html, /<script src="entregas_comum\.js/);
-  assert.match(html, /<script src="corte_vidros\.js/);
-  assert.match(html, /<script src="layout\.js/);
+  assert.match(html, /<script src="js\/entregas_comum\.js/);
+  assert.match(html, /<script src="js\/corte_vidros\.js/);
+  assert.match(html, /<script src="js\/layout\.js/);
   assert.match(html, /\.baixa-estoque \{/);
   assert.match(html, /\.chapa \{/);
   assert.match(html, /\.escolha-produto|\.escolhas/);
 });
 
 test('JS: chama cada rota do corte de vidros e usa escolhas; baixa só com permissão de estoque', () => {
-  const js = ler('corte_vidros.js');
+  const js = ler('js/corte_vidros.js');
   for (const rota of ['/corte_vidros/pedido/', '/salvar', '/corte_vidros/plano/', '/pecas', '/confirmar', '/cancelar', '/corte_vidros/config', '/corte_vidros/retalhos', '/descartar', '/corte_vidros/estoque/produtos'])
     assert.ok(js.includes(rota), `falta ${rota}`);
   assert.match(js, /metodo: 'DELETE'/);
@@ -229,14 +229,14 @@ test('JS: chama cada rota do corte de vidros e usa escolhas; baixa só com permi
 });
 
 test('JS: nenhum innerHTML recebe dado do servidor sem passar por montador que escapa', () => {
-  const js = ler('corte_vidros.js');
+  const js = ler('js/corte_vidros.js');
   const atribuicoes = [...js.matchAll(/\.innerHTML\s*=\s*([^;\n]+)/g)].map(m => m[1].trim());
   assert.ok(atribuicoes.length > 3);
   for (const a of atribuicoes) assert.match(a, /html\w+\(|esc\(|^'[^'$]*'$/, `innerHTML suspeito: ${a}`);
 });
 
 test('menu: Corte de vidros no layout com a permissão corte.ver', () => {
-  const layout = ler('layout.js');
+  const layout = ler('js/layout.js');
   assert.match(layout, /\{ href: 'corte_vidros\.html', texto: 'Corte de vidros', icone: 'corte', sub: true \}/);
   assert.match(layout, /'corte_vidros\.html': \['corte\.ver'\]/);
 });
@@ -291,7 +291,7 @@ test('seletor de produtos mostra "N chapas no estoque" por opção, com escape',
 });
 
 test('confirmar usa os avisos puros (texto fixo do retalho não usado e do plano desatualizado)', () => {
-  const js = ler('corte_vidros.js');
+  const js = ler('js/corte_vidros.js');
   assert.match(js, /textoAvisosConfirmacao/); assert.match(js, /retalhosNaoUsadosComPecas/); assert.match(js, /avisosSaldo/);
 });
 
@@ -309,7 +309,7 @@ test('lista de pedidos: filtro por número ou cliente e ligação do botão Abri
   assert.deepEqual(T.filtrarPedidos(lista, '99').map(p => p.numero), [99]);
   assert.match(T.htmlListaPedidos(lista, ''), /data-numero="99"/);
   assert.match(T.htmlListaPedidos(lista, 'zzz'), /Nenhum pedido/);
-  const html = ler('corte_vidros.html'), js = ler('corte_vidros.js');
+  const html = ler('corte_vidros.html'), js = ler('js/corte_vidros.js');
   assert.match(html, /id="btn-abrir"/); assert.match(html, /id="lista-pedidos"/); assert.match(html, /id="numero"/);
   assert.match(js, /chamar\('\/corte\/pedidos'\)/);
 });

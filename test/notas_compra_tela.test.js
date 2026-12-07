@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const N = require('../notas_compra.js');
+const N = require('../js/notas_compra.js');
 const { gerarChave } = require('./apoio/sefazFalsa');
 const { CATALOGO, PERFIS_INICIAIS } = require('../seguranca/permissoes');
 const { acrescentarPermissoesComprasNfe } = require('../seguranca/instalacao');
@@ -17,7 +17,7 @@ const CHAVE = gerarChave({ numero: 4321, serie: 2 });
 const norm = s => s.replace(/ /g, ' ');
 
 test('regra de ouro: notas_compra.js, layout.js, os módulos locais e os scripts inline das páginas compilam', () => {
-  for (const f of ['notas_compra.js', 'layout.js', 'local/sefaz.js', 'local/salvador_pdf.js']) assert.doesNotThrow(() => new vm.Script(ler(f), { filename: f }), f);
+  for (const f of ['js/notas_compra.js', 'js/layout.js', 'local/sefaz.js', 'local/salvador_pdf.js']) assert.doesNotThrow(() => new vm.Script(ler(f), { filename: f }), f);
   for (const f of ['notas_compra.html', 'movimentacao_estoque.html']) {
     const blocos = scriptsInline(ler(f));
     blocos.forEach((s, i) => assert.doesNotThrow(() => new vm.Script(s, { filename: `${f}#${i}` }), `${f} script ${i}`));
@@ -119,7 +119,7 @@ test('pasta compartilhada: linha discreta no status; 409 de trava é aviso (não
     fetch: async () => ({ ok: false, status: 409, json: async () => trava.dados }) };
   assert.equal(await N.marcarImportada(win, CHAVE), false);
   assert.deepEqual(JSON.parse(guardado[N.CHAVE_PENDENTES]), [CHAVE]);
-  const js = ler('notas_compra.js');
+  const js = ler('js/notas_compra.js');
   assert.match(js, /const leve = ehAviso\(e\); aviso\(e\.message, leve \? 'aviso' : 'erro'\); toast\(e\.message, leve \? 'info' : 'erro'\);/);
   assert.match(js, /linhaCompartilhada\(s\) \+/);
   assert.match(js, /catch \(e\) \{ if \(tentarDepois\(e\)\) resta\.push\(chave\); \}/);
@@ -134,7 +134,7 @@ test('página: CSP libera o serviço local e não tem upgrade-insecure-requests;
   assert.match(csp, /connect-src [^;]*http:\/\/127\.0\.0\.1:3917/);
   assert.doesNotMatch(csp, /upgrade-insecure-requests/);
   assert.match(h, /name="viewport"/);
-  for (const s of ['layout.js', 'notas_compra.js']) assert.ok(h.includes(`<script src="${s}`), s);
+  for (const s of ['js/layout.js', 'js/notas_compra.js']) assert.ok(h.includes(`<script src="${s}`), s);
   for (const id of ['nc-lista', 'nc-status', 'nc-aviso', 'nc-busca', 'nc-filtro', 'btn-sincronizar', 'btn-ciencia-lote', 'btn-atualizar', 'toasts']) assert.ok(h.includes(`id="${id}"`), id);
   assert.ok(h.includes('data-perm="compras_nfe.ver"') && h.includes('data-perm="compras_nfe.importar"'));
   assert.doesNotMatch(h, /\son(click|change|submit|error|load)=/);
@@ -145,19 +145,19 @@ test('entrada de estoque: CSP com o serviço local, recebe o XML da SEFAZ pelo m
   const csp = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(h)[1];
   assert.match(csp, /connect-src [^;]*http:\/\/127\.0\.0\.1:3917/);
   assert.doesNotMatch(csp, /upgrade-insecure-requests/);
-  assert.ok(h.includes('<script src="notas_compra.js'));
+  assert.ok(h.includes('<script src="js/notas_compra.js'));
   assert.match(h, /async function importarXmlEntrada\(xml, sefaz = null\)/);
   assert.match(h, /await importarXmlEntrada\(await arq\.text\(\)\)/);
   assert.match(h, /api\('\/estoque\/entrada\/xml', \{ bruto: xml, tipo: 'application\/xml' \}\)/);
   assert.match(h, /await receberNotaSefaz\(\);/);
   assert.match(h, /entrada\.numeroSefaz === numero && window\.NotasCompra\) window\.NotasCompra\.marcarImportada\(window, entrada\.chaveSefaz\)/);
   // a tela de notas de compra só monta onde existe a lista (não na entrada de estoque)
-  assert.match(ler('notas_compra.js'), /if \(document\.getElementById\('nc-lista'\)\) lib\.iniciar\(raiz\)/);
-  assert.match(ler('notas_compra.js'), /movimentacao_estoque\.html\?aba=entrada/);
+  assert.match(ler('js/notas_compra.js'), /if \(document\.getElementById\('nc-lista'\)\) lib\.iniciar\(raiz\)/);
+  assert.match(ler('js/notas_compra.js'), /movimentacao_estoque\.html\?aba=entrada/);
 });
 
 test('layout.js: item no menu (subitem do Estoque) e página no mapa com compras_nfe.ver', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.match(l, /\{ href: 'notas_compra\.html', texto: 'Notas de compra \(SEFAZ\)', icone: 'estoque', sub: true \}/);
   assert.match(l, /'notas_compra\.html': \['compras_nfe\.ver'\]/);
   const pos = h => l.indexOf("href: '" + h + "'");
@@ -225,7 +225,7 @@ test('nenhum certificado, chave privada ou configuração real no repositório',
 
 test('Ciência da operação desativada: botão em lote e por nota inativos, caixas de seleção desabilitadas, sem chamada ao serviço', () => {
   const fs = require('node:fs'), path = require('node:path');
-  const js = fs.readFileSync(path.join(__dirname, '..', 'notas_compra.js'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '..', 'js/notas_compra.js'), 'utf8');
   const html = fs.readFileSync(path.join(__dirname, '..', 'notas_compra.html'), 'utf8');
   assert.match(js, /const CIENCIA_LIBERADA = false;/);
   assert.match(js, /if \(!CIENCIA_LIBERADA \|\| !chaves\.length\) return;/);
@@ -238,7 +238,7 @@ test('Ciência da operação desativada: botão em lote e por nota inativos, cai
 
 test('tela de notas de compra começa com o filtro "Todas" (no estado e no seletor)', () => {
   const fs = require('node:fs'), path = require('node:path');
-  const js = fs.readFileSync(path.join(__dirname, '..', 'notas_compra.js'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '..', 'js/notas_compra.js'), 'utf8');
   const html = fs.readFileSync(path.join(__dirname, '..', 'notas_compra.html'), 'utf8');
   assert.match(js, /const estado = \{ notas: \[\], status: null, filtro: '', busca: ''/);
   assert.match(html, /<option value="" selected>Todas<\/option>/);

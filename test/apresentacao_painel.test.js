@@ -1,7 +1,7 @@
 // Painel da apresentação 3D: regras puras (grupos dos objetos, busca, seleção e resumos).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const P = require('../apresentacao_painel.js');
+const P = require('../js/apresentacao_painel.js');
 
 const m = (id, tipo, extra) => ({ id, tipo, visivel: true, coube: true, ...extra });
 const moveis = [m('p', 'planta'), m('x', 'foguete'), m('c1', 'cadeira'), m('g', 'geladeira'), m('ml', 'maquina-lavar'), m('mesa', 'mesa')];

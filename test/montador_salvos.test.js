@@ -165,7 +165,7 @@ test('renomear, desativar com confirmação, ver desativados e reativar', async 
 });
 
 test('a biblioteca não usa innerHTML nem mostra dinheiro; a página liga a API com o token', () => {
-  const fonte = fs.readFileSync(path.join(__dirname, '..', 'montador_salvos.js'), 'utf8');
+  const fonte = fs.readFileSync(path.join(__dirname, '..', 'js/montador_salvos.js'), 'utf8');
   assert.doesNotMatch(fonte, /innerHTML|R\$|formatCurrency/);
   const html = fs.readFileSync(path.join(__dirname, '..', 'orcamentos.html'), 'utf8');
   assert.match(html, /biblioteca: \{ enviar: enviarComStatus \}/);

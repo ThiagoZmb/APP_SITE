@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const Imp = require('../importar_itens.js');
+const Imp = require('../js/importar_itens.js');
 const { folhasDoItem } = require('../calculo/engenharia');
 const { prepararPedOrc } = require('./apoio/bancoPedOrc');
 

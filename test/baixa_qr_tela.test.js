@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const B = require('../baixa_qr.js');
+const B = require('../js/baixa_qr.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const ITEM = { codigo: 3, nome: 'Perfil 1036', unidade: 'BR', qtd: 10 };
@@ -175,10 +175,10 @@ test('fluxo: sucesso mostra o saldo novo e a leitura seguinte usa chave diferent
 test('HTML: CSP, ordem dos scripts, tema por último, campo de código, sem onclick nem cor solta', () => {
   const h = ler('baixa_qr.html');
   assert.match(h, /<meta http-equiv="Content-Security-Policy"/);
-  const iJs = h.indexOf('vendor/jsQR.js'), iApp = h.indexOf('baixa_qr.js');
+  const iJs = h.indexOf('vendor/jsQR.js'), iApp = h.indexOf('js/baixa_qr.js');
   assert.ok(iJs > 0 && iApp > iJs, 'jsQR antes de baixa_qr.js');
-  assert.ok(h.lastIndexOf('tema.css') > h.indexOf('<style') && h.lastIndexOf('tema.css') > h.lastIndexOf('</style>'), 'tema.css depois do style');
-  assert.ok(h.indexOf('tema.css') < h.indexOf('</head>'));
+  assert.ok(h.lastIndexOf('css/tema.css') > h.indexOf('<style') && h.lastIndexOf('css/tema.css') > h.lastIndexOf('</style>'), 'tema.css depois do style');
+  assert.ok(h.indexOf('css/tema.css') < h.indexOf('</head>'));
   assert.match(h, /id="codigo-manual"/);
   assert.ok(!/onclick=/i.test(h));
   const estilo = (h.match(/<style[\s\S]*?<\/style>/g) || []).join('');

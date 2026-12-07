@@ -1,7 +1,7 @@
 // 3D no quadro do orçamento: contas puras do arraste.
 const test = require('node:test');
 const assert = require('node:assert');
-const R = require('../porta3d_regras.js');
+const R = require('../js/porta3d_regras.js');
 
 const base = { altura: 1000, largura: 400, referenciaInvertida: false };
 
@@ -44,7 +44,7 @@ test('posição laranja nunca fica fina demais para ver e tocar numa montagem gr
 });
 
 // ----- entrega 2: puxador em posição livre e cotas até os limites da porta -----
-const D3p = require('../desenho3d.js');
+const D3p = require('../js/desenho3d.js');
 
 test('retângulo do puxador com distância: lateral conta do topo, topo/base da esquerda, e nunca sai da folha', () => {
   assert.deepStrictEqual(D3p.retanguloPuxador('LATERAL DIREITA SUPERIOR', 400, 1000, 10, 0, 200, 250), [390, 250, 10, 200]);

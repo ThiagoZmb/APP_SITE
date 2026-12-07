@@ -3,8 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const Cena = require('../apresentacao_cena.js');
-const Regras = require('../apresentacao_regras.js');
+const Cena = require('../js/apresentacao_cena.js');
+const Regras = require('../js/apresentacao_regras.js');
 const { dados, correr } = require('./apoio/itensApresentacao.js');
 
 const ler = nome => fs.readFileSync(path.join(__dirname, '..', nome), 'utf8');
@@ -60,11 +60,11 @@ test('sem biblioteca ou sem receita a cena é a de sempre', () => {
 });
 
 test('o espelho do cadastro reflete forte (não parece vidro fumê); o vidro comum segue como antes', () => {
-  const R = require('../apresentacao_realismo.js');
+  const R = require('../js/apresentacao_realismo.js');
   assert.equal(R.reflexoDoCadastro({ metalness: 1, roughness: 0.05 }, 0.6), 2.2);
   assert.equal(R.reflexoDoCadastro({ metalness: 0, roughness: 0.08 }, 0.6), 0.6);
   assert.equal(R.reflexoDoCadastro({ metalness: 0.9, roughness: 0.28 }, 0.8), 0.8);
-  const real = ler('apresentacao_realismo.js');
+  const real = ler('js/apresentacao_realismo.js');
   assert.equal(real.match(/reflexoDoCadastro\(m, 0\.[68]\)/g).length, 2);
 });
 
@@ -73,23 +73,23 @@ test('a tela pede a biblioteca sem travar o 3D e envia as escolhas de cor', () =
   assert.match(h, /fetchAutenticado\(`\$\{API_BASE\}\/aparencias`\)[^]{0,200}?catch[^]{0,200}?return null/);
   for (const t of ["corPerfil: val('f-cor')", "acabPux: val('f-acab-pux')", "corPux: val('f-cor-pux')"]) assert.ok(h.includes(t), t);
   for (const pagina of ['orcamentos.html', 'ambientes.html']) {
-    const p = ler(pagina), a = p.indexOf('<script src="calculo/aparencia.js'), b = p.indexOf('<script src="apresentacao_cena.js');
+    const p = ler(pagina), a = p.indexOf('<script src="calculo/aparencia.js'), b = p.indexOf('<script src="js/apresentacao_cena.js');
     assert.ok(a > 0 && a < b, pagina);
   }
 });
 
 test('o desenho obedece ao material, o realismo não o substitui e sem realismo o metal é contido', () => {
-  const d3 = ler('desenho3d.js');
+  const d3 = ler('js/desenho3d.js');
   for (const t of ['num(cx.rugosidade, 0.55)', 'num(cx.metal, 0.45)', 'userData.biblioteca', 'userData.madeira']) assert.ok(d3.includes(t), t);
-  const real = ler('apresentacao_realismo.js');
+  const real = ler('js/apresentacao_realismo.js');
   assert.match(real, /userData\.biblioteca/);
   assert.match(real, /userData\.madeira/);
-  const tela = ler('apresentacao3d.js');
+  const tela = ler('js/apresentacao3d.js');
   assert.ok(tela.includes('Math.min(c.metal, 0.3)'));
 });
 
 test('o reflexo do vidro pelo nome vale no realismo e, sem ele, o metal é contido para não ficar preto', () => {
-  assert.ok(ler('desenho3d.js').includes('userData.reflexo = cx.reflexo'));
-  assert.ok(ler('apresentacao_realismo.js').includes('m.envMapIntensity = o.userData.reflexo'));
-  assert.ok(ler('apresentacao3d.js').includes('(c.biblioteca || c.reflexo !== undefined)'));
+  assert.ok(ler('js/desenho3d.js').includes('userData.reflexo = cx.reflexo'));
+  assert.ok(ler('js/apresentacao_realismo.js').includes('m.envMapIntensity = o.userData.reflexo'));
+  assert.ok(ler('js/apresentacao3d.js').includes('(c.biblioteca || c.reflexo !== undefined)'));
 });

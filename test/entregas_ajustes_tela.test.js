@@ -4,9 +4,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { prepararEntregas } = require('./apoio/bancoEntregas');
-const E = require('../entregas.js');
-const C = require('../entregas_comum.js');
-const M = require('../minhas_entregas.js');
+const E = require('../js/entregas.js');
+const C = require('../js/entregas_comum.js');
+const M = require('../js/minhas_entregas.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
@@ -48,7 +48,7 @@ test('nomeMotorista: nome do servidor > lista carregada > #id só como último r
 });
 
 test('o detalhe usa nomeMotorista (não depende da lista de motoristas já ter sido carregada)', () => {
-  const js = ler('entregas.js');
+  const js = ler('js/entregas.js');
   assert.match(js, /linhaInfo\('Motorista', nomeMotorista\(e, estado\.motoristas\)\)/);
   assert.doesNotMatch(js, /\(estado\.motoristas \|\| \[\]\)\.find\(m => m\.codigo === e\.motoristaCodigo\)\?\.nome \|\|/);
 });
@@ -61,7 +61,7 @@ test('rotuloItem: "Item N · descrição"; sem número válido, só a descriçã
   assert.equal(C.rotuloItem({ item: null, descricao: 'Porta' }), 'Porta');
   assert.equal(C.rotuloItem({ item: 'x', descricao: 'Porta' }), 'Porta');
   assert.equal(E.textoItens([{ item: 2, descricao: 'Trilho', qtd: 1.5 }]), 'Item 2 · Trilho × 1,5');
-  const js = ler('entregas.js');
+  const js = ler('js/entregas.js');
   // o detalhe mostra o número do item num chip e a descrição escapada à parte (htmlItemDetalhe, 2026-11-12)
   assert.match(js, /itens\.map\(htmlItemDetalhe\)/);
   assert.equal(E.htmlItemDetalhe({ item: 3, descricao: '<b>Porta</b>', qtd: 2 }),
@@ -74,7 +74,7 @@ test('detalhe da equipe: itensDetalhe traz o ITEM de cada item mesmo sem divisã
   const j = await (await chamar(`/entregas/${e.id}`)).json();
   assert.deepEqual(j.itensDetalhe.map(i => [i.item, i.descricao, i.qtd]), [[1, 'Porta', 2], [6, 'Estrutura metálica editável', 1]]);
   assert.ok(!/valor|preco/i.test(JSON.stringify(j.itensDetalhe)));
-  const js = ler('entregas.js');
+  const js = ler('js/entregas.js');
   assert.match(js, /estado\.det\.itensDetalhe\.length \? estado\.det\.itensDetalhe/);
 });
 
@@ -86,7 +86,7 @@ test('motorista: o detalhe traz o número do item e o cartão mostra "Item N · 
   assert.deepEqual(d.itens.map(i => [i.item, i.descricao]), [[1, 'Porta'], [6, 'Estrutura metálica editável']]);
   assert.ok(!/valor|preco/i.test(JSON.stringify(d.itens)));
   assert.equal(M.esc, C.esc);
-  assert.match(ler('minhas_entregas.js'), /esc\(rotuloItem\(i\)\)/);
+  assert.match(ler('js/minhas_entregas.js'), /esc\(rotuloItem\(i\)\)/);
 });
 
 // ---------- 1 e 2. Atualizar e A programar ----------
@@ -98,22 +98,22 @@ test('aba "A programar": só o rótulo mudou (id, status e textos do histórico 
   const h = ler('entregas.html');
   assert.match(h, /data-aba="fila">A programar<span class="contagem" hidden>/);
   assert.doesNotMatch(h, />Fila</);
-  assert.doesNotMatch(ler('entregas.js'), /na fila, A programar|criada na fila/);
+  assert.doesNotMatch(ler('js/entregas.js'), /na fila, A programar|criada na fila/);
 });
 
 test('botão Atualizar: visível, acessível, só no clique (sem timer), com estado "Atualizando..."', () => {
-  const h = ler('entregas.html'), js = ler('entregas.js');
+  const h = ler('entregas.html'), js = ler('js/entregas.js');
   assert.match(h, /<button type="button" class="btn btn-secondary" id="btn-atualizar"[^>]*aria-label="[^"]+"/);
   assert.match(h, /class="rot">Atualizar</);
   assert.doesNotMatch(h.match(/<button[^>]*id="btn-atualizar"[^>]*>/)[0], /style=/);
   assert.match(js, /\$\('btn-atualizar'\)\.addEventListener\('click', atualizar\)/);
   assert.match(js, /'Atualizando\.\.\.'/);
   assert.doesNotMatch(js, /setInterval|setTimeout/);
-  assert.doesNotMatch(ler('entregas_comum.js'), /setInterval/);
+  assert.doesNotMatch(ler('js/entregas_comum.js'), /setInterval/);
 });
 
 test('Atualizar roda o mesmo carregamento da abertura (GET /entregas, que varre) e reabre o detalhe', () => {
-  const js = ler('entregas.js');
+  const js = ler('js/entregas.js');
   const corpo = js.slice(js.indexOf('async function atualizar()'), js.indexOf('async function recarregarTudo'));
   assert.match(corpo, /await carregar\(\)/);
   assert.match(corpo, /await abrirDetalhe\(id\)/);
@@ -125,7 +125,7 @@ test('Atualizar roda o mesmo carregamento da abertura (GET /entregas, que varre)
 test('a varredura continua só por ação do usuário: GET /entregas varre, nada por tempo', async t => {
   const { chamar } = await prepararEntregas(t);
   assert.equal((await chamar('/entregas')).status, 200);
-  assert.doesNotMatch(ler('entregas.js'), /setInterval|setTimeout/);
+  assert.doesNotMatch(ler('js/entregas.js'), /setInterval|setTimeout/);
 });
 
 test('versões ?v= dos scripts alterados subiram', () => {

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const R = require('../apresentacao_realismo.js');
+const R = require('../js/apresentacao_realismo.js');
 
 const ler = nome => fs.readFileSync(path.join(__dirname, '..', nome), 'utf8');
 const cor = () => ({ vezes: 0, convertSRGBToLinear() { this.vezes++; return this; } });
@@ -44,7 +44,7 @@ test('sombra de contato: só móvel apoiado no chão e com altura', () => {
 });
 
 test('o realismo não mexe na configuração global do Three, usada pelo outro 3D', () => {
-  const js = ler('apresentacao_realismo.js');
+  const js = ler('js/apresentacao_realismo.js');
   assert.doesNotMatch(js, /ColorManagement/);
   assert.doesNotMatch(js, /fetch\(|XMLHttpRequest|innerHTML|localStorage|TextureLoader|new Image|\.(png|jpe?g|glb)|R\$|valor|preco|preço|desconto/i);
 });
@@ -56,9 +56,9 @@ test('sem suporte do aparelho, o 3D abre como antes', () => {
 test('as duas páginas carregam o realismo antes da apresentação, e a apresentação o usa e libera', () => {
   for (const pagina of ['orcamentos.html', 'ambientes.html']) {
     const h = ler(pagina);
-    const a = h.indexOf('<script src="apresentacao_realismo.js'), b = h.indexOf('<script src="apresentacao3d.js');
+    const a = h.indexOf('<script src="js/apresentacao_realismo.js'), b = h.indexOf('<script src="js/apresentacao3d.js');
     assert.ok(a > 0 && a < b, pagina);
   }
-  const js = ler('apresentacao3d.js');
+  const js = ler('js/apresentacao3d.js');
   for (const t of ['Realismo.criar(', 'realismo.construido(', 'realismo.liberar()']) assert.ok(js.includes(t), t);
 });

@@ -7,7 +7,7 @@ const vm = require('node:vm');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');   // checkout com CRLF (autocrlf) nao quebra os trechos com \n
 const html = ler('produtos.html');
-const editor = ler('perfil_editor.js');
+const editor = ler('js/perfil_editor.js');
 
 test('produtos.html: aba "Desenho 3D" existe, começa oculta e o conteúdo fica FORA do <form> (não marca o produto como alterado)', () => {
   assert.match(html, /<button class="aba pe-oculta" data-aba="desenho3d"[^>]*>Desenho 3D<\/button>/);
@@ -21,12 +21,12 @@ test('produtos.html: aba "Desenho 3D" existe, começa oculta e o conteúdo fica 
 });
 
 test('produtos.html: scripts novos carregados na ordem certa e nenhum script inline novo', () => {
-  const ordem = ['calculo/perfil_secoes.js', 'desenho3d.js', 'calculo/perfil_traco.js', 'perfil_editor.js'].map(s => html.indexOf(`<script src="${s}`));
+  const ordem = ['calculo/perfil_secoes.js', 'js/desenho3d.js', 'calculo/perfil_traco.js', 'js/perfil_editor.js'].map(s => html.indexOf(`<script src="${s}`));
   assert.ok(ordem.every(i => i > 0), 'todos presentes');
   assert.deepEqual([...ordem].sort((a, b) => a - b), ordem, 'ordem: seções, 3D, traçado, editor');
   const inline = html.match(/<script(?![^>]*\ssrc=)[^>]*>/g) || [];
   assert.equal(inline.length, 1, 'continua um único bloco inline (o que já existia)');
-  assert.ok(html.indexOf('<script src="perfil_editor.js') < html.indexOf('<script>\n        const API_BASE'), 'editor carrega antes do script da página');
+  assert.ok(html.indexOf('<script src="js/perfil_editor.js') < html.indexOf('<script>\n        const API_BASE'), 'editor carrega antes do script da página');
   // a CSP já libera o jsDelivr (Three.js sob demanda) e não foi afrouxada
   const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
   assert.ok(csp.includes('https://cdn.jsdelivr.net'));
@@ -56,7 +56,7 @@ test('produtos.html: ganchos do editor (iniciar, produto mudou, descartar altera
 });
 
 test('perfil_editor.js: compila, permissão perfis.desenho, rotas da API e só vale para classe Perfil', () => {
-  assert.doesNotThrow(() => new vm.Script(editor, { filename: 'perfil_editor.js' }));
+  assert.doesNotThrow(() => new vm.Script(editor, { filename: 'js/perfil_editor.js' }));
   assert.doesNotThrow(() => new vm.Script(ler('calculo/perfil_traco.js'), { filename: 'perfil_traco.js' }));
   assert.match(editor, /ctx\.pode\('perfis\.desenho'\)/);
   assert.match(editor, /'\/perfil_secoes\/' \+ encodeURIComponent\(produto\.codigo\), \{ method: 'PUT'/);
@@ -66,7 +66,7 @@ test('perfil_editor.js: compila, permissão perfis.desenho, rotas da API e só v
   assert.match(editor, /Salve o produto \(classe Perfil\) antes/);
   assert.match(editor, /Remover o desenho deste perfil\?/);              // confirmação antes de apagar
   assert.match(editor, /ainda n\[aã\]o tem desenho/);                    // 404 = sem desenho; outro erro NUNCA libera gravar às cegas
-  const mod = require('../perfil_editor.js');
+  const mod = require('../js/perfil_editor.js');
   assert.equal(typeof mod.iniciar, 'function');
   assert.equal(typeof mod.produtoMudou, 'function');
   assert.equal(mod.temAlteracao(), false);
@@ -99,7 +99,7 @@ test('CSS da aba: só variáveis do tema, fundos sólidos (nada de rgba/hsla/hex
 });
 
 test('prévia: Desenho3D sob demanda (versão fixa e SRI continuam no desenho3d.js) e vidro sempre 4 mm', () => {
-  const d = ler('desenho3d.js');
+  const d = ler('js/desenho3d.js');
   assert.match(d, /three@0\.149\.0/);
   assert.match(d, /integrity: 'sha384-/);
   assert.match(editor, /raiz\.Desenho3D\.criar\(el\.cena/);

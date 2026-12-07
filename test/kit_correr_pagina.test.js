@@ -8,7 +8,7 @@ const botao = id => (new RegExp(`<button[^>]*id="${id}"[^>]*>`).exec(html) || ['
 test('quadro do kit fica na seção da porta de correr e o módulo é carregado', () => {
   const secao = html.slice(html.indexOf('class="secao-item secao-correr"'), html.indexOf('<!-- SERRALHERIA: produto'));
   for (const id of ['kit-select', 'kit-salvar', 'kit-gerenciar', 'kit-aviso']) assert.ok(secao.includes(`id="${id}"`), id);
-  assert.match(html, /<script src="kit_correr_tela\.js\?v=\d+"><\/script>/);
+  assert.match(html, /<script src="js\/kit_correr_tela\.js\?v=\d+"><\/script>/);
 });
 
 test('salvar e gerenciar só com a permissão; escolher (já aplica), não; sem botão Aplicar', () => {

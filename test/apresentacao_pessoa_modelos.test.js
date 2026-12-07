@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const P = require('../apresentacao_pessoa.js');
+const P = require('../js/apresentacao_pessoa.js');
 
 const arquivo = n => path.join(__dirname, '..', 'modelos3d', n);
 function abrir(id) {

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const T = require('../corte.js');
+const T = require('../js/corte.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
@@ -74,18 +74,18 @@ test('lista de retalhos: ações só com permissão e só para retalho disponív
 });
 
 test('HTML: todo id usado pelo JS existe, CSP presente, scripts carregados', () => {
-  const html = ler('corte.html'), js = ler('corte.js');
+  const html = ler('corte.html'), js = ler('js/corte.js');
   const usados = [...js.matchAll(/\$\('([\w-]+)'\)/g)].map(m => m[1]);
   assert.ok(usados.length > 15);
   for (const id of new Set(usados)) assert.ok(html.includes(`id="${id}"`), `falta id="${id}" em corte.html`);
   assert.match(html, /Content-Security-Policy/);
-  assert.match(html, /<script src="entregas_comum\.js/);
-  assert.match(html, /<script src="corte\.js/);
-  assert.match(html, /<script src="layout\.js/);
+  assert.match(html, /<script src="js\/entregas_comum\.js/);
+  assert.match(html, /<script src="js\/corte\.js/);
+  assert.match(html, /<script src="js\/layout\.js/);
 });
 
 test('menu: Corte de perfil no layout e no botão direito dos pedidos', () => {
-  const layout = ler('layout.js');
+  const layout = ler('js/layout.js');
   assert.match(layout, /href: 'corte\.html'/);
   assert.match(layout, /'corte\.html': \['corte\.ver'\]/);
   const painel = ler('painel_inicial.html');
@@ -198,7 +198,7 @@ test('baixa: a tela recusa grupo sem produto e produto repetido, como o servidor
 });
 
 test('baixa: a tela usa a rota de produtos do corte e envia as baixas na confirmação', () => {
-  const js = ler('corte.js'), html = ler('corte.html');
+  const js = ler('js/corte.js'), html = ler('corte.html');
   assert.match(js, /chamar\('\/corte\/estoque\/produtos'\)/);
   assert.match(js, /corpoConferencia\(linhas, naoUsados, grupos\.length \? corpoBaixas\(selecoes\) : \[\]\)/);
   assert.match(js, /pode\('estoque\.movimentar'\)/);
@@ -220,7 +220,7 @@ test('lista de pedidos: filtra por número ou cliente (sem acento), escapa HTML 
 });
 
 test('HTML: Abrir mostra a lista de pedidos, o campo de número continua digitável e o título é Corte de perfil', () => {
-  const html = ler('corte.html'), js = ler('corte.js');
+  const html = ler('corte.html'), js = ler('js/corte.js');
   assert.match(html, /id="btn-abrir"/); assert.match(html, /id="lista-pedidos"/); assert.match(html, /id="numero"/);
   assert.match(html, /<title>[^<]*Corte de perfil<\/title>/); assert.doesNotMatch(html, /<h1[^>]*>Plano de corte/);
   assert.match(js, /chamar\('\/corte\/pedidos'\)/);

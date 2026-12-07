@@ -15,8 +15,8 @@ const { desenharChecklistEntrega, novoDocumento, DECLARACAO } = require('../pdf/
 const { acrescentarPermissoesChecklistEntregas } = require('../seguranca/instalacao');
 const { CATALOGO, PERFIS_INICIAIS } = require('../seguranca/permissoes');
 const { REGEX_VALOR } = require('../seguranca/valores');
-const TELA = require('../entrega_checklist.js');
-const E = require('../entregas.js');
+const TELA = require('../js/entrega_checklist.js');
+const E = require('../js/entregas.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const paginas = buf => (buf.toString('latin1').match(/\/Type \/Page\b(?!s)/g) || []).length;
@@ -415,11 +415,11 @@ test('entrega_checklist.js (tela): mesma lista de campos do servidor, valores in
   assert.equal(TELA.MSG_SEM_ENDERECO, K.MSG_SEM_ENDERECO);
   assert.match(TELA.avisoSemEndereco(true), /Ao preencher, ele fica salvo/);
   assert.match(TELA.avisoSemEndereco(false), /Peça a quem programa/);
-  assert.match(ler('entrega_checklist.js'), /\$\('ck-gerar'\)\.disabled = est\.ocupado \|\| !ok;/);
-  assert.match(ler('entrega_checklist.js'), /r\.status === 422 \? \(msg \|\| MSG_SEM_ENDERECO\)/);
+  assert.match(ler('js/entrega_checklist.js'), /\$\('ck-gerar'\)\.disabled = est\.ocupado \|\| !ok;/);
+  assert.match(ler('js/entrega_checklist.js'), /r\.status === 422 \? \(msg \|\| MSG_SEM_ENDERECO\)/);
   assert.match(ler('entregas.html'), /id="ck-aviso-endereco" role="status" hidden/);
   // a aba do PDF abre no clique (antes do await) e o PDF vem com o token
-  const js = ler('entrega_checklist.js');
+  const js = ler('js/entrega_checklist.js');
   assert.match(js, /const aba = win\.open\('', '_blank'\);[\s\S]*await cfg\.chamar\(`\/entregas\/\$\{encodeURIComponent\(est\.id\)\}\/checklist`, \{ metodo: 'PUT'/);
   assert.match(js, /Authorization: 'Bearer ' \+ cfg\.token\(\)/);
   assert.doesNotMatch(js, /innerHTML/);
@@ -433,11 +433,11 @@ test('entregas.html: botão "Checklist de entrega" no detalhe, "Folha em branco"
   for (const id of ['ck-janela', 'ck-form', 'ck-gerar', 'ck-branco', 'ck-automatico', 'ck-fechar', 'ck-cancelar', 'ck-origem', 'ck-info', 'ck-somente-leitura', 'erro-ck']) assert.match(h, new RegExp(`id="${id}"`), id);
   assert.match(h, /id="ck-automatico" data-perm="entregas\.programar"/);
   assert.match(h, /role="dialog" aria-modal="true"/);
-  assert.match(h, /<script src="entrega_checklist\.js\?v=202611191400" defer><\/script>[\s\S]*<script src="entregas\.js\?v=202612011000" defer>/);
+  assert.match(h, /<script src="js\/entrega_checklist\.js\?v=202611191400" defer><\/script>[\s\S]*<script src="js\/entregas\.js\?v=202612011000" defer>/);
   assert.doesNotMatch(h, /\sstyle="/);
   assert.doesNotMatch(h, /R\$|valor|preço/i);
-  assert.match(ler('minhas_entregas.html'), /<script src="entrega_checklist\.js\?v=202611191400" defer><\/script>/);
-  const m = ler('minhas_entregas.js');
+  assert.match(ler('minhas_entregas.html'), /<script src="js\/entrega_checklist\.js\?v=202611191400" defer><\/script>/);
+  const m = ler('js/minhas_entregas.js');
   assert.match(m, /data-acao="checklist" data-perm="entregas\.baixar">Checklist de entrega \(PDF\)/);
   assert.match(m, /\/minhas_entregas\/\$\{encodeURIComponent\(id\)\}\/checklist\.pdf/);
 });
@@ -458,7 +458,7 @@ test('painel de detalhe: seções separadas por filete âmbar de 2px, ações ag
   assert.match(h, /prefers-reduced-motion: reduce/);
   // o cancelamento explica o que acontece antes de confirmar
   assert.match(h, /id="c-aviso"/);
-  const js = ler('entregas.js');
+  const js = ler('js/entregas.js');
   assert.match(js, /\$\('c-aviso'\)\.textContent = avisoCancelamento\(estado\.det\)/);
 });
 

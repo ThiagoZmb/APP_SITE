@@ -8,8 +8,8 @@
 // ==========================================================================
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
-  const lib = fabrica(noNode ? require('./calculo/movel.js') : raiz.Movel, noNode ? require('./calculo/movel_frentes.js') : raiz.MovelFrentes,
-    noNode ? require('./calculo/movel_aberturas.js') : raiz.MovelAberturas, noNode ? require('./gestos3d.js') : raiz.Gestos3D, raiz);
+  const lib = fabrica(noNode ? require('../calculo/movel.js') : raiz.Movel, noNode ? require('../calculo/movel_frentes.js') : raiz.MovelFrentes,
+    noNode ? require('../calculo/movel_aberturas.js') : raiz.MovelAberturas, noNode ? require('./gestos3d.js') : raiz.Gestos3D, raiz);
   if (noNode) module.exports = lib;
   else raiz.Montador3D = lib;
 })(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, Aberturas, Gestos, raiz) {

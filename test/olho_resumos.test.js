@@ -6,7 +6,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const Olho = require('../olho_resumos.js');
+const Olho = require('../js/olho_resumos.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
@@ -57,7 +57,7 @@ test('adiar ignora o que não é função', () => {
 });
 
 test('tema.css: resumos escondidos por padrão e botão com alvo de toque', () => {
-  const css = ler('tema.css');
+  const css = ler('css/tema.css');
   assert.match(css, /body:not\(\.resumos-on\) \[data-resumo\]\s*\{\s*display:\s*none\s*!important/);
   assert.match(css, /\.olho-resumos\[aria-pressed="true"\] \.olho-ico-off/);
   assert.match(css, /pointer:\s*coarse\)[^}]*min-height:\s*44px/);
@@ -66,7 +66,7 @@ test('tema.css: resumos escondidos por padrão e botão com alvo de toque', () =
 });
 
 test('olho_resumos.js: sem inline, sem armazenamento e com o rótulo acessível', () => {
-  const js = ler('olho_resumos.js');
+  const js = ler('js/olho_resumos.js');
   assert.doesNotMatch(js, /localStorage|sessionStorage|indexedDB|document\.cookie/, 'decisão do dono: não persistir a escolha');
   assert.match(js, /aria-pressed/);
   assert.match(js, /Mostrar resumos/);
@@ -78,9 +78,9 @@ const PAGINAS = ['painel_inicial', 'inicio', 'financeiro', 'estoque', 'produtos'
 for (const p of PAGINAS) {
   test(`${p}.html: carrega olho_resumos.js antes dos scripts, tem data-resumo e a CSP deixa o script próprio`, () => {
     const h = ler(`${p}.html`);
-    assert.match(h, /<script src="olho_resumos\.js\?v=\d+"><\/script>/, 'sem defer: OlhoResumos existe antes do script da página');
+    assert.match(h, /<script src="js\/olho_resumos\.js\?v=\d+"><\/script>/, 'sem defer: OlhoResumos existe antes do script da página');
     assert.ok(h.includes('data-resumo'));
-    assert.ok(h.indexOf('olho_resumos.js') < h.indexOf('</head>'));
+    assert.ok(h.indexOf('js/olho_resumos.js') < h.indexOf('</head>'));
     const csp = (h.match(/Content-Security-Policy" content="([^"]+)"/) || [])[1] || '';
     assert.match(csp, /script-src 'self'/);
     // nenhum resumo ficou visível por padrão por engano: todo data-resumo está num elemento de abertura (não é texto solto)
@@ -100,7 +100,7 @@ test('páginas com busca separada dos resumos adiam a carga quando escondidos', 
   assert.match(ler('estoque.html'), /OlhoResumos\.carga\(carregarTotais\)/);
   assert.match(ler('estoque.html'), /OlhoResumos\.carga\(\(\) => produtoMov/);
   assert.match(ler('cliente_analise.html'), /OlhoResumos\.carga\(renderAnalises\)/);
-  assert.match(ler('gestao.js'), /olho\.carga\(carregarPainel\)/);
+  assert.match(ler('js/gestao.js'), /olho\.carga\(carregarPainel\)/);
 });
 
 test('painel_inicial: com o olho fechado só filtros e lista; análises e indicadores só dentro de renderAnalises', () => {
@@ -132,7 +132,7 @@ test('estoque: atalhos "No mínimo"/"Em falta" na área de trabalho, faixa de fi
   assert.match(h, /\/estoque\/resumo\?parte=filtros/);
   assert.match(h, /\/estoque\/resumo\?parte=totais/);
   assert.match(h, /data-aba="movimento" data-resumo data-perm="administrativo\.ver"/, 'gráfico de movimentação do item é análise');
-  assert.match(ler('tema.css'), /\.filtro-ativo\s*\{/);
+  assert.match(ler('css/tema.css'), /\.filtro-ativo\s*\{/);
 });
 
 test('clientes e funcionários: resumo da ficha, ranking e custo total atrás do olho, botão onde se trabalha', () => {
@@ -144,11 +144,11 @@ test('clientes e funcionários: resumo da ficha, ranking e custo total atrás do
   assert.match(c, /if \(nome === 'historico' && !OlhoResumos\.visivel\(\)\) OlhoResumos\.mostrar\(\)/, 'abrir o histórico de propósito liga o olho');
   const f = ler('funcionarios.html');
   assert.match(f, /id="custo-lista" data-resumo data-valor/);
-  assert.match(f, /<script src="olho_resumos\.js\?v=\d+"><\/script>/);
+  assert.match(f, /<script src="js\/olho_resumos\.js\?v=\d+"><\/script>/);
 });
 
 test('gestão: painel só com o olho aberto; categorias do formulário seguem para quem edita', () => {
-  const js = ler('gestao.js');
+  const js = ler('js/gestao.js');
   const carregar = js.slice(js.indexOf('function carregar()'), js.indexOf('async function salvarMeta'));
   assert.match(carregar, /painelCarga\.atualizar\(\)/);
   assert.match(carregar, /if \(podeEditar\(\)\) return Promise\.all\(\[carregarOrcamento\(\)\]\)/);
@@ -199,7 +199,7 @@ test('carga adiada: duas cargas independentes não se misturam e promessa rejeit
 });
 
 test('olho_resumos.js: vários destinos (um botão por destino) e aviso de mudança', () => {
-  const js = ler('olho_resumos.js');
+  const js = ler('js/olho_resumos.js');
   assert.match(js, /querySelectorAll\('\[data-olho-destino\]'\)/);
   assert.match(js, /aoMudar/);
 });

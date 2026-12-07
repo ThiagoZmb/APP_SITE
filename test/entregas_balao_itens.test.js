@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { prepararEntregas } = require('./apoio/bancoEntregas');
-const E = require('../entregas.js');
+const E = require('../js/entregas.js');
 
 const semear = banco => {
   banco.semear.cliente();
@@ -57,7 +57,7 @@ test('falha na leitura dos itens só os omite: a lista continua 200', async t =>
 });
 
 test('textoItens (entregas_comum): linha em branco, "Itens:", bullets e "… e mais N itens"; vazio sem itens', () => {
-  const C = require('../entregas_comum.js');
+  const C = require('../js/entregas_comum.js');
   assert.equal(C.textoItens({}), '');
   assert.equal(C.textoItens({ itens: [] }), '');
   assert.equal(C.textoItens({ itens: [{ qtd: 2, texto: 'Porta' }], qtdItens: 3 }), '\n\nItens:\n• 2× Porta\n… e mais 2 itens');
@@ -66,7 +66,7 @@ test('textoItens (entregas_comum): linha em branco, "Itens:", bullets e "… e m
 
 test('o balão do calendário de Entregas acrescenta os itens ao texto atual e escapa', () => {
   const fs = require('node:fs');
-  const js = fs.readFileSync(require('node:path').join(__dirname, '..', 'entregas.js'), 'utf8');
+  const js = fs.readFileSync(require('node:path').join(__dirname, '..', 'js/entregas.js'), 'utf8');
   assert.match(js, /rotuloTipo\(e\.tipo\)\)\}\$\{C\.textoItens\(e\)\}`\)\}"/);
   assert.equal(typeof E, 'object');
 });

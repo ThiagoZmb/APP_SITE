@@ -15,7 +15,7 @@ function carregarLayout() {
     document: { readyState: 'loading', addEventListener() {}, createElement: () => ({ style: {}, setAttribute() {}, appendChild() {} }), head: { appendChild() {} }, body: { appendChild() {} } }
   };
   ctx.window = ctx; ctx.self = ctx;
-  vm.runInNewContext(ler('layout.js'), ctx);
+  vm.runInNewContext(ler('js/layout.js'), ctx);
   return ctx;
 }
 
@@ -43,7 +43,7 @@ test('PAGINAS: páginas novas com as permissões e minhas_entregas.html continua
 });
 
 test('MENU: subitens do Estoque', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.match(l, /\{ href: 'baixa_qr\.html', texto: 'Baixa por QR', icone: 'estoque', sub: true \}/);
   assert.match(l, /\{ href: 'etiquetas_qr\.html', texto: 'Etiquetas de QR', icone: 'estoque', sub: true \}/);
 });

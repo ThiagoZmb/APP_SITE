@@ -4,9 +4,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const K = require('../calendario_comum.js');
-const Mes = require('../calendario.js');
-const Dia = require('../calendario_dia.js');
+const K = require('../js/calendario_comum.js');
+const Mes = require('../js/calendario.js');
+const Dia = require('../js/calendario_dia.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
 const csp = h => h.match(/Content-Security-Policy" content="([^"]+)"/)[1];
@@ -128,8 +128,8 @@ test('alternador Em aberto | Todos marca o escolhido com aria-pressed', () => {
 function carregarMenu(permissoes, voltar) {
   global.window = { addEventListener() {}, innerWidth: 1000, abrirPdfAutenticado() {} };
   global.document = { addEventListener() {} };
-  delete require.cache[require.resolve('../inicio_menu.js')];
-  require('../inicio_menu.js');
+  delete require.cache[require.resolve('../js/inicio_menu.js')];
+  require('../js/inicio_menu.js');
   return global.window.InicioMenu.iniciar({ apiBase: 'https://api', loginUrl: 'login', token: () => 't', docDe: () => null, recarregar() {}, esc: s => s, voltar,
     pode: p => String(p).split(' ').every(x => permissoes.has(x)) });
 }
@@ -192,34 +192,34 @@ test('ligarMenu: usa o InicioMenu com o pedido da tela, recarrega a tela e só l
 
 // ---------- páginas, CSP, layout ----------
 for (const [html, js, ids] of [
-  ['calendario.html', 'calendario.js', ['cal-corpo', 'cal-titulo', 'cal-resumo', 'cal-situacao', 'cal-grade', 'cal-lista', 'user-empresa', 'user-avatar', 'user-name', 'user-cargo', 'toasts']],
-  ['calendario_dia.html', 'calendario_dia.js', ['dia-voltar', 'dia-anterior', 'dia-proximo', 'dia-hoje', 'dia-titulo', 'dia-resumo', 'dia-situacao', 'dia-lista', 'user-empresa', 'user-avatar', 'user-name', 'user-cargo', 'toasts']]
+  ['calendario.html', 'js/calendario.js', ['cal-corpo', 'cal-titulo', 'cal-resumo', 'cal-situacao', 'cal-grade', 'cal-lista', 'user-empresa', 'user-avatar', 'user-name', 'user-cargo', 'toasts']],
+  ['calendario_dia.html', 'js/calendario_dia.js', ['dia-voltar', 'dia-anterior', 'dia-proximo', 'dia-hoje', 'dia-titulo', 'dia-resumo', 'dia-situacao', 'dia-lista', 'user-empresa', 'user-avatar', 'user-name', 'user-cargo', 'toasts']]
 ]) {
   test(`${html}: CSP igual à do Início, tema.css por último com ?v=, scripts do menu, ids usados pelo JS, sem inline`, () => {
     const h = ler(html), inicio = ler('inicio.html');
     assert.equal(csp(h), csp(inicio));
     // tema.css: a última folha de estilo, com a mesma versão do Início
     const css = [...h.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
-    assert.equal(css[css.length - 1], inicio.match(/href="(tema\.css\?v=\d+)"/)[1]);
-    assert.ok(css[0].startsWith('calendario.css?v='));
-    assert.ok(h.indexOf('tema.css') > h.indexOf('calendario.css'));
+    assert.equal(css[css.length - 1], inicio.match(/href="(css\/tema\.css\?v=\d+)"/)[1]);
+    assert.ok(css[0].startsWith('css/calendario.css?v='));
+    assert.ok(h.indexOf('css/tema.css') > h.indexOf('css/calendario.css'));
     // scripts do menu do botão direito + os da tela, todos com ?v= e defer, e na ordem em que dependem uns dos outros
     const scripts = [...h.matchAll(/<script src="([^"?]+)\?v=\d+" defer><\/script>/g)].map(m => m[1]);
-    assert.deepEqual(scripts, ['situacoes.js', 'layout.js', 'entregas_comum.js', 'calendario_comum.js', 'menu_contexto.js', 'inicio_menu.js', 'escolha_data_entrega.js', 'alterar_data_pronto.js', 'calculo/desconto_pedido.js', 'desconto_pedido_tela.js', 'historico_pedido_tela.js',
-      'danfe_pedido.js', 'etiqueta_zebra.js', 'checklist_pedido.js', 'desenho_pedido.js', 'impressao_pdf.js', ...(js === 'calendario.js' ? ['calendario_lote.js'] : []), js]);
+    assert.deepEqual(scripts, ['js/situacoes.js', 'js/layout.js', 'js/entregas_comum.js', 'js/calendario_comum.js', 'js/menu_contexto.js', 'js/inicio_menu.js', 'js/escolha_data_entrega.js', 'js/alterar_data_pronto.js', 'calculo/desconto_pedido.js', 'js/desconto_pedido_tela.js', 'js/historico_pedido_tela.js',
+      'js/danfe_pedido.js', 'js/etiqueta_zebra.js', 'js/checklist_pedido.js', 'js/desenho_pedido.js', 'js/impressao_pdf.js', ...(js === 'js/calendario.js' ? ['js/calendario_lote.js'] : []), js]);
     assert.equal((h.match(/<script/g) || []).length, scripts.length, 'nenhum script inline');
     assert.doesNotMatch(h, /\son[a-z]+=/i);
     assert.doesNotMatch(h, /\sstyle=/i);
     assert.doesNotMatch(h, /data-foco-busca/);
     for (const id of ids) assert.ok(h.includes(`id="${id}"`), id);
     assert.ok(h.includes('<nav class="sidebar">') && h.includes('<meta name="viewport"'));
-    const codigo = ler(js) + ler('calendario_comum.js');
+    const codigo = ler(js) + ler('js/calendario_comum.js');
     for (const id of ids.filter(i => /^(cal|dia)-/.test(i))) assert.ok(codigo.includes(`'${id}'`) || codigo.includes(`"${id}"`), `${id} é usado pelo JS`);
   });
 }
 
 test('calendario.css: sem cores soltas (só variáveis do tema) e a grade vira lista no celular', () => {
-  const c = ler('calendario.css');
+  const c = ler('css/calendario.css');
   assert.doesNotMatch(c, /#[0-9a-fA-F]{3,8}\b/, 'nada de hex');
   assert.doesNotMatch(c, /\brgba?\(/);
   assert.doesNotMatch(c, /\bhsla?\(/);
@@ -228,7 +228,7 @@ test('calendario.css: sem cores soltas (só variáveis do tema) e a grade vira l
 });
 
 test('layout.js: item no menu logo depois de Corte de vidros (seção Comercial), em PAGINAS com pedidos.ver, subpágina acende o calendário; minhas_entregas segue por último', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.match(l, /\{ href: 'corte_vidros\.html'[^\n]*\n\s*\{ href: 'calendario\.html', texto: 'Calendário de pedidos', icone: 'calendario' \}/);
   assert.match(l, /'calendario\.html': \['pedidos\.ver'\]/);
   assert.match(l, /'calendario_dia\.html': \['pedidos\.ver'\]/);
@@ -257,7 +257,7 @@ test('Lista: dias da mesma semana (segunda a domingo) num bloco com o colchete l
 
 test('index.js registra o módulo do calendário e inicio_menu.js aceita "voltar"', () => {
   assert.match(ler('index.js'), /registrarCalendario\(\{ rota: registro\.rota, pool \}\)/);
-  assert.match(ler('inicio_menu.js'), /voltar=\$\{enc\(cfg\.voltar \|\| 'inicio\.html'\)\}/);
+  assert.match(ler('js/inicio_menu.js'), /voltar=\$\{enc\(cfg\.voltar \|\| 'inicio\.html'\)\}/);
 });
 
 test('visão em lista: um bloco por dia com pedido (data e dia da semana), uma linha "P número - cliente | cliente final"', () => {
@@ -292,10 +292,10 @@ test('alternadores: a opção escolhida tem a classe "ativo" e o contêiner não
   assert.match(K.htmlVisao('lista'), /class="toggle-btn active" data-visao="lista"/);
   assert.match(K.htmlVisao('lista'), /class="toggle-btn" data-visao="grade"/);
   assert.match(K.htmlSituacao('todos'), /class="btn btn-mini btn-primary ativo" data-sit="todos"/);
-  const js = fs.readFileSync(path.join(__dirname, '..', 'calendario.js'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '..', 'js/calendario.js'), 'utf8');
   assert.match(js, /\$\('cal-corpo'\)\.dataset\.modo = /);
   assert.doesNotMatch(js, /cal-corpo'\)\.dataset\.(visao|sit)\b/);
-  const css = fs.readFileSync(path.join(__dirname, '..', 'calendario.css'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css/calendario.css'), 'utf8');
   assert.doesNotMatch(css, /data-visao="lista"\]/);
   assert.match(css, /#cal-corpo:not\(\[data-modo="lista"\]\) \.btn-imprimir \{ display: none; \}/);
 });
@@ -381,12 +381,12 @@ test('pesquisa: campo, botões e resultado existem em calendario.html e o CSS s�
   for (const id of ['cal-busca', 'cal-busca-limpar', 'cal-busca-ant', 'cal-busca-prox', 'cal-busca-resultado']) assert.match(html, new RegExp(`id="${id}"`));
   assert.match(html, /<label for="cal-busca"/);
   assert.match(html, /id="cal-busca-resultado"[^>]*aria-live="polite"/);
-  const css = ler('calendario.css');
+  const css = ler('css/calendario.css');
   const bloco = css.slice(css.indexOf('/* pesquisa:'), css.indexOf('/* celular: lista'));
   assert.ok(bloco.length > 200);
   assert.doesNotMatch(bloco, /#[0-9a-fA-F]{3,8}\b|rgba?\(/);
   assert.match(bloco, /font-weight: 800/);   // o destaque do pedido não depende só de cor
-  assert.match(ler('calendario.js'), /cal-busca/);
+  assert.match(ler('js/calendario.js'), /cal-busca/);
 });
 
 // ---------- pesquisa: rolagem automática até o resultado ----------
@@ -407,7 +407,7 @@ test('comportamentoRolagem: suave, ou instantâneo com prefers-reduced-motion', 
 });
 
 test('calendario.js: a digitação rola até o 1º destaque visível sem mover o foco; Anterior/Próximo/Enter rolam e focam', () => {
-  const js = ler('calendario.js');
+  const js = ler('js/calendario.js');
   assert.match(js, /scrollIntoView\(\{ block: 'center', behavior: K\.comportamentoRolagem\(reduzirMovimento\(\)\) \}\)/);
   assert.match(js, /matchMedia\('\(prefers-reduced-motion: reduce\)'\)/);
   assert.match(js, /\.filter\(el => el\.offsetParent !== null\)/, 'só elemento visível (a visão escondida não conta)');
@@ -422,7 +422,7 @@ test('calendario.js: a digitação rola até o 1º destaque visível sem mover o
 });
 
 test('calendario.css: destaque com scroll-margin (topo fixo não cobre o resultado) e versões ?v= subidas juntas', () => {
-  assert.match(ler('calendario.css'), /\.etq\.achou, \.folha-linha\.achou \{ scroll-margin-block: calc\(var\(--cal-topo-tema\) \+ var\(--cal-fixo-altura\) \+ 16px\) 24px; \}/);
+  assert.match(ler('css/calendario.css'), /\.etq\.achou, \.folha-linha\.achou \{ scroll-margin-block: calc\(var\(--cal-topo-tema\) \+ var\(--cal-fixo-altura\) \+ 16px\) 24px; \}/);
   const v = h => [...h.matchAll(/calendario(?:_comum)?\.(?:css|js)\?v=(\d+)/g)].map(m => m[1]);
   const mes = v(ler('calendario.html')), diaV = v(ler('calendario_dia.html'));
   assert.equal(new Set([...mes, ...diaV]).size, 1, 'mesma versão em calendario.html e calendario_dia.html');
@@ -446,7 +446,7 @@ test('calendario.html: topo e pesquisa dentro de UMA barra #cal-fixo; a lupa tem
 });
 
 test('calendario.css: barra sticky logo abaixo do cabeçalho do tema, opaca, abaixo de menu/cabeçalho; painel sem overflow:hidden puro', () => {
-  const css = ler('calendario.css');
+  const css = ler('css/calendario.css');
   const regra = css.match(/\.cal-fixo \{([^}]*)\}/)[1];
   assert.match(regra, /position: sticky/);
   assert.match(regra, /top: var\(--cal-topo-tema\)/);
@@ -456,23 +456,23 @@ test('calendario.css: barra sticky logo abaixo do cabeçalho do tema, opaca, aba
   assert.ok(z > 0 && z < 30, 'abaixo do cabeçalho do tema (30)');
   assert.ok(z < Number(css.match(/#menu-ctx \{[^}]*z-index: (\d+)/)[1]), 'abaixo do menu do botão direito');
   assert.match(css, /:root \{ --cal-topo-tema: 24px; --cal-fixo-altura: \d+px; \}/);
-  assert.match(ler('tema.css'), /height: 24px;/, 'cabeçalho do tema segue com 24px (o top da barra)');
+  assert.match(ler('css/tema.css'), /height: 24px;/, 'cabeçalho do tema segue com 24px (o top da barra)');
   assert.match(css, /\.painel \{[^}]*overflow: clip;/, 'overflow:hidden no painel desligaria o sticky');
   assert.doesNotMatch(regra, /#[0-9a-f]{3,6}\b|rgb\(/i, 'sem cor solta');
 });
 
 test('calendario.css: lupa só dentro do campo e impressão sem barra fixa', () => {
-  const css = ler('calendario.css');
+  const css = ler('css/calendario.css');
   assert.match(css, /\.cal-busca-campo \{[^}]*flex: 1 1 260px/);
   assert.doesNotMatch(css, /\.cal-busca input \{/);
-  assert.match(ler('tema.css'), /body \.busca::before[^{]*\{[^}]*position: absolute/, 'a lupa do tema é absoluta em relação ao .busca');
+  assert.match(ler('css/tema.css'), /body \.busca::before[^{]*\{[^}]*position: absolute/, 'a lupa do tema é absoluta em relação ao .busca');
   const imp = css.slice(css.indexOf('@media print'));
   assert.match(imp, /\.cal-fixo \{ position: static;/);
   assert.match(imp, /\.cal-busca[^{]*\{ display: none !important; \}/, 'pesquisa não sai impressa');
 });
 
 test('calendario.js: mede a barra fixa (ResizeObserver, resize e antes de rolar) e grava --cal-fixo-altura', () => {
-  const js = ler('calendario.js');
+  const js = ler('js/calendario.js');
   assert.match(js, /\$\('cal-fixo'\)/);
   assert.match(js, /K\.alturaBarraFixa\(barraFixa\.getBoundingClientRect\(\)\.height\)/);
   assert.match(js, /style\.setProperty\('--cal-fixo-altura', v\)/);
@@ -506,7 +506,7 @@ test('balão: o mesmo texto (escapado) na etiqueta, na linha da lista e na linha
 test('a linha não tem mais ícones de perfil/vidro/serralheria/pintura (nenhuma das três visões)', () => {
   const p = ped(9, { comPerfil: true, comVidro: true, comSerralheria: true, comPintura: true });
   for (const h of [K.htmlEtiqueta(p, 'abertos', ''), K.htmlLinhaFolha(p, 'abertos', ''), K.htmlLinhaDia(p)]) assert.doesNotMatch(h, /itens-doc|item-doc/);
-  assert.doesNotMatch(ler('calendario.css') + ler('calendario_comum.js'), /itens-doc|item-doc/);
+  assert.doesNotMatch(ler('css/calendario.css') + ler('js/calendario_comum.js'), /itens-doc|item-doc/);
 });
 
 test('selo de entrega: marcada (data e +N), retirada, a agendar, concluída, sem entrega (pronto = aviso, produção = neutro); sem `entrega` nada aparece', () => {
@@ -545,7 +545,7 @@ test('celulasDeBusca: dias de vários meses viram um bloco único; a lista mostr
 });
 
 test('calendario.js: a pesquisa consulta o servidor com busca= (espera de 300 ms, respostas antigas descartadas) e não manda mes', () => {
-  const js = ler('calendario.js');
+  const js = ler('js/calendario.js');
   assert.match(js, /\/calendario\/pedidos\?busca=\$\{encodeURIComponent/);
   assert.match(js, /setTimeout\(\(\) => \{ executarBusca\(true\); \}, 300\)/);
   assert.match(js, /minha !== estado\.seqBusca/);

@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const D3 = require('../desenho3d.js');
+const D3 = require('../js/desenho3d.js');
 
 const por = (r, tipo) => r.caixas.filter(c => c.tipo === tipo);
 const perto = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol, `${a} != ${b}`);
@@ -171,13 +171,13 @@ test('câmera: frontal olha de +z; enquadramento cresce com a cena e diminui com
 
 test('orcamentos.html: 3D só leitura, carregado sob demanda com versão fixa e SRI; 2D e captura intactos', () => {
   const h = fs.readFileSync(path.join(__dirname, '..', 'orcamentos.html'), 'utf8');
-  assert.ok(h.includes('<script src="desenho3d.js'));
+  assert.ok(h.includes('<script src="js/desenho3d.js'));
   assert.ok(h.includes('id="cv-visualizacao"') && h.includes('id="aba-3d"'));
   assert.match(h, /desenharVisualizacao\(opcoes = \{\}\)/);
   assert.ok(h.includes("agendar3D()"));
   // o hook do 3D não roda na captura limpa do PDF
   assert.match(h, /if \(!limpo\) \{ atualizarResumoPuxador\(\); agendar3D\(\); \}/);
-  const js = fs.readFileSync(path.join(__dirname, '..', 'desenho3d.js'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '..', 'js/desenho3d.js'), 'utf8');
   assert.match(D3.BIBLIOTECAS.three.url, /^https:\/\/cdn\.jsdelivr\.net\/npm\/three@\d+\.\d+\.\d+\/build\/three\.min\.js$/);
   assert.match(D3.BIBLIOTECAS.three.integrity, /^sha384-[A-Za-z0-9+/]{64}$/);
   assert.ok(js.includes('sc.integrity') && js.includes("crossOrigin = 'anonymous'"));

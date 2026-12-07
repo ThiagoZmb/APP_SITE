@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const E = require('../entregas.js');
+const E = require('../js/entregas.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
@@ -29,7 +29,7 @@ test('decisaoGaveta: abre ao mostrar detalhe/formulário em tela estreita, fecha
 });
 
 test('entregas.js: gaveta usa o mesmo painel, histórico, Esc, foco e trava de rolagem', () => {
-  const j = ler('entregas.js');
+  const j = ler('js/entregas.js');
   assert.match(j, /decisaoGaveta\(\{ estreita: telaEstreitaAgora\(\)/);
   assert.match(j, /win\.history\.pushState\(\{ gavetaEntregas: true \}/);
   assert.match(j, /addEventListener\('popstate'/);
@@ -50,8 +50,8 @@ test('entregas.html: topo da gaveta, CSS abaixo de 1100px, empilhamento e versã
   assert.match(h, /#painel\.gaveta-aberta \{ position: fixed; inset: 0; z-index: 60;/);
   assert.match(h, /body\.gaveta-ativa \{ overflow: hidden; \}/);
   // câmera (3000), janelas (.dp-fundo 2000), menu (1000) e janela do checklist (70) ficam acima da gaveta (60); toasts acima de tudo menos a câmera
-  assert.match(ler('camera_captura.css'), /\.cc-fundo \{[^}]*z-index: 3000/);
-  assert.match(ler('tema.css'), /\.dp-fundo \{[^}]*z-index: 2000/);
+  assert.match(ler('css/camera_captura.css'), /\.cc-fundo \{[^}]*z-index: 3000/);
+  assert.match(ler('css/tema.css'), /\.dp-fundo \{[^}]*z-index: 2000/);
   assert.match(h, /#ent-menu \{[^}]*z-index: 1000/);
   assert.match(h, /\.ck-fundo \{[^}]*z-index: 70/);
   assert.match(h, /#toasts \{[^}]*z-index: 2100/);

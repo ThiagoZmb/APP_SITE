@@ -4,9 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const AG = require('../agenda_comum.js');
-const T = require('../tarefas.js');
-const A = require('../tarefas_admin.js');
+const AG = require('../js/agenda_comum.js');
+const T = require('../js/tarefas.js');
+const A = require('../js/tarefas_admin.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const H = (inicio, fim) => ({ inicio, fim });
@@ -116,19 +116,19 @@ test('telas: botão Categorias só para quem gere a lista única; "Horário…" 
   for (const f of ['tarefas.html', 'tarefas_admin.html']) {
     const h = ler(f);
     assert.match(h, /id="btn-categorias" data-perm="tarefas_admin\.usar"/, f);
-    assert.ok(h.indexOf('calculo/agenda_horario.js?v=') > 0 && h.indexOf('calculo/agenda_horario.js?v=') < h.indexOf('agenda_comum.js?v='), f + ': horário antes da parte comum');
+    assert.ok(h.indexOf('calculo/agenda_horario.js?v=') > 0 && h.indexOf('calculo/agenda_horario.js?v=') < h.indexOf('js/agenda_comum.js?v='), f + ': horário antes da parte comum');
   }
-  const ag = ler('agenda_comum.js');
+  const ag = ler('js/agenda_comum.js');
   assert.match(ag, /'Horário…'/);
   assert.match(ag, /sai da lista das duas agendas[^`]*Minha semana de todos e na Semana compartilhada[^`]*Nenhum item é apagado/);
-  for (const js of ['tarefas.js', 'tarefas_admin.js']) {
+  for (const js of ['js/tarefas.js', 'js/tarefas_admin.js']) {
     const s = ler(js);
     assert.match(s, /aoCategorias: podeGerir\(\) \? abrirCategorias : null/, js);
     assert.match(s, /aoHorario: AG\.podeHorario/, js);
     assert.match(s, /ligarRedimensionar/, js);
     assert.doesNotMatch(s, /innerHTML/, js);
   }
-  const css = ler('tema.css');
+  const css = ler('css/tema.css');
   for (const sel of ['.agenda.ag-com-grade', '.agenda .ag-grade', '.agenda .ag-col', '.agenda .ag-agora', '.ag-sombra', '.agenda .ag-hora', '.ag-puxar'])
     assert.ok(css.includes(sel), sel);
   assert.match(css, /height: calc\(24 \* 48px\)/, 'a mesma hora de 48px do AG.PX_HORA');

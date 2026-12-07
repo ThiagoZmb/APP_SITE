@@ -4,9 +4,9 @@
 // ==========================================================================
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
-  const lib = fabrica(noNode ? require('./calculo/ambiente_formato.js') : raiz.AmbienteFormato,
-    noNode ? require('./calculo/ambiente_moveis.js') : raiz.AmbienteMoveis,
-    noNode ? require('./calculo/ambiente_passeio.js') : raiz.AmbientePasseio);
+  const lib = fabrica(noNode ? require('../calculo/ambiente_formato.js') : raiz.AmbienteFormato,
+    noNode ? require('../calculo/ambiente_moveis.js') : raiz.AmbienteMoveis,
+    noNode ? require('../calculo/ambiente_passeio.js') : raiz.AmbientePasseio);
   if (noNode) module.exports = lib;
   else raiz.ApresentacaoImportados = lib;
 })(typeof self !== 'undefined' ? self : this, function (Formato, Moveis, Passeio) {

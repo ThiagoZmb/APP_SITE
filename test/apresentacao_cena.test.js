@@ -1,7 +1,7 @@
 // Apresentação 3D: montagem pura da cena (folhas, poses, ambiente).
 const test = require('node:test');
 const assert = require('node:assert');
-const C = require('../apresentacao_cena.js');
+const C = require('../js/apresentacao_cena.js');
 
 const folha = (extra = {}) => ({ largura: 800, posicoes: [], puxadorTotal: false, ladoFuro: '', ...extra });
 const dados = (extra = {}) => ({
@@ -267,7 +267,7 @@ test('mão em caminho quase parado na tela (gaveta vista de frente): arrastar pa
   assert.equal(C.arrastarArco(parado, [0, -100], 0), 0);
 });
 
-const Amb = require('../apresentacao_ambientes.js');
+const Amb = require('../js/apresentacao_ambientes.js');
 const cruzam = (a, b) => ['x', 'y', 'z'].every(k => a[k][0] < b[k][1] - 0.5 && b[k][0] < a[k][1] - 0.5);
 const volPeca = p => ({ x: [p.x - p.w / 2, p.x + p.w / 2], y: [p.y - p.h / 2, p.y + p.h / 2], z: [p.z - p.d / 2, p.z + p.d / 2] });
 const volFolha = (f, dx) => { const m = k => ({ x: 'w', y: 'h', z: 'd' }[k]); const o = { x: f.origem[0] + dx, y: f.origem[1], z: f.origem[2] };
@@ -484,7 +484,7 @@ test('furos: inverter o lado de abrir leva o furo junto', () => {
 });
 
 test('distância do puxador chega à folha da cena; virar a folha espelha o puxador de topo/base', () => {
-  const Cena2 = require('../apresentacao_cena.js');
+  const Cena2 = require('../js/apresentacao_cena.js');
   const dados = (posicoes, distancias, frente = 'Porta de giro') => ({
     frente, qtd: 1, pares: false, lados: ['Esquerda'], vao: { altura: 2000, largura: 600 }, correr: { comSistema: false, trilhos: [] },
     geo: { altura: 2000, largura: 600, puxadorReal: true, folhas: [{ largura: 600, posicoes, distancias, puxadorTotal: false }], puxador: { tem: true, tipo: 'sobreposto', tamanho: 200 }, furos: { lista: [] } }

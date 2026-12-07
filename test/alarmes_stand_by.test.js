@@ -5,8 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const T = require('../tarefas.js');
-const A = require('../tarefas_admin.js');
+const T = require('../js/tarefas.js');
+const A = require('../js/tarefas_admin.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const QUANDO = '2026-11-25 14:30';
@@ -22,7 +22,7 @@ function carregarLayout(fonte) {
 }
 
 test('layout.js: chave única desligada; alarmes.js não é carregado (religada, volta a carregar)', () => {
-  const fonte = ler('layout.js');
+  const fonte = ler('js/layout.js');
   assert.equal(fonte.match(/const ALARMES_ATIVOS = (true|false);/g).join(), 'const ALARMES_ATIVOS = false;');
   const desligado = carregarLayout(fonte);
   assert.equal(desligado.window.ALARMES_ATIVOS, false);
@@ -33,7 +33,7 @@ test('layout.js: chave única desligada; alarmes.js não é carregado (religada,
 });
 
 test('as duas telas: sem sino (e, com ele, sem horário nem editor)', () => {
-  for (const f of ['tarefas.js', 'tarefas_admin.js'])
+  for (const f of ['js/tarefas.js', 'js/tarefas_admin.js'])
     assert.match(ler(f), /if \(alarmesAtivos\(\) && q\.quadro !== 'notas'\) item\.sino = criarSino\(item\);/, f);
 });
 

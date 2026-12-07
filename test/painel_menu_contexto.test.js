@@ -21,7 +21,7 @@ test('painel_inicial: nomes do menu escapados (esc) e sem handlers inline novos'
   const bloco = h.slice(h.indexOf('menu do botão direito: ações'), h.indexOf("$('chips-sit').addEventListener"));
   assert.ok(bloco.length > 500);
   assert.ok(bloco.includes('MenuContexto.montar(itens, esc)'), 'o menu é montado por menu_contexto.js, que escapa cada rótulo');
-  assert.ok(fs.readFileSync(path.join(__dirname, '..', 'menu_contexto.js'), 'utf8').includes('esc(it.rotulo)'));
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', 'js/menu_contexto.js'), 'utf8').includes('esc(it.rotulo)'));
   assert.doesNotMatch(bloco, /onclick=|onerror=/);
 });
 

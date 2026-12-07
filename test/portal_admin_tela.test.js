@@ -18,9 +18,9 @@ test('página: CSP de tela interna, layout.js, portal_admin.js e sem handlers in
   assert.match(h, /Content-Security-Policy/);
   assert.match(h, /connect-src 'self' https:\/\/elegance-server-backend.onrender\.com/);
   assert.match(h, /name="viewport"/);
-  assert.ok(h.includes('<script src="layout.js'));
-  assert.ok(h.includes('<script src="entregas_comum.js'));
-  assert.ok(h.includes('<script src="portal_admin.js'));
+  assert.ok(h.includes('<script src="js/layout.js'));
+  assert.ok(h.includes('<script src="js/entregas_comum.js'));
+  assert.ok(h.includes('<script src="js/portal_admin.js'));
   for (const id of ['busca', 'lista-clientes', 'lista-empresas', 'lista-usuarios', 'form-convite', 'convite-email', 'caixa-link', 'campo-link', 'btn-copiar']) {
     assert.ok(h.includes(`id="${id}"`), id);
   }
@@ -31,7 +31,7 @@ test('página: CSP de tela interna, layout.js, portal_admin.js e sem handlers in
 });
 
 test('layout.js: Portal do cliente no menu (depois de Usuários) e em PAGINAS com portal.gerir', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.equal(contar(l, /href: 'portal_admin\.html', texto: 'Portal do cliente'/g), 1);
   assert.equal(contar(l, /'portal_admin\.html': \['portal\.gerir'\]/g), 1);
   assert.ok(l.indexOf("href: 'portal_admin.html'") > l.indexOf("href: 'usuarios.html'"));
@@ -40,8 +40,8 @@ test('layout.js: Portal do cliente no menu (depois de Usuários) e em PAGINAS co
 });
 
 test('portal_admin.js: compila e só usa textContent/value para dados do servidor', () => {
-  const js = ler('portal_admin.js');
-  assert.doesNotThrow(() => new vm.Script(js, { filename: 'portal_admin.js' }));
+  const js = ler('js/portal_admin.js');
+  assert.doesNotThrow(() => new vm.Script(js, { filename: 'js/portal_admin.js' }));
   const codigo = semComentarios(js);
   assert.equal(contar(codigo, /innerHTML/g), 0, 'nenhum innerHTML');
   assert.equal(contar(codigo, /insertAdjacentHTML|outerHTML|document\.write/g), 0);
@@ -52,7 +52,7 @@ test('portal_admin.js: compila e só usa textContent/value para dados do servido
 });
 
 test('portal_admin.js: confirm antes de suspender, reiniciar o 2º fator, desativar e remover usuário', () => {
-  const codigo = semComentarios(ler('portal_admin.js'));
+  const codigo = semComentarios(ler('js/portal_admin.js'));
   const suspender = codigo.match(/async function suspender[\s\S]*?\n    }\n/);
   const reiniciar = codigo.match(/async function reiniciar2fa[\s\S]*?\n    }\n/);
   const desativar = codigo.match(/async function desativar[\s\S]*?\n    }\n/);
@@ -80,7 +80,7 @@ test('portal_admin.js: confirm antes de suspender, reiniciar o 2º fator, desati
 });
 
 test('portal_admin.js: botões Desativar (convidado e ativo, nunca inativo) e Remover (só convidado)', () => {
-  const codigo = semComentarios(ler('portal_admin.js'));
+  const codigo = semComentarios(ler('js/portal_admin.js'));
   const lista = codigo.match(/function desenharUsuarios[\s\S]*?\n    }\n/);
   assert.ok(lista, 'desenharUsuarios encontrada');
   assert.match(lista[0], /botao\('Desativar', 'btn-perigo', \(\) => desativar\(u\)\)/);
@@ -93,7 +93,7 @@ test('portal_admin.js: botões Desativar (convidado e ativo, nunca inativo) e Re
 });
 
 test('portal_admin.js: o link do convite não vai a storage nem a console; busca com encodeURIComponent', () => {
-  const codigo = semComentarios(ler('portal_admin.js'));
+  const codigo = semComentarios(ler('js/portal_admin.js'));
   assert.equal(contar(codigo, /localStorage\.(setItem|getItem)|sessionStorage/g), 0, 'nenhum storage');
   assert.equal(contar(codigo, /console\./g), 0, 'nenhum console');
   assert.ok(contar(codigo, /encodeURIComponent\(/g) >= 2, 'encodeURIComponent na busca e nos códigos');
@@ -106,7 +106,7 @@ test('portal_admin.js: o link do convite não vai a storage nem a console; busca
 });
 
 test('portal_admin.js: usa as rotas da equipe e só oferece as ações permitidas por situação', () => {
-  const codigo = semComentarios(ler('portal_admin.js'));
+  const codigo = semComentarios(ler('js/portal_admin.js'));
   for (const r of ['/admin/portal/clientes', '/admin/portal/empresas', '/admin/portal/convites', '/reenviar_convite', '/reiniciar_2fa', '/suspender', '/reativar', '/usuarios']) {
     assert.ok(codigo.includes(r), r);
   }

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const T = require('../calculo/perfil_traco.js');
 const PS = require('../calculo/perfil_secoes.js');
-const D3 = require('../desenho3d.js');
+const D3 = require('../js/desenho3d.js');
 
 const perto = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} != ${b}`);
 const COM_IMA = { tolMm: 0.5, ima: true };

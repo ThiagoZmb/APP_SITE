@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const fonte = fs.readFileSync(path.join(__dirname, '..', 'layout.js'), 'utf8');
+const fonte = fs.readFileSync(path.join(__dirname, '..', 'js/layout.js'), 'utf8');
 
 test('layout.js: SEGUNDO_PLANO é uma expressão regular válida (o fetch de TODAS as telas passa por ela)', () => {
   const linha = fonte.split(/\r?\n/).find(l => l.trim().startsWith('const SEGUNDO_PLANO ='));

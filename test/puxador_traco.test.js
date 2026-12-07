@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const T = require('../calculo/perfil_traco');
-const D3 = require('../desenho3d.js');
+const D3 = require('../js/desenho3d.js');
 
 const est = () => T.estadoDaSecao({ tipo: 'puxador', contorno: [[0, 0], [24, 0], [24, 30], [10, 30]], vazados: [], apoio: [4, 10] });
 const meta = encaixe => ({ codigo: 81, modelo: 'SOB', tipo: 'puxador', encaixe });
@@ -63,7 +63,7 @@ test('a porta de referência da prévia do puxador é um perfil de 20 mm, com ca
 });
 
 test('a prévia mostra a porta pelo lado de fora: vidro na face da frente, e o puxador nela', () => {
-  const D3 = require('../desenho3d.js'), S = require('../calculo/perfil_secoes.js');
+  const D3 = require('../js/desenho3d.js'), S = require('../calculo/perfil_secoes.js');
   const traco = require('../calculo/perfil_traco.js');
   const pux = { tipo: 'puxador', modelo: 'Pux', largura: 24, altura: 30, parede: 0.35, junta: 'reta', apoio: [0, 30],
     contorno: [[0, 0], [24, 0], [24, 4], [6, 4], [6, 30], [0, 30]], vazados: [], cores: { padrao: '#c0c4c8' } };

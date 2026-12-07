@@ -128,7 +128,7 @@ test('Cliente final (ped_orc.CLIENTE_FINAL): vem na lista, entra na busca e é c
   assert.match(rota, /p\.CLIENTE_FINAL AS cliente_final/);
   assert.match(rota, /clienteFinal: l\.cliente_final \|\| ''/);
   assert.match(rota, /OR p\.CLIENTE_FINAL LIKE \?/);
-  const tela = fs.readFileSync(path.join(__dirname, '..', 'entregas.js'), 'utf8');
+  const tela = fs.readFileSync(path.join(__dirname, '..', 'js/entregas.js'), 'utf8');
   assert.equal((tela.match(/'Cliente', 'Cliente final', 'Cidade\/UF'/g) || []).length, 4);   // fila (depois da data), ocorrências, outras, em rota
   assert.match(tela, /<td>\$\{esc\(e\.clienteFinal \|\| '-'\)\}<\/td>/);
   assert.match(tela, /e\.clienteFinal \|\| ''\)\.toLowerCase\(\)\.includes\(b\)/);

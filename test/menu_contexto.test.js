@@ -7,8 +7,8 @@ const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 function carregar() {
   global.window = {};
-  delete require.cache[require.resolve('../menu_contexto.js')];
-  require('../menu_contexto.js');
+  delete require.cache[require.resolve('../js/menu_contexto.js')];
+  require('../js/menu_contexto.js');
   return global.window.MenuContexto;
 }
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -49,28 +49,28 @@ test('montar: a permissão continua por folha (grupo só com as folhas que o usu
 });
 
 test('ligar: toque/clique abre o submenu, teclado (setas, Esc) e posição dentro da tela estão no código', () => {
-  const s = ler('menu_contexto.js');
+  const s = ler('js/menu_contexto.js');
   for (const t of ["e.key === 'ArrowRight'", "e.key === 'ArrowLeft'", "e.key === 'Escape'", "e.key === 'Tab'", "e.key === 'Home'", "e.key === 'End'", 'stopPropagation', "pointerType !== 'mouse'", 'window.innerWidth', 'r.left - w', 'aria-expanded']) assert.ok(s.includes(t), t);
 });
 
 test('telas: menu_contexto.js carregado antes de inicio_menu.js (Início e Calendário) e no painel_inicial; CSS dos submenus no tema.css', () => {
   for (const f of ['inicio.html', 'calendario.html', 'calendario_dia.html']) {
     const h = ler(f);
-    assert.ok(h.includes('<script src="menu_contexto.js?v=') && h.indexOf('<script src="menu_contexto.js') < h.indexOf('<script src="inicio_menu.js'), f);
+    assert.ok(h.includes('<script src="js/menu_contexto.js?v=') && h.indexOf('<script src="js/menu_contexto.js') < h.indexOf('<script src="js/inicio_menu.js'), f);
   }
-  assert.ok(ler('painel_inicial.html').includes('<script src="menu_contexto.js?v='));
-  const css = ler('tema.css');
+  assert.ok(ler('painel_inicial.html').includes('<script src="js/menu_contexto.js?v='));
+  const css = ler('css/tema.css');
   for (const c of ['.mc-sub', '.mc-pai', '.mc-seta']) assert.ok(css.includes(c), c);
 });
 
 test('Editar pedido / Editar orçamento: o rótulo depende do tipo da lista (painel_inicial) e é "Editar pedido" no Início/Calendário', () => {
   assert.ok(ler('painel_inicial.html').includes("ehPedido ? 'Editar pedido' : 'Editar orçamento'"));
-  assert.ok(ler('inicio_menu.js').includes("'Editar pedido'"));
-  assert.ok(!/Abrir para editar/.test(ler('inicio_menu.js') + ler('painel_inicial.html')));
+  assert.ok(ler('js/inicio_menu.js').includes("'Editar pedido'"));
+  assert.ok(!/Abrir para editar/.test(ler('js/inicio_menu.js') + ler('painel_inicial.html')));
 });
 
 test('os itens de Imprimir e de Mudar situação vêm marcados com grupo (Início e painel); nada de título "Mudar situação para"', () => {
-  for (const f of ['inicio_menu.js', 'painel_inicial.html']) {
+  for (const f of ['js/inicio_menu.js', 'painel_inicial.html']) {
     const s = ler(f);
     assert.ok(s.includes("grupo: 'Imprimir'") && s.includes("grupo: 'Mudar situação'"), f);
     assert.ok(!s.includes('Mudar situação para'), f);
@@ -78,6 +78,6 @@ test('os itens de Imprimir e de Mudar situação vêm marcados com grupo (Iníci
 });
 
 test('menu de Entregas: sem "Copiar endereço", "Copiar contato no local" nem "Ligar para o contato"', () => {
-  const s = ler('entregas.js');
+  const s = ler('js/entregas.js');
   for (const t of ['Copiar endereço', 'Copiar contato no local', "rotulo: 'Ligar para o contato'", "'copiar_endereco'", "'copiar_contato'", "case 'ligar'", 'copiarTexto']) assert.ok(!s.includes(t), t);
 });

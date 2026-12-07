@@ -11,9 +11,9 @@ const PS = require('../calculo/perfil_secoes');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');   // checkout com CRLF (autocrlf) nao quebra os trechos com \n
 const html = ler('produtos.html');
-const auto = ler('perfil_auto.js');
-const editor = ler('perfil_editor.js');
-const PA = require('../perfil_auto.js');
+const auto = ler('js/perfil_auto.js');
+const editor = ler('js/perfil_editor.js');
+const PA = require('../js/perfil_auto.js');
 const { montarTelaAuto: montarTela } = require('./apoio/telaPerfilAuto');
 
 // ================= HTML =================
@@ -47,7 +47,7 @@ test('HTML: todo id do perfil_auto.js existe uma vez só; scripts na ordem; CSP 
   assert.ok(ids.length >= 25);
   for (const id of ids) assert.equal(html.split(`id="${id}"`).length, 2, `id ${id}: presente exatamente uma vez`);
   const pos = f => { const i = html.indexOf(`<script src="${f}?v=`); assert.ok(i > 0, f); return i; };
-  const ordem = ['calculo/perfil_secoes.js', 'calculo/perfil_imagem.js', 'calculo/perfil_pixels.js', 'calculo/perfil_traco.js', 'perfil_editor.js', 'perfil_auto.js'].map(pos);
+  const ordem = ['calculo/perfil_secoes.js', 'calculo/perfil_imagem.js', 'calculo/perfil_pixels.js', 'calculo/perfil_traco.js', 'js/perfil_editor.js', 'js/perfil_auto.js'].map(pos);
   assert.ok(ordem[0] < ordem[1] && ordem[1] < ordem[2] && ordem[2] < ordem[5] && ordem[4] < ordem[5]);
   assert.ok(ordem[5] < html.indexOf('<script>\n        const API_BASE'));
   assert.equal((html.match(/<script(?![^>]*\ssrc=)[^>]*>/g) || []).length, 1);
@@ -68,7 +68,7 @@ test('CSS do fluxo: fundos sólidos do tema, nada de cor solta; sem faixa colori
 });
 
 test('perfil_auto.js: compila, não chama a leitura por IA nem envia a imagem, sem innerHTML nem cor solta; editor expõe o que ele usa', () => {
-  assert.doesNotThrow(() => new vm.Script(auto, { filename: 'perfil_auto.js' }));
+  assert.doesNotThrow(() => new vm.Script(auto, { filename: 'js/perfil_auto.js' }));
   const semComentario = auto.replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '');
   assert.ok(!/innerHTML|insertAdjacentHTML|document\.write|eval\(/.test(semComentario));
   assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(semComentario) && !/rgba?\(|hsla?\(/.test(semComentario));

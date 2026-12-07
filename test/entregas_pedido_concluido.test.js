@@ -202,7 +202,7 @@ test('/clientes/financeiro: entregaStatus projetado e pendentes sem as que só e
 // ---------------- ligações e telas ----------------
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 test('tela de Entregas: eventos "encerrada" e "reaberta" têm rótulo', () => {
-  const E = require('../entregas.js');
+  const E = require('../js/entregas.js');
   assert.equal(E.rotuloEvento('encerrada'), 'Encerrada com o pedido');
   assert.equal(E.rotuloEvento('reaberta'), 'Reaberta');
 });

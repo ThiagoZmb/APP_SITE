@@ -3,9 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const AG = require('../agenda_comum.js');
-const T = require('../tarefas.js');
-const A = require('../tarefas_admin.js');
+const AG = require('../js/agenda_comum.js');
+const T = require('../js/tarefas.js');
+const A = require('../js/tarefas_admin.js');
 const { CORES: CORES_SERVIDOR } = require('../calculo/minha_semana');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
@@ -76,7 +76,7 @@ test('modo de falha 5: só linha salva e sem nada pendente se arrasta; a atualiz
   assert.equal(AG.podeAtualizar({ arrastando: false, menuAberto: false, janelaAberta: false }), true);
   for (const k of ['arrastando', 'menuAberto', 'janelaAberta']) assert.equal(AG.podeAtualizar({ arrastando: false, menuAberto: false, janelaAberta: false, [k]: true }), false, k);
   // e a tela confere de novo depois da resposta (o arraste pode ter começado enquanto a consulta ia e voltava)
-  assert.match(ler('tarefas_admin.js'), /geracao !== estado\.geracao \|\| !Array\.isArray\(r\.linhas\) \|\| !podeAtualizar\(\)/);
+  assert.match(ler('js/tarefas_admin.js'), /geracao !== estado\.geracao \|\| !Array\.isArray\(r\.linhas\) \|\| !podeAtualizar\(\)/);
 });
 
 test('rolagem automática perto da borda e rótulo do mês', () => {
@@ -192,23 +192,23 @@ test('compartilhada: atualização automática leva a linha para o lugar novo qu
 
 // ---------- segurança e visual ----------
 test('XSS: nome de categoria e texto só por textContent/value; sem innerHTML; rotas certas em cada tela', () => {
-  for (const f of ['agenda_comum.js', 'tarefas.js', 'tarefas_admin.js']) assert.doesNotMatch(ler(f), /innerHTML|insertAdjacentHTML|outerHTML|document\.write/, f);
-  const ag = ler('agenda_comum.js');
+  for (const f of ['js/agenda_comum.js', 'js/tarefas.js', 'js/tarefas_admin.js']) assert.doesNotMatch(ler(f), /innerHTML|insertAdjacentHTML|outerHTML|document\.write/, f);
+  const ag = ler('js/agenda_comum.js');
   assert.doesNotMatch(ag, /minha_semana|semana_admin/, 'a parte comum não conhece rota');
-  assert.match(ler('tarefas.js'), /'\/minha_semana\/categorias'/);
-  assert.match(ler('tarefas_admin.js'), /'\/semana_admin\/categorias'/);
-  assert.doesNotMatch(ler('tarefas.js'), /semana_admin/);
-  assert.doesNotMatch(ler('tarefas_admin.js'), /['`]\/minha_semana/);
+  assert.match(ler('js/tarefas.js'), /'\/minha_semana\/categorias'/);
+  assert.match(ler('js/tarefas_admin.js'), /'\/semana_admin\/categorias'/);
+  assert.doesNotMatch(ler('js/tarefas.js'), /semana_admin/);
+  assert.doesNotMatch(ler('js/tarefas_admin.js'), /['`]\/minha_semana/);
   assert.match(ag, /setPointerCapture/);
   assert.match(ag, /pointercancel/);
   assert.match(ag, /'Escape'/);
   // sem biblioteca externa: só o módulo próprio do horário (calculo/agenda_horario.js, o mesmo do servidor)
-  assert.doesNotMatch(ag, /import |require\((?!'\.\/calculo\/agenda_horario\.js'\))|https?:\/\//, 'sem biblioteca externa');
+  assert.doesNotMatch(ag, /import |require\((?!'\.\.\/calculo\/agenda_horario\.js'\))|https?:\/\//, 'sem biblioteca externa');
 });
 
 // contraste WCAG lido do tema.css: texto sobre a faixa (tinta escura) e sobre a faixa concluída (Tinta Média), nas 10 cores e na neutra
 test('tema.css: 10 cores + neutra como variáveis; texto da faixa e da concluída com contraste AA (>= 4,5:1)', () => {
-  const css = ler('tema.css');
+  const css = ler('css/tema.css');
   const v = nome => { const m = new RegExp(`--${nome}:\\s*(#[0-9a-f]{6})`, 'i').exec(css); assert.ok(m, nome); return m[1]; };
   const lum = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
   const razao = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
@@ -226,8 +226,8 @@ test('tema.css: 10 cores + neutra como variáveis; texto da faixa e da concluíd
 });
 
 test('alarmes continuam em stand by e com o código no lugar', () => {
-  assert.match(ler('layout.js'), /const ALARMES_ATIVOS = false;/);
-  for (const f of ['tarefas.js', 'tarefas_admin.js']) {
+  assert.match(ler('js/layout.js'), /const ALARMES_ATIVOS = false;/);
+  for (const f of ['js/tarefas.js', 'js/tarefas_admin.js']) {
     const js = ler(f);
     assert.match(js, /function abrirEditor\(item\)/);
     assert.match(js, /alarmar: q =>/);

@@ -4,8 +4,8 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { prepararEntregas } = require('./apoio/bancoEntregas');
 const { hojeLocal } = require('../rotas/transacao');
-const K = require('../camera_captura.js');
-const M = require('../minhas_entregas.js');
+const K = require('../js/camera_captura.js');
+const M = require('../js/minhas_entregas.js');
 
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 1)]);
 const PASSADA = '2026-11-10';

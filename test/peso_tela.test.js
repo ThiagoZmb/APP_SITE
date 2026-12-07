@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const P = require('../peso_tela.js');
+const P = require('../js/peso_tela.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n'); // autocrlf do Windows não pode quebrar as buscas por texto
 const porta = (mudar = {}) => ({ frente: 'Porta de giro', qtd: 2, altura: 2000, largura: 500, furos: { lista: [], lados: [] }, detalhes: { perfil: 'P' },
@@ -72,7 +72,7 @@ test('itemDoFormulario: só porta com perfil, altura e largura', () => {
 test('orcamentos.html: elementos do peso (item em montagem, lista, total), script e consulta', () => {
   const h = ler('orcamentos.html');
   for (const trecho of ['id="grupo-peso-item"', 'id="f-peso-item"', 'id="grupo-peso-doc"', 'id="tot-peso"', 'class="peso-item"', 'data-peso="${i}"',
-    '<script src="peso_tela.js', '/peso/itens', 'cachePeso', 'seqPesoLista', 'seqPesoForm', 'atualizarPesoLista()', 'atualizarPesoForm()'])
+    '<script src="js/peso_tela.js', '/peso/itens', 'cachePeso', 'seqPesoLista', 'seqPesoForm', 'atualizarPesoLista()', 'atualizarPesoForm()'])
     assert.ok(h.includes(trecho), trecho);
   // a falha da consulta só esconde o peso
   assert.match(h, /catch \{ \/\* sem peso agora/);

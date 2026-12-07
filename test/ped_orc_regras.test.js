@@ -137,7 +137,7 @@ async function orcamentoAberto(t, itens) {
   const aberto = await (await ctx.chamar(`/ped_orc/Orçamento/${numero}`)).json();
   return { ...ctx, numero, aberto };
 }
-const RegrasTela = require('../regras_tela');
+const RegrasTela = require('../js/regras_tela');
 // corpo do jeito que a tela monta (gravar() em orcamentos.html usa RegrasTela.origemNoCorpo)
 const corpoConverte = (aberto, numero, itens) => corpo({ origemConversao: { tipo: 'Orçamento', numero, impressao: aberto.impressao },
   itens: itens.map(it => ({ ...it, valorTela: it.valor, confirmacoes: [], ...RegrasTela.origemNoCorpo(it, true) })) });

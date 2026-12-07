@@ -3,8 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const L = require('../calendario_lote.js');
-const K = require('../calendario_comum.js');
+const L = require('../js/calendario_lote.js');
+const K = require('../js/calendario_comum.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
 const ped = (numero, extra = {}) => ({ numero, cliente: 'Cliente ' + numero, clienteFinal: '', situacao: 'Em Produção', classe: 'producao', atrasado: false, ...extra });
@@ -140,9 +140,9 @@ test('htmlLinhaFolha: sem seleção ligada não tem caixa; com seleção tem cai
 
 test('calendario.html: carrega o lote antes do calendario.js, tem a barra e o resumo; o lote só chama rotas já existentes e só liga com a permissão', () => {
   const h = ler('calendario.html');
-  assert.ok(h.indexOf('calendario_lote.js') > 0 && h.indexOf('calendario_lote.js') < h.indexOf('src="calendario.js'));
+  assert.ok(h.indexOf('js/calendario_lote.js') > 0 && h.indexOf('js/calendario_lote.js') < h.indexOf('src="js/calendario.js'));
   assert.ok(h.includes('id="cal-lote"') && h.includes('id="cal-lote-resumo"'));
-  const js = ler('calendario.js');
+  const js = ler('js/calendario.js');
   assert.ok(js.includes('/data_pronto`') && js.includes('/situacao`'));
   assert.ok(!js.includes('/lote'));   // nenhuma rota nova
   assert.ok(js.includes("pode('pedidos.data_pronto')") && js.includes("pode('pedidos.situacao')"));

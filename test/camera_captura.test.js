@@ -3,7 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const K = require('../camera_captura.js');
+const K = require('../js/camera_captura.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
@@ -286,7 +286,7 @@ test('paginas: CSP ja cobre blob: e a camera; modulo carregado antes dos scripts
     assert.doesNotMatch(h, /Permissions-Policy/); // nenhuma politica bloqueando camera nas paginas
     assert.match(h, /camera_captura\.css\?v=\d+/);
   }
-  const js = ler('camera_captura.js');
+  const js = ler('js/camera_captura.js');
   assert.doesNotMatch(js, /geolocation|getCurrentPosition/);
   assert.match(js, /playsinline/); assert.match(js, /muted/);
   const idx = ler('index.js');

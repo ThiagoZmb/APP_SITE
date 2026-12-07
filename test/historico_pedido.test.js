@@ -148,7 +148,7 @@ function ambiente(resposta) {
   const sandbox = { window: { location: {} }, document: doc, localStorage: { removeItem() {} },
     fetch: async (url, opcoes) => { chamadas.push({ url, opcoes }); return resposta; } };
   sandbox.window.window = sandbox.window;
-  vm.runInNewContext(ler('historico_pedido_tela.js'), sandbox, { filename: 'historico_pedido_tela.js' });
+  vm.runInNewContext(ler('js/historico_pedido_tela.js'), sandbox, { filename: 'js/historico_pedido_tela.js' });
   return { sandbox, doc, chamadas };
 }
 const todos = (n, acc = []) => { acc.push(n); (n.children || []).forEach(c => typeof c === 'object' && todos(c, acc)); return acc; };
@@ -201,21 +201,21 @@ test('tela: formatação de data e hora tolera formato inesperado', () => {
 
 // ---------- ligação estática: menus, páginas, estilo ----------
 test('menus: "Histórico do pedido" com pedidos.ver em inicio_menu.js e painel_inicial.html; scripts carregados com a versão nova', () => {
-  assert.match(ler('inicio_menu.js'), /add\('pedidos\.ver', '[^']+', 'Histórico do pedido', \(\) => window\.HistoricoPedido\.abrir\(\{ numero: n,/);
+  assert.match(ler('js/inicio_menu.js'), /add\('pedidos\.ver', '[^']+', 'Histórico do pedido', \(\) => window\.HistoricoPedido\.abrir\(\{ numero: n,/);
   assert.match(ler('painel_inicial.html'), /if \(ehPedido\) \{ sep\(\); add\('pedidos\.ver', '[^']+', 'Histórico do pedido', \(\) => window\.HistoricoPedido\.abrir\(/);
   for (const f of ['inicio.html', 'calendario.html', 'calendario_dia.html', 'painel_inicial.html']) {
     const h = ler(f);
-    assert.match(h, /<script src="historico_pedido_tela\.js\?v=202611171200" defer><\/script>/, f);
-    assert.ok(h.indexOf('desconto_pedido_tela.js') < h.indexOf('historico_pedido_tela.js'), f);
+    assert.match(h, /<script src="js\/historico_pedido_tela\.js\?v=202611171200" defer><\/script>/, f);
+    assert.ok(h.indexOf('js/desconto_pedido_tela.js') < h.indexOf('js/historico_pedido_tela.js'), f);
   }
-  assert.doesNotThrow(() => new vm.Script(ler('historico_pedido_tela.js'), { filename: 'historico_pedido_tela.js' }));
+  assert.doesNotThrow(() => new vm.Script(ler('js/historico_pedido_tela.js'), { filename: 'js/historico_pedido_tela.js' }));
 });
 
 test('menu do início: o item aparece só com pedidos.ver, também em pedido cancelado, e não é o último quando há entrega', () => {
   global.window = { addEventListener() {}, innerWidth: 1000, abrirPdfAutenticado() {} };
   global.document = { addEventListener() {} };
-  delete require.cache[require.resolve('../inicio_menu.js')];
-  require('../inicio_menu.js');
+  delete require.cache[require.resolve('../js/inicio_menu.js')];
+  require('../js/inicio_menu.js');
   const menu = permissoes => global.window.InicioMenu.iniciar({ apiBase: 'https://api', loginUrl: 'login', token: () => 't', docDe: () => null, recarregar() {}, esc: s => s,
     pode: p => String(p).split(' ').every(x => permissoes.has(x)) });
   const rot = it => it.filter(x => x.rotulo).map(x => x.rotulo);
@@ -227,7 +227,7 @@ test('menu do início: o item aparece só com pedidos.ver, também em pedido can
 });
 
 test('visual: sem style= nem cor solta no JS, estilos hp-* no tema.css só com variáveis, cabeçalho fixo, mesma versão do tema em todas as páginas', () => {
-  const js = ler('historico_pedido_tela.js'), css = ler('tema.css');
+  const js = ler('js/historico_pedido_tela.js'), css = ler('css/tema.css');
   assert.ok(!/\.style\b|style=|cssText|#[0-9a-fA-F]{3,6}\b|rgba?\(|innerHTML|outerHTML|insertAdjacentHTML/.test(js.replace(/\/\/.*$/gm, '')), 'sem estilo, cor nem HTML cru no JS');
   const bloco = css.slice(css.indexOf('janela "Histórico do pedido"'), css.indexOf('janela "Histórico do pedido"') + 1600);
   for (const cls of ['hp-caixa', 'hp-rolagem', 'hp-tabela', 'hp-quando', 'hp-msg', 'hp-erro']) assert.match(bloco, new RegExp(`\\.${cls}\\b`), cls);

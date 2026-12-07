@@ -15,9 +15,9 @@
   // categorias, legenda, menu, "Mover para" e arraste: a parte nova, igual nas duas agendas (agenda_comum.js)
   const AG = typeof module === 'object' && module.exports ? require('./agenda_comum.js') : raiz.AgendaComum;
   // datas da repetição (a mesma conta do servidor) para a prévia da janela "Repetir..."
-  const R = typeof module === 'object' && module.exports ? require('./calculo/agenda_repeticao.js') : raiz.AgendaRepeticao;
+  const R = typeof module === 'object' && module.exports ? require('../calculo/agenda_repeticao.js') : raiz.AgendaRepeticao;
   // horário dos itens dos dias (a mesma conta do servidor): grade, ordem da lista e sobrepostos lado a lado
-  const AH = typeof module === 'object' && module.exports ? require('./calculo/agenda_horario.js') : raiz.AgendaHorario;
+  const AH = typeof module === 'object' && module.exports ? require('../calculo/agenda_horario.js') : raiz.AgendaHorario;
 
   // ordem de leitura, do teclado e da tela: da esquerda para a direita (o CSS só decide quantas colunas cabem)
   const DIAS = [['seg', 'Segunda'], ['ter', 'Terça'], ['qua', 'Quarta'], ['qui', 'Quinta'], ['sex', 'Sexta'], ['sab', 'Sábado'], ['dom', 'Domingo']];

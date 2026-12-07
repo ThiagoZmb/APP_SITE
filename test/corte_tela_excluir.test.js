@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const T = require('../corte.js');
+const T = require('../js/corte.js');
 
 test('texto de confirmação da exclusão: comum para rascunho, reforçado quando há plano conferido', () => {
   const comum = T.textoConfirmarExclusao({ pedido: { numero: 1234 }, qtdPlanosGravados: 2, qtdConferidos: 0 });
@@ -22,7 +22,7 @@ test('o botão existe no HTML, escondido até haver dado para excluir', () => {
 });
 
 test('baixa local: a tela guarda os cliques e envia em lote; botões com ícone e sem botão sólido vermelho', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', 'corte.js'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '..', 'js/corte.js'), 'utf8');
   const html = fs.readFileSync(path.join(__dirname, '..', 'corte.html'), 'utf8');
   assert.match(js, /marcas: lote\.map/);
   assert.match(js, /localStorage/);

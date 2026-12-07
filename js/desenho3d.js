@@ -19,7 +19,7 @@
 
   // seções transversais dos perfis (calculo/perfil_secoes.js): require no Node, global PerfilSecoes no navegador
   let SECOES = raiz.PerfilSecoes || null;
-  if (!SECOES && typeof require === 'function') { try { SECOES = require('./calculo/perfil_secoes.js'); } catch (_) { SECOES = null; } }
+  if (!SECOES && typeof require === 'function') { try { SECOES = require('../calculo/perfil_secoes.js'); } catch (_) { SECOES = null; } }
 
   // controles das vistas 3D (gestos3d.js): require no Node, global Gestos3D no navegador
   let GESTOS = raiz.Gestos3D || null;

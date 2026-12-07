@@ -5,7 +5,7 @@
 // ==========================================================================
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
-  const lib = fabrica(noNode ? require('./calculo/aparencia.js') : raiz.Aparencia);
+  const lib = fabrica(noNode ? require('../calculo/aparencia.js') : raiz.Aparencia);
   if (noNode) module.exports = lib;
   else {
     raiz.AcabamentosTela = lib;

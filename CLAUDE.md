@@ -4,7 +4,7 @@ Não havia README nem CLAUDE.md anterior; este arquivo foi gerado a partir da le
 
 > **Trabalho em andamento (branch `feat/skill-engenharia-projetos`):** antes de mexer na skill `.claude/skills/engenharia-projetos-tecnicos/`, leia `CONTEXTO_SKILL_ENGENHARIA.md` (raiz), que tem decisões, estado atual e próximos passos.
 
-> **Visual (qualquer tela, botão, tabela, modal ou cor):** antes de criar ou mexer em interface, leia `DESIGN.md` (raiz). Ele é a fonte única das regras visuais; a implementação está em `tema.css`, que toda página interna carrega por último. Use as variáveis do tema, não cores soltas, e mantenha `DESIGN.md` e `tema.css` em sincronia ao mudar o padrão.
+> **Visual (qualquer tela, botão, tabela, modal ou cor):** antes de criar ou mexer em interface, leia `DESIGN.md` (raiz). Ele é a fonte única das regras visuais; a implementação está em `css/tema.css`, que toda página interna carrega por último. Use as variáveis do tema, não cores soltas, e mantenha `DESIGN.md` e `css/tema.css` em sincronia ao mudar o padrão.
 
 > **Decisão do dono (2026-11-10): o VB deixou de ser referência.** Daqui para frente, qualquer solução nova é pensada **só para a web (HTML + API)**: "compatível com o VB", "fiel ao VB" e "não pode quebrar o VB" não são mais critério de desenho nem argumento contra uma opção; tabelas `web_*` novas e regras próprias da web são bem-vindas. As referências ao VB neste arquivo e nos comentários do código descrevem o **comportamento histórico** e continuam valendo para o que **já existe**: não mude esse comportamento, nem apague ou migre dados do banco compartilhado, sem combinar com o dono antes.
 
@@ -171,8 +171,10 @@ epis.html/.js            Tela de EPIs (registrar entrega, histórico, estoque, r
 baixa_qr.html/.js        Tela do celular: câmera + jsQR, cartão do item, quantidade e "Dar baixa" (lógica pura testada no Node)
 etiquetas_qr.html/.js    Folha de etiquetas com QR para imprimir (itens ativos com código de barras)
 vendor/                  Bibliotecas de terceiros copiadas (sem build): jsQR.js 1.4.0 (Apache-2.0) e qrcode.js 1.4.4 (MIT); ver vendor/LEIA-ME.txt
-DESIGN.md                Regras da identidade visual (cores, fonte, componentes, do's and don'ts); espelha o tema.css
-*.html, layout.js, login.js, ranking.js, custos_precos.js, importar_itens.js, leitura_pdf.js, style.css, tema.css   Front-end (layout.js = menu lateral e permissões na tela)
+DESIGN.md                Regras da identidade visual (cores, fonte, componentes, do's and don'ts); espelha o css/tema.css
+*.html                   Páginas do front; ficam na RAIZ para não mudar os endereços (GitHub Pages). Junto delas ficam só index.js (servidor), sw.js (service worker: precisa ficar na raiz por causa do escopo) e manifest.webmanifest
+js/                      Scripts do front (layout.js = menu lateral e permissões na tela, login.js, pwa.js, alarmes.js, ranking.js, custos_precos.js, importar_itens.js, leitura_pdf.js e os demais *.js de tela citados neste arquivo sem pasta). Os HTML os carregam como `js/x.js?v=`; dentro deles o `require` para pastas da raiz usa `../` (ex.: `../calculo/`). O pwa.js aponta manifesto, ícones e sw.js para a raiz (`../` a partir do próprio src)
+css/                     Folhas de estilo (style.css, tema.css e as de cada tela); carregadas como `css/x.css?v=`
 test/                    Testes (node:test); test/apoio/ = banco/pool falsos, servidor de teste, XMLs de NF-e
 .gitignore               node_modules/, .env, *.log
 APP_SITE.rar             Arquivo compactado, tirado do git (estava rastreado; `*.rar` agora no .gitignore). O histórico ainda contém a senha antiga do banco até a limpeza do histórico, que depende do dono

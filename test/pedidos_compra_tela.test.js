@@ -2,8 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const P = require('../pedidos_compra.js');
-const Situacoes = require('../situacoes.js');
+const P = require('../js/pedidos_compra.js');
+const Situacoes = require('../js/situacoes.js');
 
 const ler = a => fs.readFileSync(path.join(__dirname, '..', a), 'utf8');
 
@@ -46,7 +46,7 @@ test('ligações: aba no estoque, página no layout, entrada avisa, mesma versã
   for (const arq of ['estoque.html', 'movimentacao_estoque.html']) {
     assert.match(ler(arq), /<a class="aba-est" data-perm="compras\.ver" href="pedidos_compra\.html">Pedidos a fornecedor<\/a>/, arq);
   }
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.match(l, /'pedidos_compra\.html': \['estoque\.ver', 'compras\.ver'\]/);
   assert.match(l, /'pedidos_compra\.html': 'estoque\.html'/);
   assert.match(ler('movimentacao_estoque.html'), /pedidosAtualizados/);
@@ -88,5 +88,5 @@ test('tela: colunas e total de custo só com administrativo.ver, fora do olho do
     assert.doesNotMatch(bloco, /data-resumo/);
   }
   assert.match(html, /Último preço de compra, sem IPI nem frete\./);
-  assert.match(ler('pedidos_compra.js'), /if \(!verCusto\(\) \|\| !fornecedor\) return;/);
+  assert.match(ler('js/pedidos_compra.js'), /if \(!verCusto\(\) \|\| !fornecedor\) return;/);
 });

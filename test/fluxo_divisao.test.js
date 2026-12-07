@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const D = require('../fluxo_divisao.js');
+const D = require('../js/fluxo_divisao.js');
 const { SITUACOES_ENTRADA } = require('../calculo/fluxo_varios');
 
 const fmt = v => 'R$ ' + v.toFixed(2).replace('.', ',');
@@ -54,7 +54,7 @@ test('texto do botão de salvar', () => {
 
 test('financeiro.html: carrega fluxo_divisao.js antes do script principal e liga os pontos da gaveta', () => {
   const h = fs.readFileSync(path.join(__dirname, '..', 'financeiro.html'), 'utf8');
-  const tag = h.indexOf('src="fluxo_divisao.js');
+  const tag = h.indexOf('src="js/fluxo_divisao.js');
   assert.ok(tag > 0 && tag < h.indexOf("const SITUACOES = {"), 'o arquivo carrega antes do script principal');
   for (const id of ['bloco-divisao', 'div-linhas', 'div-add', 'div-resumo', 'div-quitar-rotulo', 'div-quitar']) assert.match(h, new RegExp(`id="${id}"`), id);
   assert.match(h, /FluxoDivisao\.iniciar\(/);
@@ -65,7 +65,7 @@ test('financeiro.html: carrega fluxo_divisao.js antes do script principal e liga
 });
 
 test('fluxo_divisao.js: valores do banco só entram por escapeHtml/valor e nunca por innerHTML cru', () => {
-  const s = fs.readFileSync(path.join(__dirname, '..', 'fluxo_divisao.js'), 'utf8');
+  const s = fs.readFileSync(path.join(__dirname, '..', 'js/fluxo_divisao.js'), 'utf8');
   const usos = s.split('\n').filter(l => /\$\{/.test(l) && /value="/.test(l));
   assert.ok(usos.length > 0);
   for (const l of usos) assert.match(l, /escapeHtml\(/, l.trim());
@@ -93,7 +93,7 @@ test('maior data de pronto entre os pedidos (dd/mm/aaaa → aaaa-mm-dd), ignoran
 });
 
 test('todo id que o fluxo_divisao.js busca com $(...) existe no financeiro.html (um id faltando derrubaria a tela)', () => {
-  const js = fs.readFileSync(path.join(__dirname, '..', 'fluxo_divisao.js'), 'utf8');
+  const js = fs.readFileSync(path.join(__dirname, '..', 'js/fluxo_divisao.js'), 'utf8');
   const h = fs.readFileSync(path.join(__dirname, '..', 'financeiro.html'), 'utf8');
   const ids = [...new Set([...js.matchAll(/\$\('([\w-]+)'\)/g)].map(m => m[1]))];
   assert.ok(ids.length > 15);
@@ -110,7 +110,7 @@ test('financeiro.html: total no topo, restante e dados vindos da ficha do client
 
 test('clientes.html: manda total, crédito e maior data de pronto à gaveta e marca Recebido quando há restante', () => {
   const c = fs.readFileSync(path.join(__dirname, '..', 'clientes.html'), 'utf8');
-  assert.match(c, /src="fluxo_divisao\.js/);
+  assert.match(c, /src="js\/fluxo_divisao\.js/);
   assert.match(c, /FluxoDivisao\.maiorDataPronto\(/);
   assert.match(c, /totalPedidos: String\(Math\.round\(soma \* 100\) \/ 100\), credito: String\(credito\), entrega/);
   const reg = c.indexOf("e.data.tipo === 'salvo' && e.data.restante && pendente");

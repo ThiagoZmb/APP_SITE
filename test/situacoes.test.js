@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const S = require('../situacoes.js');
+const S = require('../js/situacoes.js');
 
 test('só existem as cinco cores do tema', () => {
   for (const [g, mapa] of Object.entries(S.GRUPOS)) for (const [k, c] of Object.entries(mapa)) assert.ok(S.CORES.includes(c), `${g}.${k} = ${c}`);
@@ -53,7 +53,7 @@ test('desconhecido ou grupo inexistente = neutro; selo escapa o texto', () => {
 });
 
 test('tema.css tem UM .selo com as cinco cores e o DESIGN.md registra o padrão', () => {
-  const css = fs.readFileSync(path.join(__dirname, '..', 'tema.css'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css/tema.css'), 'utf8');
   for (const c of S.CORES) assert.match(css, new RegExp(`\\.selo\\.${c}\\b`), c);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'DESIGN.md'), 'utf8'), /Cores das situações/);
 });

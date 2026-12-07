@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const P = require('../pesos.js');
+const P = require('../js/pesos.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const F = { tipo: 'perfil', produto: '3345', unidadePeso: 'kg_m', kgPorUnidade: '0,412', origem: 'pesado' };
@@ -45,9 +45,9 @@ test('página: scripts, botões, permissão de editar, CSP e sem handlers inline
   const h = ler('pesos.html');
   assert.match(h, /Content-Security-Policy/);
   assert.match(h, /name="viewport"/);
-  assert.ok(h.includes('<script src="layout.js'));
-  assert.ok(h.includes('<script src="entregas_comum.js'));
-  assert.ok(h.includes('<script src="pesos.js'));
+  assert.ok(h.includes('<script src="js/layout.js'));
+  assert.ok(h.includes('<script src="js/entregas_comum.js'));
+  assert.ok(h.includes('<script src="js/pesos.js'));
   for (const id of ['btn-novo', 'btn-salvar', 'btn-excluir', 'p-tipo', 'p-produto', 'p-unidade', 'p-valor', 'p-origem', 'filtro-tipo', 'busca']) assert.ok(h.includes(`id="${id}"`), id);
   assert.ok(h.includes('data-perm="pesos.editar"'));
   assert.ok(!h.includes('data-valor'), 'peso não é dinheiro');
@@ -57,7 +57,7 @@ test('página: scripts, botões, permissão de editar, CSP e sem handlers inline
 });
 
 test('layout.js: Pesos no menu (subitem de Produtos, logo depois dele) e em PAGINAS com pesos.ver', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.match(l, /href: 'pesos\.html', texto: 'Pesos'/);
   assert.match(l, /'pesos\.html': \['pesos\.ver'\]/);
   assert.ok(l.indexOf("href: 'pesos.html'") > l.indexOf("href: 'produtos.html'") && l.indexOf("href: 'pesos.html'") < l.indexOf("href: 'fornecedores.html'"));

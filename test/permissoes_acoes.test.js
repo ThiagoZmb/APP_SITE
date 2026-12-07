@@ -109,14 +109,14 @@ test('"Editar entrega" com entregas.reagendar muda a data de entrega agendada', 
 });
 
 test('tela: a janela Editar entrega esconde tipo/data/motorista de quem não reagenda (entrega já programada)', () => {
-  const ed = ler('entrega_editar.js');
+  const ed = ler('js/entrega_editar.js');
   assert.match(ed, /const semReagendar = cfg\.podeReagendar === false && e\.status !== 'a_programar' && !agendaTravada\(e\);/);
   assert.match(ed, /const travada = agendaTravada\(e\) \|\| semReagendar;/);
   assert.match(ed, /só o administrativo faz/);
 });
 
 test('menus: "Programar entrega" (criar) usa entregas.criar no Início, calendário e painel', () => {
-  assert.match(ler('inicio_menu.js'), /\['pronto', 'em producao'\]\.includes\(norm\(x\.situacao\)\) && cfg\.pode\('entregas\.criar'\)/);
+  assert.match(ler('js/inicio_menu.js'), /\['pronto', 'em producao'\]\.includes\(norm\(x\.situacao\)\) && cfg\.pode\('entregas\.criar'\)/);
   assert.match(ler('painel_inicial.html'), /Acesso\.pode\('entregas\.criar'\)/);
 });
 

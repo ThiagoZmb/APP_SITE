@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const R = require('../regras_tela.js');
+const R = require('../js/regras_tela.js');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'orcamentos.html'), 'utf8').replace(/\r\n/g, '\n');
 const corpoDe = (nome) => {
@@ -58,7 +58,7 @@ test('avaliar: bloqueia para tudo sem perguntar; confirma/avisa perguntam e grav
 });
 
 test('tela: regras_tela.js é carregado e consultarRegras chama a rota com token e trata 401', () => {
-  assert.match(html, /<script src="regras_tela\.js/);
+  assert.match(html, /<script src="js\/regras_tela\.js/);
   const c = corpoDe('async function consultarRegras');
   assert.ok(c.includes('/regras/verificar_item'));
   assert.ok(c.includes("'Authorization': 'Bearer ' + getToken()"));
@@ -281,7 +281,7 @@ test('adicionarItem (I1): índice em edição e desenho capturados ANTES do awai
 test('Qtd é campo number com setinhas (decisão do dono) e continua só aceitando inteiro', () => {
   const m = html.match(/<input[^>]*id="f-qtd"[^>]*>/)[0];
   assert.ok(/type="number"/.test(m) && /min="1"/.test(m) && /step="1"/.test(m) && /data-inteiro/.test(m), m);
-  const R = require('../regras_tela.js');
+  const R = require('../js/regras_tela.js');
   for (const t of [',', '.', 'e', '-', '+', '2,5']) assert.equal(R.recusaNoNumerico(t), true, t);
   for (const t of ['2', '15', '', null]) assert.equal(R.recusaNoNumerico(t), false, String(t));
   assert.match(html, /document\.addEventListener\('beforeinput', [^]*?el.type !== 'number'[^]*?RegrasTela\.recusaNoNumerico[^]*?preventDefault/);

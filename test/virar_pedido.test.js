@@ -153,8 +153,8 @@ test('funções puras: validarPedido (padrões e canônico) e montarCorpo (clien
 });
 
 test('janela: sem erro de sintaxe, padrões Financeiro "A Receber" / Produção "Em Produção", data sugerida e conversão de data', () => {
-  const src = ler('virar_pedido.js');
-  assert.doesNotThrow(() => new vm.Script(src, { filename: 'virar_pedido.js' }));
+  const src = ler('js/virar_pedido.js');
+  assert.doesNotThrow(() => new vm.Script(src, { filename: 'js/virar_pedido.js' }));
   const janela = { addEventListener() {}, document: {}, location: {} };
   vm.runInNewContext(src, { window: janela, document: {}, location: {}, localStorage: {}, alert() {}, confirm() {}, fetch() {}, encodeURIComponent });
   const V = janela.VirarPedido;
@@ -165,14 +165,14 @@ test('janela: sem erro de sintaxe, padrões Financeiro "A Receber" / Produção 
   assert.equal(V.dataSugerida('01/11/2026', '2026-11-13'), '', 'data já passada: a pessoa escolhe');
   assert.match(src, /Editar pedido/); assert.match(src, /Enviar do jeito que está/);
   assert.ok(!/style|#[0-9a-fA-F]{3,6}\b|rgba?\(|innerHTML/.test(src), 'sem estilo nem cor solta no JS (classes dp-*/vp-* em tema.css)');
-  assert.ok(/\.vp-caixa/.test(ler('tema.css')));
+  assert.ok(/\.vp-caixa/.test(ler('css/tema.css')));
 });
 
 test('telas: item do menu de Orçamentos atrás das permissões e botão em orcamentos.html; script carregado', () => {
   assert.match(ler('painel_inicial.html'), /if \(!ehPedido\) add\('orcamentos\.criar orcamentos\.salvar pedidos\.criar valores\.ver', '[^']+', 'Gerar pedido'/);
-  assert.ok(ler('painel_inicial.html').includes('<script src="virar_pedido.js'));
+  assert.ok(ler('painel_inicial.html').includes('<script src="js/virar_pedido.js'));
   const o = ler('orcamentos.html');
-  assert.ok(o.includes('<script src="virar_pedido.js'));
+  assert.ok(o.includes('<script src="js/virar_pedido.js'));
   assert.match(o, /id="btn-virar-pedido" data-perm="pedidos\.criar"/);
   assert.match(o, /\$s\('btn-virar-pedido'\)\.style\.display = podeVirarPedido \? '' : 'none';/);
   assert.match(o, /getElementById\('btn-virar-pedido'\)\.addEventListener\('click', transformarEmPedido\)/);
@@ -182,7 +182,7 @@ test('lista Pedidos e Orçamentos: "Enviar do jeito que está" cria direto, reca
   const p = ler('painel_inicial.html');
   assert.ok(p.includes('aoEnviar: async n => { carregar(); await opcoesImpressao(n, x.cliente); }'));
   assert.match(p, /Gerar pedido \(sem permissão\)[^\n]*desativado: true/);
-  assert.ok(ler('virar_pedido.js').includes("aoEnviar(numeroNovo)"));
+  assert.ok(ler('js/virar_pedido.js').includes("aoEnviar(numeroNovo)"));
 });
 
 test('histórico do pedido mostra "Criado a partir do orçamento nº N" sem dinheiro', () => {

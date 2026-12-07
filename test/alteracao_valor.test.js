@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const A = require('../alteracao_valor.js');
+const A = require('../js/alteracao_valor.js');
 const { fatorHistorico } = require('../calculo/precos');
 
 const arred2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -68,7 +68,7 @@ test('valor final exato mesmo com base grande e centavos (varredura)', () => {
 
 test('orcamentos.html usa AlteracaoValor.compor e carrega o script', () => {
   const h = fs.readFileSync(path.join(__dirname, '..', 'orcamentos.html'), 'utf8');
-  assert.ok(h.includes('src="alteracao_valor.js'));
+  assert.ok(h.includes('src="js/alteracao_valor.js'));
   assert.ok(h.includes('AlteracaoValor.compor'));
   assert.ok(!h.includes('historicoExibicao'));
 });

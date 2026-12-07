@@ -16,15 +16,15 @@ test('regras.html: CSP, viewport, tema.css por último, sem script nem estilo in
   assert.match(h, /Content-Security-Policy/);
   assert.match(h, /connect-src 'self' https:\/\/elegance-server-backend.onrender\.com/);
   assert.match(h, /name="viewport"/);
-  assert.ok(h.includes('<script src="layout.js'));
-  assert.ok(h.includes('<script src="entregas_comum.js'));
-  assert.ok(h.includes('<script src="regras.js'));
+  assert.ok(h.includes('<script src="js/layout.js'));
+  assert.ok(h.includes('<script src="js/entregas_comum.js'));
+  assert.ok(h.includes('<script src="js/regras.js'));
   assert.ok(h.includes('<h1 class="welcome-title">Livro de regras</h1>'));
   for (const id of ['regras-corpo', 'limites', 'toasts']) assert.ok(h.includes(`id="${id}"`), id);
   // tema.css é o último stylesheet
   const folhas = [...h.matchAll(/<link rel="stylesheet" href="([^"?]+)/g)].map(m => m[1]);
-  assert.equal(folhas[folhas.length - 1], 'tema.css');
-  assert.ok(folhas.includes('regras.css'));
+  assert.equal(folhas[folhas.length - 1], 'css/tema.css');
+  assert.ok(folhas.includes('css/regras.css'));
   // sem estilo inline, sem handlers inline, sem script inline
   assert.doesNotMatch(h, /<style[\s>]/);
   assert.doesNotMatch(h, /\sstyle=/);
@@ -37,7 +37,7 @@ test('regras.html: CSP, viewport, tema.css por último, sem script nem estilo in
 });
 
 test('layout.js: Livro de regras no menu (subitem de Usuários) e em PAGINAS com administrativo.ver', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.equal((l.match(/'regras\.html': \['administrativo\.ver'\]/g) || []).length, 1);
   assert.equal((l.match(/href: 'regras\.html', texto: 'Livro de regras'/g) || []).length, 1);
   assert.match(l, /href: 'regras\.html'[^}]*sub: true/);
@@ -45,8 +45,8 @@ test('layout.js: Livro de regras no menu (subitem de Usuários) e em PAGINAS com
 });
 
 test('regras.js: compila, chama /regras/livro e só usa textContent/esc para dados do servidor', () => {
-  const js = ler('regras.js');
-  assert.doesNotThrow(() => new vm.Script(js, { filename: 'regras.js' }));
+  const js = ler('js/regras.js');
+  assert.doesNotThrow(() => new vm.Script(js, { filename: 'js/regras.js' }));
   const codigo = semComentarios(js);
   assert.match(codigo, /\/regras\/livro/);
   assert.doesNotMatch(codigo, /method:\s*'(PUT|POST|DELETE)'|metodo:\s*'(PUT|POST|DELETE)'/);
@@ -55,7 +55,7 @@ test('regras.js: compila, chama /regras/livro e só usa textContent/esc para dad
 
 test('regras.js: rótulos de nível e escopo, linhas e limites', () => {
   process.env.NODE_ENV = 'test';
-  const R = require('../regras.js');
+  const R = require('../js/regras.js');
   assert.equal(R.rotuloNivel('bloqueia').texto, 'Bloqueia');
   assert.equal(R.rotuloNivel('confirma').texto, 'Pergunta');
   assert.equal(R.rotuloNivel('avisa').texto, 'Avisa');

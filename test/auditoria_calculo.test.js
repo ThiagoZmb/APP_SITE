@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { calcularPrecoItem, precoComAcessorios, precoSerralheria, novoRastro, leitorRegistrado } = require('../calculo/precos');
-const Aud = require('../auditoria_calculo.js');
+const Aud = require('../js/auditoria_calculo.js');
 
 // cadastro em memória com os números REAIS do Orçamento 21440 (lidos do banco em 2026-11-11, só SELECT)
 const PRODUTOS = {
@@ -211,13 +211,13 @@ test('orcamentos.html: resposta antiga descartada, Adicionar/Atualizar travado c
   assert.match(h, /id="aviso-recalculo"/);
   assert.match(h, /conferirRecalculoEdicao\(d\.unitario\)/);
   assert.match(h, /aud && aud\.pedir\(\) \? \{ auditoria: true \}/);
-  assert.match(h, /<script src="auditoria_calculo\.js\?v=\d+"><\/script>/);
-  assert.match(h, /<link rel="stylesheet" href="auditoria_calculo\.css\?v=\d+">/);
-  const js = fs.readFileSync(path.join(__dirname, '..', 'auditoria_calculo.js'), 'utf8');
+  assert.match(h, /<script src="js\/auditoria_calculo\.js\?v=\d+"><\/script>/);
+  assert.match(h, /<link rel="stylesheet" href="css\/auditoria_calculo\.css\?v=\d+">/);
+  const js = fs.readFileSync(path.join(__dirname, '..', 'js/auditoria_calculo.js'), 'utf8');
   assert.match(js, /raiz\.Acesso\.pode\('administrativo\.ver'\)/);
   assert.match(js, /setAttribute\('data-perm', 'administrativo\.ver'\)/);
   assert.match(js, /try \{ return raiz\.localStorage\.getItem/);
-  const css = fs.readFileSync(path.join(__dirname, '..', 'auditoria_calculo.css'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css/auditoria_calculo.css'), 'utf8');
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /\.aud-gaveta \{[^}]*background: var\(--bg\)/);
   assert.match(css, /\.aud-tabela th \{[^}]*position: sticky/);

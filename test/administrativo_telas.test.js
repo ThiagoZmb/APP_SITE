@@ -7,7 +7,7 @@ const path = require('node:path');
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 test('layout.js: gráficos de pedidos e análise de cliente exigem a chave; páginas de gestão seguem por permissões que só existem com a chave', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.match(l, /'graficos_pedidos\.html': \['pedidos\.ver', 'administrativo\.ver'\]/);
   assert.match(l, /'cliente_analise\.html': \['clientes\.ver', 'valores\.ver', 'administrativo\.ver'\]/);
 });

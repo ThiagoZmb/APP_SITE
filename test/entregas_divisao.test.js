@@ -11,8 +11,8 @@ const { hashItensPedido, situacaoDivisao, lerSeparacao, separarItens, fechamento
 const { prepararEntregas } = require('./apoio/bancoEntregas');
 const { REGEX_VALOR } = require('../seguranca/valores');
 const { hojeLocal } = require('../rotas/transacao');
-const E = require('../entregas.js');
-const C = require('../entregas_comum.js');
+const E = require('../js/entregas.js');
+const C = require('../js/entregas_comum.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const ITENS = [{ item: 1, descricao: 'Porta', qtd: 3 }, { item: 2, descricao: 'Trilho', qtd: 2 }];
@@ -508,7 +508,7 @@ test('tela: ?pedido=N lista TODAS as entregas do pedido e abre a primeira ainda 
   assert.equal(E.entregaParaAbrir(E.entregasDoPedido(lista.slice(1, 2), 501)).id, 1);
   assert.equal(E.entregaParaAbrir([]), null);
   assert.deepEqual(E.filtrarSobras([{ numero: 501, cliente: 'ACME' }, { numero: 7, cliente: 'Outro' }], 'acm').map(s => s.numero), [501]);
-  const js = ler('entregas.js');
+  const js = ler('js/entregas.js');
   assert.ok(js.includes('estado.pedidoFiltro = pedidoDoLink') && js.includes('entregaParaAbrir(entregasDoPedido(estado.lista, pedidoDoLink))'));
 });
 
@@ -527,18 +527,18 @@ test('entregas.html: botões de divisão (entregas.dividir) e de encerrar saldo 
   assert.match(h, /entregas\.js\?v=202612011000/);
   assert.match(ler('minhas_entregas.html'), /minhas_entregas\.js\?v=202611271100/);
   assert.match(ler('minhas_entregas.html'), /entregas_comum\.js\?v=202611201000/);
-  const js = ler('entregas.js');
+  const js = ler('js/entregas.js');
   assert.ok(js.includes("data-sobra=\"gerar\"") && js.includes('Gerar entrega do saldo') && js.includes('Encerrar saldo'));
   assert.ok(js.includes('/saldo/encerrar') && js.includes('/separar'));
-  assert.ok(ler('minhas_entregas.js').includes('rotuloSequencia(e)'));
+  assert.ok(ler('js/minhas_entregas.js').includes('rotuloSequencia(e)'));
 });
 
 // ---- selos "1 de 2 entregues" e menu "Ver entregas" ----
 function carregarMenu(permissoes) {
   global.window = { addEventListener() {}, innerWidth: 1000, abrirPdfAutenticado() {} };
   global.document = { addEventListener() {} };
-  delete require.cache[require.resolve('../inicio_menu.js')];
-  require('../inicio_menu.js');
+  delete require.cache[require.resolve('../js/inicio_menu.js')];
+  require('../js/inicio_menu.js');
   return global.window.InicioMenu;
 }
 
@@ -554,8 +554,8 @@ test('menu do Início: "Ver entregas (1 de 2 entregues)" com várias entregas; u
   assert.equal(M.avisoEntregasAbertas(2, 'Retirado', 1, 1), 'Este pedido tem 2 entrega(s) em aberto. 1 (a programar, agendada ou com ocorrência) será encerrada junto como Retirado.'
     + ' 1 em rota/enviada continua aberta: conclua ou cancele na tela de Entregas. Marcar como Retirado mesmo assim?');
   assert.equal(M.avisoEntregasAbertas(3, 'Entregue', 3, 0), 'Este pedido tem 3 entrega(s) em aberto. 3 (a programar, agendada ou com ocorrência) serão encerradas junto como Entregue. Marcar como Entregue mesmo assim?');
-  assert.ok(ler('inicio_menu.js').includes('avisoEntregasAbertas(d.entregasAbertas, nome, d.entregasEncerrar, d.entregasEmCurso)'));
-  const js = ler('inicio_menu.js');
+  assert.ok(ler('js/inicio_menu.js').includes('avisoEntregasAbertas(d.entregasAbertas, nome, d.entregasEncerrar, d.entregasEmCurso)'));
+  const js = ler('js/inicio_menu.js');
   assert.ok(js.includes("d.aviso === 'entregas_abertas'") && js.includes('confirmarEntregasAbertas: true'));
 });
 
@@ -725,11 +725,11 @@ test('tela: "Gerar entrega do restante" pré-preenche os cartões e a tela liga 
   assert.deepEqual(r.linhas.map(x => [x.item, x.separar, x.observacao]), [[1, 1, ''], [2, 2, '']]);
   assert.equal(r.linhas[0].produto, 'Estrutura');
   assert.match(E.htmlCartaoSeparacao(r.linhas[0], 0), /id="sp-item-0"[^>]*value="1"/);
-  const js = ler('entregas.js');
+  const js = ler('js/entregas.js');
   for (const trecho of ["$('sp-itens').addEventListener('click', mexerNoCartao)", "$('sp-itens').addEventListener('input', atualizarSeparacao)",
     "$('btn-confirmar-separar').disabled = !r.podeEnviar", 'atualizarSeparacao();', "'sp-resumo-texto'"]) assert.ok(js.includes(trecho), trecho);
   assert.ok(js.includes('restante ? restanteDaOcorrencia(det.itensDetalhe, det.eventos) : { inferido: false, linhas: linhasSeparacao(det.itensDetalhe) }'), 'restante e saldo usam o mesmo formulário');
   assert.ok(js.includes('Obs.: ${esc(i.observacao)}'), 'detalhe da equipe mostra a observação do item');
-  assert.ok(ler('minhas_entregas.js').includes('Obs.: ${esc(i.observacao)}'), 'cartão do motorista mostra a observação do item');
+  assert.ok(ler('js/minhas_entregas.js').includes('Obs.: ${esc(i.observacao)}'), 'cartão do motorista mostra a observação do item');
   assert.match(ler('minhas_entregas.html'), /\.obs-item \{[^}]*var\(--/);
 });

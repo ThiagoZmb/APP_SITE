@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const P = require('../calculo/ambiente_passeio.js');
-const C = require('../apresentacao_cena.js');
+const C = require('../js/apresentacao_cena.js');
 const { correr } = require('./apoio/itensApresentacao.js');
 const { exemplo } = require('./apoio/ambienteExemplo.js');
 

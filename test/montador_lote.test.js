@@ -1,7 +1,7 @@
 // Montador de móveis: "Adicionar as restantes" (montador_lote.js): plano de cada grupo e o lote com dependências falsas.
 const test = require('node:test');
 const assert = require('node:assert');
-const L = require('../montador_lote.js');
+const L = require('../js/montador_lote.js');
 
 const grupo = (altura, largura, qtd, extra = {}) => ({ chave: `Porta de giro|${altura}|${largura}|${!!extra.par}|${extra.dobradica || ''}`,
   frente: 'Porta de giro', altura, largura, qtd, par: false, dobradica: 'esquerda', ...extra });

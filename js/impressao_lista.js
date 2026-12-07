@@ -4,7 +4,7 @@
 // cabeçalho da tabela repetido, linha sem quebrar) vive em impressao_lista.css.
 //
 // Como usar numa página:
-//   1) <link rel="stylesheet" href="impressao_lista.css?v=..."> e <script src="impressao_lista.js?v=..." defer></script>;
+//   1) <link rel="stylesheet" href="css/impressao_lista.css?v=..."> e <script src="js/impressao_lista.js?v=..." defer></script>;
 //   2) ImpressaoLista.imprimir(window, { titulo, geradoEm, filtros: [[rótulo, valor], ...], colunas, linhas, filtradas, limite, total });
 //      colunas = [{ id, rotulo, num?, valor? }]  (valor:true = coluna de dinheiro; some sem `podeValores`)
 //      linhas  = [{ classe?, celulas: { [id]: html } }]  (html já escapado por quem monta a linha)

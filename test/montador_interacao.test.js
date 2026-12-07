@@ -6,10 +6,10 @@ const path = require('node:path');
 const M = require('../calculo/movel.js');
 const F = require('../calculo/movel_frentes.js');
 const MS = require('../calculo/movel_salvo.js');
-const C = require('../montador3d.js');
-const G = require('../gestos3d.js');
-const B = require('../montador_biblioteca.js');
-const MM = require('../montador_menu.js');
+const C = require('../js/montador3d.js');
+const G = require('../js/gestos3d.js');
+const B = require('../js/montador_biblioteca.js');
+const MM = require('../js/montador_menu.js');
 const { tela } = require('./apoio/telaMontador.js');
 
 const ler = n => fs.readFileSync(path.join(__dirname, '..', n), 'utf8').replace(/\r\n/g, '\n');
@@ -353,6 +353,6 @@ test('abas MDF e Portas, "Abrir portas", fundo na barra de vista e sem o botão 
   assert.equal(t.no('mv-abrir-frentes').textContent, 'Fechar portas');
 });
 test('todas as vistas pedidas usam o cursor de modo', () => {
-  for (const n of ['montador3d.js', 'porta3d_quadro.js', 'apresentacao3d.js']) assert.match(ler(n), /\.ligarCursor\(/, n);
-  for (const n of ['montador.css', 'porta3d_quadro.css', 'apresentacao3d.css']) assert.match(ler(n), /\.g3d-modo/, n);
+  for (const n of ['js/montador3d.js', 'js/porta3d_quadro.js', 'js/apresentacao3d.js']) assert.match(ler(n), /\.ligarCursor\(/, n);
+  for (const n of ['css/montador.css', 'css/porta3d_quadro.css', 'css/apresentacao3d.css']) assert.match(ler(n), /\.g3d-modo/, n);
 });

@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const T = require('../produto_pronto_tela.js');
+const T = require('../js/produto_pronto_tela.js');
 const { MODELO_ESPELHO } = require('./apoio/ppEspelho');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
@@ -45,7 +45,7 @@ test('item da tela, entrada para gravar e reabertura com aviso de versão', () =
 test('orcamentos.html: frente nova ligada nos pontos certos', () => {
   const h = ler('orcamentos.html');
   assert.match(h, /data-frente="Produto pronto"/);
-  assert.ok(h.indexOf('<script src="produto_pronto_tela.js') > 0);
+  assert.ok(h.indexOf('<script src="js/produto_pronto_tela.js') > 0);
   for (const id of ['pp-modelo', 'pp-l', 'pp-a', 'pp-p', 'pp-perguntas', 'pp-cores', 'pp-componentes', 'pp-extras', 'pp-aviso-versao']) assert.ok(h.includes(`id="${id}"`), id);
   assert.match(h, /ProdutoProntoTela\.entradaParaGravar\(it\.pp\)/);
   assert.match(h, /'Produto pronto': 'bf-avulso'/);
@@ -53,7 +53,7 @@ test('orcamentos.html: frente nova ligada nos pontos certos', () => {
 });
 
 test('produto_pronto_tela.js compila e não usa eval', () => {
-  const js = ler('produto_pronto_tela.js');
+  const js = ler('js/produto_pronto_tela.js');
   assert.doesNotThrow(() => new vm.Script(js));
   assert.doesNotMatch(js, /eval\(|new Function/);
 });

@@ -6,7 +6,7 @@
 // ==========================================================================
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
-  const lib = fabrica(noNode ? require('./calculo/porta_movel.js') : raiz.PortaMovel);
+  const lib = fabrica(noNode ? require('../calculo/porta_movel.js') : raiz.PortaMovel);
   if (noNode) module.exports = lib;
   else raiz.PortaMovelTela = lib;
 })(typeof self !== 'undefined' ? self : this, function (Conta) {

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const I = require('../impressao_lista.js');
+const I = require('../js/impressao_lista.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
 const painel = ler('painel_inicial.html');
@@ -75,8 +75,8 @@ test('imprimir: põe o bloco no body com a classe, chama print e limpa tudo no a
 test('painel_inicial.html: botão "Imprimir" na barra da lista, ligado a imprimirLista; CSS e script com ?v= e sem script inline novo', () => {
   assert.match(painel, /<button type="button" class="btn btn-secondary btn-mini" id="print-btn"[^>]*>[^]*?Imprimir<\/button>/);
   assert.match(painel, /\$\('print-btn'\)\.addEventListener\('click', \(\) => imprimirLista\(false\)\)/);
-  assert.match(painel, /<link rel="stylesheet" href="impressao_lista\.css\?v=\d+">\s*<link rel="stylesheet" href="tema\.css\?v=\d+">/);
-  assert.match(painel, /<script src="impressao_lista\.js\?v=\d+" defer><\/script>/);
+  assert.match(painel, /<link rel="stylesheet" href="css\/impressao_lista\.css\?v=\d+">\s*<link rel="stylesheet" href="css\/tema\.css\?v=\d+">/);
+  assert.match(painel, /<script src="js\/impressao_lista\.js\?v=\d+" defer><\/script>/);
   const topo = painel.slice(painel.indexOf('class="lista-topo"'), painel.indexOf('id="chips-sit"'));
   assert.ok(topo.indexOf('id="refresh-btn"') < topo.indexOf('id="print-btn"'));
   assert.doesNotMatch(topo, /onclick=|style=/);
@@ -180,7 +180,7 @@ test('a tela usa as mesmas COLUNAS: colunas de dinheiro marcadas com valor:true 
 
 // ---------- o CSS de papel ----------
 test('impressao_lista.css: A4 paisagem, tudo some menos o bloco, cabeçalho repete, linha não quebra, fundo branco, só dentro de @media print', () => {
-  const css = ler('impressao_lista.css');
+  const css = ler('css/impressao_lista.css');
   assert.match(css, /#area-impressao \{ display: none; \}/, 'na tela o bloco não aparece');
   const print = css.slice(css.indexOf('\n@media print {'));
   assert.match(print, /@page \{ size: A4 landscape;/);
@@ -223,7 +223,7 @@ test('painel_inicial.html: botão "Salvar PDF" ao lado de Imprimir, baixa direto
   assert.match(painel, /\$\('pdf-btn'\)\.addEventListener\('click'[^]*?imprimirLista\(true\)/);
   assert.match(painel, /\$\('print-btn'\)\.addEventListener\('click', \(\) => imprimirLista\(false\)\)/);
   assert.ok(painel.indexOf('id="print-btn"') < painel.indexOf('id="pdf-btn"'));
-  const a = painel.indexOf('vendor/jspdf.umd.min.js'), b = painel.indexOf('vendor/jspdf.plugin.autotable.min.js'), c = painel.indexOf('impressao_lista.js?v=');
+  const a = painel.indexOf('vendor/jspdf.umd.min.js'), b = painel.indexOf('vendor/jspdf.plugin.autotable.min.js'), c = painel.indexOf('js/impressao_lista.js?v=');
   assert.ok(a > 0 && a < b && b < c);
   assert.match(ler('vendor/LEIA-ME.txt'), /jspdf\.umd\.min\.js[^]*?2\.5\.2[^]*?MIT[^]*?jspdf\.plugin\.autotable\.min\.js[^]*?3\.8\.4/);
 });

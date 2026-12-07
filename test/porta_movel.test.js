@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const P = require('../calculo/porta_movel.js');
-const T = require('../porta_movel_tela.js');
+const T = require('../js/porta_movel_tela.js');
 
 const movel = (extra = {}) => ({ altura: 1000, largura: 640, portas: 2, montagem: 'sobreposta', chapa: 18, folgaBorda: 2, folgaEntre: 3, ...extra });
 const medidas = r => [r.altura, r.largura, r.portas];
@@ -95,7 +95,7 @@ test('tela: basculante não tem par', () => {
 test('orcamentos.html: o quadro existe, os scripts vêm na ordem e a frente decide se aparece', () => {
   const h = fs.readFileSync(path.join(__dirname, '..', 'orcamentos.html'), 'utf8');
   for (const id of ['pm-quadro', 'pm-altura', 'pm-largura', 'pm-portas', 'pm-montagem', 'pm-chapa', 'pm-folga-borda', 'pm-folga-entre', 'pm-resultado', 'pm-usar']) assert.ok(h.includes(`id="${id}"`), id);
-  assert.ok(h.indexOf('<script src="calculo/porta_movel.js') > 0 && h.indexOf('<script src="calculo/porta_movel.js') < h.indexOf('<script src="porta_movel_tela.js'));
+  assert.ok(h.indexOf('<script src="calculo/porta_movel.js') > 0 && h.indexOf('<script src="calculo/porta_movel.js') < h.indexOf('<script src="js/porta_movel_tela.js'));
   assert.match(h, /portaMovel\.mostrar\(frenteAtual\)/);
   assert.ok(h.indexOf('id="pm-altura"') < h.indexOf('id="pm-largura"'));
 });

@@ -1,8 +1,8 @@
 // Cenário Armário realista: objetos do armário, peças do cômodo e enquadramento (apresentacao_decoracao.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const Cena = require('../apresentacao_cena.js');
-const D = require('../apresentacao_decoracao.js');
+const Cena = require('../js/apresentacao_cena.js');
+const D = require('../js/apresentacao_decoracao.js');
 
 const folha = (extra = {}) => ({ largura: 396, posicoes: [], puxadorTotal: false, ladoFuro: 'Esquerda', ...extra });
 const dados = (A, L, extra = {}) => ({
@@ -100,7 +100,7 @@ test('o que ficaria dentro do armário some, onde quer que ele vá', () => {
   assert.equal(deco(emCima, /^deco-vaso$/)[0].oculta, true);
   assert.equal(deco(emCima, /^deco-planta$/)[0].oculta, true);
   assert.ok(deco(emCima, /^deco-rodape-/).every(p => !p.oculta));
-  const Armario = require('../apresentacao_armario.js');
+  const Armario = require('../js/apresentacao_armario.js');
   for (const estado of [{ parede: 'direita', pos: 0, h: 0 }, { parede: 'esquerda', pos: 200, h: 0 }, { parede: 'fundo', pos: -1400, h: 700 }]) {
     const c = realista(CASOS.giro, { armario: estado }), { sala, t } = c.armario;
     deco(c, /^deco-(vaso|planta|quadro)/).filter(p => !p.oculta).forEach(p => {
@@ -139,7 +139,7 @@ test('preferências antigas ou inválidas: piso de madeira e objetos ligados', (
 });
 
 test('acabamento do móvel: madeira com veios, branco e grafite em laca', () => {
-  const R = require('../apresentacao_realismo.js');
+  const R = require('../js/apresentacao_realismo.js');
   for (const i of [1, 2]) assert.equal(R.acabamentoMovel(i).veios, true, String(i));
   for (const i of [0, 3]) assert.ok(!R.acabamentoMovel(i).veios && R.acabamentoMovel(i).rugosidade < 0.5, String(i));
 });
@@ -147,19 +147,19 @@ test('acabamento do móvel: madeira com veios, branco e grafite em laca', () => 
 test('as páginas carregam a decoração antes da cena', () => {
   for (const pagina of ['orcamentos.html', 'ambientes.html']) {
     const h = ler(pagina);
-    const pos = ['apresentacao_armario.js', 'apresentacao_decoracao.js', 'apresentacao_cena.js'].map(n => h.indexOf(`<script src="${n}`));
+    const pos = ['js/apresentacao_armario.js', 'js/apresentacao_decoracao.js', 'js/apresentacao_cena.js'].map(n => h.indexOf(`<script src="${n}`));
     assert.ok(pos[0] > 0 && pos[0] < pos[1] && pos[1] < pos[2], `${pagina} ${pos}`);
   }
 });
 
 test('a tela liga o realismo do Armário e oferece piso e objetos em Aparência', () => {
-  const js = ler('apresentacao3d.js');
+  const js = ler('js/apresentacao3d.js');
   assert.match(js, /escolhas\.realista = true/);
   for (const texto of ["'Objetos no armário'", "'Piso'", "'Madeira'", "'Porcelanato'", "'Liso'"]) assert.ok(js.includes(texto), texto);
   assert.match(js, /deco-rodape-esq/);
   assert.match(js, /realismo\.armario\(/);
   assert.match(js, /Decoracao\.distancia\(/);
-  assert.doesNotMatch(ler('apresentacao_decoracao.js'), /fetch\(|XMLHttpRequest|innerHTML|localStorage|document\.|R\$|valor|preco|preço|desconto/i);
+  assert.doesNotMatch(ler('js/apresentacao_decoracao.js'), /fetch\(|XMLHttpRequest|innerHTML|localStorage|document\.|R\$|valor|preco|preço|desconto/i);
 });
 
 test('a planta é feita de folhas pequenas, não de uma bola só', () => {
@@ -177,13 +177,13 @@ test('o quadro cabe no que a câmera mostra, em armário baixo ou alto', () => {
 });
 
 test('móvel com veios contínuos (sem emendas de tábua) e, no Armário, sem vazio escuro atrás das paredes', () => {
-  const real = ler('apresentacao_realismo.js');
+  const real = ler('js/apresentacao_realismo.js');
   assert.match(real, /if \(movel\.veios\) veiosDeMovel\(m\);/);
-  assert.match(ler('apresentacao3d.js'), /mundo\.background\.set\(v\.cena\.armario \?/);
+  assert.match(ler('js/apresentacao3d.js'), /mundo\.background\.set\(v\.cena\.armario \?/);
 });
 
 test('a luz de janela acompanha o armário: vem sempre da frente e do mesmo lado dele', () => {
-  const Armario = require('../apresentacao_armario.js');
+  const Armario = require('../js/apresentacao_armario.js');
   for (const parede of ['fundo', 'esquerda', 'direita']) {
     const { t } = realista(CASOS.giro, { armario: { parede, pos: 0, h: 0 } }).armario;
     const local = Armario.paraLocal({ ...t, x: 0, y: 0, z: 0 }, D.solDoArmario(t.angulo));

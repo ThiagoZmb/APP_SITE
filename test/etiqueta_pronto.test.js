@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const L = require('../calendario_lote.js');
+const L = require('../js/calendario_lote.js');
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
 
 // ---------- função compartilhada ----------
@@ -35,7 +35,7 @@ function carregar({ confirmar = () => true, servico = true, pode, manual = false
       const n = perguntas.length;
       if (!manual) setImmediate(() => botao(no, confirmar(perguntas[n - 1], n) ? 'OK' : 'Não').listeners.click[0]({}));
     } } };
-  vm.runInNewContext(ler('etiqueta_zebra.js'), { window: janela, document, AbortController, setTimeout, clearTimeout, location: {}, localStorage: { removeItem() {} },
+  vm.runInNewContext(ler('js/etiqueta_zebra.js'), { window: janela, document, AbortController, setTimeout, clearTimeout, location: {}, localStorage: { removeItem() {} },
     alert: m => avisos.push(m), confirm: t => { perguntas.push(t); nativas.push(t); return confirmar(t, perguntas.length); },
     fetch: async url => {
       if (url.endsWith('/ping')) { if (!servico) throw new Error('recusado'); return { ok: true, status: 200 }; }
@@ -133,7 +133,7 @@ test('janela própria (não é window.confirm): diálogo modal, texto por textCo
   await fim;
   assert.equal(fundo.removido, true);
   assert.deepEqual(t.ouvintes, [], 'ouvinte de teclado removido');
-  assert.ok(!/innerHTML/.test(ler('etiqueta_zebra.js')));
+  assert.ok(!/innerHTML/.test(ler('js/etiqueta_zebra.js')));
 });
 
 test('a promessa só termina depois da resposta (a tela chamadora espera)', async () => {
@@ -208,7 +208,7 @@ function menuInicio({ status = 200, confirmar = true } = {}) {
   const log = [];
   const window = { addEventListener() {}, EscolhaDataEntrega: { perguntar: async () => 'hoje' },
     EtiquetaZebra: { perguntarDepoisDePronto: async (n, cfg) => { log.push(['etiquetas', n, typeof cfg.pode, cfg.apiBase]); } } };
-  vm.runInNewContext(ler('inicio_menu.js'), { window, document: { addEventListener() {} }, confirm: () => confirmar, alert: m => log.push(['alerta', m]),
+  vm.runInNewContext(ler('js/inicio_menu.js'), { window, document: { addEventListener() {} }, confirm: () => confirmar, alert: m => log.push(['alerta', m]),
     encodeURIComponent, fetch: async () => ({ ok: status < 400, status, json: async () => ({ error: 'falhou' }) }), localStorage: {}, location: {} });
   const m = window.InicioMenu.iniciar({ apiBase: 'https://api', loginUrl: 'login', token: () => 't', docDe: () => null, esc: s => s,
     pode: () => true, recarregar: async () => { log.push(['recarregar']); } });
@@ -257,14 +257,14 @@ test('lista de Pedidos: Pronto com sucesso pergunta depois de recarregar; falha,
 
 // ---------- lote do calendário, etapas e entregas (ligações) ----------
 test('lote do calendário, lote da lista, etapas e baixa com marcarPronto chamam a pergunta só depois do sucesso', () => {
-  const cal = ler('calendario.js');
+  const cal = ler('js/calendario.js');
   assert.match(cal, /const r = await executarAcao\(/);
   assert.match(cal, /nome === 'Pronto'[^\n]*perguntarDepoisDePronto\(L\.numerosAlterados\(numeros, r\)/);
   assert.match(ler('painel_inicial.html'), /aoPronto: [^\n]*perguntarDepoisDePronto/);
-  const etapas = ler('etapas_producao.js');
+  const etapas = ler('js/etapas_producao.js');
   assert.match(etapas, /ficouPronto = !!d\.situacaoMudou && d\.situacao === 'Pronto'/);
   assert.match(etapas, /if \(ficouPronto[^\n]*perguntarDepoisDePronto\(p\.numero/);
-  const entregas = ler('entregas.js');
+  const entregas = ler('js/entregas.js');
   assert.match(entregas, /marcarPronto: true \} \}\);\n\s+marcouPronto = true;/);
   assert.match(entregas, /if \(marcouPronto[^\n]*perguntarDepoisDePronto\(e\.numero/);
 });

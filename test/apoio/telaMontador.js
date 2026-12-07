@@ -1,7 +1,7 @@
 // DOM de mentira da camada do montador (test/montador_tela.test.js e test/montador_salvos.test.js).
 const assert = require('node:assert');
 const M = require('../../calculo/movel.js');
-const T = require('../../montador_tela.js');
+const T = require('../../js/montador_tela.js');
 
 // DOM de mentira: só o que a camada usa
 function tela({ guardado = {}, webgl = false, criarCena, biblioteca, confirmar = () => true, armazem: outroArmazem, estreito, quadro } = {}) {

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const T = require('../gestao.js');
+const T = require('../js/gestao.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
@@ -106,10 +106,10 @@ test('página: scripts, CSP, ids, formulários só com gestao.editar, sem handle
   const h = ler('gestao.html');
   assert.match(h, /Content-Security-Policy/);
   assert.match(h, /name="viewport"/);
-  assert.ok(h.includes('<script src="layout.js'));
-  assert.ok(h.includes('<script src="entregas_comum.js'));
-  assert.ok(h.includes('<script src="gestao.js'));
-  assert.ok(h.includes('tema.css'));
+  assert.ok(h.includes('<script src="js/layout.js'));
+  assert.ok(h.includes('<script src="js/entregas_comum.js'));
+  assert.ok(h.includes('<script src="js/gestao.js'));
+  assert.ok(h.includes('css/tema.css'));
   for (const id of ['mes', 'mes-ant', 'mes-prox', 'cartao-faturamento', 'cartao-despesa', 'caixa', 'alertas', 'orcamento', 'form-meta', 'form-orc', 'btn-vb', 'm-tipo', 'm-valor', 'o-categoria', 'o-valor', 'erro-meta', 'erro-orc', 'limitacoes']) {
     assert.ok(h.includes(`id="${id}"`), id);
   }
@@ -120,7 +120,7 @@ test('página: scripts, CSP, ids, formulários só com gestao.editar, sem handle
 });
 
 test('layout.js: Central de Gestão no menu (subitem do Financeiro) e em PAGINAS com gestao.ver + valores.ver', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.match(l, /href: 'gestao\.html', texto: 'Central de Gestão'/);
   assert.match(l, /'gestao\.html': \['gestao\.ver', 'valores\.ver'\]/);
   assert.ok(l.indexOf("href: 'gestao.html'") > l.indexOf("href: 'financeiro.html'") && l.indexOf("href: 'gestao.html'") < l.indexOf("href: 'usuarios.html'"));

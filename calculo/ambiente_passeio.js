@@ -4,7 +4,7 @@
 // ==========================================================================
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
-  const lib = fabrica(noNode ? require('../apresentacao_cena.js') : null, raiz);
+  const lib = fabrica(noNode ? require('../js/apresentacao_cena.js') : null, raiz);
   if (noNode) module.exports = lib;
   else raiz.AmbientePasseio = lib;
 })(typeof self !== 'undefined' ? self : this, function (CenaNode, raiz) {

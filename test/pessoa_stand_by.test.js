@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const js = fs.readFileSync(path.join(__dirname, '..', 'apresentacao3d.js'), 'utf8');
+const js = fs.readFileSync(path.join(__dirname, '..', 'js/apresentacao3d.js'), 'utf8');
 
 test('a pessoa está desligada por uma única chave', () => {
   assert.strictEqual(js.match(/const PESSOA_ATIVA = (true|false);/g).join(), 'const PESSOA_ATIVA = false;');

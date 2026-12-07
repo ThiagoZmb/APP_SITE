@@ -4,8 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const I = require('../apresentacao_importados.js');
-const R = require('../apresentacao_regras.js');
+const I = require('../js/apresentacao_importados.js');
+const R = require('../js/apresentacao_regras.js');
 const P = require('../calculo/ambiente_passeio.js');
 const { exemplo } = require('./apoio/ambienteExemplo.js');
 
@@ -80,7 +80,7 @@ test('teclas do passeio', () => {
 test('orcamentos.html carrega os scripts na ordem e entrega a lista à apresentação', () => {
   const h = ler('orcamentos.html');
   const ordem = ['calculo/ambiente_formato.js', 'calculo/ambiente_moveis.js', 'calculo/ambiente_motor.js', 'calculo/ambiente_passeio.js',
-    'apresentacao_cena.js', 'apresentacao_importados.js', 'apresentacao3d.js'];
+    'js/apresentacao_cena.js', 'js/apresentacao_importados.js', 'js/apresentacao3d.js'];
   const pos = ordem.map(n => h.indexOf(`<script src="${n}`));
   assert.ok(pos.every((p, i) => p > 0 && (!i || p > pos[i - 1])), String(pos));
   assert.match(h, /\/ambientes`\)/);
@@ -88,7 +88,7 @@ test('orcamentos.html carrega os scripts na ordem e entrega a lista à apresenta
 });
 
 test('textos da tela e o que os arquivos não podem fazer', () => {
-  const js = ler('apresentacao_importados.js'), tela = ler('apresentacao3d.js') + ler('apresentacao_painel.js');
+  const js = ler('js/apresentacao_importados.js'), tela = ler('js/apresentacao3d.js') + ler('js/apresentacao_painel.js');
   for (const t of ['Ambientes importados', 'Passear', 'Não foi possível carregar o ambiente.', 'Profundidade da frente', 'Profundidade do fundo', 'Do ambiente', 'Porcelanato', 'Deck', 'não coube']) {
     assert.ok((js + tela).includes(t), t);
   }

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const AG = require('../agenda_comum.js');
+const AG = require('../js/agenda_comum.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const PAGINAS = ['tarefas.html', 'tarefas_admin.html'];
@@ -93,14 +93,14 @@ test('legenda: cada categoria leva a cor na caixa de marcar e o nome inteiro no 
 });
 
 test('telas: a grade usa a rolagem que se repete até pegar, ocupa a janela e o tema desenha um quadro só', () => {
-  for (const js of ['tarefas.js', 'tarefas_admin.js']) {
+  for (const js of ['js/tarefas.js', 'js/tarefas_admin.js']) {
     const s = ler(js);
     assert.doesNotMatch(s, /scrollTop = 7 \*/, js);
     assert.match(s, /AG\.manterRolagem\(/, js);
     assert.match(s, /AG\.alturaGrade\(/, js);
     assert.match(s, /ligarLateral\(/, js);
   }
-  const css = ler('tema.css');
+  const css = ler('css/tema.css');
   for (const sel of ['.ag-corpo', '.ag-lateral', '.ag-lat-alternar', '.agenda.ag-com-grade::before', '.agenda.ag-com-grade > .q-dom'])
     assert.ok(css.includes(sel), sel);
 });

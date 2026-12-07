@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const Olho = require('../olho_resumos.js');
+const Olho = require('../js/olho_resumos.js');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'inicio.html'), 'utf8');
 const script = /<script>\r?\n([\s\S]*?)<\/script>/.exec(html)[1];

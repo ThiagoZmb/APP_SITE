@@ -5,7 +5,7 @@ const path = require('node:path');
 const { CODIGOS, PERFIS_INICIAIS } = require('../seguranca/permissoes');
 const { acrescentarPermissoesChecklist } = require('../seguranca/instalacao');
 const { criarPoolFalso } = require('./apoio/poolFalso');
-const DanfeEnvio = require('../danfe_envio.js');
+const DanfeEnvio = require('../js/danfe_envio.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
@@ -42,14 +42,14 @@ function carregar() {
   global.alert = m => avisos.push(m);
   global.setTimeout = () => 0; // o aviso de 5 min para liberar o blob não pode manter o processo de teste vivo
   global.URL = Object.assign(Object.create(URL), { createObjectURL: () => 'blob:x', revokeObjectURL() {} });
-  delete require.cache[require.resolve('../checklist_pedido.js')];
-  require('../checklist_pedido.js');
+  delete require.cache[require.resolve('../js/checklist_pedido.js')];
+  require('../js/checklist_pedido.js');
   novaAba();
   return { st, novaAba, abrir: () => global.window.ChecklistPedido.abrir({ apiBase: 'https://api.teste', loginUrl: 'login.html', token: () => 'TOK' }) };
 }
 
 test('checklist_pedido.js busca GET /checklist/pdf na API com o token, sem o serviço local', async () => {
-  const src = ler('checklist_pedido.js');
+  const src = ler('js/checklist_pedido.js');
   assert.ok(src.includes("'/checklist/pdf'") && !src.includes('127.0.0.1') && !src.includes('3917'));
   const { st, novaAba, abrir } = carregar();
   const chamadas = [];
@@ -86,7 +86,7 @@ test('envio na tela: validarChecklist confere extensão, vazio e 5 MB; o servido
   assert.equal(DanfeEnvio.validarChecklist({ name: 'a.pdf', size: 0 }).ok, false);
   assert.equal(DanfeEnvio.validarChecklist({ name: 'a.pdf', size: 5 * 1024 * 1024 + 1 }).ok, false);
   assert.equal(DanfeEnvio.MAX_CHECKLIST, 5 * 1024 * 1024);
-  const js = ler('danfe_envio.js');
+  const js = ler('js/danfe_envio.js');
   assert.ok(js.includes("'/checklist/info'") && js.includes("'/checklist?nome='") && js.includes("metodo: 'PUT'"));
   // nada do checklist ficou no serviço local
   assert.ok(!/checklist/i.test(ler('local/salvador_pdf.js')));

@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const E = require('../etiquetas_qr.js');
+const E = require('../js/etiquetas_qr.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const ITENS = [
@@ -37,12 +37,12 @@ test('textoDoQr devolve exatamente o código de barras', () => {
 test('HTML: CSP, biblioteca antes do script, tema por último, @media print, sem onclick', () => {
   const h = ler('etiquetas_qr.html');
   assert.match(h, /<meta http-equiv="Content-Security-Policy"/);
-  const iLib = h.indexOf('vendor/qrcode.js'), iJs = h.indexOf('etiquetas_qr.js');
+  const iLib = h.indexOf('vendor/qrcode.js'), iJs = h.indexOf('js/etiquetas_qr.js');
   assert.ok(iLib > 0 && iJs > iLib, 'qrcode.js antes de etiquetas_qr.js');
-  assert.ok(h.indexOf('href="tema.css') > iJs, 'tema.css depois dos scripts');
+  assert.ok(h.indexOf('href="css/tema.css') > iJs, 'tema.css depois dos scripts');
   assert.match(h, /@media print/);
   assert.doesNotMatch(h, /\sonclick=/i);
-  assert.doesNotMatch(ler('etiquetas_qr.js'), /innerHTML/);
+  assert.doesNotMatch(ler('js/etiquetas_qr.js'), /innerHTML/);
   assert.ok(fs.statSync(path.join(__dirname, '..', 'vendor', 'qrcode.js')).size > 1000);
 });
 
@@ -125,7 +125,7 @@ test('iniciar: página não liberada não chama a API nem mexe na tela', () => {
 });
 
 test('a busca redesenha só a lista: desenharLista não chama desenharFolhas', () => {
-  const src = ler('etiquetas_qr.js');
+  const src = ler('js/etiquetas_qr.js');
   const corpo = src.slice(src.indexOf("$('vazio').hidden"), src.indexOf('function desenharFolhas'));   // fim de desenharLista (o clique na caixa chama desenharFolhas de propósito)
   assert.ok(corpo.length > 50);
   assert.doesNotMatch(corpo, /desenharFolhas\(/);

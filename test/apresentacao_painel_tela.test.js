@@ -1,7 +1,7 @@
 // Painel da apresentação 3D: seções que abrem, abas e árvore de objetos (DOM mínimo).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const P = require('../apresentacao_painel.js');
+const P = require('../js/apresentacao_painel.js');
 
 function el(tag, props, filhos) {
   const classes = new Set(String((props && props.classe) || '').split(' ').filter(Boolean));

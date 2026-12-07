@@ -6,8 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { prepararEntregas, PERFIS } = require('./apoio/bancoEntregas');
 const { validarEdicao, aplicarEdicao } = require('../calculo/entregas');
-const E = require('../entregas.js');
-const EE = require('../entrega_editar.js');
+const E = require('../js/entregas.js');
+const EE = require('../js/entrega_editar.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const ENDERECO = { rua: 'Rua B', numero: '20', bairro: 'Icaraí', cidade: 'Niterói', uf: 'rj', cep: '24220-000', ref: 'Portão verde' };
@@ -250,7 +250,7 @@ test('menu: sem separadores soltos (começo, fim ou dobrados) e nada que altere 
     assert.match(it.rota, /^GET /, `${it.id}: o menu só usa rotas de leitura`);
   }
   // o menu do motorista não existe: minhas_entregas não carrega nem chama nada disso
-  assert.doesNotMatch(ler('minhas_entregas.js'), /itensMenuEntrega|contextmenu|ent-menu/);
+  assert.doesNotMatch(ler('js/minhas_entregas.js'), /itensMenuEntrega|contextmenu|ent-menu/);
   assert.doesNotMatch(ler('minhas_entregas.html'), /entrega_editar|ent-menu|btn-editar/);
 });
 
@@ -286,11 +286,11 @@ test('menu: a permissão de cada opção cobre tudo o que a rota correspondente 
 
 // ---------- telas ----------
 test('entregas.html/js: botão Editar entrega (só entregas.programar), menu de consulta, scripts e versões', () => {
-  const h = ler('entregas.html'), js = ler('entregas.js');
+  const h = ler('entregas.html'), js = ler('js/entregas.js');
   assert.match(h, /<button[^>]*id="btn-editar"[^>]*data-perm="entregas\.programar"[^>]*hidden>Editar entrega<\/button>/);
   assert.ok(h.indexOf('id="btn-reagendar"') < h.indexOf('id="btn-editar"'), 'ao lado do Reagendar');
   assert.match(h, /id="btn-mais"[^>]*aria-haspopup="menu"/);
-  for (const s of ['danfe_pedido.js', 'historico_pedido_tela.js', 'entrega_editar.js', 'entregas.js']) assert.match(h, new RegExp(`<script src="${s.replace('.', '\\.')}\\?v=\\d+" defer></script>`), s);
+  for (const s of ['js/danfe_pedido.js', 'js/historico_pedido_tela.js', 'js/entrega_editar.js', 'js/entregas.js']) assert.match(h, new RegExp(`<script src="${s.replace('.', '\\.')}\\?v=\\d+" defer></script>`), s);
   assert.match(h, /entrega_editar\.js\?v=202611251000/);
   assert.doesNotMatch(h, /\sstyle=/i);
   assert.match(js, /\$\('btn-editar'\)\.hidden = !podeEditarEntrega\(e\)/);
@@ -303,10 +303,10 @@ test('entregas.html/js: botão Editar entrega (só entregas.programar), menu de 
   const menu = js.slice(js.indexOf('// ---------- Menu do botão direito'), js.indexOf('// ---------- Cancelar ----------'));
   assert.doesNotMatch(menu, /metodo: 'P(OST|UT)'|DELETE/);
   // a janela de edição carrega pelo tema (.dp-*) e escapa dados da API só por value/textContent
-  const ed = ler('entrega_editar.js');
+  const ed = ler('js/entrega_editar.js');
   assert.doesNotMatch(ed, /innerHTML|insertAdjacentHTML|eval\(|style\.cssText/);
   assert.match(ed, /dp-fundo/);
-  assert.match(ler('etapas_producao.js'), /get\('busca'\)/);
+  assert.match(ler('js/etapas_producao.js'), /get\('busca'\)/);
 });
 
 test('botão Editar entrega só em entrega aberta e tipos de evento têm rótulo e resumo', () => {

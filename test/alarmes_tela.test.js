@@ -5,9 +5,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 globalThis.ALARMES_ATIVOS = true;   // em stand by no sistema (layout.js); aqui se testa o estado ligado
-const L = require('../alarmes.js');
-const T = require('../tarefas.js');
-const A = require('../tarefas_admin.js');
+const L = require('../js/alarmes.js');
+const T = require('../js/tarefas.js');
+const A = require('../js/tarefas_admin.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const alarme = (id, quando, extra = {}) => ({ origem: 'pessoal', id, texto: 't' + id, alarme: quando, quando, ...extra });
@@ -40,7 +40,7 @@ test('vencido = quando <= agora no relógio do aparelho; o mais antigo primeiro'
   const lista = [alarme(1, '2026-11-25 14:31'), alarme(2, '2026-11-25 14:30'), alarme(3, '2026-11-24 23:59'), alarme(4, '2026-12-01 08:00')];
   assert.deepEqual(L.vencidos(lista, new Date(2026, 10, 25, 14, 30, 59)).map(a => a.id), [3, 2]);
   assert.deepEqual(L.vencidos(lista, new Date(2026, 10, 24, 0, 0)).map(a => a.id), []);
-  assert.doesNotMatch(ler('alarmes.js'), /toISOString|innerHTML|insertAdjacentHTML|outerHTML/);
+  assert.doesNotMatch(ler('js/alarmes.js'), /toISOString|innerHTML|insertAdjacentHTML|outerHTML/);
 });
 
 test('"Adiar 10 minutos" = agora + 10 min, cruzando a meia-noite, o mês e o ano', async () => {
@@ -119,7 +119,7 @@ test('erro na consulta (401, sem rede, 500) é ignorado: nada lança, nada redir
   estado.agora = new Date(2026, 10, 25, 14, 41);
   await assert.doesNotReject(controle.consultar());
   assert.equal(estado.janela.id, 1, 'o que já tinha sido lido continua valendo');
-  assert.doesNotMatch(ler('alarmes.js'), /location\.(href|assign|replace|reload)|location =|removeItem\('auth'\)|LOGIN_URL/);
+  assert.doesNotMatch(ler('js/alarmes.js'), /location\.(href|assign|replace|reload)|location =|removeItem\('auth'\)|LOGIN_URL/);
   let ligou = 0;
   L.iniciar({ location: { pathname: '/APP_SITE/login.html' }, document: { readyState: 'loading', addEventListener: () => { ligou++; } } });
   assert.equal(ligou, 0, 'na tela de login não há aviso');
@@ -146,7 +146,7 @@ test('sair ou entrar outro usuário no navegador: a janela do anterior fecha', a
 });
 
 test('layout.js carrega alarmes.js e não mostra indicador nas consultas automáticas', () => {
-  const fonte = ler('layout.js');
+  const fonte = ler('js/layout.js');
   assert.match(fonte, /new URL\("alarmes\.js"/);
   const linha = fonte.split(/\r?\n/).find(l => l.trim().startsWith('const SEGUNDO_PLANO ='));
   const re = vm.runInNewContext(linha.trim().replace(/^const SEGUNDO_PLANO =\s*/, '').replace(/;\s*$/, ''));
@@ -224,7 +224,7 @@ test('sino: só nos dias e em Tarefas, nas duas telas; hora mostrada como 25/11 
     assert.equal(lib.sugestaoDeAlarme(null, agora), '2026-11-25 15:00');
     assert.equal(lib.sugestaoDeAlarme('2026-11-23', new Date(2026, 10, 25, 23, 10)), '2026-11-26 00:00', 'dia passado: próxima hora cheia');
   }
-  for (const f of ['tarefas.js', 'tarefas_admin.js']) {
+  for (const f of ['js/tarefas.js', 'js/tarefas_admin.js']) {
     const js = ler(f);
     assert.match(js, /q\.quadro !== 'notas'\) item\.sino/);
     assert.match(js, /datetime-local/);
@@ -265,6 +265,6 @@ test('sem alarme aberto, ou com outra janela por cima dele, o teclado segue norm
 });
 
 test('ligar e desligar o modo atendimento esconde e mostra o aviso na hora', () => {
-  assert.match(ler('layout.js'), /alternar: \(\) => \{[^}]*atendimento-mudou/);
-  assert.match(ler('alarmes.js'), /addEventListener\('atendimento-mudou', \(\) => controle\.avaliar\(\)\)/);
+  assert.match(ler('js/layout.js'), /alternar: \(\) => \{[^}]*atendimento-mudou/);
+  assert.match(ler('js/alarmes.js'), /addEventListener\('atendimento-mudou', \(\) => controle\.avaliar\(\)\)/);
 });

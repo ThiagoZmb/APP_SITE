@@ -3,9 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const A = require('../apresentacao_armario.js');
-const C = require('../apresentacao_cena.js');
-const Cotas = require('../apresentacao_cotas.js');
+const A = require('../js/apresentacao_armario.js');
+const C = require('../js/apresentacao_cena.js');
+const Cotas = require('../js/apresentacao_cotas.js');
 
 const ler = nome => fs.readFileSync(path.join(__dirname, '..', nome), 'utf8');
 const perto = (a, b, tol = 1) => assert.ok(Math.abs(a - b) <= tol, `${a} != ${b}`);
@@ -256,10 +256,10 @@ test('cotas acompanham o armário', () => {
 
 test('tela: script carregado antes da cena, botões, Ctrl + clique e nada gravado', () => {
   for (const pagina of ['orcamentos.html', 'ambientes.html']) {
-    const h = ler(pagina), a = h.indexOf('<script src="apresentacao_armario.js');
-    assert.ok(a > 0 && a < h.indexOf('<script src="apresentacao_cena.js'), pagina);
+    const h = ler(pagina), a = h.indexOf('<script src="js/apresentacao_armario.js');
+    assert.ok(a > 0 && a < h.indexOf('<script src="js/apresentacao_cena.js'), pagina);
   }
-  const js = ler('apresentacao3d.js');
+  const js = ler('js/apresentacao3d.js');
   for (const t of ["'Mover armário'", "'Voltar ao lugar'", 'Armario.pegar(', 'Armario.arrastar(', 'Armario.noAcerto(', 'Armario.paredesEscondidas(', 'Armario.azimute(', 'Armario.paraLocal(', 'Armario.apoio(']) assert.ok(js.includes(t), t);
-  assert.doesNotMatch(ler('apresentacao_armario.js'), /fetch\(|XMLHttpRequest|innerHTML|localStorage|document\.|R\$|valor|preco|preço|desconto/i);
+  assert.doesNotMatch(ler('js/apresentacao_armario.js'), /fetch\(|XMLHttpRequest|innerHTML|localStorage|document\.|R\$|valor|preco|preço|desconto/i);
 });

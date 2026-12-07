@@ -4,8 +4,8 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const Motor = require('../calculo/ambiente_motor.js');
-const I = require('../apresentacao_importados.js');
-const R = require('../apresentacao_realismo.js');
+const I = require('../js/apresentacao_importados.js');
+const R = require('../js/apresentacao_realismo.js');
 const { exemplo } = require('./apoio/ambienteExemplo.js');
 
 const ler = nome => fs.readFileSync(path.join(__dirname, '..', nome), 'utf8');
@@ -82,7 +82,7 @@ test('a sombra de contato sabe de que móvel é, para andar junto', () => {
 });
 
 test('a tela: arrastar o selecionado, Delete, Ctrl+Z e os botões; nada é gravado', () => {
-  const js = ler('apresentacao3d.js');
+  const js = ler('js/apresentacao3d.js');
   for (const t of ['AmbienteMotor', 'Motor.arrastar(', 'Importados.deslocar(', 'Importados.apagar(', 'historico.desfazer()', "'Delete'", "'Backspace'", "'KeyZ'", "'Apagar'", "'Desfazer'", "'Voltar ao original'", 'sombraDe', 'intersectPlane']) assert.ok(js.includes(t), t);
-  assert.ok(ler('apresentacao_cena.js').includes('deslocados'));
+  assert.ok(ler('js/apresentacao_cena.js').includes('deslocados'));
 });

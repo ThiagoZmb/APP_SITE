@@ -1,7 +1,7 @@
 // Apresentação 3D: regras puras (cenários, raias, aberturas, movimento do correr, aparência do revestimento).
 const test = require('node:test');
 const assert = require('node:assert');
-const R = require('../apresentacao_regras.js');
+const R = require('../js/apresentacao_regras.js');
 
 const ids = (n, r) => R.aberturas(n, r).map(a => a.id);
 

@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const PS = require('../calculo/perfil_secoes.js');
-const D3 = require('../desenho3d.js');
+const D3 = require('../js/desenho3d.js');
 
 const perto = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol, `${a} != ${b}`);
 const por = (r, tipo) => r.caixas.filter(c => c.tipo === tipo);
@@ -84,7 +84,7 @@ test('perfil sem seção cadastrada: comportamento antigo (blocos de 45 x 40, vi
 
 test('orcamentos.html liga o perfil à seção e carrega o módulo antes do 3D', () => {
   const h = fs.readFileSync(path.join(__dirname, '..', 'orcamentos.html'), 'utf8');
-  assert.ok(h.indexOf('calculo/perfil_secoes.js') > 0 && h.indexOf('calculo/perfil_secoes.js') < h.indexOf('<script src="desenho3d.js'));
+  assert.ok(h.indexOf('calculo/perfil_secoes.js') > 0 && h.indexOf('calculo/perfil_secoes.js') < h.indexOf('<script src="js/desenho3d.js'));
   assert.ok(h.includes("perfil: val('f-perfil')"));
 });
 

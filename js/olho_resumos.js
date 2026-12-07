@@ -3,7 +3,7 @@
 // resumos escondidos e a escolha NÃO é guardada entre visitas (nada guardado no navegador).
 //
 // Como usar numa página:
-//   1) <script src="olho_resumos.js?v=..."></script> no <head> (sem defer, antes dos scripts da página);
+//   1) <script src="js/olho_resumos.js?v=..."></script> no <head> (sem defer, antes dos scripts da página);
 //   2) data-resumo em cada bloco de resumo (junto com data-perm/data-valor, que continuam mandando);
 //   3) (opcional) data-olho-destino no elemento onde o botão deve entrar (filtros/barra do título); sem ele o
 //      botão ganha uma barrinha própria logo acima do primeiro resumo;

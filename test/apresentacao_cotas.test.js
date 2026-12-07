@@ -1,8 +1,8 @@
 // Cotas da apresentação 3D (puro) e o transpasse na cena.
 const test = require('node:test');
 const assert = require('node:assert');
-const C = require('../apresentacao_cena.js');
-const K = require('../apresentacao_cotas.js');
+const C = require('../js/apresentacao_cena.js');
+const K = require('../js/apresentacao_cotas.js');
 
 const folha = l => ({ largura: l, posicoes: [], puxadorTotal: false, ladoFuro: '' });
 const correr = (n, V, t, trilhos = n, H = 2167) => {

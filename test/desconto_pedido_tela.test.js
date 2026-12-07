@@ -40,7 +40,7 @@ function montar(respostas) {
       return { ok: r.status < 400, status: r.status, json: async () => r.corpo };
     }
   };
-  vm.runInNewContext(ler('desconto_pedido_tela.js'), sandbox, { filename: 'desconto_pedido_tela.js' });
+  vm.runInNewContext(ler('js/desconto_pedido_tela.js'), sandbox, { filename: 'js/desconto_pedido_tela.js' });
   const achar = (no, pred) => { if (pred(no)) return no; for (const f of no.children || []) { const r = achar(f, pred); if (r) return r; } return null; };
   const emitir = (el, tipo, extra = {}) => (el.listeners[tipo] || []).forEach(fn => fn({ target: el, preventDefault() {}, stopPropagation() {}, ...extra }));
   const digitar = (el, texto) => { el.value = texto; emitir(el, 'input'); };
@@ -142,23 +142,23 @@ test('falha ao abrir (GET) avisa e não monta a janela; Esc fecha', async () => 
 });
 
 test('nome do cliente vem do banco: entra por textContent, nunca por innerHTML', () => {
-  const s = ler('desconto_pedido_tela.js');
+  const s = ler('js/desconto_pedido_tela.js');
   assert.doesNotMatch(s, /innerHTML/);
 });
 
 test('menus e páginas: item "Ajustar desconto adicional" (Pedido não cancelado, pedidos.desconto + valores.ver) e scripts carregados', () => {
-  const m = ler('inicio_menu.js'), p = ler('painel_inicial.html');
+  const m = ler('js/inicio_menu.js'), p = ler('painel_inicial.html');
   assert.match(m, /if \(!cancelado\) add\('pedidos\.desconto valores\.ver', '💲', 'Ajustar desconto adicional'/);
   assert.match(p, /if \(ehPedido && !cancelado\) add\('pedidos\.desconto valores\.ver', '💲', 'Ajustar desconto adicional'/);
   for (const f of ['inicio.html', 'calendario.html', 'calendario_dia.html', 'painel_inicial.html']) {
     const h = ler(f);
-    const a = h.indexOf('calculo/desconto_pedido.js'), b = h.indexOf('desconto_pedido_tela.js');
+    const a = h.indexOf('calculo/desconto_pedido.js'), b = h.indexOf('js/desconto_pedido_tela.js');
     assert.ok(a > 0 && b > a, `${f}: a conta carrega antes da janela`);
   }
 });
 
 test('visual: rótulo e valor em elementos separados (nada colado), campos lado a lado e estilos no tema.css', () => {
-  const css = ler('tema.css'), js = ler('desconto_pedido_tela.js');
+  const css = ler('css/tema.css'), js = ler('js/desconto_pedido_tela.js');
   assert.match(js, /celula = \(rot, val\) => \{ const c = mk\('div'\); c\.append\(mk\('small', '', rot\), mk\('strong', '', val\)\)/);
   for (const cls of ['dv-caixa', 'dv-resumo', 'dv-campos', 'dv-campo', 'dv-final-chk', 'dv-dif', 'dv-novo', 'dv-var', 'dv-erro', 'dv-travado']) {
     assert.ok(new RegExp(String.raw`\.${cls}\b`).test(css), `falta .${cls} no tema.css`);

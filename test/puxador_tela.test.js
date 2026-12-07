@@ -4,13 +4,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const PA = require('../perfil_auto.js');
+const PA = require('../js/perfil_auto.js');
 const D = require('./apoio/desenhoPerfil');
 const { montarTelaAuto } = require('./apoio/telaPerfilAuto');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
 const html = ler('produtos.html');
-const editor = ler('perfil_editor.js');
+const editor = ler('js/perfil_editor.js');
 
 test('textos e medidas: etapa do apoio não é erro; ponto de apoio entra na tabela depois da altura', () => {
   const r = { ok: false, etapa: 'apoio', erros: ['Clique no ponto de apoio: o ponto do desenho que encosta no canto da porta.'], componente: 0 };

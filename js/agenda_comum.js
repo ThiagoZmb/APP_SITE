@@ -12,7 +12,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
   // horário dos itens dos dias (a mesma conta do servidor): calculo/agenda_horario.js, carregado antes deste arquivo
-  const AH = typeof module === 'object' && module.exports ? require('./calculo/agenda_horario.js') : self.AgendaHorario;
+  const AH = typeof module === 'object' && module.exports ? require('../calculo/agenda_horario.js') : self.AgendaHorario;
 
   // ---------- paleta fixa (o banco guarda o código; as cores são variáveis --cat-* do tema.css) ----------
   const CORES = [['vermelho', 'Vermelho'], ['laranja', 'Laranja'], ['amarelo', 'Amarelo'], ['lima', 'Lima'], ['verde', 'Verde'],

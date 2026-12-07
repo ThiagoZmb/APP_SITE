@@ -48,7 +48,7 @@ function montarMenu(permissoes, arquivo = 'painel_inicial.html') {
   const document = { readyState: 'complete', body: el(), head: el(), documentElement: el(), querySelector: s => (s === '.container' ? container : null), querySelectorAll: () => [], getElementById: () => null, createElement: el, addEventListener() {} };
   const window = { document, localStorage: local, sessionStorage: session, location: { pathname: '/' + arquivo, href: '' }, fetch: () => new Promise(() => {}), addEventListener() {}, matchMedia: () => ({ matches: false }) };
   window.window = window;
-  vm.runInNewContext(ler('layout.js'), { window, document, localStorage: local, sessionStorage: session, location: window.location, fetch: window.fetch, MutationObserver: class { observe() {} }, console, setTimeout, clearTimeout, setInterval, clearInterval, URL, Intl, Date, JSON, Promise, CustomEvent: class {} });
+  vm.runInNewContext(ler('js/layout.js'), { window, document, localStorage: local, sessionStorage: session, location: window.location, fetch: window.fetch, MutationObserver: class { observe() {} }, console, setTimeout, clearTimeout, setInterval, clearInterval, URL, Intl, Date, JSON, Promise, CustomEvent: class {} });
   const item = f => (new RegExp(`<a class="menu-item[^"]*" href="${f.replace('.', '\\.')}"[^>]*>`).exec(nav.innerHTML) || [''])[0];
   return { window, html: nav.innerHTML, item };
 }

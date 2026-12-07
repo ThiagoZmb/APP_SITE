@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const M = require('../calculo/movel.js');
 const F = require('../calculo/movel_frentes.js');
-const C = require('../montador3d.js');
+const C = require('../js/montador3d.js');
 
 const novo = (modelo, altura, largura) => M.novo({ altura, largura, profundidade: 450, modelo }).movel;
 const com = (m, tipo, n, x, y) => { for (let i = 0; i < n; i++) m = F.adicionar(m, tipo, x, y).movel; return m; };

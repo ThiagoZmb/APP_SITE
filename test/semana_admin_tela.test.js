@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const A = require('../tarefas_admin.js');
-const T = require('../tarefas.js');
+const A = require('../js/tarefas_admin.js');
+const T = require('../js/tarefas.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
@@ -147,9 +147,9 @@ test('rascunho próprio, separado da página pessoal', () => {
   rascunhosDe(st, 7).gravar('k', { id: null, quadro: 'notas', data: null, texto: 'compartilhado', feita: false });
   assert.deepEqual([...st.m.keys()], ['semana_admin_rascunho:7']);
   assert.deepEqual(T.criarRascunhos(() => st, 7).ler(), {}, 'a página pessoal não vê: nunca vira linha pessoal');
-  const fonte = ler('tarefas_admin.js');
+  const fonte = ler('js/tarefas_admin.js');
   assert.doesNotMatch(fonte, /['`]\/minha_semana|innerHTML|insertAdjacentHTML|outerHTML|toISOString/);
-  assert.doesNotMatch(ler('tarefas.js'), /semana_admin/);
+  assert.doesNotMatch(ler('js/tarefas.js'), /semana_admin/);
 });
 
 test('rascunho restaurado depois que outra pessoa mudou a linha: vira conflito, não grava por cima', async () => {
@@ -223,7 +223,7 @@ test('atualização automática: com linha nova ainda em envio, não duplica', a
 });
 
 test('403 e atualização: a tela para, limpa e não usa a rota pessoal', () => {
-  const js = ler('tarefas_admin.js');
+  const js = ler('js/tarefas_admin.js');
   assert.match(js, /status === 403/);
   assert.match(js, /proibir\(/);
   assert.match(js, /setInterval\(atualizar, 60000\)/);
@@ -243,7 +243,7 @@ function montarMenu({ permissoes, sessao = {} }) {
   const document = { readyState: 'complete', body: el(), head: el(), documentElement: el(), querySelector: s => (s === '.container' ? container : null), querySelectorAll: () => [], getElementById: () => null, createElement: el, addEventListener() {} };
   const window = { document, localStorage: local, sessionStorage: session, location: { pathname: '/estoque.html', href: '' }, fetch: () => new Promise(() => {}), addEventListener() {}, matchMedia: () => ({ matches: false }) };
   window.window = window;
-  vm.runInNewContext(ler('layout.js'), { window, document, localStorage: local, sessionStorage: session, location: window.location, fetch: window.fetch, MutationObserver: class { observe() {} }, console, setTimeout, clearTimeout, setInterval, clearInterval, URL, Intl, Date, JSON, Promise, CustomEvent: class {} });
+  vm.runInNewContext(ler('js/layout.js'), { window, document, localStorage: local, sessionStorage: session, location: window.location, fetch: window.fetch, MutationObserver: class { observe() {} }, console, setTimeout, clearTimeout, setInterval, clearInterval, URL, Intl, Date, JSON, Promise, CustomEvent: class {} });
   const achado = /<a class="menu-item[^"]*" href="tarefas_admin\.html"[^>]*>/.exec(nav.innerHTML);
   return { window, html: nav.innerHTML, item: achado && achado[0] };
 }
@@ -281,10 +281,10 @@ test('tarefas_admin.html: mesma casca e CSP da pessoal, mesma versão do layout.
   assert.equal(csp(h), csp(p));
   assert.equal(/layout\.js\?v=\d+/.exec(h)[0], /layout\.js\?v=\d+/.exec(p)[0]);
   const folhas = [...h.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m => m[1]);
-  assert.match(folhas.at(-1), /^tema\.css\?v=\d+$/);
-  assert.deepEqual([...h.matchAll(/<script src="([^"?]+)\?v=\d+" defer><\/script>/g)].map(m => m[1]), ['layout.js', 'entregas_comum.js', 'calculo/agenda_horario.js', 'agenda_comum.js', 'calculo/agenda_repeticao.js', 'tarefas_admin.js']);
+  assert.match(folhas.at(-1), /^css\/tema\.css\?v=\d+$/);
+  assert.deepEqual([...h.matchAll(/<script src="([^"?]+)\?v=\d+" defer><\/script>/g)].map(m => m[1]), ['js/layout.js', 'js/entregas_comum.js', 'calculo/agenda_horario.js', 'js/agenda_comum.js', 'calculo/agenda_repeticao.js', 'js/tarefas_admin.js']);
   assert.equal(/agenda_comum\.js\?v=\d+/.exec(h)[0], /agenda_comum\.js\?v=\d+/.exec(p)[0], 'mesma versão da parte compartilhada');
   assert.doesNotMatch(h, / on\w+="|<script(?![^>]*src=)/);
-  for (const id of new Set([...ler('tarefas_admin.js').matchAll(/\$\('([a-z0-9-]+)'\)/g)].map(m => m[1]))) assert.ok(h.includes(`id="${id}"`), id);
+  for (const id of new Set([...ler('js/tarefas_admin.js').matchAll(/\$\('([a-z0-9-]+)'\)/g)].map(m => m[1]))) assert.ok(h.includes(`id="${id}"`), id);
   assert.match(h, /repeat\(14, minmax\(0, 1fr\)\)/, 'mesma grade horizontal');
 });

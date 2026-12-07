@@ -1,7 +1,7 @@
 // Pessoa realista da apresentação 3D: escolha, posição, formato do arquivo e carregamento por <script>.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const P = require('../apresentacao_pessoa.js');
+const P = require('../js/apresentacao_pessoa.js');
 
 const b64 = (Tipo, v) => Buffer.from(new Tipo(v).buffer).toString('base64');
 const triangulo = () => ({

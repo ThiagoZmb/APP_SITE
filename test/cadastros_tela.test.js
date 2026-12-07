@@ -3,9 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const F = require('../fornecedores.js');
-const P = require('../funcionarios.js');
-const Comum = require('../entregas_comum.js');
+const F = require('../js/fornecedores.js');
+const P = require('../js/funcionarios.js');
+const Comum = require('../js/entregas_comum.js');
 const { DINHEIRO_FUNCIONARIO, CAMPOS_DINHEIRO_FUNCIONARIO, calcularEncargos } = require('../calculo/cadastros');
 const { REGEX_VALOR } = require('../seguranca/valores');
 
@@ -54,11 +54,11 @@ test('busca de CEP compartilhada: enderecoDoViaCep e consultarCep', async () => 
 });
 
 test('páginas: CSP com ViaCEP, scripts, botão do CEP, sem handlers inline; salário só em data-valor', () => {
-  for (const [html, js, perm] of [['fornecedores.html', 'fornecedores.js', 'fornecedores'], ['funcionarios.html', 'funcionarios.js', 'funcionarios']]) {
+  for (const [html, js, perm] of [['fornecedores.html', 'js/fornecedores.js', 'fornecedores'], ['funcionarios.html', 'js/funcionarios.js', 'funcionarios']]) {
     const h = ler(html);
     assert.match(h, /connect-src[^"]*viacep\.com\.br/, html);
-    assert.ok(h.includes('<script src="layout.js'), html);
-    assert.ok(h.includes('<script src="entregas_comum.js'), html);
+    assert.ok(h.includes('<script src="js/layout.js'), html);
+    assert.ok(h.includes('<script src="js/entregas_comum.js'), html);
     assert.ok(h.includes(`<script src="${js}`), html);
     assert.ok(h.includes('id="btn-cep"') && h.includes('id="btn-novo"') && h.includes('id="btn-salvar"'), html);
     assert.ok(h.includes(`data-perm="${perm}.editar"`), html);
@@ -72,7 +72,7 @@ test('páginas: CSP com ViaCEP, scripts, botão do CEP, sem handlers inline; sal
 });
 
 test('layout.js: Fornecedores e Funcionários no menu (Gestão) e em PAGINAS com as permissões certas; minhas_entregas continua por último', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.match(l, /href: 'fornecedores\.html', texto: 'Fornecedores'/);
   assert.match(l, /href: 'funcionarios\.html', texto: 'Funcionários'/);
   assert.match(l, /'fornecedores\.html': \['fornecedores\.ver'\]/);
@@ -112,7 +112,7 @@ test('funcionários (tela): custo total mensal espelha o servidor, formata em R$
 });
 
 test('funcionários (tela): CSS dos desabilitados vence a regra dos campos (especificidade) e layout Cidade/Bairro/UF', () => {
-  const css = fs.readFileSync(path.join(__dirname, '..', 'tema.css'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'css/tema.css'), 'utf8');
   assert.match(css, /body \.form-group input:not\(\[type=checkbox\]\):not\(\[type=radio\]\):disabled[\s\S]*?background-color: var\(--white\) !important/);
   assert.ok(css.indexOf(':not([type=radio]):disabled') > css.indexOf('body .form-group input:not([type=checkbox]):not([type=radio]),'), 'vem depois da regra geral');
   const f = fs.readFileSync(path.join(__dirname, '..', 'funcionarios.html'), 'utf8');

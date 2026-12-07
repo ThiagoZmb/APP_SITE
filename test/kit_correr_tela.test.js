@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const K = require('../kit_correr_tela');
+const K = require('../js/kit_correr_tela');
 const { validarConteudo } = require('../calculo/kit_correr');
 const { REGEX_VALOR } = require('../seguranca/valores');
 const SIS = 'SISTEMA DE CORRER';

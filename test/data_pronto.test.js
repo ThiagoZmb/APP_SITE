@@ -79,14 +79,14 @@ test('representante com estados restritos: só documento de cliente do seu estad
 });
 
 test('telas: módulo da janela sem erro de sintaxe; item do menu nas duas telas, atrás da permissão; script carregado', () => {
-  assert.doesNotThrow(() => new vm.Script(ler('alterar_data_pronto.js'), { filename: 'alterar_data_pronto.js' }));
-  assert.doesNotThrow(() => new vm.Script(ler('inicio_menu.js'), { filename: 'inicio_menu.js' }));
-  for (const f of ['painel_inicial.html', 'inicio.html']) assert.ok(ler(f).includes('<script src="alterar_data_pronto.js'), f);
+  assert.doesNotThrow(() => new vm.Script(ler('js/alterar_data_pronto.js'), { filename: 'js/alterar_data_pronto.js' }));
+  assert.doesNotThrow(() => new vm.Script(ler('js/inicio_menu.js'), { filename: 'js/inicio_menu.js' }));
+  for (const f of ['painel_inicial.html', 'inicio.html']) assert.ok(ler(f).includes('<script src="js/alterar_data_pronto.js'), f);
   // permissão própria pedidos.data_pronto desde 2026-11-17 (antes: pedidos.situacao)
   assert.match(ler('painel_inicial.html'), /Acesso\.pode\(ehPedido \? 'pedidos\.data_pronto' : 'orcamentos\.salvar'\)\)[\s\S]{0,120}Alterar data de pronto/);
-  assert.match(ler('inicio_menu.js'), /cfg\.pode\('pedidos\.data_pronto'\)\)[\s\S]{0,120}Alterar data de pronto/);
-  assert.ok(!/style|#[0-9a-fA-F]{3,6}\b|rgba?\(|innerHTML/.test(ler('alterar_data_pronto.js')), 'sem estilo nem cor solta no JS (classes dp-* em tema.css)');
-  assert.ok(/\.dp-caixa[^}]*var\(--white\)/.test(ler('tema.css')));
+  assert.match(ler('js/inicio_menu.js'), /cfg\.pode\('pedidos\.data_pronto'\)\)[\s\S]{0,120}Alterar data de pronto/);
+  assert.ok(!/style|#[0-9a-fA-F]{3,6}\b|rgba?\(|innerHTML/.test(ler('js/alterar_data_pronto.js')), 'sem estilo nem cor solta no JS (classes dp-* em tema.css)');
+  assert.ok(/\.dp-caixa[^}]*var\(--white\)/.test(ler('css/tema.css')));
 });
 
 test('por ação (2026-11-17): pedido exige pedidos.data_pronto; quem só muda a situação não altera a data', async t => {

@@ -39,7 +39,7 @@ function montarMenu({ permissoes, arquivo = 'estoque.html' }) {
   const window = { fetch: () => new Promise(() => {}), localStorage: local, sessionStorage: session, location: { pathname: '/' + arquivo, href: '' }, addEventListener() {}, matchMedia: () => ({ matches: false }) };
   window.window = window;
   const ctx = vm.createContext({ window, document, localStorage: local, sessionStorage: session, location: window.location, fetch: () => new Promise(() => {}), MutationObserver: class { observe() {} }, console, setTimeout, clearTimeout, URL, Intl, Date, JSON, Promise, CustomEvent: class {}, XMLHttpRequest: class {}, navigator: {}, Map, Set, Array, Object, String, Number, RegExp, Math, Error, Symbol });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'layout.js'), 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js/layout.js'), 'utf8'), ctx);
   listeners.DOMContentLoaded && listeners.DOMContentLoaded();
   return { html: nav.innerHTML, window };
 }

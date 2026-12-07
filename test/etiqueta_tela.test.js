@@ -5,10 +5,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-const [inicio, painel, menu, modulo] = ['inicio.html', 'painel_inicial.html', 'inicio_menu.js', 'etiqueta_zebra.js'].map(ler);
+const [inicio, painel, menu, modulo] = ['inicio.html', 'painel_inicial.html', 'js/inicio_menu.js', 'js/etiqueta_zebra.js'].map(ler);
 
 test('menus: item "Imprimir etiquetas (Zebra)" com pedidos.pdf chamando EtiquetaZebra.imprimir', () => {
-  for (const [nome, fonte] of [['inicio_menu.js', menu], ['painel_inicial.html', painel]]) {
+  for (const [nome, fonte] of [['js/inicio_menu.js', menu], ['painel_inicial.html', painel]]) {
     const i = fonte.indexOf('Imprimir etiquetas (Zebra)');
     assert.ok(i > 0, nome);
     const linha = fonte.slice(fonte.lastIndexOf('\n', i), fonte.indexOf('\n', i));
@@ -19,7 +19,7 @@ test('menus: item "Imprimir etiquetas (Zebra)" com pedidos.pdf chamando Etiqueta
 
 test('páginas carregam etiqueta_zebra.js e liberam o serviço local na CSP', () => {
   for (const [nome, h] of [['inicio.html', inicio], ['painel_inicial.html', painel]]) {
-    assert.match(h, /<script src="etiqueta_zebra\.js/, nome);
+    assert.match(h, /<script src="js\/etiqueta_zebra\.js/, nome);
     assert.match(h, /connect-src[^"]*http:\/\/127\.0\.0\.1:3917/, nome);
   }
 });
@@ -254,7 +254,7 @@ test('erro do serviço local na impressão é mostrado dentro da janela', async 
 
 test('visual: janela sem estilo inline nem innerHTML, reaproveita dp-* e os ez-* existem no tema.css (versão do tema igual em todas as páginas)', () => {
   assert.ok(!/\.style\b|style=|innerHTML|#[0-9a-fA-F]{3,6}\b|rgba?\(/.test(modulo), 'sem estilo nem cor solta no JS');
-  const css = ler('tema.css');
+  const css = ler('css/tema.css');
   for (const cls of ['dp-fundo', 'dp-caixa', 'ez-caixa', 'ez-lista', 'ez-item', 'ez-campos', 'ez-campo', 'ez-liga', 'ez-erro', 'ez-geral', 'ez-ajuda', 'pg-caixa']) assert.match(css, new RegExp('\\.' + cls + '\\b'), cls);
   const bloco = css.slice(css.indexOf('janela "Imprimir etiquetas (Zebra)"'));
   assert.ok(!/#[0-9a-fA-F]{3,6}\b|rgba?\(/.test(bloco), 'só variáveis do tema');
@@ -298,7 +298,7 @@ const sub = t => t.janela().children[0].children[1].textContent;
 const erroDe = t => achar(t.janela(), n => n.className === 'ez-erro');
 
 test('menus: "Etiquetas Rio de Janeiro (Zebra)" no submenu Imprimir, com pedidos.pdf chamando EtiquetaZebra.imprimirRj', () => {
-  for (const [nome, fonte] of [['inicio_menu.js', menu], ['painel_inicial.html', painel]]) {
+  for (const [nome, fonte] of [['js/inicio_menu.js', menu], ['painel_inicial.html', painel]]) {
     const i = fonte.indexOf('Etiquetas Rio de Janeiro (Zebra)');
     assert.ok(i > 0, nome);
     const linha = fonte.slice(fonte.lastIndexOf('\n', i), fonte.indexOf('\n', i));

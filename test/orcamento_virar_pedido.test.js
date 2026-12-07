@@ -18,7 +18,7 @@ test('ao virar pedido o salvar cria um pedido novo, sem tratar os itens como có
   assert.match(html, /modo === 'novo' && docAberto\?\.impressao && !converte \? \{ origemDocumento/);
   // os campos de origem do item saem de RegrasTela.origemNoCorpo: sem conversão, `origem`; na conversão nunca `origem` (cópia), só conversaoDe
   assert.ok(html.includes('...RegrasTela.origemNoCorpo(it, converte)'));
-  const R = require('../regras_tela.js');
+  const R = require('../js/regras_tela.js');
   assert.equal(R.origemNoCorpo({ origem: { item: 1, estado: 'intacto' } }, true).origem, undefined);
   assert.deepEqual(R.origemNoCorpo({ origem: { item: 1, estado: 'intacto' } }, false), { origem: { item: 1, estado: 'intacto' } });
 });

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const T = require('../acabamentos.js');
+const T = require('../js/acabamentos.js');
 
 const ler = nome => fs.readFileSync(path.join(__dirname, '..', nome), 'utf8');
 const linhas = [{ nome: 'Pintura Sólida Alumínio', versao: 0, receita: null },
@@ -25,22 +25,22 @@ test('o editor parte da receita; salvar leva a versão da linha e respeita "sem 
 
 test('a página carrega o módulo antes da tela e o tema por último, sem biblioteca de fora', () => {
   const h = ler('acabamentos.html');
-  const a = h.indexOf('<script src="calculo/aparencia.js'), b = h.indexOf('<script src="acabamentos.js');
+  const a = h.indexOf('<script src="calculo/aparencia.js'), b = h.indexOf('<script src="js/acabamentos.js');
   assert.ok(a > 0 && a < b);
   const estilos = [...h.matchAll(/<link rel="stylesheet" href="([^"?]+)/g)].map(m => m[1]);
-  assert.equal(estilos[estilos.length - 1], 'tema.css');
+  assert.equal(estilos[estilos.length - 1], 'css/tema.css');
   assert.doesNotMatch(h, /cdn\.jsdelivr|<script>/);
   assert.match(h, /script-src 'self'/);
 });
 
 test('a tela não usa innerHTML, não fala em dinheiro e usa as rotas do cadastro', () => {
-  const js = ler('acabamentos.js');
+  const js = ler('js/acabamentos.js');
   assert.doesNotMatch(js, /innerHTML|R\$|preco|preço/i);
   for (const t of ["'/aparencias/gestao'", "'/aparencias'", "'/aparencias/limpar'", "'alterado'"]) assert.ok(js.includes(t), t);
 });
 
 test('menu: subitem de Produtos, só com acabamentos.gerir', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.match(l, /href: 'acabamentos\.html', texto: 'Acabamentos', icone: 'produtos', sub: true/);
   assert.match(l, /'acabamentos\.html': \['acabamentos\.gerir'\]/);
 });

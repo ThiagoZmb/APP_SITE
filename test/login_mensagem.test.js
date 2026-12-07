@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const CODIGO = fs.readFileSync(path.join(__dirname, '..', 'login.js'), 'utf8');
+const CODIGO = fs.readFileSync(path.join(__dirname, '..', 'js/login.js'), 'utf8');
 
 // Roda o login.js com uma tela mínima e devolve o texto mostrado depois de enviar o formulário.
 async function mensagemPara(status, corpo) {

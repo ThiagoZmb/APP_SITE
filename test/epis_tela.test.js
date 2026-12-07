@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const E = require('../epis.js');
+const E = require('../js/epis.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const MAL = '<img src=x onerror=alert(1)>';
@@ -90,24 +90,24 @@ test('epis.html: tema por último, CSP sem script inline, abas na ordem, Resumo 
   assert.match(h, /img-src 'self' data: blob:/);
   assert.ok(![...h.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].some(m => m[1].trim()), 'sem script inline');
   assert.ok(!/\son[a-z]+=/i.test(h), 'sem manipulador inline');
-  assert.ok(h.lastIndexOf('rel="stylesheet"') === h.indexOf('rel="stylesheet" href="tema.css'), 'tema.css por último');
-  assert.match(h, /<script src="olho_resumos\.js\?v=\d+"><\/script>/);
+  assert.ok(h.lastIndexOf('rel="stylesheet"') === h.indexOf('rel="stylesheet" href="css/tema.css'), 'tema.css por último');
+  assert.match(h, /<script src="js\/olho_resumos\.js\?v=\d+"><\/script>/);
   assert.deepEqual([...h.matchAll(/data-aba="(\w+)"/g)].map(m => m[1]), ['registrar', 'historico', 'estoque', 'resumo']);
   assert.match(h, /data-aba="resumo"[^>]*data-perm="administrativo\.ver"[^>]*data-resumo/);
   assert.match(h, /id="aba-resumo"[^>]*data-perm="administrativo\.ver"[^>]*data-resumo/);
   assert.match(h, /data-aba="registrar"[^>]*data-perm="epi\.registrar"/);
-  for (const s of ['layout.js', 'entregas_comum.js', 'camera_captura.js', 'situacoes.js', 'epis.js']) assert.ok(h.includes(s), s);
+  for (const s of ['js/layout.js', 'js/entregas_comum.js', 'js/camera_captura.js', 'js/situacoes.js', 'js/epis.js']) assert.ok(h.includes(s), s);
 });
 
 test('epis.js: o Resumo só é pedido ao abrir a aba; nada de armazenamento nem de rota de funcionários completa', () => {
-  const js = ler('epis.js');
+  const js = ler('js/epis.js');
   assert.equal((js.match(/chamar\('\/epis\/resumo'\)/g) || []).length, 1);
   assert.ok(!/localStorage|sessionStorage|chamar\('\/funcionarios/.test(js));
   assert.ok(!/\.innerHTML\s*=\s*[^;]*\berr\.message/.test(js));
 });
 
 test('menu: "EPIs" logo abaixo de Funcionários, com a página protegida por epi.ver; piloto removido', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.match(l, /href: 'funcionarios\.html'[^\n]*\n\s*\{ href: 'epis\.html', texto: 'EPIs', icone: 'epis', sub: true \}/);
   assert.match(l, /'epis\.html': \['epi\.ver'\]/);
   assert.ok(!fs.existsSync(path.join(__dirname, '..', 'epi.html')));

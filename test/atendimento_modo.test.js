@@ -13,7 +13,7 @@ function carregarLayout({ permissoes, sessao = {}, arquivo = 'painel_inicial.htm
   const document = { readyState: 'complete', body: el(), head: el(), documentElement: el(), querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, createElement: el, addEventListener() {} };
   const window = { document, localStorage: local, sessionStorage: session, location: { pathname: '/' + arquivo, href: '' }, fetch: () => new Promise(() => {}), addEventListener() {}, matchMedia: () => ({ matches: false }), indexedDB: undefined };
   window.window = window;
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'layout.js'), 'utf8'), { ...window, window, document, localStorage: local, sessionStorage: session, location: window.location, fetch: window.fetch, MutationObserver: class { observe() {} }, console, setTimeout, clearTimeout, URL, Intl, Date, JSON, Promise, CustomEvent: class {}, XMLHttpRequest: class {} });
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'js/layout.js'), 'utf8'), { ...window, window, document, localStorage: local, sessionStorage: session, location: window.location, fetch: window.fetch, MutationObserver: class { observe() {} }, console, setTimeout, clearTimeout, URL, Intl, Date, JSON, Promise, CustomEvent: class {}, XMLHttpRequest: class {} });
   return { window, session };
 }
 const TODAS = ['paineis.ver', 'pedidos.ver', 'orcamentos.criar', 'valores.ver', 'financeiro.ver', 'precos.ver', 'gestao.ver', 'clientes.ver'];
@@ -52,5 +52,5 @@ test('páginas: seções gerais marcadas, ranking de clientes oculto e login rec
   assert.equal((html.match(/so-geral/g) || []).length >= 7, true);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'clientes.html'), 'utf8'), /so-geral" id="ranking-clientes"|id="ranking-clientes"[^>]*so-geral/);
   assert.doesNotMatch(html, /aviso-atendimento/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'login.js'), 'utf8'), /removeItem\('atendimento'\)/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'js/login.js'), 'utf8'), /removeItem\('atendimento'\)/);
 });

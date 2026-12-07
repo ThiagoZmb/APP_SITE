@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const I = require('../apresentacao_importados.js');
+const I = require('../js/apresentacao_importados.js');
 
 const ler = nome => fs.readFileSync(path.join(__dirname, '..', nome), 'utf8');
 const acerto = (dados, extra) => ({ object: { isMesh: true, visible: true, userData: dados, material: {}, ...extra } });
@@ -41,7 +41,7 @@ test('móveis repetidos ganham número, para saber qual é qual', () => {
 });
 
 test('a tela: Ctrl + clique, contorno laranja, Esc limpa antes de fechar e botão de limpar', () => {
-  const js = ler('apresentacao3d.js'), css = ler('apresentacao3d.css');
+  const js = ler('js/apresentacao3d.js'), css = ler('css/apresentacao3d.css');
   for (const t of ['e.ctrlKey || e.metaKey', 'Importados.movelDoAcerto(', 'Importados.alternarSelecao(', 'Importados.selecaoValida(', 'objetos.destacar(', 'userData.movel', 'userData.contorno', 'T.BackSide', "'#ff7a1a'", 'Limpar seleção', 'Ctrl + clique']) assert.ok(js.includes(t), t);
   assert.match(css, /\.ap3d-moveis \.selecionado \{[^}]*border-color: #ff7a1a/);
 });

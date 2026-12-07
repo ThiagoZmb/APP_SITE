@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const K = require('../camera_captura.js');
+const K = require('../js/camera_captura.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
@@ -81,24 +81,24 @@ test('perguntarBaixa: "Hoje" (padrao) entrega dataEntrega null; "Outra data" exi
 });
 
 test('telas: a data escolhida so entra no corpo da baixa via formulario aberto pela pergunta (abrirForm zera) e o servidor continua sendo a rota de baixa de sempre', () => {
-  const e = ler('entregas.js');
+  const e = ler('js/entregas.js');
   assert.match(e, /estado\.dataEntregaBaixa = null; \/\/ a data da pergunta/);
   assert.match(e, /comDataBaixa\(\{ entregueA: txt\(\$\('r-entregue'\)\.value\)/);
   assert.match(e, /comDataBaixa\(\{ entregueA: quem,/);
   assert.match(e, /comDataBaixa\(\{ entregueA: txt\(\$\('k-entregue'\)\.value\), anexoIds: \[id\] \}\)/);
-  const m = ler('minhas_entregas.js');
+  const m = ler('js/minhas_entregas.js');
   assert.match(m, /corpoBaixa\(f, ids, b\.dataEntrega\)/);
   for (const id of ['r-data-aviso', 'ba-data-aviso', 'k-data-aviso']) assert.match(ler('entregas.html'), new RegExp(`id="${id}"`));
   assert.match(ler('minhas_entregas.html'), /id="b-data-aviso"/);
 });
 
 test('camera_captura: sem estilo inline (CSP) e com classes do tema no css', () => {
-  assert.ok(!/\.style\.|setAttribute\('style'/.test(ler('camera_captura.js')));
-  assert.match(ler('camera_captura.css'), /\.cc-pergunta-fundo \{[^}]*z-index: 3100/);
+  assert.ok(!/\.style\.|setAttribute\('style'/.test(ler('js/camera_captura.js')));
+  assert.match(ler('css/camera_captura.css'), /\.cc-pergunta-fundo \{[^}]*z-index: 3100/);
 });
 
 test('minhas_entregas.js: pergunta só depois da foto enviada, só quando "baixar" está disponível, e "Sim" abre a baixa de sempre', () => {
-  const j = ler('minhas_entregas.js');
+  const j = ler('js/minhas_entregas.js');
   assert.match(j, /aoRegistrar: r => \{\s*registrou = true;/);
   assert.match(j, /if \(registrou\) perguntarBaixaDepoisDaFoto\(id\)/);
   const f = j.slice(j.indexOf('function perguntarBaixaDepoisDaFoto'));
@@ -108,7 +108,7 @@ test('minhas_entregas.js: pergunta só depois da foto enviada, só quando "baixa
 });
 
 test('entregas.js: pergunta só depois da foto enviada e só com o botão de baixa visível; "Sim" faz o clique desse botão', () => {
-  const j = ler('entregas.js');
+  const j = ler('js/entregas.js');
   assert.match(j, /aoRegistrar: r => \{\s*registrou = true;/);
   assert.match(j, /if \(registrou\) perguntarBaixaDepoisDaFoto\(e\.id\)/);
   const f = j.slice(j.indexOf('function perguntarBaixaDepoisDaFoto'), j.indexOf('// ---------- baixas: retirada'));

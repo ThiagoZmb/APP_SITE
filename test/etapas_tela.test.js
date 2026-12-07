@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const T = require('../etapas_producao.js');
+const T = require('../js/etapas_producao.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
 const csp = h => (h.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1];
@@ -105,10 +105,10 @@ test('etapas_producao.html: CSP igual à das páginas vizinhas, tema.css por úl
   const h = ler('etapas_producao.html'), cal = ler('calendario.html');
   assert.equal(csp(h), csp(cal));
   const css = [...h.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]);
-  assert.equal(css[css.length - 1], cal.match(/href="(tema\.css\?v=\d+)"/)[1]);
-  assert.ok(css[0].startsWith('etapas_producao.css?v='));
+  assert.equal(css[css.length - 1], cal.match(/href="(css\/tema\.css\?v=\d+)"/)[1]);
+  assert.ok(css[0].startsWith('css/etapas_producao.css?v='));
   const scripts = [...h.matchAll(/<script src="([^"?]+)\?v=\d+" defer><\/script>/g)].map(m => m[1]);
-  assert.deepEqual(scripts, ['layout.js', 'situacoes.js', 'entregas_comum.js', 'etiqueta_zebra.js', 'etapas_producao.js']);
+  assert.deepEqual(scripts, ['js/layout.js', 'js/situacoes.js', 'js/entregas_comum.js', 'js/etiqueta_zebra.js', 'js/etapas_producao.js']);
   assert.equal((h.match(/<script/g) || []).length, scripts.length, 'nenhum script inline');
   assert.doesNotMatch(h, /\son[a-z]+=/i);
   assert.doesNotMatch(h, /\sstyle=/i);
@@ -117,7 +117,7 @@ test('etapas_producao.html: CSP igual à das páginas vizinhas, tema.css por úl
   assert.ok(h.includes('<nav class="sidebar">') && h.includes('<meta name="viewport"'));
   const ids = ['etp-busca', 'etp-falta', 'etp-minha', 'etp-abertos', 'etp-resumo', 'etp-atualizado', 'etp-recarregar', 'etp-legenda', 'etp-erro', 'etp-thead', 'etp-corpo', 'etp-corpo-painel', 'user-empresa', 'user-avatar', 'user-name', 'user-cargo', 'toasts'];
   for (const id of ids) assert.ok(h.includes(`id="${id}"`), id);
-  const js = ler('etapas_producao.js');
+  const js = ler('js/etapas_producao.js');
   for (const id of ids.filter(i => i.startsWith('etp-'))) assert.ok(js.includes(`'${id}'`), `${id} é usado pelo JS`);
   assert.match(h, /aria-pressed="false"/);
 });
@@ -128,7 +128,7 @@ test('etapas_producao.html: o ?v= do etapas_producao.js mudou junto com a remoç
 });
 
 test('etapas_producao.js: SEM atualização automática (só ao abrir e no botão Atualizar); menu por botão direito/Shift+F10 e "⋯"; finalizar pergunta a data de pronto', () => {
-  const js = ler('etapas_producao.js');
+  const js = ler('js/etapas_producao.js');
   assert.doesNotMatch(js, /setInterval|setTimeout|visibilitychange|requestAnimationFrame/, 'a página não se recarrega sozinha');
   assert.match(js, /\$\('etp-recarregar'\)\.addEventListener\('click', \(\) => \{ if \(!estado\.carregando && !estado\.salvando\.size\) carregar\(\); \}\);/);
   assert.match(js, /aplicarOtimista\(antes, etapa, corpo\.estado/, 'clique continua otimista');
@@ -145,7 +145,7 @@ test('etapas_producao.js: SEM atualização automática (só ao abrir e no botã
 });
 
 test('etapas_producao.css: só variáveis do tema (sem hex/rgba/hsla), cartões no celular e foco visível', () => {
-  const c = ler('etapas_producao.css');
+  const c = ler('css/etapas_producao.css');
   assert.doesNotMatch(c, /#[0-9a-fA-F]{3,8}\b/);
   assert.doesNotMatch(c, /\brgba?\(/);
   assert.doesNotMatch(c, /\bhsla?\(/);
@@ -159,7 +159,7 @@ test('etapas_producao.css: só variáveis do tema (sem hex/rgba/hsla), cartões 
 });
 
 test('layout.js: "Etapas de produção" logo depois do Calendário (seção Comercial), PAGINAS com etapas.ver antes de minhas_entregas (que segue por último)', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.match(l, /\{ href: 'calendario\.html'[^\n]*\n\s*\{ href: 'etapas_producao\.html', texto: 'Etapas de produção', icone: 'etapas' \}/);
   assert.ok(l.indexOf("href: 'etapas_producao.html'") < l.indexOf("secao: 'Gestão'"));
   assert.match(l, /\n\s+etapas: ic\(/);
@@ -185,7 +185,7 @@ test('todas as páginas usam a mesma versão do layout.js (o menu novo chega a t
 
 // ---------- cabeçalho de lista sempre visível (regra do dono, 2026-11-09; DESIGN.md) ----------
 test('listas: o quadro rola na vertical e o cabeçalho (th) gruda; tema.css dá o padrão a todas as listas', () => {
-  const css = ler('etapas_producao.css'), tema = ler('tema.css');
+  const css = ler('css/etapas_producao.css'), tema = ler('css/tema.css');
   // etapas: quadro com altura máxima + overflow auto (só overflow-x não deixava o th grudar) e th sticky no topo do quadro
   assert.match(css, /\.etp-rolagem \{[^}]*overflow: auto;[^}]*max-height: calc\(100vh - 300px\)/);
   assert.match(css, /\.etp-tabela th \{[^}]*position: sticky; top: 0/);
@@ -210,6 +210,6 @@ test('célula N/A é inerte: classe, aria-disabled e "Marcar OK" desativado no m
   assert.equal(m.find(i => i.acao === 'na').desativado, true);
   assert.ok(m.some(i => i.acao === 'historico'));
   assert.equal(menu('pendente').find(i => i.acao === 'ok').desativado, false);
-  assert.match(ler('etapas_producao.css'), /\.etp-cel\.inerte, \.etp-cel\.inerte:hover \{ cursor: default;/);
-  assert.doesNotMatch(ler('etapas_producao.js'), /ok_na/);
+  assert.match(ler('css/etapas_producao.css'), /\.etp-cel\.inerte, \.etp-cel\.inerte:hover \{ cursor: default;/);
+  assert.doesNotMatch(ler('js/etapas_producao.js'), /ok_na/);
 });

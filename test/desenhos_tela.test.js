@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const D = require('../desenhos.js');
+const D = require('../js/desenhos.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const blob = bytes => new Blob([new Uint8Array(bytes)]);
@@ -55,7 +55,7 @@ test('FRENTES_COM_DESENHO: só as portas que têm desenho na tela', () => {
 
 test('orcamentos.html: carrega desenhos.js, captura ao adicionar o item e envia depois do salvar e antes de reabrir', () => {
   const h = ler('orcamentos.html');
-  assert.ok(h.includes('<script src="desenhos.js'));
+  assert.ok(h.includes('<script src="js/desenhos.js'));
   assert.match(h, /desenharVisualizacao\(opcoes = \{\}\)/);
   assert.match(h, /desenharVisualizacao\(\{ alvo: [a-z]+, limpo: true \}\)/);
   assert.ok(h.includes('desenhoPronto'));

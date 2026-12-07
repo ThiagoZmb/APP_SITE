@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const I = require('../apresentacao_importados.js');
+const I = require('../js/apresentacao_importados.js');
 
 const ler = nome => fs.readFileSync(path.join(__dirname, '..', nome), 'utf8');
 const parado = { x: 0, z: 0, az: 0, el: 0 }; // olhando para -z: a direita é +x
@@ -26,7 +26,7 @@ test('a inclinação tem limite e um salto absurdo do navegador é ignorado', ()
 });
 
 test('a tela prende o mouse no Passear, solta ao sair e mira pelo centro', () => {
-  const js = ler('apresentacao3d.js');
+  const js = ler('js/apresentacao3d.js');
   for (const t of ['requestPointerLock', 'exitPointerLock', 'pointerlockchange', 'pointerLockElement', 'movementX', 'Importados.olharComMouse(', 'ap3d-mira']) assert.ok(js.includes(t), t);
-  assert.ok(ler('apresentacao3d.css').includes('.ap3d-mira'));
+  assert.ok(ler('css/apresentacao3d.css').includes('.ap3d-mira'));
 });

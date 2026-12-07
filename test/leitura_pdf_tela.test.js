@@ -3,8 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const LP = require('../leitura_pdf.js');
-const Imp = require('../importar_itens.js');
+const LP = require('../js/leitura_pdf.js');
+const Imp = require('../js/importar_itens.js');
 const { montarConferencia } = require('../leitura/conferencia');
 
 const SERVICO = pathToFileURL(path.join(__dirname, '..', '.claude', 'skills', 'engenharia-projetos-tecnicos', 'scripts', 'lib', 'servico.mjs')).href;

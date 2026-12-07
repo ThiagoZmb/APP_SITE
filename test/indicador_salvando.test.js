@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const raiz = path.join(__dirname, '..');
-const fonte = fs.readFileSync(path.join(raiz, 'layout.js'), 'utf8');
+const fonte = fs.readFileSync(path.join(raiz, 'js/layout.js'), 'utf8');
 
 // expressão de uma constante de nível de módulo do layout.js (ex.: 'const SO_CONSULTA =')
 function regexDe(prefixo) {

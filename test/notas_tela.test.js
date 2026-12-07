@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const N = require('../notas_fiscais.js');
+const N = require('../js/notas_fiscais.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const OK = { tipo: 'entrada', numero: '123', serie: '1', chave: '', dataEmissao: '2026-10-20', contraparteCodigo: '5', valorTotal: '10,5', observacao: '' };
@@ -44,7 +44,7 @@ test('página: scripts, controles, permissão, sem handlers inline', () => {
   const h = ler('notas_fiscais.html');
   assert.match(h, /Content-Security-Policy/);
   assert.match(h, /name="viewport"/);
-  for (const s of ['layout.js', 'entregas_comum.js', 'notas_fiscais.js']) assert.ok(h.includes(`<script src="${s}`), s);
+  for (const s of ['js/layout.js', 'js/entregas_comum.js', 'js/notas_fiscais.js']) assert.ok(h.includes(`<script src="${s}`), s);
   for (const id of ['aba-entrada', 'aba-saida', 'busca', 'de', 'ate', 'filtro-situacao', 'btn-novo', 'btn-salvar', 'btn-cancelar-nota', 'n-valorTotal', 'n-contraparteCodigo']) assert.ok(h.includes(`id="${id}"`), id);
   assert.ok(h.includes('data-perm="notas.editar"'));
   assert.ok(h.includes('data-valor'));
@@ -52,7 +52,7 @@ test('página: scripts, controles, permissão, sem handlers inline', () => {
 });
 
 test('layout.js: Notas fiscais no menu como subitem do Financeiro (logo abaixo dele) e em PAGINAS com notas.ver', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.match(l, /href: 'notas_fiscais\.html', texto: 'Notas fiscais'/);
   assert.match(l, /'notas_fiscais\.html': \['notas\.ver'\]/);
   const pos = h => l.indexOf("href: '" + h + "'");

@@ -116,8 +116,8 @@ test('serviço local: /desenhos lista (com origem), /desenhos/ver junta tudo num
 test('telas: Ver desenho está no menu do Pedido (lista, Início e calendários) e a página carrega desenho_pedido.js', () => {
   const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   assert.match(ler('painel_inicial.html'), /'Ver desenho', \(\) => window\.DesenhoPedido\.ver\(numero\)/);
-  assert.match(ler('inicio_menu.js'), /'Ver desenho', \(\) => window\.DesenhoPedido\.ver\(n\)/);
-  for (const f of ['painel_inicial.html', 'inicio.html', 'calendario.html', 'calendario_dia.html']) assert.match(ler(f), /<script src="desenho_pedido\.js\?v=\d+" defer>/, f);
+  assert.match(ler('js/inicio_menu.js'), /'Ver desenho', \(\) => window\.DesenhoPedido\.ver\(n\)/);
+  for (const f of ['painel_inicial.html', 'inicio.html', 'calendario.html', 'calendario_dia.html']) assert.match(ler(f), /<script src="js\/desenho_pedido\.js\?v=\d+" defer>/, f);
   assert.match(ler('local/instalar_salvador_pdf.ps1'), /'desenhos\.js'/);
-  assert.match(ler('desenho_pedido.js'), /arquivos\[0\]\.caminho/);
+  assert.match(ler('js/desenho_pedido.js'), /arquivos\[0\]\.caminho/);
 });

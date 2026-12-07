@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const E = require('../entregas.js');
+const E = require('../js/entregas.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const ent = (id, status, extra = {}) => ({ id, numero: 100 + id, status, tipo: null, cliente: 'C' + id, cidade: '', uf: '', dataPrometida: null, dataAgendada: null, motorista: null, qtdOcorrencias: 0, ...extra });
@@ -149,8 +149,8 @@ test('entregas.html: viewport, CSP, abas, permissões e sem handlers inline', ()
   const h = ler('entregas.html');
   assert.match(h, /<meta name="viewport"/);
   assert.match(h, /Content-Security-Policy/);
-  assert.match(h, /<script src="entregas\.js[^"]*" defer>/);
-  assert.match(h, /<script src="layout\.js[^"]*" defer>/);
+  assert.match(h, /<script src="js\/entregas\.js[^"]*" defer>/);
+  assert.match(h, /<script src="js\/layout\.js[^"]*" defer>/);
   for (const aba of ['fila', 'agenda', 'em_rota', 'concluidas', 'ocorrencias']) assert.match(h, new RegExp(`data-aba="${aba}"`));
   // permissão por ação (2026-11-17): cada botão com a sua
   const PERM = { 'btn-agendar': 'programar', 'btn-agendar-retirada': 'programar', 'btn-editar': 'programar', 'btn-cancelar': 'cancelar', 'btn-reagendar': 'reagendar',
@@ -160,7 +160,7 @@ test('entregas.html: viewport, CSP, abas, permissões e sem handlers inline', ()
   for (const [id, acao] of Object.entries(PERM)) assert.match(h, new RegExp(`id="${id}"[^>]*data-perm="entregas\\.${acao}"`), id);
   // o Salvar da agenda serve a Agendar e a Reagendar: sem data-perm próprio (quem abre a janela já passou pelo botão; o servidor confere)
   assert.match(h, /id="btn-salvar-agenda">/);
-  const js = ler('entregas.js');
+  const js = ler('js/entregas.js');
   assert.match(js, /PERM_ACAO = \{ agendar: 'entregas\.programar', 'agendar-retirada': 'entregas\.programar', reagendar: 'entregas\.reagendar' \}/);
   assert.match(js, /data-sobra="gerar"[^`]*data-perm="entregas\.dividir"/);
   assert.match(js, /data-sobra="encerrar"[^`]*data-perm="entregas\.encerrar_saldo"/);
@@ -170,7 +170,7 @@ test('entregas.html: viewport, CSP, abas, permissões e sem handlers inline', ()
 });
 
 test('layout.js: Entregas no menu (após Clientes), em PAGINAS e com ícone', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.match(l, /clientes\.html', texto: 'Clientes', icone: 'clientes' \},\s*\{ href: 'entregas\.html', texto: 'Entregas', icone: 'entregas' \}/);
   assert.match(l, /'entregas\.html': \['entregas\.ver'\]/);
   assert.match(l, /\n\s+entregas: ic\(/);

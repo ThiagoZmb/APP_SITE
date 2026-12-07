@@ -1,8 +1,8 @@
 // Achados da revisão final: troca de fornecedor, abertura sobreposta de pedidos e consultas da sugestão em paralelo.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const P = require('../pedidos_compra.js');
-const Situacoes = require('../situacoes.js');
+const P = require('../js/pedidos_compra.js');
+const Situacoes = require('../js/situacoes.js');
 const { carregarAnalises } = require('../rotas/estoque_analises');
 
 const pausa = () => new Promise(r => setImmediate(r));

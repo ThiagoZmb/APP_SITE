@@ -5,7 +5,7 @@
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
   const lib = noNode
-    ? fabrica(require('./calculo/movel.js'), require('./calculo/movel_frentes.js'), require('./montador3d.js'), require('./calculo/movel_info.js'), require('./calculo/movel_aberturas.js'))
+    ? fabrica(require('../calculo/movel.js'), require('../calculo/movel_frentes.js'), require('./montador3d.js'), require('../calculo/movel_info.js'), require('../calculo/movel_aberturas.js'))
     : fabrica(raiz.Movel, raiz.MovelFrentes, raiz.Montador3D, raiz.MovelInfo, raiz.MovelAberturas);
   if (noNode) module.exports = lib;
   else raiz.MontadorPaineis = lib;

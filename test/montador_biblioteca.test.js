@@ -1,7 +1,7 @@
 // Montador de móveis: biblioteca de peças (montador_biblioteca.js).
 const test = require('node:test');
 const assert = require('node:assert');
-const B = require('../montador_biblioteca.js');
+const B = require('../js/montador_biblioteca.js');
 
 test('toda peça aparece num grupo, uma vez, com nome e desenho', () => {
   const tipos = B.GRUPOS.flatMap(g => g[1]);

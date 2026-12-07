@@ -91,7 +91,7 @@ function carregar({ respostas = {}, criados = [] } = {}) {
   const doc = { createElement: () => quadro, body: { appendChild() {} } };
   const ctx = { window: janela, document: doc, fetch, location: {}, localStorage: { removeItem() {} }, alert() {}, AbortSignal, URL: { createObjectURL: () => 'blob:x', revokeObjectURL() {} },
     setTimeout: (f, ms) => setTimeout(f, Math.min(ms, 5)), clearTimeout, encodeURIComponent, Blob };
-  vm.runInNewContext(ler('impressao_pdf.js'), ctx);
+  vm.runInNewContext(ler('js/impressao_pdf.js'), ctx);
   return { I: janela.ImpressaoPdf, chamadas, criados };
 }
 const resp = (status, corpo, json) => ({ status, ok: status >= 200 && status < 300, blob: async () => new Blob([corpo]), json: async () => json || {} });
@@ -158,7 +158,7 @@ test('lote do painel: com o serviço do PC envia direto; se o serviço falha, o 
 });
 
 test('painel: status "Aguardando" para pendentes, botão Imprimir por documento, só os marcados, sem print() no lote', () => {
-  const src = ler('impressao_pdf.js');
+  const src = ler('js/impressao_pdf.js');
   assert.ok(src.includes("'Aguardando'") && src.includes("textContent = 'Imprimir'"));
   const lote = src.slice(src.indexOf("bImprimir.addEventListener('click'"), src.indexOf("fundo.addEventListener('mousedown'"));
   assert.ok(!/imprimirNoNavegador|imprimirBlob|\.print\(/.test(lote), 'o lote não abre caixas do navegador');
@@ -180,17 +180,17 @@ test('imprimir: pedido sem vidros (404) é "nada a imprimir", erro do servidor e
 });
 
 test('impressao_pdf.js: sem innerHTML, sem window.open, sem estilo solto; estilos ip-* no tema.css', () => {
-  const src = ler('impressao_pdf.js');
+  const src = ler('js/impressao_pdf.js');
   assert.ok(!/innerHTML|window\.open|style\.|cssText/.test(src));
-  for (const c of ['.ip-caixa', '.ip-linha', '.ip-estado', '.ip-oculto', '.ip-ok', '.ip-erro']) assert.ok(ler('tema.css').includes(c), c);
+  for (const c of ['.ip-caixa', '.ip-linha', '.ip-estado', '.ip-oculto', '.ip-ok', '.ip-erro']) assert.ok(ler('css/tema.css').includes(c), c);
   for (const t of ['Imprimir selecionados', 'Concluir']) assert.ok(src.includes(t), t);
 });
 
 test('telas: script carregado onde há impressão, CSP de orcamentos.html libera frame blob:, menus imprimem direto (checklist inclusive)', () => {
-  for (const f of ['orcamentos.html', 'painel_inicial.html', 'inicio.html', 'calendario.html', 'calendario_dia.html']) assert.ok(ler(f).includes('<script src="impressao_pdf.js'), f);
+  for (const f of ['orcamentos.html', 'painel_inicial.html', 'inicio.html', 'calendario.html', 'calendario_dia.html']) assert.ok(ler(f).includes('<script src="js/impressao_pdf.js'), f);
   const csp = ler('orcamentos.html').match(/Content-Security-Policy" content="([^"]+)"/)[1];
   assert.match(csp, /frame-src blob:/); assert.match(csp, /connect-src[^;]*http:\/\/127\.0\.0\.1:3917/);
-  for (const f of ['inicio_menu.js', 'painel_inicial.html']) {
+  for (const f of ['js/inicio_menu.js', 'painel_inicial.html']) {
     const s = ler(f);
     assert.ok(/'Imprimir checklist', \(\) => imprimirPdf\(`\$\{(cfg\.apiBase|API_BASE)\}\/checklist\/pdf`\), imp\)/.test(s), f + ': checklist imprime direto');
     assert.ok(s.includes('window.ImpressaoPdf.imprimirComAviso('), f);
@@ -214,5 +214,5 @@ test('painel_inicial.html: ao gerar pedido a partir de orçamento oferece as mes
   assert.ok(p.includes('const opcoesImpressao = (n, cliente) => window.ImpressaoPdf.painel('));
   assert.ok(p.includes('aoEnviar: async n => { carregar(); await opcoesImpressao(n, x.cliente); }'));
   assert.match(p, /aoEditar: async n => \{ await opcoesImpressao\(n, x\.cliente\); location\.href = `orcamentos\.html\?abrir=Pedido\//);
-  assert.ok(ler('virar_pedido.js').includes('await aoEnviar(numeroNovo)'));
+  assert.ok(ler('js/virar_pedido.js').includes('await aoEnviar(numeroNovo)'));
 });

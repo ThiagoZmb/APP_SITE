@@ -221,7 +221,7 @@ test('baixa com pedido Pronto segue funcionando como antes', async t => {
 
 test('entregas.js (tela): aviso pedido_nao_pronto pede confirmação e reenvia a retirada com marcarPronto', () => {
   const fs = require('node:fs');
-  const src = fs.readFileSync(require('node:path').join(__dirname, '..', 'entregas.js'), 'utf8');
+  const src = fs.readFileSync(require('node:path').join(__dirname, '..', 'js/entregas.js'), 'utf8');
   assert.match(src, /err\.dados\.aviso === 'pedido_nao_pronto'/);
   assert.match(src, /O pedido está Em Produção\. Marcar como Pronto e dar a baixa\?/);
   assert.match(src, /corpo: \{ \.\.\.corpo, marcarPronto: true \}/);

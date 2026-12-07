@@ -54,8 +54,8 @@ test('páginas-chave referenciam manifesto, ícone da Apple, theme-color ', () =
 });
 
 test('layout.js carrega o pwa.js nas demais páginas e o pwa.js registra o sw.js', () => {
-    assert.match(ler('layout.js'), /"pwa\.js"/);
-    assert.match(ler('pwa.js'), /serviceWorker\.register\(url\('sw\.js'\)\)/);
+    assert.match(ler('js/layout.js'), /"pwa\.js"/);
+    assert.match(ler('js/pwa.js'), /serviceWorker\.register\(url\('sw\.js'\)\)/);
 });
 
 test('sw.js não guarda nada em cache e não intercepta a API', () => {

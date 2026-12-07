@@ -202,7 +202,7 @@ test('/admin/definir_senha busca o CODIGO pelo nome e revoga as sessões', () =>
 });
 
 test('layout.js chama /logout antes de removeItem(auth) nos dois pontos de saída', () => {
-  const src = fs.readFileSync(path.join(__dirname, '..', 'layout.js'), 'utf8');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js/layout.js'), 'utf8');
   assert.match(src, /function encerrarSessao\(\)[\s\S]*?API \+ '\/logout'[\s\S]*?method: 'POST'[\s\S]*?keepalive: true/);
   const pos = src.indexOf('function encerrarSessao');
   const pares = [...src.matchAll(/encerrarSessao\(\);\s*localStorage\.removeItem\('auth'\)/g)];

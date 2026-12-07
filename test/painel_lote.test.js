@@ -4,8 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const L = require('../calendario_lote.js');
-const P = require('../painel_lote.js');
+const L = require('../js/calendario_lote.js');
+const P = require('../js/painel_lote.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
 
@@ -355,9 +355,9 @@ test('trocar para Orçamentos durante o lote: nada de pedido fica marcado na out
 // ---------- a página ----------
 test('painel_inicial.html: scripts e CSS do lote com ?v=, barra e resumo, ligações no clique, teclado, desenho e troca de aba', () => {
   const h = ler('painel_inicial.html');
-  const a = h.search(/<script src="calendario_lote\.js\?v=\d+" defer><\/script>/), b = h.search(/<script src="painel_lote\.js\?v=\d+" defer><\/script>/);
+  const a = h.search(/<script src="js\/calendario_lote\.js\?v=\d+" defer><\/script>/), b = h.search(/<script src="js\/painel_lote\.js\?v=\d+" defer><\/script>/);
   assert.ok(a > 0 && b > a);
-  assert.ok(h.search(/lote\.css\?v=\d+/) > 0 && h.search(/lote\.css\?v=\d+/) < h.indexOf('href="tema.css'));
+  assert.ok(h.search(/lote\.css\?v=\d+/) > 0 && h.search(/lote\.css\?v=\d+/) < h.indexOf('href="css/tema.css'));
   assert.match(h, /id="lote-barra" class="cal-lote" role="region" aria-label="Ações em lote nos pedidos selecionados" hidden/);
   assert.match(h, /id="lote-resumo" class="cal-lote-resumo" tabindex="-1" hidden/);
   assert.match(h, /\$\('orders-tbody'\)\.addEventListener\('click', e => \{\s*if \(lote && lote\.clique\(e\)\) return;/);
@@ -366,7 +366,7 @@ test('painel_inicial.html: scripts e CSS do lote com ?v=, barra e resumo, ligaç
   assert.match(h, /lote\?\.depoisDeDesenhar\(\)/);
   assert.match(h, /lote\?\.trocouAba\(\)/);
   assert.match(h, /lote = window\.PainelLote\.criar\(/);
-  const js = ler('painel_lote.js');
+  const js = ler('js/painel_lote.js');
   assert.ok(js.includes("'data_pronto'") && js.includes("'situacao'") && !js.includes('/lote'), 'só as rotas individuais');
 });
 
@@ -376,16 +376,16 @@ test('a coluna de seleção não entra na impressão nem no Salvar PDF (COLUNAS 
   assert.doesNotMatch(colunas, /sel-pedido|col-sel|lote/);
   const imprimir = h.slice(h.indexOf('function imprimirLista('), h.indexOf('function renderAvisoBusca('));
   assert.doesNotMatch(imprimir, /sel-pedido|col-sel|lote/);
-  const css = ler('lote.css');
+  const css = ler('css/lote.css');
   assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/);
   assert.match(css, /@media print \{[^}]*\.cal-lote[^}]*\.sel-pedido/);
   const cal = ler('calendario.html');
-  assert.ok(cal.search(/lote\.css\?v=\d+/) > cal.indexOf('calendario.css') && cal.search(/lote\.css\?v=\d+/) < cal.indexOf('href="tema.css'));
+  assert.ok(cal.search(/lote\.css\?v=\d+/) > cal.indexOf('css/calendario.css') && cal.search(/lote\.css\?v=\d+/) < cal.indexOf('href="css/tema.css'));
 });
 
 test('calendario_lote.js: perguntas e execução com resumo são compartilhadas pelas duas telas', () => {
   for (const f of ['perguntarData', 'perguntarSituacao', 'rodarLote']) assert.equal(typeof L[f], 'function', f);
-  for (const arq of ['calendario.js', 'painel_lote.js']) {
+  for (const arq of ['js/calendario.js', 'js/painel_lote.js']) {
     const js = ler(arq);
     for (const f of ['perguntarData', 'perguntarSituacao', 'rodarLote']) assert.match(js, new RegExp(`\\.${f}\\(`), `${arq} usa ${f}`);
   }

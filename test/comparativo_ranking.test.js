@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const C = require('../comparativo_ranking.js');
+const C = require('../js/comparativo_ranking.js');
 
 test('comparativo: demais = total - Metalons, incluindo tipos fora do top', () => {
   const itens = [{ nome: 'Metalons', v: 812345.22 }, { nome: 'Porta de correr', v: 900000 }];
@@ -50,9 +50,9 @@ test('comparativo: posição na lista ordenada', () => {
 test('painel_inicial/ranking: comparativo ligado só no card de tipos, dinheiro some sem valores.ver', () => {
   const raiz = path.join(__dirname, '..');
   const h = fs.readFileSync(path.join(raiz, 'painel_inicial.html'), 'utf8');
-  const r = fs.readFileSync(path.join(raiz, 'ranking.js'), 'utf8');
+  const r = fs.readFileSync(path.join(raiz, 'js/ranking.js'), 'utf8');
   assert.match(h, /comparar:\s*\{\s*nome:\s*'Metalons'/);
-  assert.ok(h.indexOf('comparativo_ranking.js') > -1 && h.indexOf('comparativo_ranking.js') < h.indexOf('ranking.js?'));
+  assert.ok(h.indexOf('js/comparativo_ranking.js') > -1 && h.indexOf('js/comparativo_ranking.js') < h.indexOf('js/ranking.js?'));
   assert.ok(r.includes("filter(m => verValores || !m.dinheiro)")); // métricas em dinheiro já somem sem valores.ver
   assert.ok(r.includes('Comparativo.calcular'));
 });

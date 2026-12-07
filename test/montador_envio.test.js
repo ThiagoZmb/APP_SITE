@@ -1,7 +1,7 @@
 // Montador de móveis: lista de frentes pendentes e envio ao formulário do orçamento (montador_envio.js).
 const test = require('node:test');
 const assert = require('node:assert');
-const E = require('../montador_envio.js');
+const E = require('../js/montador_envio.js');
 
 function criar(tag = 'div') {
   const ouvintes = {};

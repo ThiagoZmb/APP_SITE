@@ -4,8 +4,11 @@
 (function () {
     if (window.__pwaCarregado) return;
     window.__pwaCarregado = true;
-    const base = (document.currentScript && document.currentScript.src) || location.href;
-    const url = nome => new URL(nome, base).href;
+    // Este arquivo fica em js/; manifesto, ícones e sw.js ficam na raiz do site (o sw.js precisa
+    // ficar lá para o escopo cobrir todas as páginas). Sem currentScript, a raiz é a pasta da página.
+    const src = document.currentScript && document.currentScript.src;
+    const raiz = src ? new URL('../', src).href : new URL('./', location.href).href;
+    const url = nome => new URL(nome, raiz).href;
     const head = document.head;
     const garantir = (seletor, criar) => { if (!head.querySelector(seletor)) head.appendChild(criar()); };
     const link = (rel, href) => { const e = document.createElement('link'); e.rel = rel; e.href = href; return e; };

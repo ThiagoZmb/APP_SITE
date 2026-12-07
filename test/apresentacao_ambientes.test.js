@@ -1,8 +1,8 @@
 // Cenários de divisória das portas de correr (ambientes puros).
 const test = require('node:test');
 const assert = require('node:assert');
-const A = require('../apresentacao_ambientes.js');
-const R = require('../apresentacao_regras.js');
+const A = require('../js/apresentacao_ambientes.js');
+const R = require('../js/apresentacao_regras.js');
 
 const CHAVES = { 'varanda-sala': ['guarda-corpo', 'sofa-assento'], 'cozinha-servico': ['bancada', 'maquina'], 'cozinha-sala': ['bancada', 'sofa-assento'] };
 const montar = (id, V = 2000, H = 2200, extra = {}) => A.montar({ id, vao: { altura: H, largura: V }, raias: 2, passo: 48, zs: [-24, 24], porFora: false, ...extra });

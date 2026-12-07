@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const E = require('../danfe_envio.js');
-const P = require('../danfe_pedido.js');
+const E = require('../js/danfe_envio.js');
+const P = require('../js/danfe_pedido.js');
 const S = require('../calculo/danfe');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
@@ -67,7 +67,7 @@ test('página danfe_envio.html: CSP igual à das outras, scripts, abas com permi
   assert.match(h, /name="viewport"/);
   const csp = h.match(/Content-Security-Policy" content="([^"]+)"/)[1];
   assert.equal(csp, ler('notas_fiscais.html').match(/Content-Security-Policy" content="([^"]+)"/)[1]);
-  for (const s of ['layout.js', 'entregas_comum.js', 'danfe_envio.js']) assert.ok(h.includes(`<script src="${s}`), s);
+  for (const s of ['js/layout.js', 'js/entregas_comum.js', 'js/danfe_envio.js']) assert.ok(h.includes(`<script src="${s}`), s);
   assert.ok(!/<script(?![^>]*\ssrc=)/.test(h), 'sem script inline');
   assert.doesNotMatch(h, /\son(click|change|submit|error|load)=/);
   assert.ok(h.includes('data-perm="danfe.enviar"') && h.includes('data-perm="danfe.vincular"') && h.includes('data-perm="checklist.enviar"'));
@@ -78,11 +78,11 @@ test('página danfe_envio.html: CSP igual à das outras, scripts, abas com permi
 });
 
 test('scripts novos e alterados compilam', () => {
-  for (const f of ['danfe_envio.js', 'danfe_pedido.js', 'inicio_menu.js', 'layout.js']) assert.doesNotThrow(() => new vm.Script(ler(f), { filename: f }), f);
+  for (const f of ['js/danfe_envio.js', 'js/danfe_pedido.js', 'js/inicio_menu.js', 'js/layout.js']) assert.doesNotThrow(() => new vm.Script(ler(f), { filename: f }), f);
 });
 
 test('layout.js: Enviar DANFEs no menu (subitem do Financeiro) e em PAGINAS com enviar OU vincular', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.match(l, /href: 'danfe_envio\.html', texto: 'Enviar arquivos'.*sub: true/);
   assert.ok(l.indexOf("href: 'danfe_envio.html'") > l.indexOf("href: 'notas_fiscais.html'") && l.indexOf("href: 'danfe_envio.html'") < l.indexOf("href: 'usuarios.html'"));
   assert.match(l, /'danfe_envio\.html': \[\{ algum: \['danfe\.enviar', 'danfe\.vincular', 'checklist\.enviar'\] \}\]/);
@@ -91,14 +91,14 @@ test('layout.js: Enviar DANFEs no menu (subitem do Financeiro) e em PAGINAS com 
 test('menu do botão direito: "Abrir nota fiscal (DANFE)" só para Pedido, com danfe.ver, nos dois menus', () => {
   const painel = ler('painel_inicial.html');
   assert.match(painel, /if \(ehPedido\) add\('danfe\.ver', '[^']+', 'Abrir nota fiscal \(DANFE\)'/);
-  assert.ok(painel.includes('<script src="danfe_pedido.js'));
+  assert.ok(painel.includes('<script src="js/danfe_pedido.js'));
   assert.equal((painel.match(/Abrir nota fiscal \(DANFE\)/g) || []).length, 1);
-  assert.match(ler('inicio_menu.js'), /add\('danfe\.ver', '[^']+', 'Abrir nota fiscal \(DANFE\)'/);
-  assert.ok(ler('inicio.html').includes('<script src="danfe_pedido.js'));
+  assert.match(ler('js/inicio_menu.js'), /add\('danfe\.ver', '[^']+', 'Abrir nota fiscal \(DANFE\)'/);
+  assert.ok(ler('inicio.html').includes('<script src="js/danfe_pedido.js'));
 });
 
 test('danfe_pedido.js: dado da API por textContent e "Vincular nota…" só com danfe.vincular', () => {
-  const j = ler('danfe_pedido.js');
+  const j = ler('js/danfe_pedido.js');
   assert.ok(!/innerHTML/.test(j), 'dado da API nunca por innerHTML');
   assert.match(j, /pode\('danfe\.vincular'\)/);
   assert.match(j, /Nenhuma nota fiscal ligada a este pedido/);

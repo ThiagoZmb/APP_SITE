@@ -8,8 +8,8 @@
 // ==========================================================================
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
-  const PPD = raiz.PPDefinicao || (noNode ? require('./calculo/pp_definicao') : null);
-  const PPF = raiz.PPFormula || (noNode ? require('./calculo/pp_formula') : null);
+  const PPD = raiz.PPDefinicao || (noNode ? require('../calculo/pp_definicao') : null);
+  const PPF = raiz.PPFormula || (noNode ? require('../calculo/pp_formula') : null);
   const lib = fabrica(raiz, PPD, PPF);
   if (noNode) module.exports = lib;
   else raiz.ProdutosProntos = lib;

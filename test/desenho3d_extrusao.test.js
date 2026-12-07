@@ -2,7 +2,7 @@
 // Seção traçada tem dezenas de pontos a menos de 1 mm (cantos arredondados): uma linha por ponto vira um feixe de listras.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const D3 = require('../desenho3d.js');
+const D3 = require('../js/desenho3d.js');
 
 // leque simples: as tampas não interessam aqui
 const triangular = contorno => Array.from({ length: contorno.length - 2 }, (_, i) => [0, i + 1, i + 2]);
@@ -55,7 +55,7 @@ test('sombreado: facetas de um arredondamento são suavizadas; cantos vivos cont
 
 test('apresentação: o trilho com seção projeta sombra mas não a recebe', () => {
   // o mapa de sombra tem uns 3 mm por ponto e o trilho tem paredes de 1,5 a 2 mm: recebendo sombra ele vira um borrão listrado
-  const fonte = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'apresentacao3d.js'), 'utf8');
+  const fonte = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js/apresentacao3d.js'), 'utf8');
   const trecho = fonte.slice(fonte.indexOf('if (c.secao) {'), fonte.indexOf('return malhas;'));
   assert.match(trecho, /o\.castShadow = true; o\.receiveShadow = false;/);
 });

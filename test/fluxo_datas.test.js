@@ -9,7 +9,7 @@ const { criarPoolFalso } = require('./apoio/poolFalso');
 const { app, pool, acesso, sessoes } = require('../index.js');
 const { SID_TESTE, aceitarSidDeTeste } = require('./apoio/sessaoFalsa');
 const { validarVariasDatas, MAX_DATAS, MIN_DATAS } = require('../calculo/fluxo_varios');
-const FluxoDatas = require('../fluxo_datas.js');
+const FluxoDatas = require('../js/fluxo_datas.js');
 aceitarSidDeTeste(sessoes);
 
 const base = ['financeiro.lancar', 'financeiro.ver', 'valores.ver'];

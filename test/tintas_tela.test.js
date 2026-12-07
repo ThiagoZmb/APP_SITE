@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const T = require('../tintas.js');
+const T = require('../js/tintas.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
@@ -43,9 +43,9 @@ test('página: scripts, botões, permissão de editar, sem handlers inline', () 
   const h = ler('tintas.html');
   assert.match(h, /Content-Security-Policy/);
   assert.match(h, /name="viewport"/);
-  assert.ok(h.includes('<script src="layout.js'));
-  assert.ok(h.includes('<script src="entregas_comum.js'));
-  assert.ok(h.includes('<script src="tintas.js'));
+  assert.ok(h.includes('<script src="js/layout.js'));
+  assert.ok(h.includes('<script src="js/entregas_comum.js'));
+  assert.ok(h.includes('<script src="js/tintas.js'));
   for (const id of ['btn-novo', 'btn-salvar', 'btn-excluir', 't-cor', 'filtro-classe', 'busca']) assert.ok(h.includes(`id="${id}"`), id);
   assert.ok(h.includes('data-perm="tintas.editar"'));
   assert.ok(h.includes('data-valor'));
@@ -53,7 +53,7 @@ test('página: scripts, botões, permissão de editar, sem handlers inline', () 
 });
 
 test('layout.js: Tintas no menu (subitem do Estoque) e em PAGINAS com tintas.ver', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.match(l, /href: 'tintas\.html', texto: 'Tintas'/);
   assert.match(l, /'tintas\.html': \['tintas\.ver'\]/);
   assert.ok(l.indexOf("href: 'tintas.html'") > l.indexOf("href: 'estoque.html'") && l.indexOf("href: 'tintas.html'") < l.indexOf("href: 'produtos.html'"));

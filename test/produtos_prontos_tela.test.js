@@ -17,12 +17,12 @@ test('produtos_prontos.html: CSP, tema.css por último, sem script nem estilo in
   assert.match(h, /Content-Security-Policy/);
   assert.match(h, /connect-src 'self' https:\/\/elegance-server-backend.onrender\.com/);
   const folhas = [...h.matchAll(/<link rel="stylesheet" href="([^"?]+)/g)].map(m => m[1]);
-  assert.equal(folhas[folhas.length - 1], 'tema.css');
-  assert.ok(folhas.includes('produtos_prontos.css'));
+  assert.equal(folhas[folhas.length - 1], 'css/tema.css');
+  assert.ok(folhas.includes('css/produtos_prontos.css'));
   assert.doesNotMatch(h, /<style[\s>]|\sstyle=|\son[a-z]+=/);
   assert.doesNotMatch(h, /<script(?![^>]*\bsrc=)[^>]*>/);
   const s = [...h.matchAll(/<script src="([^"?]+)/g)].map(m => m[1]);
-  assert.ok(s.indexOf('calculo/pp_formula.js') < s.indexOf('calculo/pp_definicao.js') && s.indexOf('calculo/pp_definicao.js') < s.indexOf('produtos_prontos.js'));
+  assert.ok(s.indexOf('calculo/pp_formula.js') < s.indexOf('calculo/pp_definicao.js') && s.indexOf('calculo/pp_definicao.js') < s.indexOf('js/produtos_prontos.js'));
   for (const id of ['pp-lista', 'pp-editor', 'pp-componentes', 'pp-frase', 'pp-testar', 'btn-pp-salvar', 'toasts']) assert.ok(h.includes(`id="${id}"`), id);
   assert.match(h, /class="[^"]*\btabela-wrap\b/);
   // um primário só
@@ -39,7 +39,7 @@ test('produtos_prontos.html: CSP, tema.css por último, sem script nem estilo in
 });
 
 test('layout.js: subitem de Produtos e página com produtos_prontos.gerir', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.equal((l.match(/'produtos_prontos\.html': \['produtos_prontos\.gerir'\]/g) || []).length, 1);
   assert.match(l, /href: 'produtos_prontos\.html', texto: 'Produtos prontos'[^}]*sub: true/);
   assert.ok(l.indexOf("href: 'produtos_prontos.html'") > l.indexOf("href: 'pesos.html'") && l.indexOf("href: 'produtos_prontos.html'") < l.indexOf("href: 'fornecedores.html'"));
@@ -47,7 +47,7 @@ test('layout.js: subitem de Produtos e página com produtos_prontos.gerir', () =
 });
 
 test('produtos_prontos.js: compila, sem eval nem innerHTML com dado do servidor; funções puras', () => {
-  const js = ler('produtos_prontos.js');
+  const js = ler('js/produtos_prontos.js');
   assert.doesNotThrow(() => new vm.Script(js));
   const codigo = semComentarios(js);
   assert.doesNotMatch(codigo, /eval\(|new Function|localStorage\.setItem/);
@@ -55,7 +55,7 @@ test('produtos_prontos.js: compila, sem eval nem innerHTML com dado do servidor;
   assert.doesNotMatch(codigo, /insertAdjacentHTML|outerHTML/);
   assert.match(codigo, /\/produtos_prontos\/testar/);
   assert.match(codigo, /versao/);
-  const T = require('../produtos_prontos.js');
+  const T = require('../js/produtos_prontos.js');
   assert.equal(T.idDoNome('Fita de LED', []), 'fita_de_led');
   assert.equal(T.idDoNome('Fita de LED', ['fita_de_led']), 'fita_de_led_2');
   assert.equal(T.idDoNome('3 Prateleiras', []), 'c_3_prateleiras');
@@ -64,7 +64,7 @@ test('produtos_prontos.js: compila, sem eval nem innerHTML com dado do servidor;
 });
 
 test('idDoNome: acentos, vazio, reservadas, 30 caracteres e sufixos', () => {
-  const T = require('../produtos_prontos.js');
+  const T = require('../js/produtos_prontos.js');
   assert.equal(T.idDoNome('Puxador Ação Ímã', []), 'puxador_acao_ima');
   assert.equal(T.idDoNome('  --  ', []), 'c');
   assert.equal(T.idDoNome('', ['c']), 'c_2');
@@ -82,7 +82,7 @@ test('idDoNome: acentos, vazio, reservadas, 30 caracteres e sufixos', () => {
 });
 
 test('componenteNovo e aplicarAtalho: padrão, folga, quantidade mantida, folga inválida', () => {
-  const T = require('../produtos_prontos.js');
+  const T = require('../js/produtos_prontos.js');
   const c = T.componenteNovo('Espelho', ['espelho']);
   assert.equal(c.id, 'espelho_2');
   assert.equal(c.nome, 'Espelho');
@@ -104,7 +104,7 @@ test('componenteNovo e aplicarAtalho: padrão, folga, quantidade mantida, folga 
 });
 
 test('linhasDoTeste: medidas, removido e resposta vazia', () => {
-  const T = require('../produtos_prontos.js');
+  const T = require('../js/produtos_prontos.js');
   const linhas = T.linhasDoTeste({ componentes: [
     { nome: 'Espelho', produto: 'ESPELHO 4MM', quantidade: 1, comprimento: 980, largura: 580, espessura: 4, valor: 120.5, removido: false },
     { nome: 'Fita', produto: 'FITA LED', quantidade: 2, comprimento: 1000, largura: null, espessura: null, valor: 30, removido: false },
@@ -122,7 +122,7 @@ test('linhasDoTeste: medidas, removido e resposta vazia', () => {
 });
 
 test('lerNumero, errosDoModelo, camposDaFrase e corpoDoTeste', () => {
-  const T = require('../produtos_prontos.js');
+  const T = require('../js/produtos_prontos.js');
   assert.equal(T.lerNumero(''), null);
   assert.equal(T.lerNumero(' 12 '), 12);
   assert.equal(T.lerNumero('1,5'), 1.5);
@@ -157,7 +157,7 @@ test('lerNumero, errosDoModelo, camposDaFrase e corpoDoTeste', () => {
 });
 
 test('mensagemDeErro: 413, 409 alterado, lista do servidor e sem conexão', () => {
-  const T = require('../produtos_prontos.js');
+  const T = require('../js/produtos_prontos.js');
   const e413 = Object.assign(new Error('Erro HTTP 413'), { status: 413 });
   assert.match(T.mensagemDeErro(e413).texto, /grande demais/);
   assert.match(T.mensagemDeErro(e413).texto, /reduza/i);
@@ -171,7 +171,7 @@ test('mensagemDeErro: 413, 409 alterado, lista do servidor e sem conexão', () =
 });
 
 test('códigos gravados: travadosDe marca perguntas, opções e cores (não cálculos nem componentes) e o aviso é o combinado', () => {
-  const T = require('../produtos_prontos.js');
+  const T = require('../js/produtos_prontos.js');
   const def = T.definicaoNova();
   def.perguntas.push({ codigo: 'luz', rotulo: 'Luz', tipo: 'escolha', padrao: 'a', opcoes: [{ codigo: 'a', rotulo: 'A', produto: 'X' }] });
   def.cores.push({ codigo: 'moldura', rotulo: 'Moldura' });
@@ -182,12 +182,12 @@ test('códigos gravados: travadosDe marca perguntas, opções e cores (não cál
   assert.ok(!t.has(def.calculos[0]) && !t.has(def.componentes[0]));
   assert.equal(T.travadosDe(null).size, 0);
   assert.equal(T.AVISO_TRAVADO, 'Já usado em orçamentos: para mudar, duplique o modelo e inative este.');
-  const js = semComentarios(ler('produtos_prontos.js'));
+  const js = semComentarios(ler('js/produtos_prontos.js'));
   assert.match(js, /forcar: true/, 'Recarregar só limpa o "sujo" depois de reabrir');
 });
 
 test('alvoDoErro: acha a seção, o item (por nome ou número) e o campo que a mensagem aponta', () => {
-  const { alvoDoErro } = require('../produtos_prontos');
+  const { alvoDoErro } = require('../js/produtos_prontos');
   assert.deepEqual(alvoDoErro('Frase: o campo "led" não é uma medida nem uma pergunta do modelo.'), { secao: 'frase' });
   assert.deepEqual(alvoDoErro('Informe o nome do modelo.'), { secao: 'nome' });
   assert.deepEqual(alvoDoErro('Percentual do modelo: use de 0 a 100, com até 2 casas.'), { secao: 'percentual' });
@@ -206,7 +206,7 @@ test('alvoDoErro: acha a seção, o item (por nome ou número) e o campo que a m
 });
 
 test('erros em vermelho: o CSS pinta o item e o campo no tom da caixa de erros e o script liga as mensagens aos campos', () => {
-  const css = ler('produtos_prontos.css'), js = ler('produtos_prontos.js');
+  const css = ler('css/produtos_prontos.css'), js = ler('js/produtos_prontos.js');
   assert.match(css, /\.pp-erro-campo\s*\{[^}]*var\(--danger-color\)/);
   assert.match(css, /\.pp-erro-item\s*\{[^}]*var\(--danger-color\)/);
   for (const trecho of ['desmarcarErros', 'alvosDoErro', 'revalidarAoVivo', 'mostrarErrosLocais', "classList.add(x.campo ? 'pp-erro-campo' : 'pp-erro-item')"]) assert.ok(js.includes(trecho), trecho);

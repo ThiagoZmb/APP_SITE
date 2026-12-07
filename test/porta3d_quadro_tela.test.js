@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const Q = require('../porta3d_quadro.js');
+const Q = require('../js/porta3d_quadro.js');
 
 const ler = n => fs.readFileSync(path.join(__dirname, '..', n), 'utf8');
 const folha = (extra = {}) => ({ largura: 400, posicoes: [], puxadorTotal: false, ladoFuro: 'Esquerda', ...extra });
@@ -50,15 +50,15 @@ test('sem medidas devolve o motivo', () => {
 });
 
 test('o módulo não envia nada, não usa innerHTML e não fala em dinheiro', () => {
-  assert.doesNotMatch(ler('porta3d_quadro.js'), /fetch\(|XMLHttpRequest|innerHTML|R\$|valor|preco|preço|desconto/i);
+  assert.doesNotMatch(ler('js/porta3d_quadro.js'), /fetch\(|XMLHttpRequest|innerHTML|R\$|valor|preco|preço|desconto/i);
 });
 
 test('a página tem o quadro 3D, o botão Ver no ambiente e carrega os arquivos em ordem', () => {
   const h = ler('orcamentos.html');
   for (const id of ['quadro-3d', 'quadro-3d-linha', 'btn-ambiente', 'btn-3d-frente', 'btn-3d-perspectiva']) assert.ok(h.includes(`id="${id}"`), id);
-  const pos = ['apresentacao_cena.js', 'porta3d_regras.js', 'porta3d_quadro.js'].map(n => h.indexOf(`<script src="${n}`));
+  const pos = ['js/apresentacao_cena.js', 'js/porta3d_regras.js', 'js/porta3d_quadro.js'].map(n => h.indexOf(`<script src="${n}`));
   assert.ok(pos.every(p => p > 0) && pos[0] < pos[1] && pos[1] < pos[2], String(pos));
-  assert.ok(h.includes('href="porta3d_quadro.css'));
+  assert.ok(h.includes('href="css/porta3d_quadro.css'));
   assert.match(h, /getElementById\('btn-ambiente'\)\??\.addEventListener\('click', abrirApresentacao\)/);
 });
 
@@ -77,7 +77,7 @@ test('sem 3D no navegador a página volta ao 2D e avisa', () => {
 });
 
 test('posicionando o puxador as folhas ficam fechadas e o toque não abre; trocar de porta fecha tudo', () => {
-  const js = ler('porta3d_quadro.js');
+  const js = ler('js/porta3d_quadro.js');
   assert.match(js, /if \(posicionando\(\) \|\| chave !== c\.chave\) fechar\(\)/);
   assert.match(js, /if \(posicionando\(\)\) return;[^\n]*\n\s*tocar\(/);
 });
@@ -110,7 +110,7 @@ test('correr: tocando várias folhas, duas do mesmo trilho nunca se atravessam',
 });
 
 test('o quadro 3D tem fundo claro, como o desenho 2D', () => {
-  const css = ler('porta3d_quadro.css'), tema = ler('tema.css');
+  const css = ler('css/porta3d_quadro.css'), tema = ler('css/tema.css');
   const doDesenho = /body #cv-visualizacao \{[^}]*background: (#[0-9a-f]{6})/.exec(tema)[1];
   assert.strictEqual(doDesenho, '#fbfbfd');
   assert.match(css, /#quadro-3d \{[^}]*background: #eef1f4;/);
@@ -129,7 +129,7 @@ test('cursor: posição do puxador e porta são clicáveis (dedo), furo mostra o
 });
 
 test('câmera, como no 3D grande: gesto decidido no começo, nunca pega peça, o esquerdo sozinho não gira e a página não rola', () => {
-  const js = ler('porta3d_quadro.js');
+  const js = ler('js/porta3d_quadro.js');
   assert.match(js, /const gesto = Gestos\.comShift\(Gestos\.classificar\(e\), e\)/);
   assert.match(js, /const peca = soCamera \? null : sob\(e\);/);
   assert.match(js, /if \(m\.gesto === 'deslocar'\) deslocar\(e, ant\);\s*else if \(m\.gesto === 'girar' \|\| m\.gesto === 'toque'\) girar\(e, ant\);/);
@@ -158,11 +158,11 @@ test('contorno do quadro: pinta as linhas da peça e afasta a face para a linha 
   Q.realcarContorno(v.grupo, { tipo: 'vidro', cor: '#5fc9e8' });
   assert.strictEqual(v.linha.material.color.v, '');
   assert.strictEqual(v.face.material.polygonOffset, undefined);
-  assert.strictEqual(ler('porta3d_quadro.js').split('realcarContorno(').length - 1, 3, 'definição + folhas + trilhos');
+  assert.strictEqual(ler('js/porta3d_quadro.js').split('realcarContorno(').length - 1, 3, 'definição + folhas + trilhos');
 });
 
 test('o furo fica só na parede de trás do perfil, com ou sem o desenho dele', () => {
-  const D3 = require('../desenho3d.js');
+  const D3 = require('../js/desenho3d.js');
   for (const perfil of ['', '1036']) for (const vidroNaFrente of [true, false]) {
     const caixas = D3.montarCaixas({ ...dados(1).geo, perfil, vidroNaFrente }).caixas;
     const barra = caixas.find(c => c.id === 'f1-perfil-esq'), tras = barra.z - barra.d / 2;
@@ -176,7 +176,7 @@ test('o furo fica só na parede de trás do perfil, com ou sem o desenho dele', 
 });
 
 test('de frente o furo escondido não é pego; de trás, sim', () => {
-  const R = require('../porta3d_regras.js');
+  const R = require('../js/porta3d_regras.js');
   const h = (tipo, distance) => ({ distance, peca: { tipo } });
   assert.strictEqual(R.pecaSobPonteiro([h('vidro', 900), h('perfil', 905), h('furo', 920)]).tipo, 'vidro');
   assert.strictEqual(R.pecaSobPonteiro([h('furo', 900), h('perfil', 900.2)]).tipo, 'furo');
@@ -199,7 +199,7 @@ test('no quadro o puxador sai no comprimento verdadeiro e na distância informad
 });
 
 test('clicando no puxador, as posições oferecidas são as dos outros lados (no mesmo lado ele é arrastado)', () => {
-  const R = require('../porta3d_regras.js');
+  const R = require('../js/porta3d_regras.js');
   const permitidas = ['Lateral Direita Superior', 'Lateral Direita Centro', 'Topo Centro', 'Lateral Esquerda Centro'];
   assert.deepStrictEqual(R.posicoesDeTroca({ nome: 'LATERAL DIREITA SUPERIOR', movel: true, permitidas, usados: ['Lateral Direita Superior'] }), ['Topo Centro', 'Lateral Esquerda Centro']);
   assert.deepStrictEqual(R.posicoesDeTroca({ nome: 'Lateral Direita Superior', movel: false, permitidas, usados: ['Lateral Direita Superior', 'Lateral Esquerda Centro'] }), ['Lateral Direita Centro', 'Topo Centro']);
@@ -226,9 +226,9 @@ test('a página liga o puxador do 3D: mover e trocar liberam o recálculo e o pr
 });
 
 test('as cotas são rótulos com texto puro, que se digitam', () => {
-  const js = ler('porta3d_quadro.js');
+  const js = ler('js/porta3d_quadro.js');
   assert.match(js, /R\.linhasDeCota\(/);
   assert.match(js, /R\.inicioDaCota\(/);
   assert.match(js, /e\.key === 'Escape'/);
-  assert.match(ler('porta3d_quadro.css'), /\.q3d-cota/);
+  assert.match(ler('css/porta3d_quadro.css'), /\.q3d-cota/);
 });

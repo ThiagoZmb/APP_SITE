@@ -3,9 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const AG = require('../agenda_comum.js');
-const T = require('../tarefas.js');
-const A = require('../tarefas_admin.js');
+const AG = require('../js/agenda_comum.js');
+const T = require('../js/tarefas.js');
+const A = require('../js/tarefas_admin.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const tique = () => new Promise(r => setImmediate(r));
@@ -231,7 +231,7 @@ test('compartilhada: rascunho de série sem escolha não é enviado sozinho; com
 
 // ---------- telas: pergunta, ↻, menu e visual ----------
 test('telas: pergunta só no Enter/saída da linha (nunca a cada tecla), Cancelar guarda o texto, ↻ com texto acessível, Repetir no menu', () => {
-  for (const f of ['tarefas.js', 'tarefas_admin.js']) {
+  for (const f of ['js/tarefas.js', 'js/tarefas_admin.js']) {
     const js = ler(f);
     assert.match(js, /AG\.precisaEscopo\(/, f);
     assert.match(js, /ui\.perguntarEscopo\(/, f);
@@ -246,7 +246,7 @@ test('telas: pergunta só no Enter/saída da linha (nunca a cada tecla), Cancela
     assert.match(js, /Desfazer/, f);
     assert.doesNotMatch(js, /toISOString/, f);
   }
-  const ag = ler('agenda_comum.js');
+  const ag = ler('js/agenda_comum.js');
   assert.match(ag, /'Só este'/);
   assert.match(ag, /'Este e os próximos'/);
   assert.match(ag, /'Todos'/);
@@ -258,7 +258,7 @@ test('telas: pergunta só no Enter/saída da linha (nunca a cada tecla), Cancela
 
 // contraste das alças e do "⋯" sobre as faixas: sem opacidade (a cor é a tinta da faixa: >= 4,5:1 nas 10 cores, na concluída e na neutra)
 test('tema.css: alça, "⋯" e ↻ com a tinta da faixa sem transparência; desktop compacto sem mexer no toque', () => {
-  const css = ler('tema.css');
+  const css = ler('css/tema.css');
   const regra = sel => { const m = new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{([^}]*)\\}').exec(css); assert.ok(m, sel); return m[1]; };
   for (const sel of ['.agenda .alca', '.agenda .marcador', '.agenda .ag-serie']) {
     assert.doesNotMatch(regra(sel), /opacity/, sel + ' sem opacidade');
@@ -268,7 +268,7 @@ test('tema.css: alça, "⋯" e ↻ com a tinta da faixa sem transparência; desk
   // computador: caixinha em cima da alça numa coluna de 16px (o texto ganha largura); fora do ponteiro fino, lado a lado como antes
   assert.match(css, /\.agenda \.ag-esq \{ display: contents; \}/);
   assert.match(css, /@media \(pointer: fine\) \{[\s\S]*?\.agenda \.linha\.salva \.ag-esq \{ display: flex; flex-direction: column-reverse;[^}]*width: 16px;[^}]*\}/);
-  for (const f of ['tarefas.js', 'tarefas_admin.js']) {
+  for (const f of ['js/tarefas.js', 'js/tarefas_admin.js']) {
     const js = ler(f);
     assert.match(js, /item\.esq\.append\(item\.alca\);/, f);
     assert.match(js, /item\.esq\.append\(item\.caixa\);/, f);

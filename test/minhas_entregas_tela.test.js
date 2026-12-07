@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const M = require('../minhas_entregas.js');
-const C = require('../entregas_comum.js');
+const M = require('../js/minhas_entregas.js');
+const C = require('../js/entregas_comum.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const ent = (id, status, extra = {}) => ({ id, numero: 100 + id, status, dataAgendada: '2026-10-26', cliente: 'C' + id, telefone: '', endereco: null, contatoLocal: null, qtdItens: 1, ...extra });
@@ -38,7 +38,7 @@ test('F7: cartão mostra SEMPRE o telefone bruto (escapado), com ou sem link de 
   assert.equal(M.htmlTelefone(null), '');
   assert.ok(!M.htmlTelefone('<img src=x onerror=1>').includes('<img'));
   // o cartão usa o helper (ver htmlCartao)
-  assert.ok(ler('minhas_entregas.js').includes('htmlTelefone(e.telefone)'));
+  assert.ok(ler('js/minhas_entregas.js').includes('htmlTelefone(e.telefone)'));
 });
 
 test('telefoneLimpo: só dígitos e + inicial', () => {
@@ -178,21 +178,21 @@ test('minhas_entregas.html: viewport, CSP, permissão, scripts e sem handlers in
   assert.match(csp, /default-src 'self'/);
   assert.match(csp, /img-src [^;]*blob:/);
   assert.match(csp, /connect-src [^;]*https:\/\/elegance-server-backend.onrender\.com/);
-  assert.match(h, /<script src="entregas_comum\.js[^"]*" defer>/);
-  assert.match(h, /<script src="minhas_entregas\.js[^"]*" defer>/);
-  assert.match(h, /<script src="layout\.js[^"]*" defer>/);
-  assert.ok(h.indexOf('entregas_comum.js') < h.indexOf('minhas_entregas.js'), 'comum antes da tela');
+  assert.match(h, /<script src="js\/entregas_comum\.js[^"]*" defer>/);
+  assert.match(h, /<script src="js\/minhas_entregas\.js[^"]*" defer>/);
+  assert.match(h, /<script src="js\/layout\.js[^"]*" defer>/);
+  assert.ok(h.indexOf('js/entregas_comum.js') < h.indexOf('js/minhas_entregas.js'), 'comum antes da tela');
   assert.match(h, /data-perm="entregas\.baixar"/);
   assert.match(h, /type="file"[^>]*accept="image\/\*"/);
   assert.doesNotMatch(h.match(/<input[^>]*id="b-foto"[^>]*>/)[0], /capture=/); // canhoto: galeria liberada, a foto é opcional
-  assert.match(h, /<script src="camera_captura\.js\?v=\d+" defer>/); // folha do checklist assinado: câmera ao vivo (o input capture é criado pelo módulo, só no fallback)
+  assert.match(h, /<script src="js\/camera_captura\.js\?v=\d+" defer>/); // folha do checklist assinado: câmera ao vivo (o input capture é criado pelo módulo, só no fallback)
   assert.match(h, /<canvas[^>]*id="assinatura"/);
   assert.doesNotMatch(h, /\son[a-z]+=/i);
   assert.doesNotMatch(h, /R\$|valor|preço/i);
 });
 
 test('minhas_entregas.js: links tel:/maps dentro da CSP, abertura segura e nada de dinheiro', () => {
-  const j = ler('minhas_entregas.js');
+  const j = ler('js/minhas_entregas.js');
   assert.match(j, /target="_blank" rel="noopener"/);
   assert.match(j, /https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/);
   assert.match(j, /'tel:'/);
@@ -202,8 +202,8 @@ test('minhas_entregas.js: links tel:/maps dentro da CSP, abertura segura e nada 
 });
 
 test('entregas_comum.js é carregado pelas duas páginas', () => {
-  assert.match(ler('entregas.html'), /<script src="entregas_comum\.js[^"]*" defer>/);
-  assert.match(ler('minhas_entregas.html'), /<script src="entregas_comum\.js[^"]*" defer>/);
+  assert.match(ler('entregas.html'), /<script src="js\/entregas_comum\.js[^"]*" defer>/);
+  assert.match(ler('minhas_entregas.html'), /<script src="js\/entregas_comum\.js[^"]*" defer>/);
 });
 
 // layout.js real, num contexto simulado: Acesso.primeiraPaginaDe
@@ -214,12 +214,12 @@ function carregarLayout() {
     document: { readyState: 'loading', addEventListener() {}, createElement: () => ({ style: {}, setAttribute() {}, appendChild() {} }), head: { appendChild() {} }, body: { appendChild() {} } }
   };
   ctx.window = ctx; ctx.self = ctx;
-  vm.runInNewContext(ler('layout.js'), ctx);
+  vm.runInNewContext(ler('js/layout.js'), ctx);
   return ctx;
 }
 
 test('layout.js: Minhas entregas no menu e em PAGINAS (por último)', () => {
-  const l = ler('layout.js');
+  const l = ler('js/layout.js');
   assert.match(l, /\{ href: 'minhas_entregas\.html', texto: 'Minhas entregas', icone: 'entregas', sub: true \}/); // subitem de Entregas
   assert.match(l, /'minhas_entregas\.html': \[\{ algum: \['entregas\.baixar', 'administrativo\.ver'\] \}\]/);
   const { ACESSO_PAGINAS } = carregarLayout();

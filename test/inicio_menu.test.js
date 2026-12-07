@@ -9,8 +9,8 @@ const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 function carregarMenu(permissoes) {
   global.window = { addEventListener() {}, innerWidth: 1000, abrirPdfAutenticado() {} };
   global.document = { addEventListener() {} };
-  delete require.cache[require.resolve('../inicio_menu.js')];
-  require('../inicio_menu.js');
+  delete require.cache[require.resolve('../js/inicio_menu.js')];
+  require('../js/inicio_menu.js');
   return global.window.InicioMenu.iniciar({ apiBase: 'https://api', loginUrl: 'login', token: () => 't', docDe: () => null, recarregar() {}, esc: s => s,
     pode: p => String(p).split(' ').every(x => permissoes.has(x)) });
 }
@@ -40,7 +40,7 @@ test('menu do início respeita as permissões e esconde cortes e situação de p
 test('início: listas com data-numero, script e menu ligados, CSP libera iframe de blob e o serviço local', () => {
   const h = ler('inicio.html');
   assert.equal((h.match(/<li data-numero="\$\{escapeHtml\(p\.numero\)\}"/g) || []).length, 2, 'últimos pedidos e entregas da semana');
-  assert.ok(h.includes('<script src="inicio_menu.js'));
+  assert.ok(h.includes('<script src="js/inicio_menu.js'));
   assert.ok(h.includes('window.InicioMenu.iniciar({'));
   const csp = h.match(/Content-Security-Policy" content="([^"]+)"/)[1];
   assert.ok(/frame-src blob:/.test(csp) && /http:\/\/127\.0\.0\.1:3917/.test(csp) && !/upgrade-insecure-requests/.test(csp));
@@ -48,7 +48,7 @@ test('início: listas com data-numero, script e menu ligados, CSP libera iframe 
 });
 
 test('as listas do início (entregas da semana e últimos pedidos) e o menu usam SÓ pedidos (tipo Pedido), nunca orçamentos', () => {
-  const h = ler('inicio.html'), m = ler('inicio_menu.js');
+  const h = ler('inicio.html'), m = ler('js/inicio_menu.js');
   // os dois cards saem da lista de pedidos; a de orçamentos só alimenta os indicadores
   // (com o olho dos resumos fechado só os pedidos são buscados; os orçamentos vêm junto dos cartões, ao abrir o olho)
   assert.ok(h.includes("pedidos = await api('/dados_lista?tipo=Pedido')"));
@@ -77,6 +77,6 @@ test('"Imprimir checklist" aparece no menu do início só com pedidos.checklist,
   assert.ok(!rotulos(carregarMenu(new Set(['pedidos.pdf'])).itensDoMenu({ numero: 1, situacao: 'Pronto' })).includes('Imprimir checklist'));
   assert.deepEqual(rotulos(carregarMenu(new Set(['pedidos.checklist'])).itensDoMenu({ numero: 1, situacao: 'Pronto' })), ['Imprimir checklist']);
   const h = ler('inicio.html');
-  assert.ok(h.includes('<script src="checklist_pedido.js'));
-  assert.ok(ler('painel_inicial.html').includes('<script src="checklist_pedido.js'));
+  assert.ok(h.includes('<script src="js/checklist_pedido.js'));
+  assert.ok(ler('painel_inicial.html').includes('<script src="js/checklist_pedido.js'));
 });

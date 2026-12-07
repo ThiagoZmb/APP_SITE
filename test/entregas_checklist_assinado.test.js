@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { prepararEntregas } = require('./apoio/bancoEntregas');
 const { REGEX_VALOR } = require('../seguranca/valores');
-const M = require('../minhas_entregas.js');
+const M = require('../js/minhas_entregas.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 1)]);
@@ -231,11 +231,11 @@ test('idempotencia: chave invalida 400; o motorista tambem reenvia sem duplicar;
 });
 
 test('tela da equipe: botao abre a camera ao vivo (camera_captura.js), sem input de arquivo; selo, miniatura e rotulo do evento', () => {
-  const h = ler('entregas.html'), js = ler('entregas.js');
+  const h = ler('entregas.html'), js = ler('js/entregas.js');
   assert.match(h, /id="btn-foto-checklist"[^>]*data-perm="entregas\.checklist_assinado"/);
   assert.doesNotMatch(h, /id="d-foto-checklist"/);
-  assert.match(h, /<link rel="stylesheet" href="camera_captura\.css\?v=\d+">/);
-  assert.match(h, /<script src="camera_captura\.js\?v=\d+" defer><\/script>[\s\S]*<script src="entregas\.js\?v=/);
+  assert.match(h, /<link rel="stylesheet" href="css\/camera_captura\.css\?v=\d+">/);
+  assert.match(h, /<script src="js\/camera_captura\.js\?v=\d+" defer><\/script>[\s\S]*<script src="js\/entregas\.js\?v=/);
   assert.match(js, /checklist_assinado: 'Checklist assinado anexado'/);
   assert.match(js, /Checklist assinado ✓/);
   assert.match(js, /win\.CameraCaptura\.capturar\(win,/);
@@ -244,9 +244,9 @@ test('tela da equipe: botao abre a camera ao vivo (camera_captura.js), sem input
 });
 
 test('tela do motorista: botao no cartao (perm do motorista ou administrativo), camera ao vivo, selo com contagem', () => {
-  const h = ler('minhas_entregas.html'), js = ler('minhas_entregas.js');
+  const h = ler('minhas_entregas.html'), js = ler('js/minhas_entregas.js');
   assert.doesNotMatch(h, /id="m-foto-checklist"/);
-  assert.match(h, /<script src="camera_captura\.js\?v=\d+" defer><\/script>[\s\S]*<script src="minhas_entregas\.js\?v=/);
+  assert.match(h, /<script src="js\/camera_captura\.js\?v=\d+" defer><\/script>[\s\S]*<script src="js\/minhas_entregas\.js\?v=/);
   assert.match(js, /data-acao=\\?"foto_checklist\\?"/);
   assert.match(js, /'administrativo\.ver' : 'entregas\.baixar'/);
   assert.match(js, /win\.CameraCaptura\.capturar\(win,/);
@@ -348,7 +348,7 @@ test('registrar entrega antiga: rota exige entregas.criar e o sistema continua s
 });
 
 test('tela da equipe: "Escolher arquivo(s)" sem capture, JPEG/PNG, multiplo, mesmo PUT com chave, reduz no navegador, limite de 6; registrar antiga', () => {
-  const h = ler('entregas.html'), js = ler('entregas.js');
+  const h = ler('entregas.html'), js = ler('js/entregas.js');
   assert.match(h, /id="btn-arquivo-checklist"[^>]*data-perm="entregas\.checklist_assinado"/);
   assert.match(h, /<input type="file" id="in-arquivo-checklist" accept="image\/jpeg,image\/png" multiple hidden>/);
   assert.doesNotMatch(h, /id="in-arquivo-checklist"[^>]*capture/);

@@ -4,11 +4,11 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const M = require('../calculo/movel.js');
-const T = require('../montador_tela.js');
-const MM = require('../montador_menu.js');
+const T = require('../js/montador_tela.js');
+const MM = require('../js/montador_menu.js');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'orcamentos.html'), 'utf8').replace(/\r\n/g, '\n');
-const fonte = fs.readFileSync(path.join(__dirname, '..', 'montador_tela.js'), 'utf8');
+const fonte = fs.readFileSync(path.join(__dirname, '..', 'js/montador_tela.js'), 'utf8');
 
 const { tela } = require('./apoio/telaMontador.js');
 
@@ -114,19 +114,19 @@ test('orcamentos.html: IDs, scripts na ordem, altura antes da largura e a ligaç
     'mv-titulo-medidas', 'mv-cartao-corpo', 'mv-barra-acoes', 'mv-ver-movel', 'mv-ver-pecas', 'mv-levar', 'mv-modelo-caixote', 'mv-modelo-tamponado', 'mv-modelo-vazio', 'mv-vista', 'mv-menos', 'mv-fundo', 'mv-palco', 'mv-mais',
     'mv-resumo', 'mv-cartao', 'mv-cartao-titulo', 'mv-cartao-fechar', 'mv-lista', 'mv-aberturas', 'mv-ver-aberturas', 'mv-ver-propriedades', 'mv-status-sel', 'mv-pesquisa', 'mv-pesquisa-vazio', 'mv-faixa-biblioteca', 'mv-grupos', 'mv-salvar', 'mv-biblioteca-abrir', 'mv-biblioteca-inicio', 'mv-salvos']) assert.equal(html.split(`id="${id}"`).length, 2, id);
   assert.doesNotMatch(html, /mv-acoes-peca|id="mv-duplicar"|id="mv-copiar|id="mv-apagar"/, 'a barrinha flutuante saiu');
-  const ordem = ['gestos3d.js', 'menu_contexto.js', 'calculo/movel.js', 'calculo/movel_frentes.js', 'calculo/movel_info.js', 'calculo/movel_aberturas.js', 'montador_menu.js', 'calculo/movel_salvo.js', 'montador_envio.js', 'montador3d.js', 'montador_biblioteca.js', 'montador_paineis.js', 'montador_simulador.js', 'montador_salvos.js', 'montador_tela.js'].map(s => html.indexOf(`<script src="${s}`));
+  const ordem = ['js/gestos3d.js', 'js/menu_contexto.js', 'calculo/movel.js', 'calculo/movel_frentes.js', 'calculo/movel_info.js', 'calculo/movel_aberturas.js', 'js/montador_menu.js', 'calculo/movel_salvo.js', 'js/montador_envio.js', 'js/montador3d.js', 'js/montador_biblioteca.js', 'js/montador_paineis.js', 'js/montador_simulador.js', 'js/montador_salvos.js', 'js/montador_tela.js'].map(s => html.indexOf(`<script src="${s}`));
   assert.ok(ordem.every((p, i) => p > 0 && (!i || p > ordem[i - 1])), String(ordem));
   assert.ok(html.indexOf('id="mv-altura"') < html.indexOf('id="mv-largura"'));
   assert.ok(html.indexOf('id="mv-camada"') > html.indexOf('</form>', html.indexOf('id="form-item"')), 'a camada fica fora do formulário (limparForm esvazia os campos dele)');
   assert.match(html, /montador\.mostrar\(frenteAtual\)/);
   assert.match(html, /async function aplicarFrenteDoMovel\(grupo, memoria\)/);
   assert.match(html, /montador\.itemAdicionado\(item\)/);
-  assert.ok(html.includes('montador.css'));
+  assert.ok(html.includes('css/montador.css'));
   assert.match(html, /try \{ return window\.MontadorTela/, 'um erro no montador não pode parar a tela de orçamentos');
 });
 test('a camada não usa innerHTML nem mostra dinheiro', () => {
   assert.equal(/innerHTML/.test(fonte), false);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'montador_menu.js'), 'utf8'), /MenuContexto\.montar\(/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'js/montador_menu.js'), 'utf8'), /MenuContexto\.montar\(/);
   assert.equal(/R\$|f-valor|formatCurrency/.test(fonte), false);
 });
 test('resumo das frentes na camada mostra o aviso de cobertura', () => {
@@ -219,7 +219,7 @@ test('tela estreita: o painel começa recolhido, abre ao escolher a peça e reco
   assert.equal(t.no('mv-camada').hidden, true);
 });
 test('árvore: caixa, interior e frentes, com tamponamento e rodapé', () => {
-  const P = require('../montador_paineis.js');
+  const P = require('../js/montador_paineis.js');
   let m = M.novo({ altura: 700, largura: 1000, profundidade: 450, modelo: 'tamponado' }).movel;
   m = { ...m, rodape: { altura: 100, recuo: 50 } };
   const a = P.arvore(m);

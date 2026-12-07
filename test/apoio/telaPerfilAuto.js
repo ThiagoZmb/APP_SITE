@@ -34,8 +34,8 @@ async function montarTela({ pode = () => true, imagem = D.perfil(8), classe = 'P
   const sim = { confirma: true };
   const ctx = { pode, editor: ed, toast: (m, t) => toasts.push([m, t]), confirmar: async a => { confirmacoes.push(a); return sim.confirma; }, lerPixels: () => ({ ...imagem, fator: 1 }), areaDeTransferencia,
     api: async (caminho, opts = {}, comoBlob = false) => { chamadas.push({ caminho, opts, comoBlob }); return respostaApi || new Blob(['x'], { type: 'image/png' }); } };
-  delete require.cache[require.resolve('../../perfil_auto.js')];
-  const tela = require('../../perfil_auto.js');
+  delete require.cache[require.resolve('../../js/perfil_auto.js')];
+  const tela = require('../../js/perfil_auto.js');
   tela.iniciar(ctx);
   tela.produtoMudou({ codigo: 13, modelo: 'T', classe, classeSalva: classe, salvo: true, temImagem: true, acabamentos: [], recarregar: true, ...produto });
   const esperar = async () => { for (let i = 0; i < 8; i++) await new Promise(r => setTimeout(r, 1)); };

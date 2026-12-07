@@ -7,7 +7,7 @@
 // ==========================================================================
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
-  const lib = noNode ? fabrica(require('./calculo/movel.js'), require('./calculo/movel_salvo.js')) : fabrica(raiz.Movel, raiz.MovelSalvo);
+  const lib = noNode ? fabrica(require('../calculo/movel.js'), require('../calculo/movel_salvo.js')) : fabrica(raiz.Movel, raiz.MovelSalvo);
   if (noNode) module.exports = lib;
   else raiz.MontadorSalvos = lib;
 })(typeof self !== 'undefined' ? self : this, function (Movel, Salvo) {

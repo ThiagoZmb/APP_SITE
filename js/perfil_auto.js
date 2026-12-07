@@ -15,10 +15,10 @@
   'use strict';
 
   let PP = raiz.PerfilPixels || null;
-  if (!PP && typeof require === 'function') { try { PP = require('./calculo/perfil_pixels.js'); } catch (_) { PP = null; } }
+  if (!PP && typeof require === 'function') { try { PP = require('../calculo/perfil_pixels.js'); } catch (_) { PP = null; } }
 
   let S = raiz.PerfilSecoes || null;
-  if (!S && typeof require === 'function') { try { S = require('./calculo/perfil_secoes.js'); } catch (_) { S = null; } }
+  if (!S && typeof require === 'function') { try { S = require('../calculo/perfil_secoes.js'); } catch (_) { S = null; } }
 
   const MAX_BYTES = 3 * 1024 * 1024;
   const TIPOS = ['image/png', 'image/jpeg'];

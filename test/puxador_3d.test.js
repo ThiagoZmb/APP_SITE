@@ -3,9 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const D3 = require('../desenho3d.js');
+const D3 = require('../js/desenho3d.js');
 const PS = require('../calculo/perfil_secoes');
-const Cena = require('../apresentacao_cena.js');
+const Cena = require('../js/apresentacao_cena.js');
 
 const APOIO = { versao: 2, tipo: 'puxador', modelo: 'SOB', largura: 24, altura: 30, parede: 1.5, contorno: [[0, 0], [24, 0], [24, 30], [0, 30]], vazados: [], apoio: [4, 10] };
 const TOTAL = { versao: 2, tipo: 'puxador', modelo: '1013', largura: 20, altura: 50, parede: 1.5, contorno: [[0, 0], [20, 0], [20, 50], [0, 50]], vazados: [], canalVidro: { x0: 2, x1: 8, y0: 30 } };

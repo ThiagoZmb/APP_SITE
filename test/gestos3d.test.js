@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const G = require('../gestos3d.js');
+const G = require('../js/gestos3d.js');
 
 const ler = n => fs.readFileSync(path.join(__dirname, '..', n), 'utf8');
 const mouse = (button, extra = {}) => ({ pointerType: 'mouse', button, altKey: false, shiftKey: false, ...extra });
@@ -69,23 +69,23 @@ test('toque longo: dispara parado; não dispara se andar, soltar, vier outro ded
 test('deslocar a vista: arrastar para a direita leva o olhar para a esquerda; para baixo, para cima', () => {
   const [x, y, z] = G.deslocarVista(0, 0, 1000, 90, 1000, 10, 20);
   assert.ok(Math.abs(x + 20) < 1e-6 && Math.abs(y - 40) < 1e-6 && Math.abs(z) < 1e-6, [x, y, z].join(' '));
-  assert.strictEqual(require('../apresentacao_cena.js').deslocarVista, G.deslocarVista);
+  assert.strictEqual(require('../js/apresentacao_cena.js').deslocarVista, G.deslocarVista);
 });
 
 test('toda página que carrega uma vista 3D carrega gestos3d.js antes, e todas as vistas o usam', () => {
   for (const pagina of ['orcamentos.html', 'ambientes.html', 'produtos.html']) {
-    const h = ler(pagina), a = h.indexOf('<script src="gestos3d.js?v='), b = h.indexOf('<script src="desenho3d.js');
+    const h = ler(pagina), a = h.indexOf('<script src="js/gestos3d.js?v='), b = h.indexOf('<script src="js/desenho3d.js');
     assert.ok(a > 0 && a < b, pagina);
     const adiado = marca => /\bdefer\b/.test(h.slice(marca, h.indexOf('</script>', marca)));
     assert.equal(adiado(a), adiado(b), `${pagina}: mesma forma de carregar`);
   }
-  for (const n of ['desenho3d.js', 'montador3d.js', 'porta3d_quadro.js', 'apresentacao3d.js']) assert.match(ler(n), /\.classificar\(e\)/, n);
+  for (const n of ['js/desenho3d.js', 'js/montador3d.js', 'js/porta3d_quadro.js', 'js/apresentacao3d.js']) assert.match(ler(n), /\.classificar\(e\)/, n);
 });
 
 test('nenhum texto de ajuda promete girar arrastando com o botão esquerdo', () => {
-  const textos = ler('orcamentos.html') + ler('apresentacao3d.js') + ler('perfil_editor.js');
+  const textos = ler('orcamentos.html') + ler('js/apresentacao3d.js') + ler('js/perfil_editor.js');
   assert.doesNotMatch(textos, /Arraste para girar|\(fora dela, gira\)|Botão do meio gira/);
   assert.match(ler('orcamentos.html'), /id="quadro-3d-dica">[^<]*botão do meio ou Alt \+ arrastar/i);
-  assert.match(ler('apresentacao3d.js'), /botão do meio ou Alt \+ arrastar/i);
-  assert.match(ler('perfil_editor.js'), /botão do meio ou Alt \+ arrastar/i);
+  assert.match(ler('js/apresentacao3d.js'), /botão do meio ou Alt \+ arrastar/i);
+  assert.match(ler('js/perfil_editor.js'), /botão do meio ou Alt \+ arrastar/i);
 });

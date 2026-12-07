@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const T = require('../tarefas.js');
+const T = require('../js/tarefas.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
@@ -34,7 +34,7 @@ test('datas: segunda da semana, somar dias e rótulo, sem voltar um dia', () => 
   assert.equal(T.somarDias('2027-01-04', -7), '2026-12-28');
   assert.equal(T.rotuloSemana('2026-11-23'), '23/11 a 29/11');
   assert.equal(T.rotuloSemana('2026-12-28'), '28/12 a 03/01');
-  assert.doesNotMatch(ler('tarefas.js'), /toISOString/);
+  assert.doesNotMatch(ler('js/tarefas.js'), /toISOString/);
 });
 
 test('duas gravações seguidas fazem um POST só; texto diferente depois faz PUT no id devolvido', async () => {
@@ -140,7 +140,7 @@ test('texto com <, aspas e emoji vai e volta igual; nada de innerHTML na tela', 
   const l = nova(api);
   await l.salvarTexto('<b> "x" \u{1F600}');
   assert.equal(api.chamadas[0][2].texto, '<b> "x" \u{1F600}');
-  assert.doesNotMatch(ler('tarefas.js'), /innerHTML|insertAdjacentHTML|outerHTML/);
+  assert.doesNotMatch(ler('js/tarefas.js'), /innerHTML|insertAdjacentHTML|outerHTML/);
 });
 
 // layout.js real num contexto simulado, com um <nav> que guarda o HTML do menu desenhado
@@ -154,7 +154,7 @@ function montarMenu({ permissoes, sessao = {} }) {
   const document = { readyState: 'complete', body: el(), head: el(), documentElement: el(), querySelector: s => (s === '.container' ? container : null), querySelectorAll: () => [], getElementById: () => null, createElement: el, addEventListener() {} };
   const window = { document, localStorage: local, sessionStorage: session, location: { pathname: '/estoque.html', href: '' }, fetch: () => new Promise(() => {}), addEventListener() {}, matchMedia: () => ({ matches: false }) };
   window.window = window;
-  vm.runInNewContext(ler('layout.js'), { window, document, localStorage: local, sessionStorage: session, location: window.location, fetch: window.fetch, MutationObserver: class { observe() {} }, console, setTimeout, clearTimeout, setInterval, clearInterval, URL, Intl, Date, JSON, Promise, CustomEvent: class {} });
+  vm.runInNewContext(ler('js/layout.js'), { window, document, localStorage: local, sessionStorage: session, location: window.location, fetch: window.fetch, MutationObserver: class { observe() {} }, console, setTimeout, clearTimeout, setInterval, clearInterval, URL, Intl, Date, JSON, Promise, CustomEvent: class {} });
   const item = /<a class="menu-item[^"]*" href="tarefas\.html"[^>]*>/.exec(nav.innerHTML);
   return { window, html: nav.innerHTML, item: item && item[0] };
 }
@@ -182,21 +182,21 @@ test('layout: Minha semana aparece para quem não tem permissão nenhuma e some 
 test('tarefas.html carrega tema.css por último entre as folhas, layout.js, entregas_comum.js e agenda_comum.js, e a CSP não tem cdn.jsdelivr', () => {
   const h = ler('tarefas.html');
   const folhas = [...h.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m => m[1]);
-  assert.equal(folhas.at(-1), /href="(tema\.css\?v=\d+)"/.exec(ler('tintas.html'))[1]);
-  assert.ok(h.lastIndexOf('<style') < h.indexOf('href="tema.css'));
+  assert.equal(folhas.at(-1), /href="(css\/tema\.css\?v=\d+)"/.exec(ler('tintas.html'))[1]);
+  assert.ok(h.lastIndexOf('<style') < h.indexOf('href="css/tema.css'));
   const scripts = [...h.matchAll(/<script src="([^"?]+)\?v=\d+" defer><\/script>/g)].map(m => m[1]);
-  assert.deepEqual(scripts, ['layout.js', 'entregas_comum.js', 'calculo/agenda_horario.js', 'agenda_comum.js', 'calculo/agenda_repeticao.js', 'tarefas.js']);
+  assert.deepEqual(scripts, ['js/layout.js', 'js/entregas_comum.js', 'calculo/agenda_horario.js', 'js/agenda_comum.js', 'calculo/agenda_repeticao.js', 'js/tarefas.js']);
   assert.equal(/layout\.js\?v=\d+/.exec(h)[0], /layout\.js\?v=\d+/.exec(ler('tintas.html'))[0]);
   const csp = /Content-Security-Policy" content="([^"]+)"/.exec(h)[1];
   const base = /Content-Security-Policy" content="([^"]+)"/.exec(ler('tintas.html'))[1];
   assert.equal(csp, base.replace(' https://cdn.jsdelivr.net', ''));
   assert.doesNotMatch(csp, /cdn\.jsdelivr/);
   assert.doesNotMatch(h, / on\w+="|<script(?![^>]*src=)/);
-  for (const id of new Set([...ler('tarefas.js').matchAll(/\$\('([a-z0-9-]+)'\)/g)].map(m => m[1]))) assert.ok(h.includes(`id="${id}"`), id);
+  for (const id of new Set([...ler('js/tarefas.js').matchAll(/\$\('([a-z0-9-]+)'\)/g)].map(m => m[1]))) assert.ok(h.includes(`id="${id}"`), id);
 });
 
 // ---------- rascunho: nada digitado se perde com sessão expirada, aba descartada ou resposta perdida ----------
-const C = require('../entregas_comum.js');
+const C = require('../js/entregas_comum.js');
 
 function armazem() {
   const m = new Map();
@@ -362,12 +362,12 @@ test('M2: aba escondida ou fechada salva o que falta pela mesma fila, sem POST r
   await Promise.all(feitas);
   assert.equal(feitas.length, 2);
   assert.deepEqual(api.chamadas.map(c => c[0]), ['POST']);
-  assert.match(ler('tarefas.js'), /ligarSaida\(win, /);
+  assert.match(ler('js/tarefas.js'), /ligarSaida\(win, /);
 });
 
 // ---------- grade horizontal (como a semana do Google Agenda) e texto que quebra linha ----------
 test('grade: 7 colunas Segunda -> Domingo na tela larga, Tarefas e Notas lado a lado embaixo; nada de coluna a coluna', () => {
-  const h = ler('tarefas.html'), js = ler('tarefas.js');
+  const h = ler('tarefas.html'), js = ler('js/tarefas.js');
   assert.doesNotMatch(h, /grid-template-areas|grid-area:|grid-auto-flow: *column|column-count/, 'a ordem na tela é a ordem do DOM (Tab segue Segunda -> Domingo)');
   assert.match(js, /\['seg', 'Segunda'\], \['ter', 'Terça'\], \['qua', 'Quarta'\], \['qui', 'Quinta'\], \['sex', 'Sexta'\], \['sab', 'Sábado'\], \['dom', 'Domingo'\]/);
   assert.ok(js.indexOf("nome: 'Tarefas'") < js.indexOf("nome: 'Notas'"));
@@ -381,7 +381,7 @@ test('grade: 7 colunas Segunda -> Domingo na tela larga, Tarefas e Notas lado a 
 });
 
 test('linha: textarea que cresce, maxlength 300, Enter sem quebra (e sem atrapalhar o IME), texto só por value', () => {
-  const h = ler('tarefas.html'), js = ler('tarefas.js');
+  const h = ler('tarefas.html'), js = ler('js/tarefas.js');
   assert.match(js, /criar\('textarea'\)/);
   assert.match(js, /input\.rows = 1/);
   assert.match(js, /input\.maxLength = 300/);
@@ -391,7 +391,7 @@ test('linha: textarea que cresce, maxlength 300, Enter sem quebra (e sem atrapal
   assert.match(js, /addEventListener\('resize'/);
   assert.doesNotMatch(js, /input\.textContent|input\.innerText/);
   // a faixa (linha) agora fica no bloco AGENDAS do tema.css, igual nas duas páginas
-  assert.match(ler('tema.css'), /\.agenda \.linha textarea \{[^}]*resize: none;[^}]*overflow: hidden;[^}]*overflow-wrap: anywhere/);
+  assert.match(ler('css/tema.css'), /\.agenda \.linha textarea \{[^}]*resize: none;[^}]*overflow: hidden;[^}]*overflow-wrap: anywhere/);
   assert.match(h, /tarefas\.js\?v=202612031200/);
 });
 

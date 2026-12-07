@@ -11,8 +11,8 @@ const { subir } = require('./apoio/servidor');
 const { criarPoolFalso } = require('./apoio/poolFalso');
 const { criarRegistro } = require('../seguranca/rotas');
 const PS = require('../calculo/perfil_secoes');
-const D3 = require('../desenho3d.js');
-const Cena = require('../apresentacao_cena.js');
+const D3 = require('../js/desenho3d.js');
+const Cena = require('../js/apresentacao_cena.js');
 const T = require('../calculo/perfil_traco.js');
 const M = require('../calculo/perfil_imagem');
 const { registrarPerfilSecoes } = require('../rotas/perfil_secoes');
@@ -322,7 +322,7 @@ test('rota ler_imagem: produto Trilhos é lido como trilho; outra classe continu
 
 // ================= telas =================
 test('produtos.html e editor: aba também para Trilhos; canal, vidro e junta escondidos no trilho', () => {
-  const html = ler('produtos.html'), editor = ler('perfil_editor.js'), auto = ler('perfil_auto.js');
+  const html = ler('produtos.html'), editor = ler('js/perfil_editor.js'), auto = ler('js/perfil_auto.js');
   assert.match(html, /\.pe-trilho \[data-pe-so-perfil\] \{ display: none !important; \}/);
   for (const trecho of [/data-modo="canal" data-pe-so-perfil/, /data-pe-so-perfil><label for="pe-junta"/, /data-pe-so-perfil><label for="pe-vidro"/, /id="pa-junta-box"[^>]*data-pe-so-perfil/, /id="pe-canal-bloco" data-pe-so-perfil/]) assert.match(html, trecho);
   assert.match(html, /data-pe-so-trilho/);
@@ -339,22 +339,22 @@ test('orcamentos.html passa o modelo e a quantidade do trilho ao 3D', () => {
 test('todas as páginas que carregam os scripts alterados usam a versão nova', () => {
   for (const [pagina, scripts, v = '202612120100'] of [
     ['orcamentos.html', ['calculo/perfil_secoes.js']],
-    ['orcamentos.html', ['porta3d_regras.js'], '202612120800'],
-    ['orcamentos.html', ['desenho3d.js', 'apresentacao_cena.js'], '202612130000'],
-    ['orcamentos.html', ['gestos3d.js', 'porta3d_quadro.js'], '202612140000'],
-    ['orcamentos.html', ['apresentacao_decoracao.js', 'apresentacao_realismo.js'], '202612120500'],
-    ['orcamentos.html', ['apresentacao_armario.js'], '202612110300'],
-    ['orcamentos.html', ['apresentacao3d.js'], '202612140000'],
+    ['orcamentos.html', ['js/porta3d_regras.js'], '202612120800'],
+    ['orcamentos.html', ['js/desenho3d.js', 'js/apresentacao_cena.js'], '202612130000'],
+    ['orcamentos.html', ['js/gestos3d.js', 'js/porta3d_quadro.js'], '202612140000'],
+    ['orcamentos.html', ['js/apresentacao_decoracao.js', 'js/apresentacao_realismo.js'], '202612120500'],
+    ['orcamentos.html', ['js/apresentacao_armario.js'], '202612110300'],
+    ['orcamentos.html', ['js/apresentacao3d.js'], '202612140000'],
     ['ambientes.html', ['calculo/perfil_secoes.js']],
-    ['ambientes.html', ['desenho3d.js', 'apresentacao_cena.js'], '202612130000'],
-    ['ambientes.html', ['gestos3d.js'], '202612140000'],
-    ['ambientes.html', ['apresentacao_decoracao.js', 'apresentacao_realismo.js'], '202612120500'],
-    ['ambientes.html', ['apresentacao_armario.js'], '202612110300'],
-    ['ambientes.html', ['apresentacao3d.js'], '202612140000'],
+    ['ambientes.html', ['js/desenho3d.js', 'js/apresentacao_cena.js'], '202612130000'],
+    ['ambientes.html', ['js/gestos3d.js'], '202612140000'],
+    ['ambientes.html', ['js/apresentacao_decoracao.js', 'js/apresentacao_realismo.js'], '202612120500'],
+    ['ambientes.html', ['js/apresentacao_armario.js'], '202612110300'],
+    ['ambientes.html', ['js/apresentacao3d.js'], '202612140000'],
     ['produtos.html', ['calculo/perfil_secoes.js', 'calculo/perfil_imagem.js', 'calculo/perfil_pixels.js']],
-    ['produtos.html', ['desenho3d.js', 'perfil_editor.js'], '202612130000'],
-    ['produtos.html', ['gestos3d.js'], '202612140000'],
+    ['produtos.html', ['js/desenho3d.js', 'js/perfil_editor.js'], '202612130000'],
+    ['produtos.html', ['js/gestos3d.js'], '202612140000'],
     ['produtos.html', ['calculo/perfil_traco.js'], '202612120600'],
-    ['produtos.html', ['perfil_auto.js'], '202612120300']
+    ['produtos.html', ['js/perfil_auto.js'], '202612120300']
   ]) for (const s of scripts) assert.ok(ler(pagina).includes(`src="${s}?v=${v}"`), `${pagina}: ${s}`);
 });

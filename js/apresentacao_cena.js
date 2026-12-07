@@ -10,8 +10,8 @@
   const lib = fabrica(noNode ? require('./apresentacao_regras.js') : raiz.ApresentacaoRegras,
     noNode ? require('./desenho3d.js') : raiz.Desenho3D,
     noNode ? require('./apresentacao_ambientes.js') : raiz.ApresentacaoAmbientes,
-    noNode ? require('./calculo/ambiente_motor.js') : raiz.AmbienteMotor,
-    noNode ? require('./calculo/aparencia.js') : raiz.Aparencia,
+    noNode ? require('../calculo/ambiente_motor.js') : raiz.AmbienteMotor,
+    noNode ? require('../calculo/aparencia.js') : raiz.Aparencia,
     noNode ? require('./apresentacao_armario.js') : raiz.ApresentacaoArmario,
     noNode ? require('./apresentacao_decoracao.js') : raiz.ApresentacaoDecoracao,
     noNode ? require('./gestos3d.js') : raiz.Gestos3D);

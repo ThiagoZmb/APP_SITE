@@ -110,7 +110,7 @@ components:
 
 # Design System: ELEGANCE — Console Grafite
 
-> Fonte única das regras visuais. A implementação vive em `tema.css` (carregado por último em todas as páginas internas); os valores do cabeçalho acima são normativos e o texto explica como aplicá-los. A **logo Elegance** é o único elemento de identidade obrigatório; a cor do acento, a fonte e as formas podem evoluir. O layout de `orcamentos.html` e `financeiro.html` é preservado: só a aparência muda.
+> Fonte única das regras visuais. A implementação vive em `css/tema.css` (carregado por último em todas as páginas internas); os valores do cabeçalho acima são normativos e o texto explica como aplicá-los. A **logo Elegance** é o único elemento de identidade obrigatório; a cor do acento, a fonte e as formas podem evoluir. O layout de `orcamentos.html` e `financeiro.html` é preservado: só a aparência muda.
 
 ## Overview
 

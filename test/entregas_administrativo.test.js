@@ -7,8 +7,8 @@ const path = require('node:path');
 const { prepararEntregas } = require('./apoio/bancoEntregas');
 const { REGEX_VALOR } = require('../seguranca/valores');
 const { proximo } = require('../calculo/entregas');
-const M = require('../minhas_entregas.js');
-const E = require('../entregas.js');
+const M = require('../js/minhas_entregas.js');
+const E = require('../js/entregas.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 1)]);
@@ -270,7 +270,7 @@ test('minhas_entregas.html: filtro Todos / Só as minhas só com a chave; confir
   assert.match(h, /data-escopo="todos"[^>]*>Todos</);
   assert.match(h, /data-escopo="minhas"[^>]*>Só as minhas</);
   assert.doesNotMatch(h, /id="btn-confirmar"[^>]*data-perm/);
-  const j = ler('minhas_entregas.js');
+  const j = ler('js/minhas_entregas.js');
   assert.match(j, /data-perm="\$\{adm \? 'administrativo\.ver' : 'entregas\.baixar'\}">Dar baixa/);
   assert.match(j, /escopo=minhas/);
   assert.doesNotMatch(j, /\.(valor|preco|preço|total|desconto)\b/i);
@@ -291,7 +291,7 @@ test('entregas.html/.js: "Dar baixa da entrega" com administrativo.ver, só Entr
     assert.equal(E.podeBaixaAdministrativa(e), false);
   }
   assert.match(E.avisoBaixaAdministrativa({ status: 'agendada' }, 'Fulano'), /ainda não saiu.*em nome do motorista Fulano/);
-  const j = ler('entregas.js');
+  const j = ler('js/entregas.js');
   assert.match(j, /\/minhas_entregas\/\$\{encodeURIComponent\(e\.id\)\}\/baixa/);
   assert.doesNotMatch(h.match(/<form id="vista-baixa-adm"[\s\S]*?<\/form>/)[0], /style=/);
 });
@@ -301,7 +301,7 @@ test('layout.js: Minhas entregas abre para o administrativo (menu e página) e o
   const ctx = { window: {}, localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, location: { pathname: '/x.html' }, fetch: async () => ({}), URL, console, setTimeout, clearTimeout,
     document: { readyState: 'loading', addEventListener() {}, createElement: () => ({ style: {}, setAttribute() {}, appendChild() {} }), head: { appendChild() {} }, body: { appendChild() {} } } };
   ctx.window = ctx; ctx.self = ctx;
-  vm.runInNewContext(ler('layout.js'), ctx);
+  vm.runInNewContext(ler('js/layout.js'), ctx);
   const exige = ctx.ACESSO_PAGINAS['minhas_entregas.html'];
   const atende = tem => exige.every(i => (typeof i === 'string' ? tem.includes(i) : i.algum.some(c => tem.includes(c))));
   assert.equal(atende(['entregas.baixar']), true);

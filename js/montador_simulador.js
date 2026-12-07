@@ -6,7 +6,7 @@
 // ==========================================================================
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
-  const lib = noNode ? fabrica(require('./calculo/movel_aberturas.js'), require('./calculo/movel_info.js'))
+  const lib = noNode ? fabrica(require('../calculo/movel_aberturas.js'), require('../calculo/movel_info.js'))
     : fabrica(raiz.MovelAberturas, raiz.MovelInfo);
   if (noNode) module.exports = lib;
   else raiz.MontadorSimulador = lib;

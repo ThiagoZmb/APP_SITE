@@ -15,10 +15,10 @@
   'use strict';
 
   let T = raiz.PerfilTraco || null;
-  if (!T && typeof require === 'function') { try { T = require('./calculo/perfil_traco.js'); } catch (_) { T = null; } }
+  if (!T && typeof require === 'function') { try { T = require('../calculo/perfil_traco.js'); } catch (_) { T = null; } }
 
   let S = raiz.PerfilSecoes || null;
-  if (!S && typeof require === 'function') { try { S = require('./calculo/perfil_secoes.js'); } catch (_) { S = null; } }
+  if (!S && typeof require === 'function') { try { S = require('../calculo/perfil_secoes.js'); } catch (_) { S = null; } }
 
   const ROTULO_JUNTA = { reta: 'Reta (esquadro)', meia_esquadria: 'Meia-esquadria (45°)' };
   const MODOS = ['contorno', 'vazado', 'canal', 'apoio'];

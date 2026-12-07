@@ -3,8 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const N = require('../notas_fiscais.js');
-const T = require('../tintas.js');
+const N = require('../js/notas_fiscais.js');
+const T = require('../js/tintas.js');
 
 const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const norm = s => s.replace(/\u00a0/g, ' ');
@@ -18,15 +18,15 @@ test('notas fiscais e tintas: moeda() devolve R$ com milhar e vírgula', () => {
 });
 
 test('notas fiscais e tintas: a coluna Valor usa moeda(), não número solto', () => {
-  assert.match(ler('notas_fiscais.js'), /esc\(moeda\(n\.valorTotal\)\)/);
-  assert.match(ler('tintas.js'), /esc\(moeda\(t\.valor\)\)/);
-  assert.doesNotMatch(ler('notas_fiscais.js'), /valorTotal\)\.toLocaleString/);
-  assert.doesNotMatch(ler('tintas.js'), /t\.valor\)\.toLocaleString/);
+  assert.match(ler('js/notas_fiscais.js'), /esc\(moeda\(n\.valorTotal\)\)/);
+  assert.match(ler('js/tintas.js'), /esc\(moeda\(t\.valor\)\)/);
+  assert.doesNotMatch(ler('js/notas_fiscais.js'), /valorTotal\)\.toLocaleString/);
+  assert.doesNotMatch(ler('js/tintas.js'), /t\.valor\)\.toLocaleString/);
 });
 
 test('formatadores das telas são monetários (currency BRL ou prefixo R$)', () => {
   const telas = ['financeiro.html', 'clientes.html', 'cliente_analise.html', 'estoque.html', 'inicio.html', 'produtos.html',
-    'movimentacao_estoque.html', 'painel_inicial.html', 'gestao.js'];
+    'movimentacao_estoque.html', 'painel_inicial.html', 'js/gestao.js'];
   for (const f of telas) {
     const linhas = ler(f).split('\n').filter(l => /^\s*const moeda\s*=/.test(l));
     assert.ok(linhas.length, `${f} deve definir moeda`);

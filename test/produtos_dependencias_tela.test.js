@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const T = require('../produtos_dependencias_tela.js');
+const T = require('../js/produtos_dependencias_tela.js');
 
 const grav = { tiposProduto: ['Porta'], acabamentos: ['Branco', 'Preto'], puxadores: [], revestimentos: ['ACM'], divisores: [] };
 
@@ -77,11 +77,11 @@ test('mensagemErro: português por tipo de erro', () => {
 
 test('produtos.html: script carregado antes do uso, container com data-perm, sem alert nativo no editor', () => {
   const h = fs.readFileSync(path.join(__dirname, '..', 'produtos.html'), 'utf8');
-  assert.match(h, /<script src="produtos_dependencias_tela\.js\?v=\d+"><\/script>/);
-  assert.ok(h.indexOf('produtos_dependencias_tela.js') < h.indexOf('const DEP = window.ProdutosDependenciasTela'));
+  assert.match(h, /<script src="js\/produtos_dependencias_tela\.js\?v=\d+"><\/script>/);
+  assert.ok(h.indexOf('js/produtos_dependencias_tela.js') < h.indexOf('const DEP = window.ProdutosDependenciasTela'));
   assert.match(h, /id="dep-editor" data-perm="produtos\.dependencias"/);
   assert.match(h, /Salvar dependências/);
   assert.match(h, /aria-live="polite"/);
   assert.equal(/\balert\(/.test(h.slice(h.indexOf('DEPENDÊNCIAS DO PERFIL'), h.indexOf('// ============ FICHA'))), false);
-  assert.ok(fs.existsSync(path.join(__dirname, '..', 'produtos_dependencias_tela.js')));
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'js/produtos_dependencias_tela.js')));
 });

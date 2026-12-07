@@ -205,7 +205,7 @@ test('lista: orçamento Fechado ganha o selo ok do mapa único (sem linha azulad
   const h = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'painel_inicial.html'), 'utf8');
   assert.match(h, /n === 'fechado' \? 'fechado' : n === 'baixado' \? 'baixado' : 'outro'/);
   assert.doesNotMatch(h, /linha-fechada/, 'a cor da situação vem só do selo (situacoes.js)');
-  assert.equal(require('../situacoes.js').cor('orcamento', 'Fechado'), 'ok');
+  assert.equal(require('../js/situacoes.js').cor('orcamento', 'Fechado'), 'ok');
   assert.match(h, /mudarSituacaoOrcamento\(numero, 'Fechado'\)/);
   assert.match(h, /\/ped_orc\/orcamentos\/\$\{encodeURIComponent\(numero\)\}\/situacao/);
 });
@@ -229,11 +229,11 @@ test('situação Entregue/Retirado com manterData: a DATA_ENTREGA gravada NÃO m
 test('janela de escolha da data de entrega: lista e início usam a mesma janela e só enviam manterData quando o usuário escolheu manter', () => {
   const fs = require('node:fs'), path = require('node:path');
   const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const js = ler('escolha_data_entrega.js');
+  const js = ler('js/escolha_data_entrega.js');
   assert.ok(js.includes('window.EscolhaDataEntrega = { perguntar, dataBR };'));
   assert.ok(js.includes("'hoje'") && js.includes("'manter'") && js.includes('Atualizar a data para hoje'));
-  for (const f of ['painel_inicial.html', 'inicio.html']) assert.ok(ler(f).includes('<script src="escolha_data_entrega.js'), f);
-  for (const f of ['painel_inicial.html', 'inicio_menu.js']) {
+  for (const f of ['painel_inicial.html', 'inicio.html']) assert.ok(ler(f).includes('<script src="js/escolha_data_entrega.js'), f);
+  for (const f of ['painel_inicial.html', 'js/inicio_menu.js']) {
     const t = ler(f);
     assert.ok(t.includes('window.EscolhaDataEntrega.perguntar('), f);
     assert.ok(t.includes("manterData = escolha === 'manter';") && t.includes('...(manterData ? { manterData: true } : {})'), f);
@@ -262,9 +262,9 @@ test('situação Entregue/Retirado com usarDataPronto: a DATA_ENTREGA vira a dat
 test('janela da data de entrega: sem data gravada o segundo botão usa a data de pronto e devolve "pronto"; os menus enviam usarDataPronto', () => {
   const fs = require('node:fs'), path = require('node:path');
   const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const js = ler('escolha_data_entrega.js');
+  const js = ler('js/escolha_data_entrega.js');
   assert.ok(js.includes('Usar a data de pronto (') && js.includes("semDataGravada && temPronto ? 'pronto' : 'manter'") && js.includes('Manter sem data'));
-  for (const f of ['painel_inicial.html', 'inicio_menu.js']) {
+  for (const f of ['painel_inicial.html', 'js/inicio_menu.js']) {
     const t = ler(f);
     assert.ok(t.includes('dataPronto: ') && t.includes("usarDataPronto = escolha === 'pronto';") && t.includes('...(usarDataPronto ? { usarDataPronto: true } : {})'), f);
   }
@@ -296,10 +296,10 @@ test('situação Entregue/Retirado com data escolhida: grava a data (válida e n
 test('janela da data de entrega: campo de data (máximo hoje) e botão "Usar a data escolhida"; menus enviam dataEntrega; ponteiro de mãozinha nos clicáveis', () => {
   const fs = require('node:fs'), path = require('node:path');
   const ler = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const js = ler('escolha_data_entrega.js');
+  const js = ler('js/escolha_data_entrega.js');
   assert.ok(js.includes("entrada.type = 'date'; entrada.max = maxISO;") && js.includes('Usar a data escolhida') && js.includes("fecha('data:' + entrada.value)"));
   assert.ok(js.includes('cursor:pointer'), 'botões com a mãozinha');
-  for (const f of ['painel_inicial.html', 'inicio_menu.js']) {
+  for (const f of ['painel_inicial.html', 'js/inicio_menu.js']) {
     const t = ler(f);
     assert.ok(t.includes(String.raw`dataEscolhida = (/^data:(\d{4}-\d{2}-\d{2})$/.exec(escolha) || [])[1] || '';`) && t.includes('...(dataEscolhida ? { dataEntrega: dataEscolhida } : {})'), f);
   }
