@@ -79,8 +79,9 @@ test('LEDs por produto + acabamento e acessórios por produto', () => {
 
 test('pendência tira a peça das somas e valida = false; nenhum campo de dinheiro', () => {
   assert.doesNotMatch(JSON.stringify(L.listar(caixa(), semSecao)), /"(valor|preco|total|unitario)/);
-  // barra 1 com perfil sem seção: fora das somas. As travessas 5 e 7 e as de profundidade 9 e 11, presas a ela,
-  // passam a ir até a face da caixa (+20 cada): 9,28 - 0,8 + 4 × 0,02 = 8,56 m em 11 barras
+  // barra 1 com perfil sem seção: fora das somas. As travessas 5 e 7 e as de profundidade 9 e 11 estão presas
+  // a ela (ini): o resolver as estende até a face da caixa (comprimento inventado), então também saem das somas.
+  // Ficam 2, 3, 4 (800) + 6, 8 (1160) + 10, 12 (360) = 2,4 + 2,32 + 0,72 = 5,44 m em 7 barras
   let est = copia(caixa());
   est.barras.find(b => b.id === 1).produto = 'P99';
   // vidro encaixado sem canal (13) e LED numa barra que não existe (14): pendências, fora das somas
@@ -88,16 +89,78 @@ test('pendência tira a peça das somas e valida = false; nenhum campo de dinhei
   est = P.inserirLed(est, [8], 'Fita LED', null).estrutura;                     // 14
   est.leds[0].barras = [99];
   const l = L.listar(est, semSecao);
-  assert.deepEqual(l.perfis.map(p => [p.produto, p.barras, p.metros]), [['P20', 11, 8.56]]);
-  assert.deepEqual(l.perfis[0].cortes.map(c => [c.comprimento, c.quantidade]), [[1180, 2], [1160, 2], [800, 3], [380, 2], [360, 2]]);
+  assert.deepEqual(l.perfis.map(p => [p.produto, p.acabamento, p.barras, p.metros]), [['P20', 'Bronze', 7, 5.44]]);
+  assert.deepEqual(l.perfis[0].cortes.map(c => [c.comprimento, c.ini, c.fim, c.quantidade]), [[1160, '90', '90', 2], [800, '90', '90', 3], [360, '90', '90', 2]]);
   assert.deepEqual([l.vidros, l.leds], [[], []]);
   assert.deepEqual(l.pendencias, [
     'Barra nº 1 (P99): informe a largura e a altura da seção.',
+    'Barra nº 5: presa à barra nº 1, que está com pendência.',
+    'Barra nº 7: presa à barra nº 1, que está com pendência.',
+    'Barra nº 9: presa à barra nº 1, que está com pendência.',
+    'Barra nº 11: presa à barra nº 1, que está com pendência.',
     'Vidro nº 13: informe a profundidade do canal.',
     'LED nº 14: comprimento da barra nº 99 desconhecido.'
   ]);
   assert.equal(l.valida, false);
   assert.doesNotMatch(JSON.stringify(l), /"(valor|preco|total|unitario)/);
+});
+
+test('barra presa pelo fim a barra com pendência; as duas pontas quebradas citam a do início', () => {
+  // barra 3 sem seção: 5 e 7 presas pelo fim (ref 3), 10 e 12 pelo início (ref 3)
+  let est = copia(caixa());
+  est.barras.find(b => b.id === 3).produto = 'P99';
+  let l = L.listar(est, semSecao);
+  assert.deepEqual(l.pendencias, [
+    'Barra nº 3 (P99): informe a largura e a altura da seção.',
+    'Barra nº 5: presa à barra nº 3, que está com pendência.',
+    'Barra nº 7: presa à barra nº 3, que está com pendência.',
+    'Barra nº 10: presa à barra nº 3, que está com pendência.',
+    'Barra nº 12: presa à barra nº 3, que está com pendência.'
+  ]);
+  // 1, 2, 4 (800) + 6, 8 (1160) + 9, 11 (360) = 2,4 + 2,32 + 0,72
+  assert.deepEqual(l.perfis.map(p => [p.barras, p.metros]), [[7, 5.44]]);
+  // barras 1 e 3 sem seção: 5 e 7 dependem das duas e citam a do início (1)
+  est.barras.find(b => b.id === 1).produto = 'P99';
+  l = L.listar(est, semSecao);
+  assert.deepEqual(l.pendencias, [
+    'Barra nº 1 (P99): informe a largura e a altura da seção.',
+    'Barra nº 3 (P99): informe a largura e a altura da seção.',
+    'Barra nº 5: presa à barra nº 1, que está com pendência.',
+    'Barra nº 7: presa à barra nº 1, que está com pendência.',
+    'Barra nº 9: presa à barra nº 1, que está com pendência.',
+    'Barra nº 10: presa à barra nº 3, que está com pendência.',
+    'Barra nº 11: presa à barra nº 1, que está com pendência.',
+    'Barra nº 12: presa à barra nº 3, que está com pendência.'
+  ]);
+  // sobram 2, 4 (800) + 6, 8 (1160) = 1,6 + 2,32
+  assert.deepEqual(l.perfis.map(p => [p.barras, p.metros]), [[4, 3.92]]);
+  assert.equal(l.valida, false);
+});
+
+test('acessório sem produto ou com quantidade inválida (rascunho/JSON) = pendência, fora das somas', () => {
+  let est = P.inserirAcessorio(caixa(), 'Dobradiça', '4').estrutura;   // 13
+  est = P.inserirAcessorio(est, 'Puxador', '2').estrutura;              // 14
+  est = P.inserirAcessorio(est, 'Dobradiça', '1').estrutura;            // 15
+  est = P.inserirAcessorio(est, 'Pé', '3').estrutura;                   // 16
+  est = P.inserirAcessorio(est, 'Pé', '3').estrutura;                   // 17
+  est = copia(est);
+  est.acessorios.find(a => a.id === 14).produto = ' ';
+  est.acessorios.find(a => a.id === 15).quantidade = 0;
+  est.acessorios.find(a => a.id === 16).quantidade = 2.5;
+  est.acessorios.find(a => a.id === 17).quantidade = '3';
+  let l = L.listar(est, semSecao);
+  assert.deepEqual(l.acessorios, [{ produto: 'Dobradiça', unidades: 4 }]);
+  assert.deepEqual(l.pendencias, [
+    'Acessório nº 14: escolha o produto.',
+    'Acessório nº 15: quantidade inválida.',
+    'Acessório nº 16: quantidade inválida.',
+    'Acessório nº 17: quantidade inválida.'
+  ]);
+  assert.equal(l.valida, false);
+  // acima de 999 e sem quantidade também
+  est.acessorios = [{ id: 13, produto: 'Dobradiça', quantidade: 1000, ligadoA: null }, { id: 14, produto: 'Puxador', ligadoA: null }];
+  l = L.listar(est, semSecao);
+  assert.deepEqual([l.acessorios, l.pendencias], [[], ['Acessório nº 13: quantidade inválida.', 'Acessório nº 14: quantidade inválida.']]);
 });
 
 test('aviso do vidro vai para avisos e a peça continua na soma; entrada intacta', () => {

@@ -9,7 +9,8 @@
 //   vidros:  [{ produto, espessura, montagem, pecas: [{ dim1, dim2, nomes, quantidade }], m2 }]
 //            por produto + espessura + montagem; m2 arredondado a 0,0001.
 //   leds:    [{ produto, acabamento, metros }]; acessorios: [{ produto, unidades }].
-// Peça com erro fica fora das somas; o erro vai para pendencias (barras primeiro). valida = sem pendência.
+// Peça com erro fica fora das somas; o erro vai para pendencias, nesta ordem: barras (resolver), barras presas
+// a barra com pendência, vidros e LEDs (medir), acessórios sem produto ou com quantidade inválida. valida = sem pendência.
 // Nenhum campo de dinheiro: a etapa de preço consome estes grupos.
 // ==========================================================================
 (function (raiz, fabrica) {
@@ -18,7 +19,8 @@
 })(typeof self !== 'undefined' ? self : this, function (Estrutura, EstruturaPecas) {
   'use strict';
 
-  const arred = (n, casas) => { const f = Math.pow(10, casas); return Math.round(n * f) / f; };
+  const QTD_MAX = 999;   // mesmo limite de EstruturaPecas.inserirAcessorio
+  const arred =(n, casas) => { const f = Math.pow(10, casas); return Math.round(n * f) / f; };
   const nomeOuNulo = s => (s === undefined || s === null || String(s).trim() === '') ? null : String(s);
 
   // Agrupa por chave mantendo a ordem da primeira aparição.
@@ -38,11 +40,19 @@
     const medido = EstruturaPecas.medir(est, resolvido, secaoDe);
     const porId = new Map((est.barras || []).map(b => [b.id, b]));
 
-    // perfis
+    // perfis. Barra presa (ini ou fim) a uma barra com pendência: o resolver a estende até a face da caixa
+    // (o 3D ainda a desenha), mas esse comprimento não é real, então fica fora das somas e vira pendência.
+    const comErro = new Set(resolvido.barras.filter(r => r.erro).map(r => r.id));
+    const dependencias = [];
     const gPerfis = agrupador((produto, acabamento) => ({ produto, acabamento, barras: 0, mm: 0, cortes: new Map() }));
     for (const r of resolvido.barras) {
       if (r.erro || !(r.corte > 0)) continue;
       const b = porId.get(r.id) || {};
+      const refQuebrada = ['ini', 'fim'].map(p => b[p] && b[p].ref).find(ref => ref !== 'caixa' && comErro.has(ref));
+      if (refQuebrada !== undefined) {
+        dependencias.push(`Barra nº ${r.id}: presa à barra nº ${refQuebrada}, que está com pendência.`);
+        continue;
+      }
       const produto = nomeOuNulo(b.produto), acabamento = nomeOuNulo(b.acabamento);
       const g = gPerfis.pegar(JSON.stringify([produto, acabamento]), produto, acabamento);
       g.barras += 1;
@@ -91,16 +101,20 @@
     const leds = gLeds.lista().map(g => ({ produto: g.produto, acabamento: g.acabamento, metros: arred(g.metros, 3) }));
 
     // acessórios
+    // Rascunho salvo ou JSON feito à mão pode trazer acessório sem produto ou com quantidade fora de 1 a 999:
+    // fica fora das somas e vira pendência (uma por acessório; o produto é conferido primeiro).
     const gAcess = agrupador(produto => ({ produto, unidades: 0 }));
+    const pendAcess = [];
     for (const a of est.acessorios || []) {
-      const n = Number(a.quantidade);
-      if (!(Number.isInteger(n) && n > 0)) continue;
       const produto = nomeOuNulo(a.produto);
+      if (produto === null) { pendAcess.push(`Acessório nº ${a.id}: escolha o produto.`); continue; }
+      const n = typeof a.quantidade === 'number' ? a.quantidade : NaN;
+      if (!(Number.isInteger(n) && n >= 1 && n <= QTD_MAX)) { pendAcess.push(`Acessório nº ${a.id}: quantidade inválida.`); continue; }
       gAcess.pegar(JSON.stringify(produto), produto).unidades += n;
     }
     const acessorios = gAcess.lista();
 
-    const pendencias = [...resolvido.pendencias, ...medido.pendencias];
+    const pendencias = [...resolvido.pendencias, ...dependencias, ...medido.pendencias, ...pendAcess];
     const avisos = [...(resolvido.avisos || []), ...(medido.avisos || [])];
     return { perfis, vidros, leds, acessorios, pendencias, avisos, valida: pendencias.length === 0 };
   }
