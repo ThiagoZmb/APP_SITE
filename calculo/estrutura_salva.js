@@ -24,8 +24,11 @@
 
   function barraLimpa(b) {
     const pos = Object.fromEntries(Estrutura.CRUZADOS[b.eixo].map(a => [a, { de: b.pos[a].de, mm: num(b.pos[a].mm) }]));
-    return { id: num(b.id), eixo: b.eixo, produto: b.produto, acabamento: b.acabamento, giro: b.giro, virar: b.virar,
+    const s = { id: num(b.id), eixo: b.eixo, produto: b.produto, acabamento: b.acabamento, giro: b.giro, virar: b.virar,
       pos, ini: ponta(b.ini), fim: ponta(b.fim) };
+    // comprimento fixo (opcional): barra automática não ganha o campo (estruturas antigas continuam iguais)
+    if (b.comprimento !== undefined) s.comprimento = num(b.comprimento);
+    return s;
   }
   const vidroLimpo = v => ({ id: num(v.id), produto: v.produto, espessura: num(v.espessura), montagem: v.montagem,
     folga: num(v.folga), recuo: num(v.recuo), canal: talvezNum(v.canal),

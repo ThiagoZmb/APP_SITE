@@ -25,6 +25,8 @@
   const MONTAGENS = [['encaixado', 'Encaixado'], ['sobreposto', 'Sobreposto']];
   const NOME_EIXO = { x: 'Travessa (largura)', y: 'Montante (altura)', z: 'Profundidade' };
   const decimal = n => String(n).replace('.', ',');
+  // mm na tela: no máximo uma casa, vírgula decimal, sem zeros inúteis (18.899999999999977 -> "18,9"; 20 -> "20")
+  const mm = n => decimal(Math.round(Number(n) * 10) / 10 || 0);
   const nomeBarra = b => `Barra nº ${b.id} · ${b.acabamento ? `${b.produto} ${b.acabamento}` : b.produto}`;
   const semDesenhoMsg = p => `O perfil ${p} não tem desenho na biblioteca: informe a altura e a largura da seção (mm).`;
 
@@ -43,6 +45,7 @@
     const marcadas = new Set();   // barras marcadas na lista
     const trocaLote = { produto: '', acabamento: '', altura: '', largura: '' };
     let pendente = null;          // { id, produto, altura, largura }: perfil sem desenho esperando a seção
+    let erroComprimento = null;   // { id, texto, erro }: comprimento digitado recusado (mostrado junto do campo)
 
     const est = () => ctx.estrutura();
     const cat = () => ctx.catalogo() || {};
@@ -155,6 +158,26 @@
           entrada(alvo, 'Largura', s.largura, v => { valores.largura = v; digitar(); });
         }
       }
+      // comprimento externo no eixo da barra: digitado = fixo (o início fica, o fim estica/encurta); vazio ou Automático = pelos apoios
+      const travada = Estrutura.bloqueada(e, b.id);
+      const fixo = Estrutura.comprimentoFixo(b);
+      const errado = erroComprimento && erroComprimento.id === b.id ? erroComprimento : null;
+      erroComprimento = null;   // o aviso aparece uma vez (no redesenho logo depois da recusa)
+      const atual = r && r.x0 !== null ? mm(r[b.eixo + '1'] - r[b.eixo + '0']) : '';
+      const ent = entrada(alvo, 'Comprimento (mm)', errado ? errado.texto : atual, v => {
+        const res = Estrutura.definirComprimento(est(), b.id, v, ctx.secaoDe);
+        erroComprimento = res.ok ? null : { id: b.id, texto: v, erro: res.erro };
+        aplicar(res);
+      });
+      ent.setAttribute('inputmode', 'decimal');
+      if (travada) ent.disabled = true;
+      if (errado) aviso(alvo, errado.erro);
+      if (fixo !== null) {
+        dica(alvo, 'Comprimento fixo: o início fica no apoio e o fim vai até a medida digitada.');
+        const auto = botao(alvo, 'Automático', () => { erroComprimento = null; aplicar(Estrutura.definirComprimento(est(), b.id, '', ctx.secaoDe)); });
+        auto.title = 'Voltar ao comprimento pelos apoios';
+        if (travada) auto.disabled = true;
+      } else dica(alvo, 'Automático: pelos apoios. Digite para fixar o comprimento.');
       // giro, virar e ligações
       alvo.appendChild(elem('h4', '', 'Posição'));
       dado(alvo, 'Giro', `${b.giro || 0}°`);
@@ -165,9 +188,9 @@
       // dados
       alvo.appendChild(elem('h4', '', 'Dados'));
       if (r && r.x0 !== null && r.corte > 0) {
-        dado(alvo, 'Corte', `${r.corte} mm`);
+        dado(alvo, 'Corte', `${mm(r.corte)} mm`);
         dado(alvo, 'Ligações', `${r.ini}°/${r.fim}°`);
-        dado(alvo, 'Medidas', `Altura ${r.y1 - r.y0} × Largura ${r.x1 - r.x0} × Profundidade ${r.z1 - r.z0} mm`);
+        dado(alvo, 'Medidas', `Altura ${mm(r.y1 - r.y0)} × Largura ${mm(r.x1 - r.x0)} × Profundidade ${mm(r.z1 - r.z0)} mm`);
       } else dica(alvo, 'Sem medida enquanto houver pendência.');
     }
 
@@ -337,5 +360,5 @@
     return { mostrar };
   }
 
-  return { ligar, acharPeca, IDS, RODAPE };
+  return { ligar, acharPeca, mm, IDS, RODAPE };
 });

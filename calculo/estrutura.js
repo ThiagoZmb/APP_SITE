@@ -122,6 +122,15 @@
     return r;
   }
 
+  // comprimento fixo da barra (mm, até 0,1) ou null = automático (pelos apoios)
+  const comprimentoFixo = b => (Number.isFinite(b.comprimento) && b.comprimento > 0 ? b.comprimento : null);
+  // mm com até uma casa: número ou texto com vírgula ou ponto, arredondado a 0,1; qualquer outra coisa = NaN
+  function decimalMm(v) {
+    const t = String(v === undefined || v === null ? '' : v).trim().replace(',', '.');
+    if (!/^\d+(\.\d+)?$/.test(t)) return NaN;
+    return Math.round(Number(t) * 10) / 10;
+  }
+
   // Resolução: posição de cada barra (caixa x0..z1), comprimento de corte e pendências.
   // Passo 1: medidas cruzadas (u, v) de todas as barras, que dependem só de pos e da seção.
   // Passo 2: pontas no eixo da barra. Ponta 'caixa' = face da caixa; ponta presa à barra B:
@@ -178,10 +187,12 @@
         return ligacao === '45' ? longe : perto;
       };
       const e0 = fIni ? face(fIni, outroIni, r.ini) : 0;
-      const e1 = fFim ? face(fFim, outroFim, r.fim) : dim[e];
+      // comprimento fixo (digitado nas Propriedades): a ponta de início fica no apoio, a do fim vai até início + comprimento
+      const fixo = comprimentoFixo(b);
+      const e1 = fixo !== null ? e0 + fixo : fFim ? face(fFim, outroFim, r.fim) : dim[e];
       const pos = { ...c, [e]: [e0, e1] };
       for (const eixo of EIXOS) { r[eixo + '0'] = pos[eixo][0]; r[eixo + '1'] = pos[eixo][1]; }
-      r.corte = Math.round(e1 - e0);
+      r.corte = fixo !== null ? fixo : Math.round(e1 - e0);
       if (!(r.corte > 0)) {
         r.erro = `Barra nº ${b.id}: comprimento de corte ${r.corte} mm (precisa ser maior que zero).`;
       } else if (EIXOS.some(eixo => r[eixo + '0'] < 0 || r[eixo + '1'] > dim[eixo])) {
@@ -502,6 +513,22 @@
     return { ok: true, estrutura: m };
   }
 
+  // comprimento da barra digitado nas Propriedades: fixa o comprimento externo, mantém a ponta de início e estica ou
+  // encurta a do fim no próprio eixo. Vazio = volta ao automático (os apoios, que nunca são apagados).
+  // Até 0,1 mm (vírgula ou ponto); maior que zero e sem passar da medida da estrutura a partir do início.
+  function definirComprimento(est, id, texto, secaoDe) {
+    if (!barraDe(est, id)) return falha('Barra não encontrada.');
+    if (bloqueada(est, id)) return falha('Barra bloqueada: desbloqueie antes de mudar.');
+    if (texto === null || texto === undefined || String(texto).trim() === '') return mudarBarra(est, id, b => { delete b.comprimento; });
+    const v = decimalMm(texto);
+    if (!(v > 0)) return falha('Informe o comprimento da barra em mm (número maior que zero, até uma casa decimal).');
+    const b = barraDe(est, id), rb = resolver(est, secaoDe).barras.find(q => q.id === id);
+    if (!temMedida(rb)) return falha('A barra está sem medida: resolva a pendência antes de fixar o comprimento.');
+    const max = Math.round((dimDe(est)[b.eixo] - rb[b.eixo + '0']) * 10) / 10;
+    if (v > max) return falha(`O comprimento passa da estrutura: no máximo ${String(max).replace('.', ',')} mm a partir do início da barra.`);
+    return mudarBarra(est, id, x => { x.comprimento = v; });
+  }
+
   function redimensionar(est, medidas, secaoDe) {
     const m = copia(est), dados = medidas || {};
     for (const campo of ['altura', 'largura', 'profundidade']) {
@@ -565,7 +592,8 @@
     const barraOk = b => EIXOS.includes(b.eixo) && textoOk(b.produto) && talvez(b.acabamento, v => typeof v === 'string') &&
       GIROS.includes(b.giro) && typeof b.virar === 'boolean' && objeto(b.pos) &&
       CRUZADOS[b.eixo].every(a => objeto(b.pos[a]) && ['inicio', 'fim'].includes(b.pos[a].de) && numeroOk(b.pos[a].mm) && b.pos[a].mm >= 0) &&
-      PONTAS.every(p => pontaOk(b[p], b.id));
+      PONTAS.every(p => pontaOk(b[p], b.id)) &&
+      (b.comprimento === undefined || (numeroOk(b.comprimento) && b.comprimento > 0 && b.comprimento <= MEDIDA_MAX));
     const vidroOk = v => textoOk(v.produto) && numeroOk(v.espessura) && v.espessura > 0 && ['encaixado', 'sobreposto'].includes(v.montagem) &&
       numeroOk(v.folga) && numeroOk(v.recuo) && talvez(v.canal, numeroOk) &&
       talvez(v.quadro, q => objeto(q) && ['xy', 'yz', 'xz'].includes(q.plano) && Array.isArray(q.barras) && q.barras.length === 4 && q.barras.every(i => barras.has(i)));
@@ -586,8 +614,8 @@
 
   return {
     MEDIDA_MAX, LIGACOES, GIROS, CRUZADOS, EIXOS,
-    inteiro, novo, secaoDaBarra, secaoOrientada, resolver,
-    inserirBarra, mover, moverNoEixo, eixosDoMover, copiarArrastando, copiarNoEixo, duplicar, apagar, girar, virar, trocarProduto, digitarSecao, mudarLigacao,
+    inteiro, decimalMm, comprimentoFixo, novo, secaoDaBarra, secaoOrientada, resolver,
+    inserirBarra, mover, moverNoEixo, eixosDoMover, copiarArrastando, copiarNoEixo, duplicar, apagar, girar, virar, trocarProduto, digitarSecao, mudarLigacao, definirComprimento,
     redimensionar, bloquear, bloqueada, desbloquearTudo, folgas, afastar, serializar, restaurar,
     // reaproveitados do montador de móveis
     historico: Movel && Movel.historico, ima
