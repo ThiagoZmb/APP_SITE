@@ -40,8 +40,17 @@ test('inserir: travessa entre o montante da caixa e o do meio; profundidade pres
   const z = r.estrutura.barras.at(-1);
   assert.deepEqual([z.ini.ref, z.fim.ref], [1, 2]);
   assert.equal(res(r.estrutura, z.id).corte, 360);
-  // sem perfil padrão com seção: recusa; eixo inválido: recusa
+  // sem perfil padrão com seção: recusa (mensagem da Tarefa 3); eixo inválido: recusa
+  const semMedida = caixa();
+  semMedida.secoesDigitadas = {};
+  assert.equal(E.inserirBarra(semMedida, 'y', 600, 400, semSecao).erro, 'O perfil P20 não tem desenho na biblioteca: informe a largura e a altura da seção (mm).');
   assert.equal(E.inserirBarra(caixa(), 'w', 10, 10, semSecao).ok, false);
+});
+test('inserir numa caixa em 45°: as pontas da barra nova nascem em 90° (corte 760)', () => {
+  const r = E.inserirBarra(caixa({ ligacao: '45' }), 'y', 600, 400, semSecao);
+  const b = r.estrutura.barras.at(-1);
+  assert.deepEqual([b.ini.ligacao, b.fim.ligacao], ['90', '90']);
+  assert.equal(res(r.estrutura, b.id).corte, 760);
 });
 test('mover o montante do meio: as travessas presas a ele acompanham (módulos assimétricos)', () => {
   const est = comModulos();
@@ -118,13 +127,21 @@ test('mudarLigacao no canto: a ponta da outra barra muda junto; 90 -> 45 alonga 
   assert.equal(res(r2.estrutura, 6).corte, 1200);
   assert.equal(barra(r2.estrutura, 4).ini.ligacao, '45');
   assert.equal(res(r2.estrutura, 2).corte, 800);
-  // pela ponta do montante (na caixa): as barras que se apoiam nele naquele canto mudam junto
+  // pela ponta do montante (na caixa): muda só UMA outra barra, a da vista de frente (travessa 6); a de profundidade 9 não
   const r3 = E.mudarLigacao(est, 2, 'ini', '45', semSecao).estrutura;
-  assert.deepEqual([barra(r3, 6).ini.ligacao, barra(r3, 9).fim.ligacao, barra(r3, 8).ini.ligacao], ['45', '45', '90']);
+  assert.deepEqual([barra(r3, 6).ini.ligacao, barra(r3, 9).fim.ligacao, barra(r3, 8).ini.ligacao], ['45', '90', '90']);
   assert.equal(res(r3, 6).corte, 1180);
-  assert.equal(res(r3, 9).corte, 380);
+  assert.equal(res(r3, 9).corte, 360);
   assert.equal(E.mudarLigacao(est, 6, 'meio', '45', semSecao).ok, false);
   assert.equal(E.mudarLigacao(est, 6, 'ini', '30', semSecao).ok, false);
+});
+test('mudarLigacao é simétrico: pelo montante 2 (ini) ou pela travessa 6 (ini) dá a mesma estrutura', () => {
+  const est = caixa();
+  const pelaMontante = E.mudarLigacao(est, 2, 'ini', '45', semSecao).estrutura;
+  const pelaTravessa = E.mudarLigacao(est, 6, 'ini', '45', semSecao).estrutura;
+  assert.deepEqual(pelaMontante, pelaTravessa);
+  const mudadas = pelaMontante.barras.flatMap(b => ['ini', 'fim'].filter(k => b[k].ligacao === '45').map(k => b.id + k));
+  assert.deepEqual(mudadas, ['2ini', '6ini']);
 });
 test('girar 4 vezes volta ao começo; virar duas vezes volta; bloqueada não se move nem se apaga', () => {
   const est = comModulos();

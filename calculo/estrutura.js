@@ -265,14 +265,16 @@
   }
   const presasA = (est, id) => est.barras.filter(b => b.id !== id && PONTAS.some(p => b[p] && b[p].ref === id)).map(b => b.id);
 
-  // (x, y) da vista de frente = centro da barra nova; x e y que ficam fora do desenho (z das barras x e y) vão para a frente
+  // (x, y) da vista de frente = centro da barra nova; as pontas nascem em 90°.
+  // Leitura do brief ("na barra de eixo z, a posição em z vai para a face da frente"): as barras x e y, que não têm z
+  // na vista de frente, vão para a face da frente; a barra z fica no (x, y) clicado e procura os apoios a partir do meio da profundidade.
   function inserirBarra(est, eixo, x, y, secaoDe) {
     if (!EIXOS.includes(eixo)) return falha('Escolha a direção da barra.');
     if (!Number.isFinite(x) || !Number.isFinite(y)) return falha('Posição inválida.');
     const m = copia(est), dim = dimDe(m), ponto = { x, y, z: dim.z / 2 };
     const b = {
       id: m.proximoId, eixo, produto: m.padrao.produto, acabamento: m.padrao.acabamento, giro: 0, virar: false, pos: {},
-      ini: { ref: 'caixa', ligacao: m.ligacaoPadrao }, fim: { ref: 'caixa', ligacao: m.ligacaoPadrao }
+      ini: { ref: 'caixa', ligacao: '90' }, fim: { ref: 'caixa', ligacao: '90' }
     };
     const secao = secaoDaBarra(m, b, secaoDe);
     if (!secao) return falha(`O perfil ${b.produto} não tem desenho na biblioteca: informe a largura e a altura da seção (mm).`);
@@ -420,7 +422,8 @@
     return { ok: true, estrutura: m };
   }
 
-  // muda a ligação de uma ponta e a da outra barra que se encontra no mesmo canto
+  // muda a ligação de uma ponta e a de UMA outra barra no mesmo canto: a barra a que a ponta está presa; se a ponta está
+  // na caixa, a que se prende a esta naquele canto, primeiro as da vista de frente (x, y), depois as de profundidade (z), menor id
   function mudarLigacao(est, id, ponta, tipo, secaoDe) {
     if (!PONTAS.includes(ponta)) return falha('Escolha a ponta da barra.');
     if (!LIGACOES.includes(String(tipo))) return falha('Escolha a ligação: 45° ou 90°.');
@@ -434,17 +437,18 @@
     const ref = b[ponta].ref;
     if (ref !== 'caixa') {
       const outra = barraDe(m, ref), ro = rbDe(ref);
-      for (const k of outra ? PONTAS : []) {
-        if (outra[k].ref === id || (outra[k].ref === 'caixa' && temMedida(ro) && contem(rb, outra.eixo, fim(ro, k)))) {
-          outra[k] = { ref: outra[k].ref, ligacao: lig };
-        }
-      }
+      const k = outra && PONTAS.find(q => outra[q].ref === id) ||
+        outra && PONTAS.find(q => outra[q].ref === 'caixa' && temMedida(ro) && contem(rb, outra.eixo, fim(ro, q)));
+      if (k) outra[k] = { ref: outra[k].ref, ligacao: lig };
     } else if (temMedida(rb)) {
-      const ponto = fim(rb, ponta);
+      const ponto = fim(rb, ponta), achados = [];
       for (const c of m.barras) {
         if (c.id === id) continue;
-        for (const k of PONTAS) if (c[k].ref === id && contem(rbDe(c.id), b.eixo, ponto)) c[k] = { ref: id, ligacao: lig };
+        const k = PONTAS.find(q => c[q].ref === id && contem(rbDe(c.id), b.eixo, ponto));
+        if (k) achados.push({ c, k });
       }
+      achados.sort((a, d) => (a.c.eixo === 'z') - (d.c.eixo === 'z') || a.c.id - d.c.id);
+      if (achados.length) { const { c, k } = achados[0]; c[k] = { ref: id, ligacao: lig }; }
     }
     return { ok: true, estrutura: m };
   }
