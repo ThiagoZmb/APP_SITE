@@ -11,12 +11,8 @@ const { domFalso } = require('./apoio/telaMontador.js');
 
 const pausa = () => new Promise(r => setImmediate(r));
 
-// catálogo da estrutura (o mesmo que js/estrutura_tela.js exportará), aqui só como dado
-const CATALOGO = {
-  GRUPOS: [['Barras', ['barraX', 'barraY', 'barraZ']], ['Vidros', ['vidroXY', 'vidroYZ', 'vidroXZ']], ['Iluminação e acessórios', ['led', 'acessorio']]],
-  NOMES: { barraX: 'Barra deitada (largura)', barraY: 'Barra em pé (altura)', barraZ: 'Barra de profundidade', vidroXY: 'Vidro de frente',
-    vidroYZ: 'Vidro lateral', vidroXZ: 'Vidro deitado (tampo ou prateleira)', led: 'Fita de LED', acessorio: 'Acessório' }
-};
+// catálogo da estrutura, exportado por js/estrutura_tela.js (o valor exato é conferido em test/estrutura_tela.test.js)
+const CATALOGO = require('../js/estrutura_tela.js').CATALOGO_PECAS;
 
 test('biblioteca de peças com prefixo e catálogo próprios; sem parâmetros = MDF de sempre', () => {
   const d = domFalso(), inseridos = [];
