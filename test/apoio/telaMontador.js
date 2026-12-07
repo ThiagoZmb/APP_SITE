@@ -3,9 +3,9 @@ const assert = require('node:assert');
 const M = require('../../calculo/movel.js');
 const T = require('../../js/montador_tela.js');
 
-// DOM de mentira: só o que a camada usa
-function tela({ guardado = {}, webgl = false, criarCena, biblioteca, confirmar = () => true, armazem: outroArmazem, estreito, quadro } = {}) {
-  const nos = new Map(), aplicados = [];
+// DOM de mentira: só o que a camada usa (também usado sozinho por test/montador_parametros.test.js)
+function domFalso() {
+  const nos = new Map();
   function criar(tag = 'div') {
     const ouvintes = {};
     return {
@@ -21,6 +21,13 @@ function tela({ guardado = {}, webgl = false, criarCena, biblioteca, confirmar =
   const no = id => { if (!nos.has(id)) { const n = criar(); n.id = id; nos.set(id, n); } return nos.get(id); };
   const teclas = [];
   const doc = { getElementById: no, createElement: criar, addEventListener(t, f) { if (t === 'keydown') teclas.push(f); } };
+  const todos = n => [n, ...n.children.flatMap(todos)];
+  return { no, doc, teclas, todos };
+}
+
+function tela({ guardado = {}, webgl = false, criarCena, biblioteca, confirmar = () => true, armazem: outroArmazem, estreito, quadro } = {}) {
+  const aplicados = [];
+  const { no, doc, teclas, todos } = domFalso();
   const tecla = (key, extra = {}) => teclas.forEach(f => f({ key, preventDefault() {}, target: {}, ...extra }));
   // menu de mentira: guarda o que foi aberto
   const menu = { atual: null, aberto: () => !!menu.atual, fechar() { menu.atual = null; }, abrir(o) { menu.atual = o; },
@@ -29,7 +36,6 @@ function tela({ guardado = {}, webgl = false, criarCena, biblioteca, confirmar =
   const mapa = new Map(Object.entries(guardado));
   const armazem = outroArmazem || { getItem: k => mapa.get(k) ?? null, setItem: (k, v) => mapa.set(k, v) };
   const ctl = T.ligar({ doc, armazem, deps: { aplicar: async g => { aplicados.push(g); }, webgl: () => webgl, criarCena, menu, biblioteca, confirmar, depois: f => f(), estreito: estreito && (() => true), quadro } });
-  const todos = n => [n, ...n.children.flatMap(todos)];
   const textos = id => todos(no(id)).map(n => n.textContent).filter(Boolean);
   const achar = (id, rotulo) => {
     const l = todos(no(id)).find(n => n.tag === 'label' && n.children[0] && n.children[0].textContent === rotulo);
@@ -50,4 +56,4 @@ function tela({ guardado = {}, webgl = false, criarCena, biblioteca, confirmar =
   return { no, ctl, mapa, aplicados, textos, achar, botao, secao, mudar, criarMovel, rascunho, tecla, menu, semSelecao };
 }
 
-module.exports = { tela };
+module.exports = { tela, domFalso };

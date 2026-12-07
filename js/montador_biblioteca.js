@@ -34,14 +34,19 @@
   };
 
   const semAcento = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  // catálogo padrão = peças do móvel de MDF; a estrutura de alumínio passa o seu (GRUPOS, NOMES e, se tiver, ICONES)
+  const PADRAO = { GRUPOS, NOMES, ICONES };
+
   // PURO: tipos cujo nome (ou o da aba) contém o texto, sem ligar para acento nem caixa; texto vazio = null (sem filtro)
-  function filtrar(texto) {
+  function filtrar(texto, catalogo = PADRAO) {
     const t = semAcento(texto);
     if (!t) return null;
-    return GRUPOS.flatMap(([grupo, tipos]) => tipos.filter(tipo => semAcento(NOMES[tipo]).includes(t) || semAcento(grupo).includes(t)));
+    return catalogo.GRUPOS.flatMap(([grupo, tipos]) => tipos.filter(tipo => semAcento(catalogo.NOMES[tipo]).includes(t) || semAcento(grupo).includes(t)));
   }
 
-  function ligar({ doc, deps }) {
+  // prefixo dos ids da tela (`${prefixo}-grupos`, `-pecas`, `-pesquisa`, `-pesquisa-vazio`); sem parâmetros = MDF de sempre
+  function ligar({ doc, deps, prefixo = 'mv', catalogo = PADRAO }) {
+    const icones = catalogo.ICONES || {};
     const no = id => doc.getElementById(id);
     function elem(tag, classe, texto) {
       const n = doc.createElement(tag);
@@ -50,11 +55,11 @@
       return n;
     }
     function desenho(tipo) {
-      if (!doc.createElementNS) return null;
+      if (!doc.createElementNS || !icones[tipo]) return null;
       const NS = 'http://www.w3.org/2000/svg', svg = doc.createElementNS(NS, 'svg');
       svg.setAttribute('viewBox', '0 0 48 48');
       svg.setAttribute('aria-hidden', 'true');
-      for (const [tag, atributos] of ICONES[tipo]) {
+      for (const [tag, atributos] of icones[tipo]) {
         const forma = doc.createElementNS(NS, tag);
         for (const [k, v] of Object.entries(atributos)) forma.setAttribute(k, String(v));
         svg.appendChild(forma);
@@ -63,7 +68,7 @@
     }
     function peca(alvo, tipo) {
       let inicio = null, arrastou = false;
-      const b = alvo.appendChild(elem('button', 'mv-peca', NOMES[tipo]));
+      const b = alvo.appendChild(elem('button', 'mv-peca', catalogo.NOMES[tipo]));
       b.type = 'button';
       const svg = desenho(tipo);
       if (svg) b.appendChild(svg);
@@ -79,21 +84,21 @@
       return b;
     }
 
-    const abas = no('mv-grupos'), pecas = no('mv-pecas'), busca = no('mv-pesquisa');
+    const abas = no(`${prefixo}-grupos`), pecas = no(`${prefixo}-pecas`), busca = no(`${prefixo}-pesquisa`);
     abas.replaceChildren(); pecas.replaceChildren();
     const blocos = [];
-    let ativa = GRUPOS[0][0];
+    let ativa = catalogo.GRUPOS[0][0];
     // buscando, valem as peças de todas as abas; sem busca, só as da aba escolhida
     function mostrar() {
-      const achados = filtrar(busca.value);
+      const achados = filtrar(busca.value, catalogo);
       for (const g of blocos) {
         for (const p of g.pecas) p.botao.hidden = !!achados && !achados.includes(p.tipo);
         g.bloco.hidden = achados ? !g.pecas.some(p => achados.includes(p.tipo)) : g.nome !== ativa;
         g.aba.setAttribute('aria-pressed', String(!achados && g.nome === ativa));
       }
-      no('mv-pesquisa-vazio').hidden = !achados || achados.length > 0;
+      no(`${prefixo}-pesquisa-vazio`).hidden = !achados || achados.length > 0;
     }
-    for (const [nome, tipos] of GRUPOS) {
+    for (const [nome, tipos] of catalogo.GRUPOS) {
       const aba = abas.appendChild(elem('button', 'mv-aba', nome));
       aba.type = 'button';
       aba.addEventListener('click', () => { ativa = nome; busca.value = ''; mostrar(); });

@@ -1,6 +1,8 @@
 // ==========================================================================
 // Montador de móveis: biblioteca de móveis salvos (janelas "Salvar na biblioteca" e "Biblioteca" da camada).
 // Rotas: GET /moveis(?todos=1), GET /moveis/:id, POST /moveis, PUT /moveis/:id, POST /moveis/:id/renomear e /ativo.
+// A mesma janela serve a estrutura de alumínio (tipo 'estrutura'): lista em /moveis?tipo=estrutura, POST com `tipo`,
+// janela e ligação próprias (prefixo e chave) e o módulo de validação dela; sem parâmetros = móvel de MDF de sempre.
 // Cada móvel em montagem tem um `vinculo` que anda com ele no histórico e no rascunho; a ligação com a entrada da
 // biblioteca fica aqui, por vínculo: assim o Desfazer nunca faz "Atualizar" cair no móvel errado.
 // Textos na tela só por textContent. Regras: docs/regras/montador-movel.md
@@ -13,7 +15,13 @@
 })(typeof self !== 'undefined' ? self : this, function (Movel, Salvo) {
   'use strict';
 
-  const CHAVE = 'montador_movel_biblioteca';
+  const CHAVES = { mdf: 'montador_movel_biblioteca', estrutura: 'montador_estrutura_biblioteca' };
+  const CHAVE = CHAVES.mdf;
+  const OUTRO_TIPO = 'Este móvel é de outro tipo.';
+  // módulo padrão: MovelSalvo; `chave` = nome do desenho validado no resultado de validar; restaurar(dados) = desenho ou null
+  const MODULO_MDF = { validar: Salvo.validarMovel, chave: 'movel', texto: Salvo.texto, textoMedidas: Salvo.textoMedidas,
+    validarNome: Salvo.validarNome, filtrar: Salvo.filtrar, LIMITES: Salvo.LIMITES,
+    restaurar: d => { const l = Movel.restaurar(Movel.serializar(d)); return l ? l.movel : null; } };
   const SEM_SERVIDOR = 'Não foi possível falar com o servidor. Confira a conexão e tente de novo.';
   const novoVinculo = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const dataBr = t => /^(\d{4})-(\d{2})-(\d{2})/.test(String(t)) ? String(t).slice(0, 10).split('-').reverse().join('/') : '';
@@ -21,13 +29,17 @@
 
   // deps.api.enviar(metodo, caminho, corpo) -> { status, json }; deps.movel() = móvel em montagem ou null;
   // deps.carregar(movel) = põe o móvel na tela como um passo do Desfazer
-  function ligar({ doc, armazem, deps }) {
+  function ligar({ doc, armazem, deps, prefixo = 'mv', tipo = 'mdf', modulo = MODULO_MDF }) {
     const no = id => doc.getElementById(id);
-    const fundo = no('mv-salvos');
+    const Salvo = modulo; // daqui em diante, o módulo da instância (MovelSalvo ou EstruturaSalva)
+    const chave = CHAVES[tipo] || `montador_${tipo}_biblioteca`;
+    const mdf = tipo === 'mdf';
+    const caminhoLista = todos => mdf ? (todos ? '/moveis?todos=1' : '/moveis') : `/moveis?tipo=${encodeURIComponent(tipo)}${todos ? '&todos=1' : ''}`;
+    const fundo = no(`${prefixo}-salvos`);
     const origens = new Map(); // vinculo -> { id, versao, nome, podeAlterar, dados }
     let geracao = 0, ocupado = false;
     try {
-      const g = JSON.parse(armazem.getItem(CHAVE));
+      const g = JSON.parse(armazem.getItem(chave));
       if (g && typeof g.vinculo === 'string' && origemValida(g.origem)) origens.set(g.vinculo, g.origem);
     } catch (_) { /* sem ligação guardada */ }
 
@@ -36,7 +48,7 @@
       const m = deps.movel();
       if (!m) return;
       const origem = origemDe(m);
-      try { armazem.setItem(CHAVE, JSON.stringify(origem ? { vinculo: m.vinculo, origem } : null)); } catch (_) { /* sem armazenamento */ }
+      try { armazem.setItem(chave, JSON.stringify(origem ? { vinculo: m.vinculo, origem } : null)); } catch (_) { /* sem armazenamento */ }
     }
     const naoSalvo = m => { const o = origemDe(m); return !!m && (!o || o.dados !== Salvo.texto(m)); };
 
@@ -94,11 +106,11 @@
     function salvar() {
       const m = deps.movel();
       if (!m) return;
-      const j = janela('Salvar na biblioteca'), lido = Salvo.validarMovel(m), origem = origemDe(m);
+      const j = janela('Salvar na biblioteca'), lido = Salvo.validar(m), origem = origemDe(m);
       const msg = elem('p', 'mv-aviso');
       msg.setAttribute('role', 'alert');
       if (!lido.ok) { msg.textContent = lido.erros.join(' '); j.corpo.appendChild(msg); return; }
-      const dados = lido.movel, vinculo = m.vinculo, botoes = [];
+      const dados = lido[Salvo.chave], vinculo = m.vinculo, botoes = [];
       j.corpo.appendChild(elem('p', 'mv-medida', Salvo.textoMedidas(dados)));
 
       async function gravar(metodo, caminho, corpo, nome) {
@@ -127,7 +139,7 @@
       const novo = () => {
         const v = Salvo.validarNome(nome.value);
         if (!v.ok) { msg.textContent = v.erro; return focar(nome); }
-        gravar('POST', '/moveis', { nome: v.nome, movel: dados }, v.nome);
+        gravar('POST', '/moveis', mdf ? { nome: v.nome, movel: dados } : { nome: v.nome, tipo, movel: dados }, v.nome);
       };
       nome.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); novo(); } });
       j.corpo.appendChild(msg);
@@ -154,7 +166,7 @@
         const meu = ++pedido;
         lista = null; renomeando = null; msg.textContent = '';
         area.replaceChildren(elem('p', 'mv-dica', 'Carregando…'));
-        const r = await chamar('GET', desativados.checked ? '/moveis?todos=1' : '/moveis');
+        const r = await chamar('GET', caminhoLista(desativados.checked));
         if (!viva() || meu !== pedido) return;
         if (!r.ok || !Array.isArray(r.json.moveis)) {
           area.replaceChildren(elem('p', 'mv-aviso', 'Não foi possível carregar a biblioteca. O móvel em montagem continua aqui.'));
@@ -237,12 +249,14 @@
         ocupado = false;
         if (!viva()) return; // a janela foi fechada enquanto o móvel vinha
         const s = r.ok && r.json.movel;
-        const lido = s ? Movel.restaurar(Movel.serializar(s.dados)) : null;
+        // móvel salvo antes da coluna tipo vem sem ela: vale o da instância
+        if (s && s.tipo !== undefined && s.tipo !== null && s.tipo !== tipo) { msg.textContent = OUTRO_TIPO; return; }
+        const lido = s ? Salvo.restaurar(s.dados) : null;
         if (!lido) { msg.textContent = r.ok ? 'Este móvel não pôde ser lido.' : erroDe(r, 'Não foi possível abrir o móvel.'); return; }
         msg.textContent = '';
         const atual = deps.movel();
         if (naoSalvo(atual) && !deps.confirmar(`O móvel em montagem tem mudanças que não estão na biblioteca. Abrir “${s.nome}” assim mesmo? (Desfazer volta.)`)) return;
-        const movel = { ...lido.movel, vinculo: novoVinculo() };
+        const movel = { ...lido, vinculo: novoVinculo() };
         origens.set(movel.vinculo, { id: s.id, versao: s.versao, nome: s.nome, podeAlterar: s.podeAlterar === true, dados: Salvo.texto(movel) });
         fechar();
         deps.carregar(movel);
@@ -257,5 +271,5 @@
     return { salvar, abrir, fechar, persistir, aberto: () => !fundo.hidden };
   }
 
-  return { ligar, novoVinculo, CHAVE };
+  return { ligar, novoVinculo, CHAVE, CHAVES };
 });
