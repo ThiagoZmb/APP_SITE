@@ -62,14 +62,9 @@
     const secoesDigitadas = {};
     const daBiblioteca = typeof secaoDe === 'function' ? secaoDe(prod) : null;
     if (!daBiblioteca) {
-      if (!secao || secao.largura === undefined || secao.altura === undefined || secao.largura === '' || secao.altura === '') {
-        return falha(`O perfil ${prod} não tem desenho na biblioteca: informe a largura e a altura da seção (mm).`);
-      }
-      const sl = inteiro(secao.largura), sa = inteiro(secao.altura);
-      if (!(sl >= 1 && sl <= SECAO_MAX && sa >= 1 && sa <= SECAO_MAX)) {
-        return falha(`A seção do perfil ${prod} precisa de largura e altura em mm (números inteiros de 1 a ${SECAO_MAX}).`);
-      }
-      secoesDigitadas[prod] = { largura: sl, altura: sa };
+      const s = secaoValida(prod, secao);
+      if (!s.ok) return s;
+      secoesDigitadas[prod] = s.secao;
     }
     const estrutura = {
       versao: 1, tipo: 'estrutura',
@@ -198,10 +193,350 @@
     return { caixa, barras: resolvidas, pendencias, avisos: [] };
   }
 
+
+  // ======================================================================
+  // Edição (puras: nunca mudam a entrada). Mesmo estilo e formatos de retorno de calculo/movel.js.
+  // ======================================================================
+  const copia = o => JSON.parse(JSON.stringify(o));
+  const ima = Movel && Movel.ima;
+  const barraDe = (est, id) => est.barras.find(b => b.id === id);
+  const dimDe = est => ({ x: est.largura, y: est.altura, z: est.profundidade });
+  const limitar = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+  const centroDe = (rb, eixo) => (rb[eixo + '0'] + rb[eixo + '1']) / 2;
+  const temMedida = rb => !!rb && rb.x0 !== null;
+  // por onde a barra anda na vista de frente: travessa em y, montante em x, profundidade em x e y
+  const MOVE = { x: ['y'], y: ['x'], z: ['x', 'y'] };
+  const PONTAS = ['ini', 'fim'];
+
+  // seção digitada: mesmas mensagens do novo()
+  function secaoValida(prod, secao) {
+    if (!secao || secao.largura === undefined || secao.altura === undefined || secao.largura === '' || secao.altura === '') {
+      return falha(`O perfil ${prod} não tem desenho na biblioteca: informe a largura e a altura da seção (mm).`);
+    }
+    const sl = inteiro(secao.largura), sa = inteiro(secao.altura);
+    if (!(sl >= 1 && sl <= SECAO_MAX && sa >= 1 && sa <= SECAO_MAX)) {
+      return falha(`A seção do perfil ${prod} precisa de largura e altura em mm (números inteiros de 1 a ${SECAO_MAX}).`);
+    }
+    return { ok: true, secao: { largura: sl, altura: sa } };
+  }
+
+  // coloca a barra com a face de baixo/esquerda/trás em "inicio" (mm da caixa), dentro da caixa, mantendo o "de"
+  function posicionar(est, b, eixo, inicio, med) {
+    const dim = dimDe(est)[eixo];
+    const s = limitar(Math.round(inicio), 0, dim - med);
+    const de = b.pos[eixo] && b.pos[eixo].de === 'fim' ? 'fim' : 'inicio';
+    b.pos[eixo] = { de, mm: de === 'fim' ? dim - s - med : s };
+  }
+
+  // a barra resolvida rb (perpendicular a "eixo") atravessa a linha de centro c ({ u, v })?
+  const cruza = (rb, eixo, c) => temMedida(rb) && rb.eixo !== eixo &&
+    CRUZADOS[eixo].every(a => rb[a + '0'] <= c[a] && c[a] <= rb[a + '1']);
+  const linhaDe = (rb, eixo) => Object.fromEntries(CRUZADOS[eixo].map(a => [a, centroDe(rb, a)]));
+
+  // apoio de uma ponta: a barra perpendicular que atravessa a linha, mais próxima de "ref" do lado da ponta; senão a caixa
+  function apoio(r, eixo, linha, ponta, ref, ignorar) {
+    let melhor = null;
+    for (const rb of r.barras) {
+      if (ignorar.includes(rb.id) || !cruza(rb, eixo, linha)) continue;
+      const m = centroDe(rb, eixo);
+      if (ponta === 'ini' ? !(m < ref) : !(m > ref)) continue;
+      if (!melhor || (ponta === 'ini' ? m > melhor.m : m < melhor.m)) melhor = { id: rb.id, m };
+    }
+    return melhor ? melhor.id : 'caixa';
+  }
+
+  // pontas das barras dadas cujo apoio sumiu ou deixou de cruzar a linha delas: prende de novo (mantém a ligação)
+  function reencaixar(est, ids, secaoDe) {
+    for (const id of ids) {
+      const b = barraDe(est, id);
+      if (!b) continue;
+      const r = resolver(est, secaoDe), rb = r.barras.find(q => q.id === id);
+      if (!temMedida(rb)) continue;
+      const linha = linhaDe(rb, b.eixo);
+      const meio = rb.corte > 0 ? centroDe(rb, b.eixo) : dimDe(est)[b.eixo] / 2;
+      for (const p of PONTAS) {
+        const ref = b[p] && b[p].ref;
+        if (ref === 'caixa') continue;
+        const alvo = r.barras.find(q => q.id === ref);
+        if (alvo && cruza(alvo, b.eixo, linha)) continue;
+        b[p] = { ref: apoio(r, b.eixo, linha, p, meio, [id]), ligacao: b[p] ? b[p].ligacao : est.ligacaoPadrao };
+      }
+    }
+  }
+  const presasA = (est, id) => est.barras.filter(b => b.id !== id && PONTAS.some(p => b[p] && b[p].ref === id)).map(b => b.id);
+
+  // (x, y) da vista de frente = centro da barra nova; x e y que ficam fora do desenho (z das barras x e y) vão para a frente
+  function inserirBarra(est, eixo, x, y, secaoDe) {
+    if (!EIXOS.includes(eixo)) return falha('Escolha a direção da barra.');
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return falha('Posição inválida.');
+    const m = copia(est), dim = dimDe(m), ponto = { x, y, z: dim.z / 2 };
+    const b = {
+      id: m.proximoId, eixo, produto: m.padrao.produto, acabamento: m.padrao.acabamento, giro: 0, virar: false, pos: {},
+      ini: { ref: 'caixa', ligacao: m.ligacaoPadrao }, fim: { ref: 'caixa', ligacao: m.ligacaoPadrao }
+    };
+    const secao = secaoDaBarra(m, b, secaoDe);
+    if (!secao) return falha(`O perfil ${b.produto} não tem desenho na biblioteca: informe a largura e a altura da seção (mm).`);
+    const o = secaoOrientada(b, secao), [u, v] = CRUZADOS[eixo], med = { [u]: o.du, [v]: o.dv };
+    for (const a of [u, v]) {
+      if (a === 'z') { b.pos.z = { de: 'fim', mm: 0 }; continue; }
+      b.pos[a] = { de: ponto[a] > dim[a] / 2 ? 'fim' : 'inicio', mm: 0 };
+      posicionar(m, b, a, ponto[a] - med[a] / 2, med[a]);
+    }
+    m.proximoId++;
+    m.barras.push(b);
+    const r = resolver(m, secaoDe), linha = linhaDe(r.barras.find(q => q.id === b.id), eixo);
+    for (const p of PONTAS) b[p].ref = apoio(r, eixo, linha, p, ponto[eixo], [b.id]);
+    return { ok: true, estrutura: m, id: b.id };
+  }
+
+  const bloqueada = (est, id) => (est.bloqueadas || []).includes(id);
+  function bloquear(est, id, sim = true) {
+    const m = copia(est), l = (m.bloqueadas || []).filter(i => i !== id);
+    if (sim) l.push(id);
+    if (l.length) m.bloqueadas = l; else delete m.bloqueadas;
+    return m;
+  }
+  function desbloquearTudo(est) { const m = copia(est); delete m.bloqueadas; return m; }
+
+  // (x, y) = onde o centro da barra deve ficar. As barras presas a ela acompanham (as refs não mudam).
+  function mover(est, id, x, y, tolerancia, semIma, secaoDe) {
+    const m = copia(est), b = barraDe(m, id), guias = [];
+    if (!b || bloqueada(m, id)) return { estrutura: m, guias };
+    const r = resolver(m, secaoDe), atual = r.barras.find(q => q.id === id);
+    if (!temMedida(atual)) return { estrutura: m, guias };
+    const dim = dimDe(m), ponto = { x, y }, presas = presasA(m, id);
+    // alvos do ímã: a caixa e as outras barras (menos as que andam junto com esta)
+    const outras = r.barras.filter(q => q.id !== id && !presas.includes(q.id) && temMedida(q));
+    for (const a of MOVE[b.eixo]) {
+      if (!Number.isFinite(ponto[a])) continue;
+      const med = atual[a + '1'] - atual[a + '0'];
+      let inicio = ponto[a] - med / 2;
+      if (!semIma) {
+        const candidatos = [0, dim[a], dim[a] / 2, ...outras.flatMap(q => [q[a + '0'], q[a + '1'], centroDe(q, a)])];
+        let melhor = null;
+        for (const desvio of [0, med / 2, med]) {
+          const g = ima(inicio + desvio, candidatos, tolerancia);
+          const d = g.preso === null ? Infinity : Math.abs(g.preso - inicio - desvio);
+          if (d < Infinity && (!melhor || d < melhor.d)) melhor = { d, inicio: g.preso - desvio, mm: g.preso };
+        }
+        if (melhor) { inicio = melhor.inicio; if (inicio >= 0 && inicio + med <= dim[a]) guias.push({ eixo: a, mm: melhor.mm }); }
+      }
+      posicionar(m, b, a, inicio, med);
+    }
+    reencaixar(m, [id, ...presas], secaoDe);
+    return { estrutura: m, guias };
+  }
+
+  const mesmaCaixa = (a, b) => a.eixo === b.eixo && ['x0', 'x1', 'y0', 'y1', 'z0', 'z1'].every(k => a[k] === b[k]);
+
+  // arrastar copiando: a original fica. (x, y) = centro da cópia. Cópia exatamente sobre uma barra igual não é criada.
+  function copiarArrastando(est, id, x, y, tolerancia, semIma, secaoDe) {
+    const nada = (guias = [], fantasmas = []) => ({ estrutura: copia(est), guias, id: null, ids: [], fantasmas });
+    const b = barraDe(est, id);
+    if (!b || bloqueada(est, id)) return nada();
+    const base = copia(est), c = { ...copia(b), id: base.proximoId++ };
+    base.barras.push(c);
+    const movida = mover(base, c.id, x, y, tolerancia, semIma, secaoDe), m = movida.estrutura;
+    const r = resolver(m, secaoDe), f = r.barras.find(q => q.id === c.id);
+    const fantasmas = temMedida(f) ? [f] : [];
+    if (!temMedida(f)) return nada(movida.guias, fantasmas);
+    const igual = r.barras.some(q => q.id !== c.id && mesmaCaixa(q, f) && barraDe(m, q.id).produto === c.produto);
+    if (igual) return nada(movida.guias, fantasmas);
+    return { estrutura: m, guias: movida.guias, id: c.id, ids: [c.id], fantasmas };
+  }
+
+  // cópia deslocada de 100 mm no eixo em que a barra anda, limitada à caixa (como Movel.duplicar, a cópia nasce solta)
+  function duplicar(est, id, secaoDe) {
+    const m = copia(est), b = barraDe(m, id);
+    if (!b) return { estrutura: m, id: null };
+    const rb = resolver(m, secaoDe).barras.find(q => q.id === id);
+    const c = { ...copia(b), id: m.proximoId++ };
+    m.barras.push(c);
+    if (temMedida(rb)) {
+      const a = MOVE[b.eixo][0];
+      posicionar(m, c, a, rb[a + '0'] + 100, rb[a + '1'] - rb[a + '0']);
+      reencaixar(m, [c.id], secaoDe);
+    }
+    return { estrutura: m, id: c.id };
+  }
+
+  // apagar: as pontas presas à apagada vão para o próximo apoio além dela (ou a caixa);
+  // vidro com ela no quadro fica sem quadro; LED perde o id
+  function apagar(est, id, secaoDe) {
+    if (!barraDe(est, id)) return falha('Barra não encontrada.');
+    if (bloqueada(est, id)) return falha('Barra bloqueada: desbloqueie antes de apagar.');
+    const r = resolver(est, secaoDe), del = r.barras.find(q => q.id === id), m = copia(est);
+    for (const p of m.barras) {
+      if (p.id === id) continue;
+      const rb = r.barras.find(q => q.id === p.id);
+      for (const k of PONTAS) {
+        if (!p[k] || p[k].ref !== id) continue;
+        const ref = temMedida(rb) && temMedida(del)
+          ? apoio(r, p.eixo, linhaDe(rb, p.eixo), k, centroDe(del, p.eixo), [id, p.id]) : 'caixa';
+        p[k] = { ref, ligacao: p[k].ligacao };
+      }
+    }
+    m.barras = m.barras.filter(p => p.id !== id);
+    for (const v of m.vidros || []) if (v.quadro && Array.isArray(v.quadro.barras) && v.quadro.barras.includes(id)) v.quadro = null;
+    for (const l of m.leds || []) if (Array.isArray(l.barras)) l.barras = l.barras.filter(i => i !== id);
+    return { ok: true, estrutura: m };
+  }
+
+  function mudarBarra(est, id, f) {
+    const m = copia(est), b = barraDe(m, id);
+    if (!b) return falha('Barra não encontrada.');
+    if (bloqueada(m, id)) return falha('Barra bloqueada: desbloqueie antes de mudar.');
+    f(b);
+    return { ok: true, estrutura: m };
+  }
+  const girar = (est, id) => mudarBarra(est, id, b => { b.giro = ((GIROS.includes(b.giro) ? b.giro : 0) + 90) % 360; });
+  const virar = (est, id) => mudarBarra(est, id, b => { b.virar = b.virar !== true; });
+
+  function trocarProduto(est, ids, produto, acabamento, secaoDigitada, secaoDe) {
+    const prod = typeof produto === 'string' ? produto.trim() : '';
+    if (!prod) return falha('Escolha o perfil.');
+    const m = copia(est), lista = (Array.isArray(ids) ? ids : [ids]).map(i => barraDe(m, i)).filter(Boolean);
+    if (!lista.length) return falha('Escolha as barras.');
+    const presa = lista.find(b => bloqueada(m, b.id));
+    if (presa) return falha(`Barra nº ${presa.id} bloqueada: desbloqueie antes de trocar o perfil.`);
+    const daBiblioteca = typeof secaoDe === 'function' ? secaoDe(prod) : null;
+    if (!daBiblioteca && (secaoDigitada !== undefined && secaoDigitada !== null || !m.secoesDigitadas[prod])) {
+      const s = secaoValida(prod, secaoDigitada);
+      if (!s.ok) return s;
+      m.secoesDigitadas[prod] = s.secao;
+    }
+    const acab = acabamento === undefined || acabamento === null ? null : String(acabamento);
+    for (const b of lista) { b.produto = prod; b.acabamento = acab; }
+    return { ok: true, estrutura: m };
+  }
+
+  function digitarSecao(est, produto, secao) {
+    const prod = typeof produto === 'string' ? produto.trim() : '';
+    if (!prod) return falha('Escolha o perfil.');
+    const s = secaoValida(prod, secao);
+    if (!s.ok) return s;
+    const m = copia(est);
+    m.secoesDigitadas[prod] = s.secao;
+    return { ok: true, estrutura: m };
+  }
+
+  // muda a ligação de uma ponta e a da outra barra que se encontra no mesmo canto
+  function mudarLigacao(est, id, ponta, tipo, secaoDe) {
+    if (!PONTAS.includes(ponta)) return falha('Escolha a ponta da barra.');
+    if (!LIGACOES.includes(String(tipo))) return falha('Escolha a ligação: 45° ou 90°.');
+    if (!barraDe(est, id)) return falha('Barra não encontrada.');
+    if (bloqueada(est, id)) return falha('Barra bloqueada: desbloqueie antes de mudar.');
+    const r = resolver(est, secaoDe), rbDe = i => r.barras.find(q => q.id === i);
+    const m = copia(est), b = barraDe(m, id), rb = rbDe(id), lig = String(tipo);
+    const contem = (q, eixo, val) => temMedida(q) && q[eixo + '0'] <= val && val <= q[eixo + '1'];
+    const fim = (q, k) => q[q.eixo + (k === 'ini' ? '0' : '1')];
+    b[ponta] = { ref: b[ponta].ref, ligacao: lig };
+    const ref = b[ponta].ref;
+    if (ref !== 'caixa') {
+      const outra = barraDe(m, ref), ro = rbDe(ref);
+      for (const k of outra ? PONTAS : []) {
+        if (outra[k].ref === id || (outra[k].ref === 'caixa' && temMedida(ro) && contem(rb, outra.eixo, fim(ro, k)))) {
+          outra[k] = { ref: outra[k].ref, ligacao: lig };
+        }
+      }
+    } else if (temMedida(rb)) {
+      const ponto = fim(rb, ponta);
+      for (const c of m.barras) {
+        if (c.id === id) continue;
+        for (const k of PONTAS) if (c[k].ref === id && contem(rbDe(c.id), b.eixo, ponto)) c[k] = { ref: id, ligacao: lig };
+      }
+    }
+    return { ok: true, estrutura: m };
+  }
+
+  function redimensionar(est, medidas, secaoDe) {
+    const m = copia(est), dados = medidas || {};
+    for (const campo of ['altura', 'largura', 'profundidade']) {
+      const v = inteiro(dados[campo]);
+      if (!(v > 0 && v <= MEDIDA_MAX)) return falha(`Informe a ${campo} da estrutura em mm (número inteiro de 1 a ${MEDIDA_MAX}).`);
+      m[campo] = v;
+    }
+    return { ok: true, estrutura: m };
+  }
+
+  // cotas: da barra até a vizinha paralela de cada lado, no eixo em que ela anda (profundidade: x)
+  function folgas(est, id, secaoDe) {
+    const b = barraDe(est, id);
+    if (!b) return null;
+    const r = resolver(est, secaoDe), rb = r.barras.find(q => q.id === id);
+    if (!temMedida(rb)) return null;
+    const eixo = MOVE[b.eixo][0], outros = EIXOS.filter(a => a !== eixo);
+    let limite0 = r.caixa[eixo + '0'], limite1 = r.caixa[eixo + '1'];
+    for (const q of r.barras) {
+      if (q.id === id || q.eixo !== b.eixo || !temMedida(q)) continue;
+      if (!outros.every(a => q[a + '0'] < rb[a + '1'] && rb[a + '0'] < q[a + '1'])) continue;
+      if (q[eixo + '1'] <= rb[eixo + '0']) limite0 = Math.max(limite0, q[eixo + '1']);
+      else if (q[eixo + '0'] >= rb[eixo + '1']) limite1 = Math.min(limite1, q[eixo + '0']);
+    }
+    return { eixo, limite0, limite1, antes: Math.max(0, rb[eixo + '0'] - limite0), depois: Math.max(0, limite1 - rb[eixo + '1']) };
+  }
+  // distância digitada numa cota: 'antes' (abaixo ou à esquerda) ou 'depois', limitada ao vão
+  function afastar(est, id, qual, texto, secaoDe) {
+    const m = copia(est), b = barraDe(m, id);
+    const f = b && !bloqueada(m, id) && folgas(m, id, secaoDe);
+    if (!f) return falha('Esta barra não pode ser movida pela cota.');
+    const v = inteiro(texto);
+    if (!(v >= 0)) return falha('Informe a distância em mm (número inteiro).');
+    const rb = resolver(m, secaoDe).barras.find(q => q.id === id), med = rb[f.eixo + '1'] - rb[f.eixo + '0'];
+    const d = Math.min(v, f.antes + f.depois);
+    posicionar(m, b, f.eixo, qual === 'depois' ? f.limite1 - d - med : f.limite0 + d, med);
+    reencaixar(m, [id, ...presasA(m, id)], secaoDe);
+    return { ok: true, estrutura: m, ajustada: d === v ? null : d };
+  }
+
+  // rascunho: { versao: 1, estrutura }
+  const serializar = est => JSON.stringify({ versao: 1, estrutura: est });
+  const objeto = o => !!o && typeof o === 'object' && !Array.isArray(o);
+  const numeroOk = v => Number.isFinite(v);
+  const idOk = v => Number.isInteger(v) && v > 0;
+  const textoOk = v => typeof v === 'string' && v.trim() !== '';
+  const talvez = (v, ok) => v === null || ok(v);
+  const secaoOk = s => objeto(s) && [s.largura, s.altura].every(v => Number.isInteger(v) && v >= 1 && v <= SECAO_MAX);
+  function estruturaValida(e) {
+    if (!objeto(e) || e.versao !== 1 || e.tipo !== 'estrutura') return false;
+    if (![e.altura, e.largura, e.profundidade].every(v => Number.isInteger(v) && v > 0 && v <= MEDIDA_MAX)) return false;
+    if (!LIGACOES.includes(e.ligacaoPadrao) || !objeto(e.padrao) || !textoOk(e.padrao.produto) || !talvez(e.padrao.acabamento, v => typeof v === 'string')) return false;
+    if (!objeto(e.secoesDigitadas) || !Object.values(e.secoesDigitadas).every(secaoOk)) return false;
+    if (![e.barras, e.vidros, e.leds, e.acessorios].every(Array.isArray) || !Number.isInteger(e.proximoId)) return false;
+    const listas = [e.barras, e.vidros, e.leds, e.acessorios];
+    if (!listas.every(l => l.every(o => objeto(o) && idOk(o.id) && o.id < e.proximoId))) return false;
+    const todos = listas.flatMap(l => l.map(o => o.id));
+    if (new Set(todos).size !== todos.length) return false;
+    const barras = new Set(e.barras.map(b => b.id));
+    const pontaOk = (p, id) => objeto(p) && LIGACOES.includes(p.ligacao) && (p.ref === 'caixa' || (Number.isInteger(p.ref) && p.ref !== id && barras.has(p.ref)));
+    const barraOk = b => EIXOS.includes(b.eixo) && textoOk(b.produto) && talvez(b.acabamento, v => typeof v === 'string') &&
+      GIROS.includes(b.giro) && typeof b.virar === 'boolean' && objeto(b.pos) &&
+      CRUZADOS[b.eixo].every(a => objeto(b.pos[a]) && ['inicio', 'fim'].includes(b.pos[a].de) && numeroOk(b.pos[a].mm) && b.pos[a].mm >= 0) &&
+      PONTAS.every(p => pontaOk(b[p], b.id));
+    const vidroOk = v => textoOk(v.produto) && numeroOk(v.espessura) && v.espessura > 0 && ['encaixado', 'sobreposto'].includes(v.montagem) &&
+      numeroOk(v.folga) && numeroOk(v.recuo) && talvez(v.canal, numeroOk) &&
+      talvez(v.quadro, q => objeto(q) && ['xy', 'yz', 'xz'].includes(q.plano) && Array.isArray(q.barras) && q.barras.length === 4 && q.barras.every(i => barras.has(i)));
+    const ledOk = l => textoOk(l.produto) && talvez(l.acabamento, v => typeof v === 'string') &&
+      Array.isArray(l.barras) && l.barras.every(i => barras.has(i)) && talvez(l.comprimento, v => numeroOk(v) && v > 0);
+    const acessorioOk = a => textoOk(a.produto) && Number.isInteger(a.quantidade) && a.quantidade > 0 && a.ligadoA === null;
+    return e.barras.every(barraOk) && e.vidros.every(vidroOk) && e.leds.every(ledOk) && e.acessorios.every(acessorioOk) &&
+      (e.bloqueadas === undefined || (Array.isArray(e.bloqueadas) && e.bloqueadas.every(idOk)));
+  }
+  function restaurar(texto) {
+    try {
+      const d = JSON.parse(texto);
+      if (!objeto(d) || d.versao !== 1 || !estruturaValida(d.estrutura)) return null;
+      resolver(d.estrutura);
+      return { estrutura: d.estrutura };
+    } catch { return null; }
+  }
+
   return {
     MEDIDA_MAX, LIGACOES, GIROS, CRUZADOS, EIXOS,
     inteiro, novo, secaoDaBarra, secaoOrientada, resolver,
-    // reaproveitados do montador de móveis (usados pelas próximas etapas)
-    historico: Movel && Movel.historico, ima: Movel && Movel.ima
+    inserirBarra, mover, copiarArrastando, duplicar, apagar, girar, virar, trocarProduto, digitarSecao, mudarLigacao,
+    redimensionar, bloquear, bloqueada, desbloquearTudo, folgas, afastar, serializar, restaurar,
+    // reaproveitados do montador de móveis
+    historico: Movel && Movel.historico, ima
   };
 });
