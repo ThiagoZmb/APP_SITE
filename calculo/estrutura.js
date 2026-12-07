@@ -329,6 +329,12 @@
     return { estrutura: m, guias };
   }
 
+  // eixos em que mover() leva a barra (gizmo de mover): os de MOVE; bloqueada ou que não existe: nenhum
+  function eixosDoMover(est, id) {
+    const b = barraDe(est, id);
+    return !b || bloqueada(est, id) || !MOVE[b.eixo] ? [] : MOVE[b.eixo].slice();
+  }
+
   const mesmaCaixa = (a, b) => a.eixo === b.eixo && ['x0', 'x1', 'y0', 'y1', 'z0', 'z1'].every(k => a[k] === b[k]);
 
   // arrastar copiando: a original fica. (x, y) = centro da cópia. Cópia exatamente sobre uma barra igual não é criada.
@@ -538,7 +544,7 @@
   return {
     MEDIDA_MAX, LIGACOES, GIROS, CRUZADOS, EIXOS,
     inteiro, novo, secaoDaBarra, secaoOrientada, resolver,
-    inserirBarra, mover, copiarArrastando, duplicar, apagar, girar, virar, trocarProduto, digitarSecao, mudarLigacao,
+    inserirBarra, mover, eixosDoMover, copiarArrastando, duplicar, apagar, girar, virar, trocarProduto, digitarSecao, mudarLigacao,
     redimensionar, bloquear, bloqueada, desbloquearTudo, folgas, afastar, serializar, restaurar,
     // reaproveitados do montador de móveis
     historico: Movel && Movel.historico, ima

@@ -5,14 +5,17 @@
 // Nas duas vistas, com o mouse: o esquerdo só seleciona; Ctrl + arrastar move; Shift + arrastar copia (fora de uma peça
 // que se copie, desloca a câmera). No toque, arrastar move na vista "frente". Peça bloqueada não é alcançada por ponteiro nenhum (clique, menu, toque ou cursor): o ponteiro passa por ela.
 // Câmera (gestos3d.js): botão do meio ou Alt + arrastar gira (só na livre); com Shift desloca (nas duas); um dedo gira.
+// Gizmo de mover (gizmo3d.js): na UMA peça escolhida e solta, setas dos 3 eixos; arrastar uma seta (mouse ou dedo) move
+// só naquele eixo pelo mesmo avisos.aoArrastar (com Shift, copia no eixo). Sem Gizmo3D carregado, tudo segue como antes.
 // ==========================================================================
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
   const lib = fabrica(noNode ? require('../calculo/movel.js') : raiz.Movel, noNode ? require('../calculo/movel_frentes.js') : raiz.MovelFrentes,
-    noNode ? require('../calculo/movel_aberturas.js') : raiz.MovelAberturas, noNode ? require('./gestos3d.js') : raiz.Gestos3D, raiz);
+    noNode ? require('../calculo/movel_aberturas.js') : raiz.MovelAberturas, noNode ? require('./gestos3d.js') : raiz.Gestos3D, raiz,
+    noNode ? require('./gizmo3d.js') : raiz.Gizmo3D);
   if (noNode) module.exports = lib;
   else raiz.Montador3D = lib;
-})(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, Aberturas, Gestos, raiz) {
+})(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, Aberturas, Gestos, raiz, Gizmo) {
   'use strict';
 
   const CORES = { interior: '#d6d0c4', revestimento: '#a9805a', selecao: '#d9822b', aluminio: '#c3c8cd', vidro: '#5fc9e8', divisao: '#7a8791', erro: '#c0392b', contorno: '#55585c', cota: '#c0392b', guia: '#1f7f9c', batida: '#e0483a',
@@ -278,7 +281,7 @@
   // ---------------------------------------------------------------- navegador
   function criar(container, avisos) {
     const c = { T: null, renderer: null, cena: null, camera: null, grupo: null, malhas: [], livre: SEM_OCUPADO, emUso: SEM_OCUPADO, zoom: 1, pan: SEM_PAN, base: null, quadro: null, caixas: [], cotas: [], guias: [], vista: 'frente', ferr: 'selecionar', az: 30, el: 15, arraste: null, dedo: false, sobODedo: null, vivo: true, obs: null,
-      vivas: null, eixos: [], claro: false, camada: null, rotulos: {}, cursor: null };
+      vivas: null, eixos: [], claro: false, camada: null, rotulos: {}, cursor: null, gizmo: null, gizmoSobre: null };
     const doc = container.ownerDocument;
 
     function tamanho() {
@@ -496,6 +499,39 @@
       return ancora(pontos, t.w, t.h);
     }
 
+    // ----- gizmo de mover (gizmo3d.js): na UMA peça escolhida, solta e que anda em algum eixo; tamanho constante na tela -----
+    // Só x e y: o aoArrastar das telas recebe o centro em (x, y); a profundidade (z) aparece apagada e não se escolhe.
+    function colocarGizmo() {
+      const antes = c.gizmo && c.gizmo.id;
+      c.gizmo = null;
+      if (!Gizmo || !c.grupo || !c.camera) return;
+      const k = Gizmo.pecaDoGizmo(c.caixas, arrastavel);
+      const ativos = k && !k.rotacao ? (avisos.eixosDoGizmo ? avisos.eixosDoGizmo(k.id) || [] : ['x', 'y']).filter(e => e === 'x' || e === 'y') : [];
+      if (!ativos.length) { c.gizmoSobre = null; return; }
+      if (antes !== k.id) c.gizmoSobre = null;
+      const centro = { x: k.x, y: k.y, z: k.z }, h = tamanho().h;
+      const mm = c.vista === 'frente' ? Gizmo.mmPorPixel({ ortografica: true, alturaMm: c.quadro.y1 - c.quadro.y0, alturaPx: h })
+        : Gizmo.mmPorPixel({ fov: c.camera.fov, zoom: c.camera.zoom, alturaPx: h, distancia: c.camera.position.distanceTo(new c.T.Vector3(centro.x, centro.y, centro.z)) });
+      const comprimento = Gizmo.COMPRIMENTO_PX * mm;
+      c.gizmo = { id: k.id, centro, comprimento, ativos, mm };
+      c.grupo.add(Gizmo.montar(c.T, { centro, comprimento, ativos, destaque: (c.arraste && c.arraste.eixo) || c.gizmoSobre }));
+    }
+    // a seta sob o ponteiro (null = nenhuma); o dedo tem área de toque maior
+    function setaEm(e) {
+      const g = c.gizmo;
+      if (!g || !c.renderer || !c.camera) return null;
+      const r = raioNoPonto(e.clientX, e.clientY).ray;
+      const tol = g.mm * (Gestos.ehDedo(e) ? Gizmo.TOLERANCIA_PX.toque : Gizmo.TOLERANCIA_PX.mouse);
+      return Gizmo.setaNoRaio(r.origin, r.direction, g.centro, g.comprimento, g.ativos, tol);
+    }
+    // mouse parado sobre uma seta: ela fica amarela (só redesenha quando muda)
+    function sobreGizmo(e) {
+      if (c.arraste || Gestos.ehDedo(e)) return;
+      const eixo = e.altKey ? null : setaEm(e);
+      if (eixo !== c.gizmoSobre) { c.gizmoSobre = eixo; redesenhar(); }
+    }
+    const copiaNoGizmo = a => a.copia === 'uma' || a.copia === 'todas';
+
     function render() {
       if (!c.renderer || !c.vivo) return;
       const T = c.T, t = tamanho(), q = quadroAtual();
@@ -519,6 +555,7 @@
         // o centro do giro aparece no meio da área livre, não no meio do quadro
         c.camera.setViewOffset(t.w, t.h, -(l.esq - l.dir) / 2 * t.w - c.pan.x, -(l.cima - l.baixo) / 2 * t.h - c.pan.y, t.w, t.h);
       }
+      colocarGizmo();
       c.renderer.render(c.cena, c.camera);
       posicionarCotas();
     }
@@ -606,6 +643,12 @@
     const estaArmada = id => !!avisos.armada && avisos.armada() === id;
     // cursor e rótulo do modo (Gestos.cursorDoModo), conforme as teclas e o que há sob o ponteiro
     function consultar(estado) {
+      const a = c.arraste;
+      if (estado.gesto && a && a.eixo) return { cursor: copiaNoGizmo(a) ? 'copy' : 'move', rotulo: Gizmo.rotulo(a.eixo, copiaNoGizmo(a) ? 'copiando' : 'movendo') };
+      if (!estado.gesto && !estado.alt && c.gizmoSobre && c.gizmo) {
+        const copiar = estado.shift || c.ferr === 'copiar';
+        return { cursor: copiar ? 'copy' : 'move', rotulo: Gizmo.rotulo(c.gizmoSobre, copiar ? 'copiar' : 'mover') };
+      }
       if (estado.gesto) return Gestos.cursorDoModo({ gesto: estado.gesto });
       const id = idEm({ clientX: estado.x, clientY: estado.y, pointerType: 'mouse' });
       const pega = c.caixas.some(k => k.id === id && arrastavel(k) && !k.bloqueada);
@@ -671,6 +714,21 @@
       try { e.target.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
       const base = { x: e.clientX, y: e.clientY, andou: false, pointerId: e.pointerId, folga: c.dedo ? 10 : 4 };
       if (camera) { c.arraste = { ...base, tipo: gesto }; marcarGesto(); return; }
+      // seta do gizmo (mouse ou dedo): move só naquele eixo; com Shift (ou a ferramenta Copiar), copia no eixo
+      const seta = e.altKey ? null : setaEm(e);
+      if (seta) {
+        const g = c.gizmo, r = raioNoPonto(e.clientX, e.clientY).ray;
+        const t0 = Gizmo.deslocamentoNoEixo(r.origin, r.direction, g.centro, seta);
+        if (t0 !== null) {
+          e.preventDefault();
+          const k = c.caixas.find(q => q.id === g.id);
+          c.arraste = { ...base, tipo: 'peca', id: g.id, eixo: seta, centro: { ...g.centro }, t0,
+            copia: modoDeCopia(e) || (c.ferr === 'copiar' ? 'uma' : 'mover'), plano: c.vista === 'livre' && k ? k.z + k.d / 2 : undefined };
+          c.gizmoSobre = seta;
+          marcarGesto();
+          return;
+        }
+      }
       longo.apertar(e);
       if (c.dedo) c.sobODedo = idEm(e); // a bloqueada não é alcançada: o toque longo nela abre o menu do vazio
       const comModo = acao => acao === 'uma' || acao === 'todas' || acao === 'mover' ? acao : null;
@@ -712,6 +770,7 @@
     function moveu(e) {
       longo.mover(e);
       const a = c.arraste;
+      if (!a) sobreGizmo(e);
       if (!a || a.pointerId !== e.pointerId) return;
       if (e.altKey) Gestos.usouAlt(doc);
       if (a.tipo === 'nada') return;
@@ -729,6 +788,16 @@
           c.pan = { x: lim(c.pan.x + dx), y: lim(c.pan.y + dy) };
           redesenhar();
         }
+        return;
+      }
+      if (a.eixo) {
+        // pela seta: o raio do ponteiro projetado na reta do eixo; o centro só anda nesse eixo
+        const r = raioNoPonto(e.clientX, e.clientY).ray;
+        const t = Gizmo.deslocamentoNoEixo(r.origin, r.direction, a.centro, a.eixo);
+        if (t === null) return; // olhando ao longo do eixo: a peça fica onde estava
+        const novo = { ...a.centro };
+        novo[a.eixo] += t - a.t0;
+        avisos.aoArrastar(a.id, novo.x, novo.y, e.altKey, a.copia, a.plano);
         return;
       }
       const p = a.plano === undefined ? ponto(e.clientX, e.clientY) : ponto3d(e.clientX, e.clientY, a.plano);
@@ -799,6 +868,7 @@
       el.addEventListener('pointerup', soltou);
       el.addEventListener('pointercancel', soltou);
       el.addEventListener('contextmenu', pediuMenu);
+      el.addEventListener('pointerleave', () => { if (c.gizmoSobre && !c.arraste) { c.gizmoSobre = null; redesenhar(); } });
       Gestos.semRolagemDoMeio(el);
       el.addEventListener('wheel', e => { e.preventDefault(); if (!c.arraste && e.deltaY) aplicarZoom(c.zoom * fatorDaRoda(e.deltaY * (e.deltaMode === 1 ? 33 : 1))); }, { passive: false });
       c.camada = doc.createElement('div');
@@ -840,6 +910,16 @@
         return { x: r.left + p.x, y: r.top + p.y };
       },
       mmPorPx: () => c.quadro ? (c.quadro.y1 - c.quadro.y0) / tamanho().h : 0,
+      // gizmo de mover: os eixos que se escolhem e onde fica (janela) o meio da seta do eixo dado; null = sem gizmo
+      setaNaTela(eixo) {
+        const g = c.gizmo;
+        if (!g || !g.ativos.includes(eixo) || !c.camera) return null;
+        const v = Gizmo.VETORES[eixo], f = (1 + Gizmo.INICIO_SETA) / 2;
+        const p = new c.T.Vector3(g.centro.x + v.x * g.comprimento * f, g.centro.y + v.y * g.comprimento * f, g.centro.z + v.z * g.comprimento * f).project(c.camera);
+        const r = c.renderer.domElement.getBoundingClientRect();
+        return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height };
+      },
+      eixosDoGizmo: () => c.gizmo ? c.gizmo.ativos.slice() : [],
       destruir() {
         c.vivo = false;
         longo.soltar();

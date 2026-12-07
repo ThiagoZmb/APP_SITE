@@ -428,6 +428,8 @@
         atualizar();
       },
       aoCancelar() { cancelarArraste(); },
+      // gizmo de mover: só os eixos em que Estrutura.mover leva a barra
+      eixosDoGizmo: id => hist && !noInicio ? Estrutura.eixosDoMover(hist.atual(), id) : [],
       armada: () => armada && armada.id,
       aoMenu(id, x, y) {
         if (!hist || noInicio || previa || copiaEmCurso) return false;

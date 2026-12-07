@@ -479,6 +479,8 @@
         }
       },
       aoCancelar() { cancelarArraste(); },
+      // gizmo de mover: só os eixos em que Movel.mover leva a peça
+      eixosDoGizmo: id => hist ? Movel.eixosDoMover(hist.atual(), id) : [],
       armada: () => armada && armada.id,
       aoMenu(id, x, y) {
         if (!hist || previa || copiaEmCurso || borda) return false;

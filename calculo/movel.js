@@ -280,6 +280,16 @@
     return { movel: m, guias };
   }
 
+  // eixos em que mover() leva a peça (gizmo de mover): o dela; a interna também vai de vão em vão pelo outro.
+  // Fundo, bloqueada ou peça que não existe: nenhum.
+  function eixosDoMover(movel, id) {
+    const p = pecaDe(movel, id);
+    if (!p || p.tipo === 'fundo' || bloqueada(movel, id)) return [];
+    const eixo = eixoDe(p.tipo);
+    if (eixo === 'z') return [];
+    return ['lateral', 'tampo', 'base'].includes(p.tipo) ? [eixo] : [eixo, eixo === 'x' ? 'y' : 'x'];
+  }
+
   // prateleiras entre as mesmas divisões (à esquerda e à direita) da prateleira dada
   function prateleirasDoLado(movel, id) {
     const { blocos } = resolver(movel);
@@ -531,6 +541,6 @@
 
   return {
     ESPESSURAS, FERRAGENS, MEDIDA_MAX, VERTICAIS, HORIZONTAIS, LADOS, eixoDe, eixoPilha, chaveVao, inteiro, caixaDe, faixaDe, peca, novo, resolver, junta,
-    vaoEm, ima, inserir, mover, prateleirasDoLado, copiarArrastando, bloqueada, bloquear, desbloquearTudo, folgas, afastar, editar, redimensionar, prender, apagar, duplicar, historico, serializar, restaurar
+    vaoEm, ima, inserir, mover, eixosDoMover, prateleirasDoLado, copiarArrastando, bloqueada, bloquear, desbloquearTudo, folgas, afastar, editar, redimensionar, prender, apagar, duplicar, historico, serializar, restaurar
   };
 });
