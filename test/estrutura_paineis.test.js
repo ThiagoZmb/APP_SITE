@@ -223,3 +223,50 @@ test('marcar duas barras e trocar perfil das marcadas muda as duas num só passo
   assert.equal(t.campo('Marcar barra nº 5').checked, false);
   assert.ok(!t.textos().join(' ').includes('R$'));
 });
+
+// no navegador select.children/options são HTMLCollection (sem .map): só neste teste o select de mentira imita isso
+function colecao(lista) {
+  const c = { get length() { return lista.length; }, [Symbol.iterator]: () => lista[Symbol.iterator]() };
+  return new Proxy(c, { get: (alvo, k) => (typeof k === 'string' && /^\d+$/.test(k) ? lista[Number(k)] : alvo[k]) });
+}
+function domComColecao() {
+  const base = domFalso();
+  const criar = base.doc.createElement;
+  base.doc.createElement = tag => {
+    const n = criar(tag);
+    if (tag !== 'select') return n;
+    const itens = [];
+    n.appendChild = c => { itens.push(c); return c; };
+    Object.defineProperty(n, 'children', { get: () => colecao(itens) });
+    Object.defineProperty(n, 'options', { get: () => colecao(itens) });
+    return n;
+  };
+  return base;
+}
+
+test('acabamento com HTMLCollection (navegador): as opções chegam e nenhuma rejeição fica solta', async () => {
+  const soltas = [];
+  const aoRejeitar = e => soltas.push(e);
+  process.on('unhandledRejection', aoRejeitar);
+  try {
+    const { no, doc } = domComColecao();
+    const estado = { est: caixa(), sel: 5 };
+    const ctx = {
+      estrutura: () => estado.est, selecionado: () => estado.sel, catalogo: () => catalogo, secaoDe: semSecao,
+      aplicar(r) { if (r && r.ok) estado.est = r.estrutura; }, selecionar() {},
+      acabamentos: () => Promise.resolve(['Bronze', 'Preto', 'Natural'])
+    };
+    Paineis.ligar({ doc, ctx }).mostrar('peca');
+    await espera(); await espera();
+    const percorrer = n => [n, ...Array.from(n.children || []).flatMap(percorrer)];
+    const label = percorrer(no(Paineis.IDS.corpo)).find(n => n.tag === 'label' && Array.from(n.children)[0].textContent === 'Acabamento');
+    assert.ok(label, 'campo Acabamento');
+    const sel = Array.from(label.children)[1];
+    assert.equal(typeof sel.children.map, 'undefined');
+    assert.deepEqual(Array.from(sel.children, o => o.value), ['', 'Bronze', 'Preto', 'Natural']);
+    assert.equal(sel.value, 'Bronze');
+    assert.deepEqual(soltas, []);
+  } finally {
+    process.off('unhandledRejection', aoRejeitar);
+  }
+});

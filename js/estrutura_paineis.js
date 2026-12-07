@@ -101,11 +101,12 @@
     function escolhaAcabamento(alvo, rotulo, produto, atual, aoMudar) {
       const s = escolha(alvo, rotulo, [['', 'Sem acabamento']].concat(atual ? [[atual, atual]] : []), atual || '', aoMudar);
       if (produto && typeof ctx.acabamentos === 'function') {
+        // no navegador s.options/s.children é HTMLCollection (sem .map): Array.from; erro aqui nunca vira rejeição solta
         Promise.resolve(ctx.acabamentos(produto)).then(nomes => {
-          const tem = new Set(s.children.map(o => o.value));
+          const tem = new Set(Array.from(s.options || s.children || [], o => o.value));
           for (const n of nomes || []) if (!tem.has(n)) { opcao(s, n, n); tem.add(n); }
           s.value = atual || '';
-        }, () => {});
+        }).catch(() => {});
       }
       return s;
     }
