@@ -98,27 +98,33 @@
     return [a, b];
   }
 
+  // bloco da peça (sem conferir se cabe no móvel) e se ela tem medida nos eixos do comprimento
+  function blocoDe(movel, caixa, p, fundo) {
+    const eixo = eixoDe(p.tipo), [e0, e1] = faixaDe(caixa, p);
+    const b = { id: p.id, tipo: p.tipo, z0: caixa.z0, z1: caixa.z1 - p.recuoFrente };
+    if (eixo === 'x') {
+      [b.x0, b.x1] = [e0, e1];
+      [b.y0, b.y1] = trecho(movel, caixa, 'y', p.ini, p.fim);
+    } else if (eixo === 'y') {
+      [b.y0, b.y1] = [e0, e1];
+      [b.x0, b.x1] = trecho(movel, caixa, 'x', p.ini, p.fim);
+    } else {
+      [b.z0, b.z1] = [e0, e1];
+      [b.x0, b.x1] = trecho(movel, caixa, 'x', p.ini, p.fim);
+      [b.y0, b.y1] = trecho(movel, caixa, 'y', p.ini2, p.fim2);
+    }
+    if (fundo && INTERNAS.includes(p.tipo)) b.z0 = faixaDe(caixa, fundo)[1];
+    const comprimentos = [eixo !== 'x' && b.x1 - b.x0, eixo !== 'y' && b.y1 - b.y0, eixo !== 'z' && b.z1 - b.z0];
+    return { b, comMedida: comprimentos.every(c => c === false || c > 0) };
+  }
+
   function resolver(movel) {
     const caixa = caixaDe(movel), blocos = [], erros = [];
     const fundo = movel.pecas.find(p => p.tipo === 'fundo');
     for (const p of movel.pecas) {
-      const eixo = eixoDe(p.tipo), [e0, e1] = faixaDe(caixa, p);
-      const b = { id: p.id, tipo: p.tipo, z0: caixa.z0, z1: caixa.z1 - p.recuoFrente };
-      if (eixo === 'x') {
-        [b.x0, b.x1] = [e0, e1];
-        [b.y0, b.y1] = trecho(movel, caixa, 'y', p.ini, p.fim);
-      } else if (eixo === 'y') {
-        [b.y0, b.y1] = [e0, e1];
-        [b.x0, b.x1] = trecho(movel, caixa, 'x', p.ini, p.fim);
-      } else {
-        [b.z0, b.z1] = [e0, e1];
-        [b.x0, b.x1] = trecho(movel, caixa, 'x', p.ini, p.fim);
-        [b.y0, b.y1] = trecho(movel, caixa, 'y', p.ini2, p.fim2);
-      }
-      if (fundo && INTERNAS.includes(p.tipo)) b.z0 = faixaDe(caixa, fundo)[1];
-      const comprimentos = [eixo !== 'x' && b.x1 - b.x0, eixo !== 'y' && b.y1 - b.y0, eixo !== 'z' && b.z1 - b.z0];
+      const { b, comMedida } = blocoDe(movel, caixa, p, fundo);
       const fora = ['x', 'y', 'z'].some(a => b[a + '0'] < caixa[a + '0'] || b[a + '1'] > caixa[a + '1']);
-      if (comprimentos.some(c => c !== false && !(c > 0))) erros.push({ id: p.id, erro: 'A peça ficou sem medida nesta posição.' });
+      if (!comMedida) erros.push({ id: p.id, erro: 'A peça ficou sem medida nesta posição.' });
       else if (fora) erros.push({ id: p.id, erro: 'A peça ficou fora do móvel.' });
       else blocos.push(b);
     }
@@ -425,6 +431,75 @@
     return { ok: true, movel: m };
   }
 
+  // ---- medidas elásticas: a caixa (A × L × P) é o contorno da casca ----
+  const CASCA = ['lateral', 'tampo', 'base'];
+  const MEDIDA_DO_EIXO = { x: 'largura', y: 'altura', z: 'profundidade' };
+  // eixo em que corre cada borda do comprimento (ini/fim, e ini2/fim2 do fundo)
+  const eixoDoLimite = (p, chave) => p.tipo === 'fundo' ? (chave === 'ini' ? 'x' : 'y') : (eixoDe(p.tipo) === 'x' ? 'y' : 'x');
+
+  // a face `lado` ('inicio' | 'fim') do eixo anda d mm (negativo = encolhe); MUDA `m`. As peças presas a essa face com mm ≠ 0
+  // ficam paradas na tela; as encostadas (mm 0) vão junto; as pontas presas esticam sozinhas no resolver
+  function crescerNaFace(m, eixo, lado, d) {
+    m[MEDIDA_DO_EIXO[eixo]] += d;
+    for (const p of m.pecas) {
+      if (eixoDe(p.tipo) === eixo && p.pos.de === lado && p.pos.mm !== 0) p.pos.mm += d;
+      if (eixo === 'z' && lado === 'fim' && eixoDe(p.tipo) !== 'z' && p.recuoFrente !== 0) p.recuoFrente += d;
+      if (lado !== 'inicio') continue;
+      for (const chave of ['ini', 'ini2']) {
+        const l = p[chave];
+        if (l && l.mm !== undefined && l.mm !== 0 && eixoDoLimite(p, chave) === eixo) l.mm += d;
+      }
+    }
+  }
+
+  // [menor, maior] dos blocos da casca no eixo (só as peças com medida); null sem casca
+  function contornoDaCasca(m, eixo) {
+    const caixa = caixaDe(m), fundo = m.pecas.find(p => p.tipo === 'fundo');
+    let lo = Infinity, hi = -Infinity;
+    for (const p of m.pecas) {
+      if (!CASCA.includes(p.tipo)) continue;
+      const { b, comMedida } = blocoDe(m, caixa, p, fundo);
+      if (!comMedida) continue;
+      lo = Math.min(lo, b[eixo + '0']); hi = Math.max(hi, b[eixo + '1']);
+    }
+    return lo <= hi ? [lo, hi] : null;
+  }
+
+  // a caixa passa a ser o contorno da casca: em x e y cresce ou encolhe; em z só encolhe (sem tamponamento)
+  function ajustarAoContorno(movel) {
+    const m = copia(movel);
+    for (const eixo of ['x', 'y']) {
+      for (let passada = 0; passada < 3; passada++) {
+        const c = contornoDaCasca(m, eixo);
+        if (!c) break;
+        const caixa = caixaDe(m);
+        const d0 = Math.round(caixa[eixo + '0'] - c[0]), d1 = Math.round(c[1] - caixa[eixo + '1']);
+        if (!d0 && !d1) break;
+        if (d1) crescerNaFace(m, eixo, 'fim', d1);
+        if (d0) crescerNaFace(m, eixo, 'inicio', d0);
+      }
+    }
+    const casca = m.pecas.filter(p => CASCA.includes(p.tipo));
+    if (casca.length && !LADOS_TAMPONADO.some(l => m.tamponado[l].ligado)) {
+      const r = Math.min(...casca.map(p => p.recuoFrente));
+      if (r > 0) {
+        m.profundidade -= r;
+        for (const p of m.pecas) if (p.tipo !== 'fundo') p.recuoFrente = Math.max(0, p.recuoFrente - r);
+      }
+    }
+    const campos = ['altura', 'largura', 'profundidade'];
+    if (campos.some(c => m[c] > MEDIDA_MAX)) return falha(`O móvel passaria de ${MEDIDA_MAX} mm.`);
+    const cx = caixaDe(m);
+    if (campos.some(c => !(m[c] >= 1)) || !(cx.x1 > cx.x0 && cx.y1 > cx.y0 && cx.z1 > cx.z0)) return falha('O móvel ficaria pequeno demais para as peças.');
+    const mudou = campos.filter(c => m[c] !== movel[c]).map(c => ({ campo: c, de: movel[c], para: m[c] }));
+    return { ok: true, movel: m, mudou };
+  }
+
+  function textoDoAjuste(mudou) {
+    if (!mudou || !mudou.length) return '';
+    return 'Medidas ajustadas ao contorno das peças: ' + mudou.map(x => `${x.de} → ${x.para} de ${x.campo}`).join(', ');
+  }
+
   // prende um lado do vão de uma frente a outra peça; vale para a pilha toda quando o lado é externo a ela
   function prender(movel, frenteId, lado, ref) {
     const m = copia(movel), f = m.frentes.find(q => q.id === frenteId);
@@ -541,6 +616,6 @@
 
   return {
     ESPESSURAS, FERRAGENS, MEDIDA_MAX, VERTICAIS, HORIZONTAIS, LADOS, eixoDe, eixoPilha, chaveVao, inteiro, caixaDe, faixaDe, peca, novo, resolver, junta,
-    vaoEm, ima, inserir, mover, eixosDoMover, prateleirasDoLado, copiarArrastando, bloqueada, bloquear, desbloquearTudo, folgas, afastar, editar, redimensionar, prender, apagar, duplicar, historico, serializar, restaurar
+    vaoEm, ima, inserir, mover, eixosDoMover, prateleirasDoLado, copiarArrastando, bloqueada, bloquear, desbloquearTudo, folgas, afastar, editar, redimensionar, ajustarAoContorno, textoDoAjuste, prender, apagar, duplicar, historico, serializar, restaurar
   };
 });
