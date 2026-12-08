@@ -726,13 +726,17 @@
   const comErro = (est, secaoDe) => resolver(est, secaoDe).barras.filter(q => q.erro);
   // a caixa passa a ser o contorno das barras nos três eixos. Arredonda para fora (o comprimento fixo vai a 0,1 mm),
   // para nenhuma barra sobrar fora da caixa. Recusa sem mudar nada se passar de MEDIDA_MAX ou se criar pendência nova.
+  // Com alguma barra sem seção conhecida, devolve uma cópia sem mudança (mudou: []).
   function ajustarAoContorno(est, secaoDe) {
     const a = ajustar(est, secaoDe);
     return a.ok ? { ok: true, estrutura: a.estrutura, mudou: a.mudou } : a;
   }
   // o ajuste, com as barras fixas na tela e quanto a origem de cada eixo andou (crescer pelo início desloca as coordenadas)
+  // Barra sem medida (seção desconhecida: perfil só da biblioteca de seções, ainda não carregada) = nada muda: o
+  // contorno das outras barras encolheria a caixa por engano
   function ajustar(est, secaoDe, fixas) {
     const m = copia(est), origem = { x: 0, y: 0, z: 0 };
+    if (resolver(est, secaoDe).barras.some(q => !temMedida(q))) return { ok: true, estrutura: m, mudou: [], origem };
     for (const eixo of EIXOS) {
       for (let passada = 0; passada < 3; passada++) {
         const c = contornoDasBarras(resolver(m, secaoDe), eixo);

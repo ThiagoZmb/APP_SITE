@@ -425,3 +425,84 @@ test('abrir da biblioteca uma estrutura com folga: aviso junto de "Cópia aberta
   assert.equal(t.rascunho().largura, 1164);
   assert.equal(t.no('es-titulo-medidas').textContent, 'A 800 × L 1164 × P 400');
 });
+
+// ---------- revisão: o ajuste espera a biblioteca de seções ----------
+const secaoP = { largura: 20, altura: 20, contorno: [[0, 0], [20, 0], [20, 20], [0, 20]], vazados: [] };
+function mista({ folga = false } = {}) {
+  const lib = p => (p === 'P' ? secaoP : null);
+  const est = E.novo({ altura: 800, largura: 1200, profundidade: 400, inicio: 'caixa', ligacao: '90', produto: 'P', acabamento: 'x' }, lib).estrutura;
+  let r = E.inserirBarra(est, 'y', 300, 400, lib); const a = r.id;
+  r = E.inserirBarra(r.estrutura, 'y', 900, 400, lib); const b = r.id;
+  const m = JSON.parse(JSON.stringify(r.estrutura));
+  m.secoesDigitadas = { ...(m.secoesDigitadas || {}), Q: { largura: 20, altura: 20 } };
+  for (const id of [a, b]) m.barras.find(q => q.id === id).produto = 'Q';
+  if (folga) for (const id of [3, 4, 10, 12]) m.barras.find(q => q.id === id).pos.x = { de: 'fim', mm: 36 };
+  return m;
+}
+// biblioteca de seções que só responde quando o teste manda
+function secoesAdiadas({ falhar = false } = {}) {
+  const s = { lida: false, soltar: null };
+  s.secaoDe = p => (s.lida && p === 'P' ? secaoP : null);
+  s.carregarSecoes = () => new Promise((ok, erro) => { s.soltar = () => { if (falhar) erro(new Error('fora')); else { s.lida = true; ok(true); } }; });
+  return s;
+}
+test('rascunho misto: nada é ajustado nem gravado antes de a biblioteca de seções carregar; sem folga continua 1200', async () => {
+  const guardado = E.serializar(mista());
+  const s = secoesAdiadas();
+  const t = tela({ guardado: { montador_estrutura_rascunho: guardado }, secaoDe: s.secaoDe, carregarSecoes: s.carregarSecoes });
+  assert.equal(t.mapa.get(T.CHAVE), guardado, 'nada gravado na subida');
+  t.ctl.abrir();
+  await espera();
+  assert.equal(t.no('es-titulo-medidas').textContent, 'A 800 × L 1200 × P 400');
+  assert.equal(t.mapa.get(T.CHAVE), guardado);
+  s.soltar();
+  await espera(); await espera();
+  assert.equal(t.no('es-titulo-medidas').textContent, 'A 800 × L 1200 × P 400');
+  assert.equal(t.no('es-msg').textContent, '');
+  assert.equal(t.mapa.get(T.CHAVE), guardado, 'sem folga de verdade: o rascunho não muda');
+  assert.equal(t.no('es-desfazer').disabled, true);
+});
+test('rascunho misto com folga real: ajusta e avisa só depois de a biblioteca carregar', async () => {
+  const guardado = E.serializar(mista({ folga: true }));
+  const s = secoesAdiadas();
+  const t = tela({ guardado: { montador_estrutura_rascunho: guardado }, secaoDe: s.secaoDe, carregarSecoes: s.carregarSecoes });
+  t.ctl.abrir();
+  await espera();
+  assert.equal(t.mapa.get(T.CHAVE), guardado);
+  assert.equal(t.no('es-msg').textContent, '');
+  s.soltar();
+  await espera(); await espera();
+  assert.equal(t.no('es-msg').textContent, 'Medidas ajustadas ao contorno das peças: 1200 → 1164 de largura');
+  assert.equal(t.no('es-titulo-medidas').textContent, 'A 800 × L 1164 × P 400');
+  assert.equal(t.rascunho().largura, 1164);
+});
+test('biblioteca de seções que falha: o rascunho abre como veio, sem ajuste e sem gravar', async () => {
+  const est = caixaPadrao();
+  for (const id of [3, 4, 10, 12]) est.barras.find(b => b.id === id).pos.x = { de: 'fim', mm: 36 };
+  const guardado = E.serializar(est);
+  const s = secoesAdiadas({ falhar: true });
+  const t = tela({ guardado: { montador_estrutura_rascunho: guardado }, carregarSecoes: s.carregarSecoes });
+  t.ctl.abrir();
+  await espera();
+  s.soltar();
+  await espera(); await espera();
+  assert.equal(t.mapa.get(T.CHAVE), guardado);
+  assert.equal(t.no('es-titulo-medidas').textContent, 'A 800 × L 1200 × P 400');
+  assert.equal(t.no('es-msg').textContent, '');
+});
+test('abrir da biblioteca com a biblioteca de seções que falhou: entra como veio, sem ajuste', async () => {
+  const salva = caixaPadrao();
+  for (const id of [3, 4, 10, 12]) salva.barras.find(b => b.id === id).pos.x = { de: 'fim', mm: 36 };
+  const biblioteca = { enviar: async (metodo, caminho) => (caminho === '/moveis/3'
+    ? { status: 200, json: { movel: { id: 3, nome: 'Estante', versao: 2, podeAlterar: true, tipo: 'estrutura', dados: salva } } }
+    : { status: 200, json: { moveis: [{ id: 3, nome: 'Estante', ativo: true, versao: 2, altura: 800, largura: 1200, profundidade: 400, podeAlterar: true }] } }) };
+  const t = tela({ biblioteca, carregarSecoes: () => Promise.reject(new Error('fora')) });
+  t.ctl.comecar();
+  await espera(); await espera();
+  t.clicar('es-biblioteca-inicio');
+  await espera();
+  t.botao('es-salvos', 'Abrir').disparar('click');
+  await espera();
+  assert.equal(t.no('es-msg').textContent, 'Cópia de “Estante” aberta.');
+  assert.equal(t.rascunho().largura, 1200);
+});

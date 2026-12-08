@@ -241,3 +241,38 @@ test('recusa: menor que as seções', () => {
     { ok: false, erro: 'A estrutura não cabe nessa medida: a barra nº 5 ficaria sem comprimento.' });
   assert.deepEqual(est, antes);
 });
+
+// barras de perfil só da biblioteca de seções (P) com montantes internos de seção digitada (Q): antes de a biblioteca
+// carregar, as barras P ficam sem medida; o ajuste não pode encolher a caixa só pelas barras Q
+const secaoP = { largura: 20, altura: 20, contorno: [[0, 0], [20, 0], [20, 20], [0, 20]], vazados: [] };
+const comBiblioteca = p => (p === 'P' ? secaoP : null);
+function mista() {
+  const est = E.novo({ altura: 800, largura: 1200, profundidade: 400, inicio: 'caixa', ligacao: '90', produto: 'P', acabamento: 'x' }, comBiblioteca).estrutura;
+  let r = E.inserirBarra(est, 'y', 300, 400, comBiblioteca); const a = r.id;
+  r = E.inserirBarra(r.estrutura, 'y', 900, 400, comBiblioteca); const b = r.id;
+  const m = copia(r.estrutura);
+  m.secoesDigitadas = { ...(m.secoesDigitadas || {}), Q: { largura: 20, altura: 20 } };
+  for (const id of [a, b]) barra(m, id).produto = 'Q';
+  return { est: m, internos: [a, b] };
+}
+test('ajuste: barra sem seção conhecida (sem medida) = nada muda; com a biblioteca, ajusta normal', () => {
+  const { est } = mista();
+  const antes = copia(est);
+  const r = E.ajustarAoContorno(est, semSecao);
+  assert.deepEqual(r, { ok: true, estrutura: est, mudou: [] });
+  assert.notEqual(r.estrutura, est, 'devolve uma cópia');
+  assert.deepEqual(est, antes, 'a entrada não muda');
+  assert.deepEqual(E.ajustarAoContorno(est, comBiblioteca).mudou, []);
+  // com folga de verdade e a biblioteca carregada, ajusta
+  for (const id of [3, 4, 10, 12]) barra(est, id).pos.x = { de: 'fim', mm: 36 };
+  assert.deepEqual(E.ajustarAoContorno(est, comBiblioteca).mudou, [{ campo: 'largura', de: 1200, para: 1164 }]);
+  assert.deepEqual(E.ajustarAoContorno(est, semSecao).mudou, [], 'sem a biblioteca, nem a folga real ajusta');
+});
+test('edição com barra sem seção conhecida não ajusta a caixa: arrastar um montante Q para fora não cresce', () => {
+  const { est, internos } = mista();
+  const r = E.mover(est, internos[1], 1500, 400, 20, true, semSecao);
+  assert.equal(r.estrutura.largura, 1200);
+  const comLib = E.mover(est, 4, 1310, 400, 20, true, comBiblioteca);
+  assert.equal(E.mover(est, 4, 1310, 400, 20, true, semSecao).estrutura.largura, 1200);
+  assert.ok(comLib.estrutura.largura > 1200, 'com a biblioteca, o arraste cresce a caixa');
+});

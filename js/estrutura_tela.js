@@ -104,6 +104,8 @@
     let partida = 'caixa';
     // aviso do ajuste do rascunho ao contorno das barras: aparece na primeira vez que a camada abre
     let avisoAoAbrir = '';
+    // estrutura (rascunho ou biblioteca) aberta antes de a biblioteca de seções carregar: o ajuste espera por ela
+    let ajustePendente = false;
 
     const atual = () => previa || (hist && hist.atual());
     const aviso = t => { no('es-msg').textContent = t || ''; };
@@ -124,11 +126,27 @@
     // estrutura aberta (biblioteca ou rascunho) vem ajustada ao contorno das barras; se o ajuste falhar, abre como veio
     function ajustado(est) {
       const a = Estrutura.ajustarAoContorno(est, secaoDe);
-      return a.ok ? { est: a.estrutura, texto: Movel.textoDoAjuste(a.mudou) } : { est, texto: '' };
+      const texto = a.ok && Movel && typeof Movel.textoDoAjuste === 'function' ? Movel.textoDoAjuste(a.mudou) : '';
+      return a.ok ? { est: a.estrutura, texto } : { est, texto: '' };
+    }
+    // sem a biblioteca de seções lida, o perfil que só tem desenho nela fica sem medida: nada se ajusta (nem se grava)
+    const secoesProntas = () => secoesLidas || typeof deps.carregarSecoes !== 'function';
+    const comoVeio = est => ({ est, texto: '' });
+    // a biblioteca de seções chegou: ajusta a estrutura que abriu antes dela (um passo no Desfazer se já houve edição)
+    function ajustarPendente() {
+      if (!ajustePendente || !hist) return;
+      ajustePendente = false;
+      const { est, texto } = ajustado(hist.atual());
+      if (!texto) return;
+      if (hist.podeDesfazer()) hist.aplicar(est); else hist = Estrutura.historico(est);
+      salvar();
+      if (no('es-camada').hidden) avisoAoAbrir = texto; else aviso(texto);
     }
     // estrutura vinda da biblioteca: um passo no Desfazer (sem estrutura em montagem, começa um histórico); devolve o aviso do ajuste
     function carregarEstrutura(lida) {
-      const { est, texto } = ajustado(lida);
+      const pronta = secoesProntas();
+      const { est, texto } = pronta ? ajustado(lida) : comoVeio(lida);
+      ajustePendente = !pronta;
       menu.fechar(); desarmar(); limparArraste();
       sel = null; modo = 'lista'; aviso(''); avisoAoAbrir = '';
       if (hist) hist.aplicar(est); else hist = Estrutura.historico(est);
@@ -197,6 +215,7 @@
         lendoSecoes = Promise.resolve().then(() => deps.carregarSecoes()).then(ok => {
           lendoSecoes = null;
           secoesLidas = ok !== false;
+          if (secoesLidas) ajustarPendente();
           return secoesLidas;
         }, () => { lendoSecoes = null; return false; });
       }
@@ -525,7 +544,7 @@
       if (!r.ok) return;
       r.estrutura.vinculo = Salvos.novoVinculo();
       menu.fechar(); desarmar(); limparArraste();
-      hist = Estrutura.historico(r.estrutura); sel = null; modo = 'lista'; noInicio = false; aviso('');
+      hist = Estrutura.historico(r.estrutura); sel = null; modo = 'lista'; noInicio = false; aviso(''); ajustePendente = false;
       guardar(CHAVE_TIPO, 'estrutura');
       atualizar(); salvar();
       if (cena && cena.zoom) cena.zoom(0);
@@ -605,7 +624,10 @@
     try { guardado = Estrutura.restaurar(ler(CHAVE)); } catch (_) { guardado = null; }
     if (guardado) {
       if (typeof guardado.estrutura.vinculo !== 'string') guardado.estrutura.vinculo = Salvos.novoVinculo();
-      const a = ajustado(guardado.estrutura);
+      // o ajuste espera a biblioteca de seções (se houver): antes dela, abre como veio e nada é gravado
+      const pronta = secoesProntas();
+      const a = pronta ? ajustado(guardado.estrutura) : comoVeio(guardado.estrutura);
+      ajustePendente = !pronta;
       hist = Estrutura.historico(a.est);
       // rascunho antigo (de antes das medidas elásticas) com folga vazia: já fica gravado ajustado
       if (a.texto) { avisoAoAbrir = a.texto; salvar(); }
