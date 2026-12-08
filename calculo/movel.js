@@ -315,12 +315,30 @@
   function mover(movel, id, x, y, tolerancia, semIma) {
     const p = pecaDe(movel, id);
     if (!p || p.tipo === 'fundo' || bloqueada(movel, id)) return { movel: copia(movel), guias: [] };
-    const solto = moverSemAjuste(movel, id, x, y, tolerancia, semIma);
-    // a trava compara com o móvel de entrada: erro criado pelo próprio arraste também desfaz o arraste
-    const a = ajustarAoContorno(solto.movel);
-    if (!a.ok || erroNovo(movel, a.movel)) return { movel: copia(movel), guias: [] };
-    const d = deslocamento(solto.movel, a.movel);
-    return { movel: a.movel, guias: solto.guias.map(g => ({ ...g, mm: g.mm + d[g.eixo] })) };
+    // a trava compara com o móvel de entrada: posição que cria erro (ou que o ajuste recusa) não vale
+    const tentar = (px, py, sem) => {
+      const solto = moverSemAjuste(movel, id, px, py, tolerancia, sem);
+      const a = ajustarAoContorno(solto.movel);
+      if (!a.ok || erroNovo(movel, a.movel)) return null;
+      const d = deslocamento(solto.movel, a.movel);
+      return { movel: a.movel, guias: solto.guias.map(g => ({ ...g, mm: g.mm + d[g.eixo] })) };
+    };
+    return tentar(x, y, semIma) || ultimaValida(movel, p, x, y, (px, py) => tentar(px, py, true)) || { movel: copia(movel), guias: [] };
+  }
+
+  // o alvo não vale: a peça para no ponto válido mais longe entre onde está e o alvo, no eixo dela (busca em mm
+  // inteiros; nunca volta pulando à origem). null se nem a posição atual vale
+  function ultimaValida(movel, p, x, y, tentar) {
+    const eixo = eixoDe(p.tipo), ponto = { x, y };
+    const em = v => tentar(eixo === 'x' ? v : x, eixo === 'y' ? v : y);
+    let lo = Math.round(centro(blocoDaPeca(movel, caixaDe(movel), p), eixo)), hi = Math.round(ponto[eixo]);
+    let melhor = em(lo);
+    if (!melhor) return null;
+    while (Math.abs(hi - lo) > 1) {
+      const meio = Math.round((lo + hi) / 2), r = em(meio);
+      if (r) { lo = meio; melhor = r; } else hi = meio;
+    }
+    return melhor;
   }
 
   function moverSemAjuste(movel, id, x, y, tolerancia, semIma) {
@@ -377,7 +395,16 @@
   // todas = leva junto as prateleiras do mesmo lado. id = cópia da peça pega (null se não foi criada).
   // fantasmas = onde cada cópia pretendida está (inclusive a que não será criada), para desenhar durante o arraste.
   function copiarArrastando(movel, id, todas, x, y, tolerancia, semIma) {
+    const p = pecaDe(movel, id);
+    const tentar = (px, py, sem) => copiarEm(movel, id, todas, px, py, tolerancia, sem);
+    const r = tentar(x, y, semIma);
+    if (r || !p) return r || copiarEm(movel, id, todas, x, y, tolerancia, semIma, true);
+    return ultimaValida(movel, p, x, y, (px, py) => tentar(px, py, true)) || copiarEm(movel, id, todas, x, y, tolerancia, semIma, true);
+  }
+  // null = a posição cria erro (ou o ajuste recusa); comNada = devolve "nada" em vez de null
+  function copiarEm(movel, id, todas, x, y, tolerancia, semIma, comNada) {
     const nada = (guias = [], fantasmas = []) => ({ movel: copia(movel), guias, id: null, ids: [], fantasmas });
+    if (comNada) return nada();
     const p = pecaDe(movel, id);
     if (!p || p.tipo === 'fundo' || bloqueada(movel, id)) return nada();
     const grupo = todas && p.tipo === 'prateleira' ? [id, ...prateleirasDoLado(movel, id).filter(i => i !== id && !bloqueada(movel, i))] : [id];
@@ -420,7 +447,7 @@
     m.pecas = m.pecas.filter(q => !novos.includes(q.id) || ids.includes(q.id));
     // a original copiada fica onde está: quem vai com a face é a cópia
     const a = ajustarAoContorno(m, grupo);
-    if (!a.ok || erroNovo(movel, a.movel)) return nada();
+    if (!a.ok || erroNovo(movel, a.movel)) return null;
     const d = deslocamento(m, a.movel);
     const anda = b => ({ ...b, x0: b.x0 + d.x, x1: b.x1 + d.x, y0: b.y0 + d.y, y1: b.y1 + d.y });
     return { movel: a.movel, guias: guias.map(g => ({ ...g, mm: g.mm + d[g.eixo] })), id: ids.includes(arrastada) ? arrastada : null, ids, fantasmas: fantasmas.map(anda) };

@@ -224,3 +224,23 @@ test('eixo que a casca não fecha: a peça arrastada para na caixa, sem erro (m�
   assert.deepEqual(M.resolver(c.movel).erros, []);
   assert.ok(c.movel.largura <= 10000);
 });
+test('arraste que criaria erro para na última posição válida, sem pular de volta', () => {
+  const m = M.apagar(M.junta(caixa(), 'tampo', 'porCima'), 2);   // sem lateral direita: base e fundo vão até a face
+  assert.equal(bloco(M.mover(m, 1, 790, 600, 10, true).movel, 1).x0, 781);
+  for (const x of [791, 5000]) {
+    const r = M.mover(m, 1, x, 600, 10, true).movel;
+    assert.ok(bloco(r, 1).x0 >= 781, `x ${x}: ${bloco(r, 1).x0}`);
+    assert.deepEqual(M.resolver(r).erros, [], `x ${x}`);
+  }
+  const c = M.copiarArrastando(m, 1, false, 5000, 600, 10, true);
+  assert.ok(c.id !== null, 'a cópia fica na última posição válida');
+  assert.ok(bloco(c.movel, c.id).x0 >= 781);
+  assert.deepEqual(M.resolver(c.movel).erros, []);
+});
+test('lateral puxada para dentro para onde a prateleira de comprimento fixo ainda cabe', () => {
+  const p = inserir(caixa(), 'prateleira', 400, 600);
+  const m = editar(p.movel, p.id, 'largura', '700');                 // 18..718
+  const r = M.mover(m, 2, 400, 600, 10, true).movel;
+  // a caixa encolhe até a prateleira ainda caber nela (x1 718), sem prender a lateral na origem
+  assert.deepEqual([bloco(r, 2).x0, r.largura, bloco(r, p.id).x1, M.resolver(r).erros], [700, 718, 718, []]);
+});
