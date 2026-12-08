@@ -170,6 +170,34 @@ test('inserir: recusa chapa quando outra ocupa toda a faixa livre', () => {
     erro: 'Não há espaço livre entre as peças para inserir esta chapa.'
   });
 });
+test('regressão: divisória ocupa o vão acima da prateleira com folga zero', () => {
+  const p = inserir(caixa(), 'prateleira', 400, 400);
+  const d = inserir(p.movel, 'divisoria', 400, 800);
+  const nova = bloco(d.movel, d.id);
+  assert.deepEqual([nova.x0, nova.y0, nova.y1], [391, 409, 1182]);
+  assert.deepEqual(M.ajustarAoContorno(d.movel).movel, d.movel);
+});
+test('regressão: editar posição recusa prateleiras coincidentes e aceita contato', () => {
+  const p = inserir(caixa(), 'prateleira', 400, 400);
+  const q = inserir(p.movel, 'prateleira', 400, 800);
+  assert.deepEqual(M.editar(q.movel, q.id, 'posicao', '391'), {
+    ok: false,
+    erro: `A peça nº ${q.id} ficaria sobre a peça nº ${p.id}.`
+  });
+  const encostada = editar(q.movel, q.id, 'posicao', '409');
+  assert.equal(bloco(encostada, q.id).y0, bloco(encostada, p.id).y1);
+});
+test('regressão: lateral na borda ocupada é recusada se não cabe no caixote', () => {
+  assert.deepEqual(M.inserir(caixa(), 'lateral', 5, 400), {
+    ok: false,
+    erro: 'Não há espaço livre entre as peças para inserir esta chapa.'
+  });
+  const vazio = M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'vazio' }).movel;
+  const primeira = inserir(vazio, 'lateral', 5, 400);
+  const segunda = inserir(primeira.movel, 'lateral', 5, 400);
+  const nova = bloco(segunda.movel, segunda.id);
+  assert.deepEqual([nova.x0, nova.x1], [18, 36]);
+});
 test('desfazer: volta passo a passo, até 50', () => {
   const h = M.historico(caixa());
   assert.equal(h.podeDesfazer(), false);

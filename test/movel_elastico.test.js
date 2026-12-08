@@ -230,7 +230,8 @@ test('posição da casca vai até a vizinha', () => {
   assert.deepEqual([r.largura, bloco(r, 2).x0, r.pecas[1].pos.mm], [427, 409, 0]);
 });
 test('inserir não cresce a caixa; prateleira continua limitada pelas laterais', () => {
-  const l = inserir(caixa(), 'lateral', 5000, 600);
+  const vazio = M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'vazio' }).movel;
+  const l = inserir(vazio, 'lateral', 5000, 600);
   assert.deepEqual([l.movel.largura, bloco(l.movel, l.id).x0], [800, 782]);
   const p = inserir(caixa(), 'prateleira', 400, 600);
   const r = M.mover(p.movel, p.id, -500, 600, 10, true).movel;

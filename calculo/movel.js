@@ -176,14 +176,18 @@
   const pecaDe = (movel, id) => movel.pecas.find(p => p.id === id);
 
   // peças que dividem a frente em volta do ponto (ignorar = peça que está sendo movida)
-  function vaoEm(movel, x, y, ignorar) {
-    const { blocos } = resolver(movel), ponto = { x, y };
+  function vaoEm(movel, x, y, ignorar, chapa, blocos = resolver(movel).blocos) {
+    const ponto = { x, y };
     const procura = (eixo, outro) => {
       let antes = null, depois = null;
       for (const b of blocos) {
         const p = pecaDe(movel, b.id);
-        if (!p || p.id === ignorar || !p.divideFrente || eixoDe(p.tipo) !== eixo) continue;
-        if (ponto[outro] < b[outro + '0'] || ponto[outro] > b[outro + '1']) continue;
+        if (!p || p.id === ignorar || eixoDe(p.tipo) !== eixo) continue;
+        if (chapa) {
+          if (!cruza(chapa, b, outro) || !cruza(chapa, b, 'z')) continue;
+        } else {
+          if (!p.divideFrente || ponto[outro] < b[outro + '0'] || ponto[outro] > b[outro + '1']) continue;
+        }
         if (centro(b, eixo) < ponto[eixo]) { if (!antes || b[eixo + '1'] > antes[eixo + '1']) antes = b; }
         else if (!depois || b[eixo + '0'] < depois[eixo + '0']) depois = b;
       }
@@ -219,8 +223,8 @@
   function inserir(movel, tipo, x, y) {
     if (!TIPOS.includes(tipo)) return falha('Peça desconhecida.');
     const m = copia(movel), caixa = caixaDe(m);
-    const vao = vaoEm(m, x, y);
     const p = peca(m, tipo, {});
+    const interna = INTERNAS.includes(tipo);
     if (tipo === 'lateral') p.pos.de = x < (caixa.x0 + caixa.x1) / 2 ? 'inicio' : 'fim';
     else if (tipo === 'tampo' || tipo === 'base') {
       p.pos.de = tipo === 'tampo' ? 'fim' : 'inicio';
@@ -228,34 +232,43 @@
       const esq = naPonta('inicio'), dir = naPonta('fim');
       p.ini = refDe(esq ? esq.id : 'caixa'); p.fim = refDe(dir ? dir.id : 'caixa');
     } else if (tipo === 'fundo') {
+      const vao = vaoEm(movel, x, y);
       p.ini = refDe(vao.esq); p.fim = refDe(vao.dir); p.ini2 = refDe(vao.baixo); p.fim2 = refDe(vao.cima);
-    } else {
-      esticar(p, vao);
-      const eixo = eixoDe(tipo), inicioEixo = eixo + '0', fimEixo = eixo + '1';
-      const travas = resolver(movel).blocos;
-      const faixa = limites(caixa, travas, eixo, true);
-      const minimo = faixa[0], maximo = faixa[1] - p.espessura;
-      if (maximo < minimo) return falha('Não há espaço livre entre as peças para inserir esta chapa.');
-      const desejado = (eixo === 'x' ? x : y) - p.espessura / 2;
-      const candidatos = [...new Set([minimo, maximo, desejado,
-        ...travas.flatMap(b => {
-          const inicio = b[inicioEixo], fim = b[fimEixo];
-          // Planos coincidentes exigem testar as posições inteiras vizinhas.
-          if (p.espessura === 0 && inicio === fim) return [inicio - 1, fim + 1];
-          return [inicio - p.espessura, fim];
-        })
-      ].map(v => Math.max(minimo, Math.min(maximo, v))))].sort((a, b) => Math.abs(a - desejado) - Math.abs(b - desejado));
-      const fundo = m.pecas.find(q => q.tipo === 'fundo');
-      let encaixou = false;
-      for (const inicio of candidatos) {
-        porPosicao(m, p, inicio, faixa);
-        const { b } = blocoDe(m, caixa, p, fundo);
-        if (travas.every(q => !interioresSeCruzam(b, q))) { encaixou = true; break; }
-      }
-      if (!encaixou) return falha('Não há espaço livre entre as peças para inserir esta chapa.');
     }
-    const a = ajustarAoContorno(m);
-    return a.ok ? { ok: true, movel: a.movel, id: p.id } : a;
+
+    const semEspaco = falha('Não há espaço livre entre as peças para inserir esta chapa.');
+    const eixo = eixoDe(tipo), inicioEixo = eixo + '0', fimEixo = eixo + '1';
+    const travas = resolver(movel).blocos;
+    const faixa = limites(caixa, travas, eixo, interna);
+    const minimo = faixa[0], maximo = faixa[1] - p.espessura;
+    if (maximo < minimo) return semEspaco;
+    const desejado = interna ? (eixo === 'x' ? x : y) - p.espessura / 2 : faixaDe(caixa, p)[0];
+    const candidatos = [...new Set([minimo, maximo, desejado,
+      ...travas.flatMap(b => {
+        const inicio = b[inicioEixo], fim = b[fimEixo];
+        // Para um plano, testa também as posições logo fora de cada face.
+        const faces = [inicio - p.espessura, fim];
+        return interna ? [...faces, ...faces.map(v => v - 1), ...faces.map(v => v + 1)] : faces;
+      })
+    ].map(v => limitar(Math.round(v), minimo, maximo)))].sort((a, b) => Math.abs(a - desejado) - Math.abs(b - desejado));
+    const fundo = m.pecas.find(q => q.tipo === 'fundo');
+    const antes = problemas(movel);
+    for (const inicio of candidatos) {
+      porPosicao(m, p, inicio, faixa);
+      if (interna) {
+        const chapa = blocoDe(m, caixa, p, fundo).b;
+        esticar(p, vaoEm(movel, x, y, null, chapa, travas));
+      }
+      const { b, comMedida } = blocoDe(m, caixa, p, fundo);
+      if (!comMedida || (tipo !== 'fundo' && travas.some(q => interioresSeCruzam(b, q)))) continue;
+      const a = ajustarAoContorno(m);
+      if (!a.ok || problemaNovo(antes, a.movel, p.id)) continue;
+      const blocos = resolver(a.movel).blocos, nova = blocos.find(q => q.id === p.id);
+      if (nova && blocos.every(q => q === nova || !interioresSeCruzam(nova, q))) {
+        return { ok: true, movel: a.movel, id: p.id };
+      }
+    }
+    return semEspaco;
   }
 
   // peça bloqueada (como o "freeze"): a lista de ids fica no móvel; as cópias nascem soltas
@@ -559,14 +572,14 @@
       if (!(v >= 1 && v <= max)) return falha(`A ${campo} vai de 1 a ${max} mm.`);
       p[segundo ? 'fim2' : 'fim'] = { mm: v };
     }
-    const a = ajustarEdicao(movel, m);
+    const a = ajustarEdicao(movel, m, id);
     return a.ok ? { ok: true, movel: a.movel } : a;
   }
 
-  function ajustarEdicao(antes, m) {
+  function ajustarEdicao(antes, m, id) {
     const a = ajustarAoContorno(m);
     if (!a.ok) return a;
-    const novo = problemaNovo(problemas(antes), a.movel);
+    const novo = problemaNovo(problemas(antes), a.movel, id);
     return novo ? falha(`A peça nº ${novo.id} ${novo.texto}.`) : a;
   }
 
@@ -668,16 +681,18 @@
     return { comErro: new Map(erros.map(e => [e.id, e.erro])), blocos: new Map(blocos.map(b => [b.id, b])) };
   }
   // primeiro problema de `depois` que não existia em `antes` (antes = problemas(...) já calculado): { id, texto } ou null
-  function problemaNovo(antes, depois) {
+  function problemaNovo(antes, depois, editada) {
     const { blocos, erros } = resolver(depois);
     const e = erros.find(x => antes.comErro.get(x.id) !== x.erro);
     if (e) return { id: e.id, texto: /sem medida/.test(e.erro) ? 'ficaria sem medida' : 'ficaria fora do móvel' };
     const pecas = blocos.filter(b => pecaDe(depois, b.id));
     const fixas = pecas.filter(b => comprimentoFixo(pecaDe(depois, b.id)));
-    for (const f of fixas) {
-      const outra = pecas.find(p => f.id !== p.id && sobrepoe(f, p) &&
-        !sobrepoe(antes.blocos.get(f.id), antes.blocos.get(p.id)));
-      if (outra) return { id: f.id, texto: `ficaria sobre a peça nº ${outra.id}` };
+    const candidatas = editada === undefined ? fixas
+      : new Set([...fixas, ...pecas.filter(b => b.id === editada), ...pecas]);
+    for (const atual of candidatas) {
+      const outra = pecas.find(p => atual.id !== p.id && sobrepoe(atual, p) &&
+        !sobrepoe(antes.blocos.get(atual.id), antes.blocos.get(p.id)));
+      if (outra) return { id: atual.id, texto: `ficaria sobre a peça nº ${outra.id}` };
     }
     return null;
   }
