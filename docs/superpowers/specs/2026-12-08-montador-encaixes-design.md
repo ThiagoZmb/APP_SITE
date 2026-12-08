@@ -64,6 +64,7 @@ Hoje só o tampo e a base têm "Montagem" (entre as laterais ou por cima/por bai
 - Como representar a peça coberta dividida em duas (decisão do encontro em T, seção 7) sem quebrar a seleção, a cópia e a biblioteca.
 - Atualizar `docs/regras/montador-movel.md` e o resumo do CLAUDE.md.
 
-## 9. Pergunta em aberto para o dono
+## 9. Decisões depois da aprovação
 
-- **Rodapé × lateral "lateral passa"** (lateral até o chão): a lateral desce até o chão cobrindo o lado do rodapé. A altura total (A) do móvel passa a contar o rodapé nesse caso, ou continua sem ele (regra atual "o rodapé nunca entra em medida") e só a lateral fica mais comprida?
+- Desenho aprovado pelo dono em 2026-12-08.
+- **Rodapé × lateral "lateral passa"** (decisão minha, o dono não respondeu): a altura total (A) continua sem o rodapé (regra atual "o rodapé nunca entra em medida"); só a lateral fica mais comprida, descendo a altura do rodapé até o chão, e o rodapé encurta entre as laterais. Se o dono quiser o contrário, é uma troca localizada.
