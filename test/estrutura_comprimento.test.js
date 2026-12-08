@@ -58,8 +58,11 @@ test('definirComprimento: vírgula ou ponto, arredonda a 0,1 mm', () => {
 
 test('definirComprimento: maior que a caixa, zero ou texto é recusado sem mudar nada', () => {
   const est = caixa();
-  assert.deepEqual(E.definirComprimento(est, 5, '1181', semSecao), { ok: false, erro: 'O comprimento passa da estrutura: no máximo 1180 mm a partir do início da barra.' });
-  assert.equal(E.definirComprimento(est, 5, '1180', semSecao).ok, true);
+  // medidas elásticas (2026-12-08): passar do vão não é recusado; a face do fim anda junto
+  const r1181 = E.definirComprimento(est, 5, '1181', semSecao);
+  assert.deepEqual([r1181.ok, r1181.estrutura.largura], [true, 1221]);
+  // medidas elásticas (2026-12-08): 1180 também empurra a face
+  assert.equal(E.definirComprimento(est, 5, '1180', semSecao).estrutura.largura, 1220);
   for (const v of ['0', '-5', 'abc', '1,2,3']) assert.equal(E.definirComprimento(est, 5, v, semSecao).ok, false, v);
   // bloqueada não edita
   assert.deepEqual(E.definirComprimento(E.bloquear(est, 5), 5, '500', semSecao), { ok: false, erro: 'Barra bloqueada: desbloqueie antes de mudar.' });
@@ -115,11 +118,11 @@ test('painel: campo Comprimento (mm) mostra o atual; 500 fixa; Automático volta
   assert.ok(t.textos().includes('500 mm'));                    // corte em Dados
   assert.ok(t.botao('Automático'));
   // maior que a caixa: recusado, o texto digitado fica e o motivo aparece junto do campo
-  t.mudar(t.campo('Comprimento (mm)'), '5000');
+  t.mudar(t.campo('Comprimento (mm)'), '9999'); // medidas elásticas (2026-12-08)
   assert.equal(t.estado.aplicados.at(-1).ok, false);
   t.ctl.mostrar('peca');
-  assert.equal(t.campo('Comprimento (mm)').value, '5000');
-  assert.ok(t.textos().includes('O comprimento passa da estrutura: no máximo 1180 mm a partir do início da barra.'));
+  assert.equal(t.campo('Comprimento (mm)').value, '9999'); // medidas elásticas (2026-12-08)
+  assert.ok(t.textos().includes('A estrutura passaria de 10000 mm.')); // medidas elásticas (2026-12-08)
   assert.equal(t.estado.est.barras.find(b => b.id === 5).comprimento, 500);
   // Automático
   t.botao('Automático').disparar('click');

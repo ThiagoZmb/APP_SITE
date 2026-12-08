@@ -153,7 +153,7 @@
         } else {
           const s = (e.secoesDigitadas && e.secoesDigitadas[produto]) || {};
           const valores = { altura: s.altura, largura: s.largura };
-          const digitar = () => aplicar(Estrutura.digitarSecao(est(), produto, { largura: valores.largura, altura: valores.altura }));
+          const digitar = () => aplicar(Estrutura.digitarSecao(est(), produto, { largura: valores.largura, altura: valores.altura }, ctx.secaoDe));
           entrada(alvo, 'Altura', s.altura, v => { valores.altura = v; digitar(); });
           entrada(alvo, 'Largura', s.largura, v => { valores.largura = v; digitar(); });
         }
@@ -181,8 +181,8 @@
       // giro, virar e ligações
       alvo.appendChild(elem('h4', '', 'Posição'));
       dado(alvo, 'Giro', `${b.giro || 0}°`);
-      botao(alvo, 'Girar 90°', () => aplicar(Estrutura.girar(est(), b.id)));
-      marca(alvo, 'Espelhar', b.virar === true, () => aplicar(Estrutura.virar(est(), b.id)));
+      botao(alvo, 'Girar 90°', () => aplicar(Estrutura.girar(est(), b.id, ctx.secaoDe)));
+      marca(alvo, 'Espelhar', b.virar === true, () => aplicar(Estrutura.virar(est(), b.id, ctx.secaoDe)));
       escolha(alvo, 'Ligação no início', LIGACOES, b.ini && b.ini.ligacao, v => aplicar(Estrutura.mudarLigacao(est(), b.id, 'ini', v, ctx.secaoDe)));
       escolha(alvo, 'Ligação no fim', LIGACOES, b.fim && b.fim.ligacao, v => aplicar(Estrutura.mudarLigacao(est(), b.id, 'fim', v, ctx.secaoDe)));
       // dados

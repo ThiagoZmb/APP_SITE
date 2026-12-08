@@ -231,10 +231,11 @@
     return { ok: true, secao: { largura: sl, altura: sa } };
   }
 
-  // coloca a barra com a face de baixo/esquerda/trás em "inicio" (mm da caixa), dentro da caixa, mantendo o "de"
-  function posicionar(est, b, eixo, inicio, med) {
+  // coloca a barra com a face de baixo/esquerda/trás em "inicio" (mm da caixa), mantendo o "de": dentro da caixa, ou
+  // com livre = true, em qualquer lugar até onde a estrutura chegaria a MEDIDA_MAX (o ajuste ao contorno vem depois)
+  function posicionar(est, b, eixo, inicio, med, livre = false) {
     const dim = dimDe(est)[eixo];
-    const s = limitar(Math.round(inicio), 0, dim - med);
+    const s = livre ? limitar(Math.round(inicio), dim - MEDIDA_MAX, MEDIDA_MAX - med) : limitar(Math.round(inicio), 0, dim - med);
     const de = b.pos[eixo] && b.pos[eixo].de === 'fim' ? 'fim' : 'inicio';
     b.pos[eixo] = { de, mm: de === 'fim' ? dim - s - med : s };
   }
@@ -299,7 +300,7 @@
     m.barras.push(b);
     const r = resolver(m, secaoDe), linha = linhaDe(r.barras.find(q => q.id === b.id), eixo);
     for (const p of PONTAS) b[p].ref = apoio(r, eixo, linha, p, ponto[eixo], [b.id]);
-    return { ok: true, estrutura: m, id: b.id };
+    return ajustado({ ok: true, estrutura: m, id: b.id }, secaoDe);
   }
 
   const bloqueada = (est, id) => (est.bloqueadas || []).includes(id);
@@ -311,13 +312,31 @@
   }
   function desbloquearTudo(est) { const m = copia(est); delete m.bloqueadas; return m; }
 
-  // Núcleo de mover: alvo = { x?, y?, z? } (centro desejado), só nos eixos dados. As barras presas a ela acompanham.
-  //  - eixo cruzado (u, v): a barra anda inteira, dentro da caixa, com ímã na caixa e nas faces/centros das outras barras;
+  // por onde a barra anda no eixo (cruzado a ela): até a vizinha paralela mais próxima que se sobrepõe nos outros dois eixos
+  // (a regra de folgas); do lado sem vizinha, até onde a estrutura chegaria a MEDIDA_MAX; num eixo que as barras não
+  // fecham, até a caixa (ela não cresceria). [lo, hi] = onde as faces da barra podem chegar
+  function limitesLivres(est, r, b, eixo) {
+    const atual = r.barras.find(q => q.id === b.id), outros = EIXOS.filter(a => a !== eixo);
+    const sobra = contornoDasBarras(r, eixo) ? MEDIDA_MAX - dimDe(est)[eixo] : 0;
+    let lo = Math.min(r.caixa[eixo + '0'] - sobra, atual[eixo + '0']), hi = Math.max(r.caixa[eixo + '1'] + sobra, atual[eixo + '1']);
+    for (const q of r.barras) {
+      if (q.id === b.id || q.eixo !== b.eixo || !temMedida(q)) continue;
+      if (!outros.every(a => q[a + '0'] < atual[a + '1'] && atual[a + '0'] < q[a + '1'])) continue;
+      if (q[eixo + '1'] <= atual[eixo + '0']) lo = Math.max(lo, q[eixo + '1']);
+      else if (q[eixo + '0'] >= atual[eixo + '1']) hi = Math.min(hi, q[eixo + '0']);
+    }
+    return [lo, hi];
+  }
+
+  // Núcleo de mover, sem o ajuste: alvo = { x?, y?, z? } (centro desejado), só nos eixos dados.
+  //  - eixo cruzado (u, v): a barra anda inteira, livre (limitesLivres, pode passar da face), com ímã na caixa e nas
+  //    faces/centros das outras barras;
   //  - eixo da própria barra: o comprimento vem dos apoios, então ela vai de vão em vão: as pontas se prendem de novo
   //    aos apoios em volta do centro pedido (como inserirBarra), sem ímã; sem apoio, a face da caixa (nunca sai dela).
-  function moverNosEixos(est, id, alvo, eixos, tolerancia, semIma, secaoDe) {
+  // As pontas das presas a ela se prendem de novo só depois do ajuste ao contorno (assentar).
+  function moverSolto(est, id, alvo, eixos, tolerancia, semIma, secaoDe) {
     const m = copia(est), b = barraDe(m, id), guias = [];
-    if (!b || bloqueada(m, id)) return { estrutura: m, guias };
+    if (!b) return { estrutura: m, guias };
     const r = resolver(m, secaoDe), atual = r.barras.find(q => q.id === id);
     if (!temMedida(atual)) return { estrutura: m, guias };
     const dim = dimDe(m), presas = presasA(m, id);
@@ -325,7 +344,7 @@
     const outras = r.barras.filter(q => q.id !== id && !presas.includes(q.id) && temMedida(q));
     for (const a of eixos) {
       if (a === b.eixo || !Number.isFinite(alvo[a])) continue;
-      const med = atual[a + '1'] - atual[a + '0'];
+      const med = atual[a + '1'] - atual[a + '0'], [lo, hi] = limitesLivres(m, r, b, a);
       let inicio = alvo[a] - med / 2;
       if (!semIma) {
         const candidatos = [0, dim[a], dim[a] / 2, ...outras.flatMap(q => [q[a + '0'], q[a + '1'], centroDe(q, a)])];
@@ -335,13 +354,77 @@
           const d = g.preso === null ? Infinity : Math.abs(g.preso - inicio - desvio);
           if (d < Infinity && (!melhor || d < melhor.d)) melhor = { d, inicio: g.preso - desvio, mm: g.preso };
         }
-        if (melhor) { inicio = melhor.inicio; if (inicio >= 0 && inicio + med <= dim[a]) guias.push({ eixo: a, mm: melhor.mm }); }
+        // o limite vale mais que o ímã: guia de um ponto que a barra não pode alcançar não aparece
+        if (melhor) { inicio = melhor.inicio; if (inicio >= lo && inicio + med <= hi) guias.push({ eixo: a, mm: melhor.mm }); }
       }
-      posicionar(m, b, a, inicio, med);
+      posicionar(m, b, a, limitar(inicio, lo, hi - med), med, true);
     }
     if (eixos.includes(b.eixo) && Number.isFinite(alvo[b.eixo])) vaoNoEixo(m, b, alvo[b.eixo], [id, ...presas], secaoDe);
-    reencaixar(m, [id, ...presas], secaoDe);
     return { estrutura: m, guias };
+  }
+
+  // problemas de uma estrutura: barras com erro no resolver e barras de comprimento fixo sobrepostas a outra barra
+  // (menos as que se prendem uma à outra, que se encostam ou cruzam no canto)
+  function problemas(est, secaoDe) {
+    const r = resolver(est, secaoDe), sobre = new Set();
+    const presa = (a, c) => PONTAS.some(p => (a[p] && a[p].ref === c.id) || (c[p] && c[p].ref === a.id));
+    for (const f of r.barras) {
+      const bf = barraDe(est, f.id);
+      if (!temMedida(f) || comprimentoFixo(bf) === null) continue;
+      for (const q of r.barras) {
+        if (q.id === f.id || !temMedida(q) || presa(bf, barraDe(est, q.id))) continue;
+        if (EIXOS.every(a => f[a + '0'] < q[a + '1'] && q[a + '0'] < f[a + '1'])) sobre.add(f.id + ':' + q.id);
+      }
+    }
+    return { comErro: new Set(r.barras.filter(q => q.erro).map(q => q.id)), sobre };
+  }
+  // há problema em `depois` que não existia em `antes` (= problemas(...) já calculado)?
+  function problemaNovo(antes, depois, secaoDe) {
+    const d = problemas(depois, secaoDe);
+    return [...d.comErro].some(i => !antes.comErro.has(i)) || [...d.sobre].some(k => !antes.sobre.has(k));
+  }
+
+  // termina um arraste: ajusta a caixa ao contorno (fixas = ficam paradas na tela mesmo encostadas), prende de novo as
+  // pontas da barra e das presas a ela, e confere com a estrutura de entrada. null = a posição não vale
+  function assentar(solto, id, fixas, antes, secaoDe) {
+    const a = ajustar(solto.estrutura, secaoDe, fixas);
+    if (!a.ok) return null;
+    reencaixar(a.estrutura, [id, ...presasA(a.estrutura, id)], secaoDe);
+    const b = ajustar(a.estrutura, secaoDe, fixas);
+    if (!b.ok || problemaNovo(antes, b.estrutura, secaoDe)) return null;
+    const origem = e => a.origem[e] + b.origem[e];
+    return { estrutura: b.estrutura, origem, guias: solto.guias.map(g => ({ ...g, mm: g.mm + origem(g.eixo) })) };
+  }
+
+  // o alvo não vale: a barra para no ponto válido mais longe entre onde está e o alvo (busca na reta, de 1 em 1 mm;
+  // nunca volta pulando à origem). null se nem a posição atual vale
+  function ultimaValida(est, id, alvo, eixos, tentar, secaoDe) {
+    const rb = resolver(est, secaoDe).barras.find(q => q.id === id);
+    const usados = eixos.filter(a => Number.isFinite(alvo[a]));
+    const de = Object.fromEntries(usados.map(a => [a, centroDe(rb, a)]));
+    const em = t => tentar(Object.fromEntries(usados.map(a => [a, de[a] + t * (alvo[a] - de[a])])));
+    const dist = Math.max(0, ...usados.map(a => Math.abs(alvo[a] - de[a])));
+    let melhor = em(0), lo = 0, hi = 1;
+    if (!melhor) return null;
+    while ((hi - lo) * dist > 1) {
+      const meio = (lo + hi) / 2, r = em(meio);
+      if (r) { lo = meio; melhor = r; } else hi = meio;
+    }
+    return melhor;
+  }
+
+  // mover: as barras presas a ela acompanham; a caixa segue o contorno (a face que a barra passa anda junto).
+  // Posição que cria pendência ou sobreposição nova (ou que o ajuste recusa) não vale: para na última válida.
+  function moverNosEixos(est, id, alvo, eixos, tolerancia, semIma, secaoDe) {
+    const nada = () => ({ estrutura: copia(est), guias: [] });
+    const b = barraDe(est, id);
+    if (!b || bloqueada(est, id) || !temMedida(resolver(est, secaoDe).barras.find(q => q.id === id))) return nada();
+    const antes = problemas(est, secaoDe);
+    const tentar = (a, sem) => {
+      const r = assentar(moverSolto(est, id, a, eixos, tolerancia, sem, secaoDe), id, null, antes, secaoDe);
+      return r && { estrutura: r.estrutura, guias: r.guias };
+    };
+    return tentar(alvo, semIma) || ultimaValida(est, id, alvo, eixos, a => tentar(a, true), secaoDe) || nada();
   }
 
   // barra no próprio eixo: prende as pontas aos apoios do vão (entre duas barras que cruzam a linha dela, ou a caixa)
@@ -386,25 +469,38 @@
 
   // arrastar copiando: a original fica. (x, y) = centro da cópia. Cópia exatamente sobre uma barra igual não é criada.
   function copiarArrastando(est, id, x, y, tolerancia, semIma, secaoDe) {
-    return copiarCom(est, id, (base, cid) => mover(base, cid, x, y, tolerancia, semIma, secaoDe), secaoDe);
+    const b = barraDe(est, id);
+    return copiarCom(est, id, { x, y }, b ? MOVE[b.eixo] : [], tolerancia, semIma, secaoDe);
   }
   // copiar pela seta do gizmo: a cópia anda só no eixo dado
   function copiarNoEixo(est, id, eixo, mm, tolerancia, semIma, secaoDe) {
-    return copiarCom(est, id, (base, cid) => moverNoEixo(base, cid, eixo, mm, tolerancia, semIma, secaoDe), secaoDe);
+    if (!EIXOS.includes(eixo)) return copiarCom(est, null, {}, [], tolerancia, semIma, secaoDe);
+    return copiarCom(est, id, { [eixo]: mm }, [eixo], tolerancia, semIma, secaoDe);
   }
-  function copiarCom(est, id, andar, secaoDe) {
+  function copiarCom(est, id, alvo, eixos, tolerancia, semIma, secaoDe) {
+    const b = barraDe(est, id), antes = b && !bloqueada(est, id) ? problemas(est, secaoDe) : null;
+    const tentar = (a, sem) => copiarEm(est, id, a, eixos, tolerancia, sem, secaoDe, antes);
+    const r = tentar(alvo, semIma);
+    if (r || !antes) return r || copiarEm(est, id, alvo, eixos, tolerancia, semIma, secaoDe, null);
+    return ultimaValida(est, id, alvo, eixos, a => tentar(a, true), secaoDe) || copiarEm(est, id, alvo, eixos, tolerancia, semIma, secaoDe, null);
+  }
+  // null = a posição cria problema novo (ou o ajuste recusa); antes = problemas(est), ou null para devolver "nada"
+  function copiarEm(est, id, alvo, eixos, tolerancia, semIma, secaoDe, antes) {
     const nada = (guias = [], fantasmas = []) => ({ estrutura: copia(est), guias, id: null, ids: [], fantasmas });
-    const b = barraDe(est, id);
-    if (!b || bloqueada(est, id)) return nada();
-    const base = copia(est), c = { ...copia(b), id: base.proximoId++ };
+    if (!antes) return nada();
+    const b = barraDe(est, id), base = copia(est), c = { ...copia(b), id: base.proximoId++ };
     base.barras.push(c);
-    const movida = andar(base, c.id), m = movida.estrutura;
+    const movida = moverSolto(base, c.id, alvo, eixos, tolerancia, semIma, secaoDe), m = movida.estrutura;
     const r = resolver(m, secaoDe), f = r.barras.find(q => q.id === c.id);
     const fantasmas = temMedida(f) ? [f] : [];
     if (!temMedida(f)) return nada(movida.guias, fantasmas);
     const igual = r.barras.some(q => q.id !== c.id && mesmaCaixa(q, f) && barraDe(m, q.id).produto === c.produto);
     if (igual) return nada(movida.guias, fantasmas);
-    return { estrutura: m, guias: movida.guias, id: c.id, ids: [c.id], fantasmas };
+    // a original copiada fica onde está na tela: quem vai com a face é a cópia
+    const a = assentar(movida, c.id, [id], antes, secaoDe);
+    if (!a) return null;
+    const anda = q => Object.assign({}, q, ...EIXOS.map(e => ({ [e + '0']: q[e + '0'] + a.origem(e), [e + '1']: q[e + '1'] + a.origem(e) })));
+    return { estrutura: a.estrutura, guias: a.guias, id: c.id, ids: [c.id], fantasmas: fantasmas.map(anda) };
   }
 
   // cópia deslocada de 100 mm no eixo em que a barra anda, limitada à caixa (como Movel.duplicar, a cópia nasce solta)
@@ -419,7 +515,7 @@
       posicionar(m, c, a, rb[a + '0'] + 100, rb[a + '1'] - rb[a + '0']);
       reencaixar(m, [c.id], secaoDe);
     }
-    return { estrutura: m, id: c.id };
+    return { estrutura: ajustadoOuNao(m, secaoDe), id: c.id };
   }
 
   // apagar: as pontas presas à apagada vão para o próximo apoio além dela (ou a caixa);
@@ -441,7 +537,7 @@
     m.barras = m.barras.filter(p => p.id !== id);
     for (const v of m.vidros || []) if (v.quadro && Array.isArray(v.quadro.barras) && v.quadro.barras.includes(id)) v.quadro = null;
     for (const l of m.leds || []) if (Array.isArray(l.barras)) l.barras = l.barras.filter(i => i !== id);
-    return { ok: true, estrutura: m };
+    return { ok: true, estrutura: ajustadoOuNao(m, secaoDe) };
   }
 
   function mudarBarra(est, id, f) {
@@ -451,8 +547,11 @@
     f(b);
     return { ok: true, estrutura: m };
   }
-  const girar = (est, id) => mudarBarra(est, id, b => { b.giro = ((GIROS.includes(b.giro) ? b.giro : 0) + 90) % 360; });
-  const virar = (est, id) => mudarBarra(est, id, b => { b.virar = b.virar !== true; });
+  // girar e virar mudam a seção na tela, então a caixa segue o contorno; sem secaoDe (chamada antiga) não se ajusta,
+  // porque sem a biblioteca as barras dela ficariam sem medida e a caixa encolheria sem motivo
+  const seAjusta = (res, secaoDe) => typeof secaoDe === 'function' ? ajustado(res, secaoDe) : res;
+  const girar = (est, id, secaoDe) => seAjusta(mudarBarra(est, id, b => { b.giro = ((GIROS.includes(b.giro) ? b.giro : 0) + 90) % 360; }), secaoDe);
+  const virar = (est, id, secaoDe) => seAjusta(mudarBarra(est, id, b => { b.virar = b.virar !== true; }), secaoDe);
 
   function trocarProduto(est, ids, produto, acabamento, secaoDigitada, secaoDe) {
     const prod = typeof produto === 'string' ? produto.trim() : '';
@@ -469,17 +568,17 @@
     }
     const acab = acabamento === undefined || acabamento === null ? null : String(acabamento);
     for (const b of lista) { b.produto = prod; b.acabamento = acab; }
-    return { ok: true, estrutura: m };
+    return ajustado({ ok: true, estrutura: m }, secaoDe);
   }
 
-  function digitarSecao(est, produto, secao) {
+  function digitarSecao(est, produto, secao, secaoDe) {
     const prod = typeof produto === 'string' ? produto.trim() : '';
     if (!prod) return falha('Escolha o perfil.');
     const s = secaoValida(prod, secao);
     if (!s.ok) return s;
     const m = copia(est);
     m.secoesDigitadas[prod] = s.secao;
-    return { ok: true, estrutura: m };
+    return seAjusta({ ok: true, estrutura: m }, secaoDe);
   }
 
   // muda a ligação de uma ponta e a de UMA outra barra no mesmo canto: a barra a que a ponta está presa; se a ponta está
@@ -510,23 +609,39 @@
       achados.sort((a, d) => (a.c.eixo === 'z') - (d.c.eixo === 'z') || a.c.id - d.c.id);
       if (achados.length) { const { c, k } = achados[0]; c[k] = { ref: id, ligacao: lig }; }
     }
-    return { ok: true, estrutura: m };
+    return ajustado({ ok: true, estrutura: m }, secaoDe);
   }
 
   // comprimento da barra digitado nas Propriedades: fixa o comprimento externo, mantém a ponta de início e estica ou
   // encurta a do fim no próprio eixo. Vazio = volta ao automático (os apoios, que nunca são apagados).
-  // Até 0,1 mm (vírgula ou ponto); maior que zero e sem passar da medida da estrutura a partir do início.
+  // Até 0,1 mm (vírgula ou ponto), maior que zero. Passar da face não é recusado: a face do fim anda (opção A).
+  //  - vão = o corte automático da barra (do início dela até o apoio do fim);
+  //  - apoio do fim na face (a caixa, ou uma barra encostada na face do fim, que anda junto): a face anda o que passar
+  //    do vão, para a barra continuar encontrando o apoio;
+  //  - senão (apoio no meio): a face só anda o que passar dela.
+  // A estrutura que passaria de MEDIDA_MAX é recusada sem mudar nada.
   function definirComprimento(est, id, texto, secaoDe) {
     if (!barraDe(est, id)) return falha('Barra não encontrada.');
     if (bloqueada(est, id)) return falha('Barra bloqueada: desbloqueie antes de mudar.');
-    if (texto === null || texto === undefined || String(texto).trim() === '') return mudarBarra(est, id, b => { delete b.comprimento; });
+    if (texto === null || texto === undefined || String(texto).trim() === '') return ajustado(mudarBarra(est, id, b => { delete b.comprimento; }), secaoDe);
     const v = decimalMm(texto);
     if (!(v > 0)) return falha('Informe o comprimento da barra em mm (número maior que zero, até uma casa decimal).');
     const b = barraDe(est, id), rb = resolver(est, secaoDe).barras.find(q => q.id === id);
     if (!temMedida(rb)) return falha('A barra está sem medida: resolva a pendência antes de fixar o comprimento.');
-    const max = Math.round((dimDe(est)[b.eixo] - rb[b.eixo + '0']) * 10) / 10;
-    if (v > max) return falha(`O comprimento passa da estrutura: no máximo ${String(max).replace('.', ',')} mm a partir do início da barra.`);
-    return mudarBarra(est, id, x => { x.comprimento = v; });
+    const e = b.eixo, dim = dimDe(est)[e], auto = copia(est);
+    delete barraDe(auto, id).comprimento;
+    const ra = resolver(auto, secaoDe).barras.find(q => q.id === id), vao = ra[e + '1'] - ra[e + '0'];
+    // apoio que o resolver trata como a caixa (caixa, inexistente ou paralela) também é a face
+    const ref = b.fim && b.fim.ref, apoioFim = ref === 'caixa' ? null : barraDe(est, ref);
+    const naFace = !apoioFim || apoioFim.eixo === e ||
+      (!!apoioFim.pos && !!apoioFim.pos[e] && apoioFim.pos[e].de === 'fim' && apoioFim.pos[e].mm === 0);
+    // arredonda para fora: a caixa fica em mm inteiros e a barra nunca passa dela
+    const d = Math.max(0, Math.ceil(Math.round((naFace ? v - vao : rb[e + '0'] + v - dim) * 10) / 10));
+    if (dim + d > MEDIDA_MAX) return falha(`A estrutura passaria de ${MEDIDA_MAX} mm.`);
+    const m = copia(est);
+    if (d) crescerNaFace(m, e, 'fim', d);
+    barraDe(m, id).comprimento = v;
+    return ajustado({ ok: true, estrutura: m }, secaoDe);
   }
 
   function redimensionar(est, medidas, secaoDe) {
@@ -547,11 +662,12 @@
   // a face `lado` ('inicio' | 'fim') do eixo anda d mm (negativo = encolhe); MUDA `m`. As barras que não correm nesse
   // eixo e estão ancoradas naquele lado com mm ≠ 0 ficam paradas na tela; as encostadas (mm 0) vão junto com a face;
   // as pontas presas à caixa ou a essas barras esticam sozinhas no resolver
-  function crescerNaFace(m, eixo, lado, d) {
+  // fixas = ids que ficam parados na tela mesmo encostados (a original de uma cópia arrastada)
+  function crescerNaFace(m, eixo, lado, d, fixas) {
     m[MEDIDA_DO_EIXO[eixo]] += d;
     for (const b of m.barras) {
       const p = b.eixo !== eixo && b.pos && b.pos[eixo];
-      if (p && p.de === lado && p.mm !== 0) p.mm += d;
+      if (p && p.de === lado && (p.mm !== 0 || (fixas && fixas.includes(b.id)))) p.mm += d;
     }
   }
 
@@ -572,7 +688,12 @@
   // a caixa passa a ser o contorno das barras nos três eixos. Arredonda para fora (o comprimento fixo vai a 0,1 mm),
   // para nenhuma barra sobrar fora da caixa. Recusa sem mudar nada se passar de MEDIDA_MAX ou se criar pendência nova.
   function ajustarAoContorno(est, secaoDe) {
-    const m = copia(est);
+    const a = ajustar(est, secaoDe);
+    return a.ok ? { ok: true, estrutura: a.estrutura, mudou: a.mudou } : a;
+  }
+  // o ajuste, com as barras fixas na tela e quanto a origem de cada eixo andou (crescer pelo início desloca as coordenadas)
+  function ajustar(est, secaoDe, fixas) {
+    const m = copia(est), origem = { x: 0, y: 0, z: 0 };
     for (const eixo of EIXOS) {
       for (let passada = 0; passada < 3; passada++) {
         const c = contornoDasBarras(resolver(m, secaoDe), eixo);
@@ -580,8 +701,8 @@
         const dec = v => Math.round(v * 10) / 10;
         const d0 = -Math.floor(dec(c[0])), d1 = Math.ceil(dec(c[1])) - m[MEDIDA_DO_EIXO[eixo]];
         if (!d0 && !d1) break;
-        if (d1) crescerNaFace(m, eixo, 'fim', d1);
-        if (d0) crescerNaFace(m, eixo, 'inicio', d0);
+        if (d1) crescerNaFace(m, eixo, 'fim', d1, fixas);
+        if (d0) { crescerNaFace(m, eixo, 'inicio', d0, fixas); origem[eixo] += d0; }
       }
     }
     const campos = ['altura', 'largura', 'profundidade'];
@@ -594,8 +715,16 @@
       return falha(`A estrutura não se ajusta ao contorno: a barra nº ${nova.id} ${texto}.`);
     }
     const mudou = campos.filter(c => m[c] !== est[c]).map(c => ({ campo: c, de: est[c], para: m[c] }));
-    return { ok: true, estrutura: m, mudou };
+    return { ok: true, estrutura: m, mudou, origem };
   }
+  // fim das edições: { ok, estrutura } com a caixa no contorno; se o ajuste recusar, a edição é recusada com o motivo dele
+  function ajustado(res, secaoDe) {
+    if (!res.ok) return res;
+    const a = ajustarAoContorno(res.estrutura, secaoDe);
+    return a.ok ? { ...res, estrutura: a.estrutura } : a;
+  }
+  // duplicar e apagar: se o ajuste falhar (impossível na prática), fica sem ajuste
+  const ajustadoOuNao = (m, secaoDe) => { const a = ajustarAoContorno(m, secaoDe); return a.ok ? a.estrutura : m; };
 
   // cotas: da barra até a vizinha paralela de cada lado, no eixo em que ela anda (profundidade: x)
   function folgas(est, id, secaoDe) {
@@ -624,7 +753,7 @@
     const d = Math.min(v, f.antes + f.depois);
     posicionar(m, b, f.eixo, qual === 'depois' ? f.limite1 - d - med : f.limite0 + d, med);
     reencaixar(m, [id, ...presasA(m, id)], secaoDe);
-    return { ok: true, estrutura: m, ajustada: d === v ? null : d };
+    return ajustado({ ok: true, estrutura: m, ajustada: d === v ? null : d }, secaoDe);
   }
 
   // rascunho: { versao: 1, estrutura }

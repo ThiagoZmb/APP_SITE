@@ -236,8 +236,8 @@
       const achada = id === null ? null : Paineis.acharPeca(est, id);
       const alvo = achada ? id : null;
       const acoes = {
-        girar: () => tentar(Estrutura.girar(hist.atual(), alvo)),
-        virar: () => tentar(Estrutura.virar(hist.atual(), alvo)),
+        girar: () => tentar(Estrutura.girar(hist.atual(), alvo, secaoDe)),
+        virar: () => tentar(Estrutura.virar(hist.atual(), alvo, secaoDe)),
         trocarPerfil: () => { sel = alvo; modo = 'peca'; atualizar(); },
         mudarLigacao: (ponta, tipo) => tentar(Estrutura.mudarLigacao(hist.atual(), alvo, ponta, tipo, secaoDe)),
         duplicar, copiar: armar,

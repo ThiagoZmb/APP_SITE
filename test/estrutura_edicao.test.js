@@ -72,8 +72,10 @@ test('mover o montante do meio: as travessas presas a ele acompanham (módulos a
 test('mover: fica dentro da caixa, o ímã puxa para as faces e centros; montante andando só em x', () => {
   const est = comModulos();
   const fora = E.mover(est, 13, 5000, 9999, 10, true, semSecao).estrutura;
-  assert.deepEqual([res(fora, 13).x0, res(fora, 13).x1, res(fora, 13).y0], [1180, 1200, 0]); // saiu das travessas: pontas na caixa
-  assert.deepEqual([barra(fora, 13).ini.ref, barra(fora, 13).fim.ref], ['caixa', 'caixa']);
+  // medidas elásticas (2026-12-08): para no montante 4 (vizinho paralelo), largura 1200. O brief pedia [1160, 1180],
+  // mas ali a travessa 15 (13 → 4) ficaria com corte 0 (pendência nova): o arraste para na última posição válida
+  assert.deepEqual([res(fora, 13).x0, res(fora, 13).x1, fora.largura], [1159, 1179, 1200]);
+  assert.deepEqual(E.resolver(fora, semSecao).pendencias, []);
   const comIma = E.mover(est, 13, 607, 400, 10, false, semSecao);
   assert.equal(res(comIma.estrutura, 13).x0, 600);
   assert.deepEqual(comIma.guias, [{ eixo: 'x', mm: 600 }]);

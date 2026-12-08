@@ -107,10 +107,9 @@ test('ajuste: comprimento fixo com casa decimal fica dentro da caixa (sem pendê
   let est = vazia();
   est = E.inserirBarra(est, 'x', 600, 10, semSecao).estrutura;
   est = E.inserirBarra(est, 'x', 600, 790, semSecao).estrutura;
-  const d = E.definirComprimento(est, 1, '1163,4', semSecao);
-  assert.ok(d.ok, d.erro);
-  const d2 = E.definirComprimento(d.estrutura, 2, '1163,4', semSecao);
-  const r = E.ajustarAoContorno(d2.estrutura, semSecao);
+  // medidas elásticas (2026-12-08): definirComprimento já termina ajustado, então o comprimento entra direto no modelo
+  for (const id of [1, 2]) barra(est, id).comprimento = 1163.4;
+  const r = E.ajustarAoContorno(est, semSecao);
   assert.ok(r.ok, r.erro);
   assert.deepEqual(r.mudou, [{ campo: 'largura', de: 1200, para: 1164 }]);
   assert.deepEqual(E.resolver(r.estrutura, semSecao).pendencias, []);
@@ -138,4 +137,55 @@ test('ajuste: pendência que já existia não impede o ajuste; o ajuste nunca cr
     assert.deepEqual(x.mudou, [{ campo: 'largura', de: 1200, para: 1160 }]);
     assert.ok(E.resolver(x.estrutura, semSecao).barras.filter(b => b.erro).every(b => a.has(b.id)));
   }
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Barras livres e comprimento que empurra a face (Tarefa 5)
+// ---------------------------------------------------------------------------------------------------------------
+test('digitar 1500 numa travessa: os montantes da direita vão junto e as outras travessas esticam', () => {
+  const r = E.definirComprimento(caixa(), 5, '1500', semSecao).estrutura;
+  assert.deepEqual([r.largura, res(r, 5).corte, res(r, 3).x0, res(r, 6).corte, res(r, 7).corte, res(r, 8).corte], [1540, 1500, 1520, 1500, 1500, 1500]);
+});
+test('comprimento fixo menor que o vão não mexe na caixa; maior que o vão empurra só o necessário', () => {
+  const curta = E.definirComprimento(caixa(), 5, '500', semSecao).estrutura;
+  assert.equal(curta.largura, 1200);
+  assert.equal(E.definirComprimento(curta, 5, '5000', semSecao).estrutura.largura, 5040);
+  assert.deepEqual(E.definirComprimento(curta, 5, '9999', semSecao), { ok: false, erro: 'A estrutura passaria de 10000 mm.' });
+});
+test('travessa presa a um montante do meio: só passa da face o que sobrar', () => {
+  const est = comModulos();
+  assert.equal(E.definirComprimento(est, 14, '1000', semSecao).estrutura.largura, 1200);
+  assert.equal(E.definirComprimento(est, 14, '1300', semSecao).estrutura.largura, 1320);
+});
+test('arrastar o montante da frente para fora: a face anda, o de trás encostado vai junto, as travessas esticam', () => {
+  const r = E.mover(caixa(), 4, 1300, 400, 10, true, semSecao).estrutura;
+  assert.deepEqual([r.largura, res(r, 4).x0, res(r, 3).x0, res(r, 5).corte], [1310, 1290, 1290, 1270]);
+});
+test('crescer para a esquerda pelo gizmo não mexe o resto na tela', () => {
+  const r = E.moverNoEixo(comModulos(), 1, 'x', -90, 10, true, semSecao).estrutura;
+  assert.deepEqual([r.largura, res(r, 2).x0, res(r, 13).x0, res(r, 3).x1, res(r, 5).corte], [1300, 0, 690, 1300, 1260]);
+});
+test('arraste para longe para em 10000; inserir fora não cresce a caixa', () => {
+  assert.equal(E.mover(caixa(), 4, 20000, 400, 10, true, semSecao).estrutura.largura, 10000);
+  assert.equal(E.inserirBarra(caixa(), 'y', 5000, 400, semSecao).estrutura.largura, 1200);
+});
+test('copiar arrastando para fora: a original fica no lugar na tela; só a cópia vai com a face nova', () => {
+  const c = E.copiarArrastando(caixa(), 4, 1400, 400, 10, true, semSecao);
+  assert.deepEqual([c.id, c.estrutura.largura, res(c.estrutura, 4).x0, res(c.estrutura, 13).x0, res(c.estrutura, 3).x0], [13, 1410, 1180, 1390, 1390]);
+  assert.deepEqual(c.fantasmas.map(q => q.x0), [1390]);
+  assert.deepEqual(E.resolver(c.estrutura, semSecao).pendencias, []);
+  // para longe: a cópia para em 10000 (sem erro), a original continua onde estava
+  const g = E.copiarNoEixo(caixa(), 4, 'x', 20000, 10, true, semSecao);
+  assert.deepEqual([g.estrutura.largura, res(g.estrutura, 4).x0], [10000, 1180]);
+});
+test('arraste: eixo que as barras não fecham para na caixa; barra de comprimento fixo não fica sobreposta; entrada intacta', () => {
+  const v = E.inserirBarra(vazia(), 'x', 600, 400, semSecao).estrutura;
+  const mv = E.mover(v, 1, 600, 5000, 10, true, semSecao).estrutura;
+  assert.deepEqual([mv.altura, res(mv, 1).y1], [800, 800]);
+  // travessa 15 fixa em 300 (610..910): o montante novo (16) arrastado para a esquerda para encostado nela
+  let est = E.definirComprimento(comModulos(), 15, '300', semSecao).estrutura;
+  est = E.inserirBarra(est, 'y', 1100, 400, semSecao).estrutura;
+  const antes = copia(est);
+  assert.equal(res(E.mover(est, 16, 700, 400, 10, true, semSecao).estrutura, 16).x0, 910);
+  assert.deepEqual(est, antes, 'a entrada não muda');
 });
