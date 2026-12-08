@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const M = require('../calculo/movel.js');
 
 const caixa = (a = 1200, l = 800) => M.novo({ altura: a, largura: l, profundidade: 450, modelo: 'caixote' }).movel;
+const copia = o => JSON.parse(JSON.stringify(o));
 const bloco = (m, id) => M.resolver(m).blocos.find(b => b.id === id);
 const inserir = (m, tipo, x, y) => { const r = M.inserir(m, tipo, x, y); assert.ok(r.ok, r.erro); return r; };
 
@@ -237,10 +238,15 @@ test('arraste que criaria erro para na última posição válida, sem pular de v
   assert.ok(bloco(c.movel, c.id).x0 >= 781);
   assert.deepEqual(M.resolver(c.movel).erros, []);
 });
-test('lateral puxada para dentro para onde a prateleira de comprimento fixo ainda cabe', () => {
+test('lateral puxada para dentro para encostada na prateleira de comprimento fixo, sem sobrepor (os dois lados e a cópia)', () => {
   const p = inserir(caixa(), 'prateleira', 400, 600);
   const m = editar(p.movel, p.id, 'largura', '700');                 // 18..718
   const r = M.mover(m, 2, 400, 600, 10, true).movel;
-  // a caixa encolhe até a prateleira ainda caber nela (x1 718), sem prender a lateral na origem
-  assert.deepEqual([bloco(r, 2).x0, r.largura, bloco(r, p.id).x1, M.resolver(r).erros], [700, 718, 718, []]);
+  assert.deepEqual([bloco(r, 2).x0, r.largura, bloco(r, p.id).x1, M.resolver(r).erros], [718, 736, 718, []]);
+  const espelho = copia(m); espelho.pecas.find(q => q.id === p.id).ini = { mm: 82 };   // 82..782, encostada na direita
+  const e = M.mover(espelho, 1, 400, 600, 10, true).movel;
+  assert.deepEqual([bloco(e, 1).x0, bloco(e, 1).x1, e.largura, bloco(e, p.id).x0, M.resolver(e).erros], [0, 18, 736, 18, []]);
+  const c = M.copiarArrastando(m, 2, false, 400, 600, 10, true);
+  assert.ok(c.id !== null, 'a cópia fica encostada na prateleira');
+  assert.deepEqual([bloco(c.movel, c.id).x0, c.movel.largura, M.resolver(c.movel).erros], [718, 800, []]);
 });

@@ -315,11 +315,12 @@
   function mover(movel, id, x, y, tolerancia, semIma) {
     const p = pecaDe(movel, id);
     if (!p || p.tipo === 'fundo' || bloqueada(movel, id)) return { movel: copia(movel), guias: [] };
-    // a trava compara com o móvel de entrada: posição que cria erro (ou que o ajuste recusa) não vale
+    // a trava compara com o móvel de entrada: posição que cria erro ou sobreposição (ou que o ajuste recusa) não vale
+    const antes = problemas(movel);
     const tentar = (px, py, sem) => {
       const solto = moverSemAjuste(movel, id, px, py, tolerancia, sem);
       const a = ajustarAoContorno(solto.movel);
-      if (!a.ok || erroNovo(movel, a.movel)) return null;
+      if (!a.ok || problemaNovo(antes, a.movel)) return null;
       const d = deslocamento(solto.movel, a.movel);
       return { movel: a.movel, guias: solto.guias.map(g => ({ ...g, mm: g.mm + d[g.eixo] })) };
     };
@@ -395,16 +396,18 @@
   // todas = leva junto as prateleiras do mesmo lado. id = cópia da peça pega (null se não foi criada).
   // fantasmas = onde cada cópia pretendida está (inclusive a que não será criada), para desenhar durante o arraste.
   function copiarArrastando(movel, id, todas, x, y, tolerancia, semIma) {
-    const p = pecaDe(movel, id);
-    const tentar = (px, py, sem) => copiarEm(movel, id, todas, px, py, tolerancia, sem);
+    const p = pecaDe(movel, id), antes = problemas(movel);
+    const tentar = (px, py, sem) => copiarEm(movel, id, todas, px, py, tolerancia, sem, antes);
+    const nada = () => copiarEm(movel, id, todas, x, y, tolerancia, semIma, null);
     const r = tentar(x, y, semIma);
-    if (r || !p) return r || copiarEm(movel, id, todas, x, y, tolerancia, semIma, true);
-    return ultimaValida(movel, p, x, y, (px, py) => tentar(px, py, true)) || copiarEm(movel, id, todas, x, y, tolerancia, semIma, true);
+    if (r || !p) return r || nada();
+    return ultimaValida(movel, p, x, y, (px, py) => tentar(px, py, true)) || nada();
   }
   // null = a posição cria erro (ou o ajuste recusa); comNada = devolve "nada" em vez de null
-  function copiarEm(movel, id, todas, x, y, tolerancia, semIma, comNada) {
+  // problemasAntes = problemas(movel); null = devolve "nada"
+  function copiarEm(movel, id, todas, x, y, tolerancia, semIma, problemasAntes) {
     const nada = (guias = [], fantasmas = []) => ({ movel: copia(movel), guias, id: null, ids: [], fantasmas });
-    if (comNada) return nada();
+    if (!problemasAntes) return nada();
     const p = pecaDe(movel, id);
     if (!p || p.tipo === 'fundo' || bloqueada(movel, id)) return nada();
     const grupo = todas && p.tipo === 'prateleira' ? [id, ...prateleirasDoLado(movel, id).filter(i => i !== id && !bloqueada(movel, i))] : [id];
@@ -447,7 +450,7 @@
     m.pecas = m.pecas.filter(q => !novos.includes(q.id) || ids.includes(q.id));
     // a original copiada fica onde está: quem vai com a face é a cópia
     const a = ajustarAoContorno(m, grupo);
-    if (!a.ok || erroNovo(movel, a.movel)) return null;
+    if (!a.ok || problemaNovo(problemasAntes, a.movel)) return null;
     const d = deslocamento(m, a.movel);
     const anda = b => ({ ...b, x0: b.x0 + d.x, x1: b.x1 + d.x, y0: b.y0 + d.y, y1: b.y1 + d.y });
     return { movel: a.movel, guias: guias.map(g => ({ ...g, mm: g.mm + d[g.eixo] })), id: ids.includes(arrastada) ? arrastada : null, ids, fantasmas: fantasmas.map(anda) };
@@ -591,9 +594,23 @@
 
   // a caixa passa a ser o contorno da casca: em x e y cresce ou encolhe; em z só encolhe (sem tamponamento)
   // primeiro erro do resolver em `depois` numa peça que estava sem erro em `antes`
-  function erroNovo(antes, depois) {
-    const comErro = new Set(resolver(antes).erros.map(e => e.id));
-    return resolver(depois).erros.find(e => !comErro.has(e.id)) || null;
+  // problemas de um móvel: peças com erro no resolver e peças de comprimento fixo (fim/fim2 em mm) sobre uma da casca
+  const comprimentoFixo = p => (p.fim && p.fim.mm !== undefined) || (p.fim2 && p.fim2.mm !== undefined);
+  function problemas(m) {
+    const r = resolver(m), sobre = new Set();
+    const de = teste => r.blocos.filter(b => { const p = pecaDe(m, b.id); return p && teste(p); });
+    const fixas = de(comprimentoFixo), casca = de(p => CASCA.includes(p.tipo));
+    for (const f of fixas) for (const c of casca) if (f.id !== c.id && ['x', 'y', 'z'].every(e => cruza(f, c, e))) sobre.add(f.id + ':' + c.id);
+    return { erros: r.erros, comErro: new Set(r.erros.map(e => e.id)), sobre };
+  }
+  // primeiro problema de `depois` que não existia em `antes` (antes = problemas(...) já calculado): { id, texto } ou null
+  function problemaNovo(antes, depois) {
+    const d = problemas(depois);
+    const e = d.erros.find(x => !antes.comErro.has(x.id));
+    if (e) return { id: e.id, texto: /sem medida/.test(e.erro) ? 'ficaria sem medida' : 'ficaria fora do móvel' };
+    const s = [...d.sobre].find(k => !antes.sobre.has(k));
+    if (s) { const [f, c] = s.split(':'); return { id: Number(f), texto: `ficaria sobre a peça nº ${c}` }; }
+    return null;
   }
   function ajustarAoContorno(movel, fixas) {
     const m = copia(movel);
@@ -620,8 +637,8 @@
     if (campos.some(c => m[c] > MEDIDA_MAX)) return falha(`O móvel passaria de ${MEDIDA_MAX} mm.`);
     const cx = caixaDe(m);
     if (campos.some(c => !(m[c] >= 1)) || !(cx.x1 > cx.x0 && cx.y1 > cx.y0 && cx.z1 > cx.z0)) return falha('O móvel ficaria pequeno demais para as peças.');
-    const novo = erroNovo(movel, m);
-    if (novo) return falha(`O móvel não se ajusta ao contorno: a peça nº ${novo.id} ${/sem medida/.test(novo.erro) ? 'ficaria sem medida' : 'ficaria fora do móvel'}.`);
+    const novo = problemaNovo(problemas(movel), m);
+    if (novo) return falha(`O móvel não se ajusta ao contorno: a peça nº ${novo.id} ${novo.texto}.`);
     const mudou = campos.filter(c => m[c] !== movel[c]).map(c => ({ campo: c, de: movel[c], para: m[c] }));
     return { ok: true, movel: m, mudou };
   }
