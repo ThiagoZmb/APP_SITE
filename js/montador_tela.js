@@ -500,7 +500,9 @@
         if (feita) {
           desarmar();
           if (!feita.ids.length) { aviso('A cópia ficaria em cima de outra peça.'); return atualizar(); }
-          sel = feita.id === null ? feita.ids[0] : feita.id; mostrarEscolhido(sel, false); aviso('');
+          sel = feita.id === null ? feita.ids[0] : feita.id; mostrarEscolhido(sel, false);
+          const nomes = { lateral: 'lateral', tampo: 'tampo', base: 'base', divisoria: 'divisória', prateleira: 'prateleira' };
+          aviso(feita.virou ? `Dentro do móvel, a cópia ${feita.virou.de === 'tampo' ? 'do' : 'da'} ${nomes[feita.virou.de]} virou ${nomes[feita.virou.para]}.` : '');
           return commit(feita.movel);
         }
         if (movida) return commit(movida);

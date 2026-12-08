@@ -316,10 +316,10 @@ test('arraste que criaria erro para na última posição válida, sem pular de v
     assert.ok(bloco(r, 1).x0 >= 781, `x ${x}: ${bloco(r, 1).x0}`);
     assert.deepEqual(M.resolver(r).erros, [], `x ${x}`);
   }
+  // a cópia da lateral entra no móvel como divisória, na última posição sem sobrepor a base e o fundo
   const c = M.copiarArrastando(m, 1, false, 5000, 600, 10, true);
-  assert.deepEqual(c.ids, [], 'com a original no lugar, a base e o fundo impedem a cópia');
-  assert.deepEqual(c.movel, m);
-  assert.deepEqual(M.resolver(c.movel).erros, []);
+  assert.deepEqual(c.virou, { de: 'lateral', para: 'divisoria' });
+  assert.deepEqual([bloco(c.movel, c.id).x0, bloco(c.movel, c.id).x1, M.resolver(c.movel).erros], [781, 799, []]);
 });
 test('lateral puxada para dentro para encostada na prateleira de comprimento fixo, sem sobrepor (os dois lados e a cópia)', () => {
   const p = inserir(caixa(), 'prateleira', 400, 600);
@@ -333,8 +333,10 @@ test('lateral puxada para dentro para encostada na prateleira de comprimento fix
   // Abre espaço na casca até a borda da prateleira, mantendo a lateral original no lugar.
   for (const peca of livre.pecas.filter(p => [3, 4, 5].includes(p.id))) peca.fim = { mm: 700 };
   const c = M.copiarArrastando(livre, 2, false, 400, 600, 10, true);
-  assert.ok(c.id !== null, 'a cópia fica encostada na prateleira');
-  assert.deepEqual([bloco(c.movel, c.id).x0, c.movel.largura, M.resolver(c.movel).erros], [718, 800, []]);
+  // solta dentro do móvel, a cópia vira divisória no vão em que caiu (entre a base e a prateleira), sem sobrepor
+  assert.deepEqual(c.virou, { de: 'lateral', para: 'divisoria' });
+  const bc = bloco(c.movel, c.id);
+  assert.deepEqual([bc.x0, bc.y0, bc.y1, c.movel.largura, M.resolver(c.movel).erros], [391, 18, 591, 800, []]);
 });
 
 // ---- redimensionar: a medida total reajusta as peças na proporção ----

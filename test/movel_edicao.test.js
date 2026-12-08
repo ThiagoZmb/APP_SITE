@@ -371,3 +371,23 @@ test('copiar divisória para o vão de cima: perto do prumo da matriz, fica no m
   assert.deepEqual([bloco(r.movel, r.id).x0, r.guias], [x0, [{ eixo: 'x', mm: x0 }]]);
   assert.equal(r.fantasmas[0].z1, bloco(div.movel, div.id).z1, 'a profundidade é a da matriz');
 });
+test('copiar a lateral ou o tampo para dentro do caixote: a cópia se encaixa no vão, sem atravessar a casca', () => {
+  const m = M.novo({ altura: 1000, largura: 980, profundidade: 500, modelo: 'caixote' }).movel;
+  const lateral = m.pecas.find(p => p.tipo === 'lateral').id;
+  const r = M.copiarArrastando(m, lateral, false, 490, 500, 10, true);
+  assert.equal(r.ids.length, 1, 'a cópia é criada');
+  const b = bloco(r.movel, r.id);
+  assert.deepEqual([b.x0, b.x1, b.y0, b.y1, b.z0], [481, 499, 18, 982, 9], 'entre a base e o tampo, à frente do fundo');
+  assert.equal(r.movel.pecas.find(p => p.id === r.id).tipo, 'divisoria');
+  assert.deepEqual(r.virou, { de: 'lateral', para: 'divisoria' });
+  assert.deepEqual(lugar(bloco(r.movel, lateral)), [0, 18, 0], 'a original fica');
+  const tampo = m.pecas.find(p => p.tipo === 'tampo').id;
+  const t = M.copiarArrastando(m, tampo, false, 490, 500, 10, true);
+  assert.equal(t.ids.length, 1);
+  const bt = bloco(t.movel, t.id);
+  assert.deepEqual([bt.x0, bt.x1, bt.y0, bt.y1], [18, 962, 491, 509]);
+  assert.deepEqual(t.virou, { de: 'tampo', para: 'prateleira' });
+  assert.equal(t.movel.pecas.find(p => p.id === t.id).recuoFrente, 0, 'mantém o recuo da original');
+  const fora = M.copiarArrastando(m, lateral, false, -200, 500, 10, true);
+  assert.equal(fora.virou, null, 'fora do móvel continua lateral');
+});

@@ -555,6 +555,17 @@
       if (solta) esticar(q, vaoEm(m, ponto.x, comeco(q) + q.espessura / 2, q.id));
       novos.push(q.id);
     }
+    // cópia de lateral, tampo ou base solta dentro do móvel vira peça interna (divisória ou prateleira, mesma espessura
+    // e recuo) e vai para o vão em que caiu: assim não atravessa a casca nem o fundo
+    let virou = null;
+    if (CASCA.includes(c.tipo)) {
+      const cx = caixaDe(m), b = blocoDaPeca(m, cx, c);
+      if (b && b[eixo + '0'] > cx[eixo + '0'] && b[eixo + '1'] < cx[eixo + '1']) {
+        virou = { de: c.tipo, para: eixo === 'x' ? 'divisoria' : 'prateleira' };
+        c.tipo = virou.para;
+        esticar(c, vaoEm(m, centro(b, 'x'), centro(b, 'y'), c.id, b));
+      }
+    }
     // cópia exatamente em cima de uma peça igual (ou sem medida no destino) não é criada; a casca pode estar além da caixa
     const blocos = blocosComMedida(m), ficam = blocos.filter(b => !novos.includes(b.id) && pecaDe(m, b.id)), ids = [];
     const fantasmas = novos.map(i => blocos.find(q => q.id === i)).filter(Boolean);
@@ -570,7 +581,7 @@
     if (!a.ok) return null;
     const d = deslocamento(m, a.movel);
     const anda = b => ({ ...b, x0: b.x0 + d.x, x1: b.x1 + d.x, y0: b.y0 + d.y, y1: b.y1 + d.y });
-    return { movel: a.movel, guias: guias.map(g => ({ ...g, mm: g.mm + d[g.eixo] })), id: ids.includes(arrastada) ? arrastada : null, ids, fantasmas: fantasmas.map(anda) };
+    return { movel: a.movel, guias: guias.map(g => ({ ...g, mm: g.mm + d[g.eixo] })), id: ids.includes(arrastada) ? arrastada : null, ids, fantasmas: fantasmas.map(anda), virou: ids.includes(arrastada) ? virou : null };
   }
 
   // cotas: do bloco (peça ou fantasma de cópia) até o vizinho de cada lado, no eixo em que ele anda

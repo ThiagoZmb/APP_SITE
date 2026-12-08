@@ -767,3 +767,12 @@ test('passar o mouse no encontro destaca ambos os ids e preserva a seleção', (
   assert.equal(t.no('mv-encaixes').hidden, true);
   assert.ok(t.cena.caixas.every(c => !c.destacada));
 });
+test('Shift + arrastar a lateral para dentro: a cópia entra como divisória e a tela avisa', () => {
+  const t = comPrateleiras();
+  t.arrastar(1, 300, 600, 'uma');
+  t.cena.avisos.aoSoltar();
+  const nova = t.pecas().find(p => p.id === 9);
+  assert.equal(nova && nova.tipo, 'divisoria');
+  assert.equal(t.no('mv-msg').textContent, 'Dentro do móvel, a cópia da lateral virou divisória.');
+  assert.equal(t.no('mv-desfazer').disabled, false);
+});
