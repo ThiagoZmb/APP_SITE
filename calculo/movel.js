@@ -635,22 +635,25 @@
     return lo <= hi && (aoLongo || deTopo > 1) ? [lo, hi] : null;
   }
 
-  // problemas de um móvel: peças com erro no resolver e peças de comprimento fixo (fim/fim2 em mm) sobre uma da casca
   const comprimentoFixo = p => (p.fim && p.fim.mm !== undefined) || (p.fim2 && p.fim2.mm !== undefined);
+  const sobrepoe = (a, b) => a && b && ['x', 'y', 'z'].every(e =>
+    Math.max(a[e + '0'], b[e + '0']) < Math.min(a[e + '1'], b[e + '1']));
   function problemas(m) {
-    const r = resolver(m), sobre = new Set();
-    const de = teste => r.blocos.filter(b => { const p = pecaDe(m, b.id); return p && teste(p); });
-    const fixas = de(comprimentoFixo), casca = de(p => CASCA.includes(p.tipo));
-    for (const f of fixas) for (const c of casca) if (f.id !== c.id && ['x', 'y', 'z'].every(e => cruza(f, c, e))) sobre.add(f.id + ':' + c.id);
-    return { erros: r.erros, comErro: new Map(r.erros.map(e => [e.id, e.erro])), sobre };
+    const { blocos, erros } = resolver(m);
+    return { comErro: new Map(erros.map(e => [e.id, e.erro])), blocos: new Map(blocos.map(b => [b.id, b])) };
   }
   // primeiro problema de `depois` que não existia em `antes` (antes = problemas(...) já calculado): { id, texto } ou null
   function problemaNovo(antes, depois) {
-    const d = problemas(depois);
-    const e = d.erros.find(x => antes.comErro.get(x.id) !== x.erro);
+    const { blocos, erros } = resolver(depois);
+    const e = erros.find(x => antes.comErro.get(x.id) !== x.erro);
     if (e) return { id: e.id, texto: /sem medida/.test(e.erro) ? 'ficaria sem medida' : 'ficaria fora do móvel' };
-    const s = [...d.sobre].find(k => !antes.sobre.has(k));
-    if (s) { const [f, c] = s.split(':'); return { id: Number(f), texto: `ficaria sobre a peça nº ${c}` }; }
+    const pecas = blocos.filter(b => pecaDe(depois, b.id));
+    const fixas = pecas.filter(b => comprimentoFixo(pecaDe(depois, b.id)));
+    for (const f of fixas) {
+      const outra = pecas.find(p => f.id !== p.id && sobrepoe(f, p) &&
+        !sobrepoe(antes.blocos.get(f.id), antes.blocos.get(p.id)));
+      if (outra) return { id: f.id, texto: `ficaria sobre a peça nº ${outra.id}` };
+    }
     return null;
   }
   // a caixa passa a ser o contorno da casca: em x e y cresce ou encolhe; em z só encolhe (sem tamponamento)
@@ -669,19 +672,14 @@
     }
     const casca = m.pecas.filter(p => CASCA.includes(p.tipo));
     if (casca.length && !LADOS_TAMPONADO.some(l => m.tamponado[l].ligado)) {
-      const chapas = m.pecas.filter(p => p.tipo !== 'fundo');
-      const fundo = m.pecas.find(p => p.tipo === 'fundo');
-      const folgaDoFundo = fundo ? m.profundidade - fundo.pos.mm - fundo.espessura : Infinity;
-      // O rascunho guarda a profundidade da chapa como recuo. Só a folga livre de todas pode sair.
-      const r = Math.min(folgaDoFundo, ...chapas.map(p => p.recuoFrente));
+      const fundos = m.pecas.filter(p => p.tipo === 'fundo'), fundo = fundos[0];
+      const folgaDoFundo = Math.min(...fundos.map(p => m.profundidade - p.pos.mm - p.espessura));
+      // Se o fundo acompanha a frente, as chapas internas se deslocam inteiras e mantêm o recuo e a profundidade.
+      const paradas = m.pecas.filter(p => p.tipo !== 'fundo' && !(fundo && fundo.pos.de === 'fim' && INTERNAS.includes(p.tipo)));
+      const r = Math.min(folgaDoFundo, ...paradas.map(p => p.recuoFrente));
       if (r > 0) {
         m.profundidade -= r;
-        // Uma chapa interna parte da face do fundo. Se o fundo andar junto com a frente,
-        // o recuo dessas chapas fica igual para preservar também a profundidade delas.
-        for (const p of chapas) {
-          if (fundo && fundo.pos.de === 'fim' && INTERNAS.includes(p.tipo)) continue;
-          p.recuoFrente -= r;
-        }
+        for (const p of paradas) p.recuoFrente -= r;
       }
     }
     const campos = ['altura', 'largura', 'profundidade'];

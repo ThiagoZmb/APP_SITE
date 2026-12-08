@@ -566,6 +566,26 @@ test('rascunho antigo com folga vazia abre ajustado e avisa', () => {
   t.no('mv-abrir').disparar('click');
   assert.equal(t.no('mv-msg').textContent, '');
 });
+test('reabrir o rascunho salvo com fundo ancorado no fim mantém a profundidade', () => {
+  const caixa = M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'caixote' }).movel;
+  const { movel, id } = M.inserir(caixa, 'prateleira', 400, 600);
+  for (const p of movel.pecas.slice(0, 4)) p.recuoFrente = 150;
+  movel.pecas.find(p => p.tipo === 'fundo').pos = { de: 'fim', mm: 200 };
+  const chave = 'montador_movel_rascunho';
+  let guardado = { [chave]: M.serializar(movel) };
+  const profundidades = [];
+  for (let abertura = 0; abertura < 3; abertura++) {
+    const t = tela({ guardado });
+    t.no('mv-abrir').disparar('click');
+    const salvo = t.rascunho().movel;
+    profundidades.push(salvo.profundidade);
+    const b = M.resolver(salvo).blocos.find(p => p.id === id);
+    assert.equal(b.z1 - b.z0, 180);
+    guardado = Object.fromEntries(t.mapa);
+  }
+  assert.deepEqual(profundidades, [300, 300, 300]);
+});
+
 test('rascunho sem folga abre sem aviso e sem mudança', () => {
   const m = M.novo({ altura: 800, largura: 1200, profundidade: 450, modelo: 'caixote' }).movel;
   const t = tela({ guardado: { montador_movel_rascunho: M.serializar(m) } });

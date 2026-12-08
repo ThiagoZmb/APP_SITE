@@ -9,6 +9,33 @@
   const ROT_ENTREGA = { a_programar: 'A programar', agendada: 'Agendada', em_rota: 'Em rota', ocorrencia: 'Ocorrência', entregue: 'Entregue', retirado: 'Retirado', enviada: 'Enviada', cancelada: 'Cancelada' };
   // várias entregas por pedido: "1 de 2 entregues" só quando o pedido tem mais de uma entrega não cancelada
   const andamentoEntregas = x => (Number(x && x.qtdEntregas) > 1 ? `${Number(x.qtdEntregasConcluidas) || 0} de ${Number(x.qtdEntregas)} entregues` : '');
+  // Confirmação centralizada para as ações do menu; evita a caixa nativa do navegador, que aparece no topo.
+  function confirmarNoCentro(texto) {
+    return new Promise(resolver => {
+      const focoAnterior = document.activeElement;
+      const fundo = document.createElement('div'); fundo.className = 'dp-fundo';
+      const caixa = document.createElement('div'); caixa.className = 'dp-caixa pg-caixa';
+      caixa.setAttribute('role', 'alertdialog'); caixa.setAttribute('aria-modal', 'true'); caixa.setAttribute('aria-label', 'Confirmar ação');
+      const pergunta = document.createElement('div'); pergunta.className = 'dp-sub'; pergunta.textContent = texto;
+      const acoes = document.createElement('div'); acoes.className = 'dp-acoes';
+      const cancelar = document.createElement('button'); cancelar.type = 'button'; cancelar.className = 'dp-btn'; cancelar.textContent = 'Cancelar';
+      const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'dp-btn dp-btn-ok'; ok.textContent = 'OK';
+      let resolvida = false;
+      const fechar = valor => {
+        if (resolvida) return;
+        resolvida = true; document.removeEventListener('keydown', teclas, true); fundo.remove();
+        if (focoAnterior && focoAnterior.isConnected) focoAnterior.focus({ preventScroll: true });
+        resolver(valor);
+      };
+      const teclas = ev => {
+        if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); fechar(false); }
+        else if (ev.key === 'Tab') { ev.preventDefault(); (document.activeElement === ok ? cancelar : ok).focus(); }
+      };
+      cancelar.addEventListener('click', () => fechar(false)); ok.addEventListener('click', () => fechar(true));
+      acoes.append(cancelar, ok); caixa.append(pergunta, acoes); fundo.append(caixa); document.body.append(fundo);
+      document.addEventListener('keydown', teclas, true); ok.focus();
+    });
+  }
   // pergunta do menu "Entregue/Retirado" com entrega aberta: diz o que acontece com cada uma (encerrar = A programar/Agendada/Ocorrência,
   // encerradas junto como o pedido; emCurso = Em rota/Enviada, que continuam abertas). Sem as contagens (servidor antigo) = texto curto.
   const avisoEntregasAbertas = (n, nome, encerrar, emCurso) => {
@@ -37,7 +64,7 @@
         if (!escolha) return;
         manterData = escolha === 'manter'; usarDataPronto = escolha === 'pronto';
         dataEscolhida = (/^data:(\d{4}-\d{2}-\d{2})$/.exec(escolha) || [])[1] || '';
-      } else if (!confirm(`Mudar a situação do pedido nº ${x.numero}${x.cliente ? ' (' + x.cliente + ')' : ''} para "${nome}"?`)) return;
+      } else if (!await confirmarNoCentro(`Mudar a situação do pedido nº ${x.numero}${x.cliente ? ' (' + x.cliente + ')' : ''} para "${nome}"?`)) return;
       try {
         // com entrega ainda aberta o servidor AVISA (409 + aviso 'entregas_abertas'); confirmado, reenvia com confirmarEntregasAbertas
         const enviar = confirmarAbertas => fetch(`${cfg.apiBase}/ped_orc/Pedido/${enc(x.numero)}/situacao`, { method: 'POST',
@@ -47,7 +74,7 @@
         if (r.status === 401) { localStorage.removeItem('auth'); location.href = cfg.loginUrl; return; }
         let d = await r.json().catch(() => ({}));
         if (r.status === 409 && d.aviso === 'entregas_abertas') {
-          if (!confirm(avisoEntregasAbertas(d.entregasAbertas, nome, d.entregasEncerrar, d.entregasEmCurso))) return;
+          if (!await confirmarNoCentro(avisoEntregasAbertas(d.entregasAbertas, nome, d.entregasEncerrar, d.entregasEmCurso))) return;
           r = await enviar(true);
           if (r.status === 401) { localStorage.removeItem('auth'); location.href = cfg.loginUrl; return; }
           d = await r.json().catch(() => ({}));

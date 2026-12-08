@@ -71,6 +71,50 @@ test('ajuste em z: toda a casca recuada 150 encolhe a profundidade sem cortar as
   assert.equal(M.textoDoAjuste(r.mudou), 'Medidas ajustadas ao contorno das peças: 450 → 300 de profundidade');
   assert.deepEqual(M.ajustarAoContorno(r.movel).mudou, []);
 });
+test('ajuste em z: fundo ancorado no fim acompanha o ajuste sem reduzir a prateleira', () => {
+  const { movel, id } = inserir(caixa(), 'prateleira', 400, 600);
+  for (const p of movel.pecas.slice(0, 4)) p.recuoFrente = 150;
+  movel.pecas.find(p => p.tipo === 'fundo').pos = { de: 'fim', mm: 200 };
+  const antes = copia(movel);
+  const profundidade = m => bloco(m, id).z1 - bloco(m, id).z0;
+
+  const primeiro = M.ajustarAoContorno(movel);
+  assert.ok(primeiro.ok, primeiro.erro);
+  const segundo = M.ajustarAoContorno(primeiro.movel);
+  assert.deepEqual(segundo.mudou, []);
+  assert.deepEqual(segundo.movel, primeiro.movel);
+  assert.equal(primeiro.movel.profundidade, 300);
+  assert.equal(profundidade(primeiro.movel), profundidade(movel));
+  assert.deepEqual(movel, antes);
+});
+
+test('edição recusa nova sobreposição entre prateleiras quando uma tem largura fixa', () => {
+  const fixa = inserir(caixa(), 'prateleira', 400, 400);
+  const outra = inserir(editar(fixa.movel, fixa.id, 'largura', '700'), 'prateleira', 400, 800);
+  const m = outra.movel;
+  const antes = copia(m);
+  const erro = { ok: false, erro: `A peça nº ${fixa.id} ficaria sobre a peça nº ${outra.id}.` };
+  assert.deepEqual(M.editar(m, fixa.id, 'posicao', String(bloco(m, outra.id).y0)), erro);
+  assert.deepEqual(M.editar(m, outra.id, 'posicao', String(bloco(m, fixa.id).y0)), erro);
+  assert.deepEqual(m, antes);
+
+  const ladoALado = editar(m, fixa.id, 'largura', '300');
+  const vizinha = ladoALado.pecas.find(p => p.id === outra.id);
+  vizinha.pos = { ...ladoALado.pecas.find(p => p.id === fixa.id).pos };
+  vizinha.ini = { mm: 400 };
+  assert.deepEqual(M.editar(ladoALado, fixa.id, 'largura', '700'), erro);
+
+  vizinha.ini = { mm: 250 }; // sobreposição já presente num rascunho antigo
+  assert.ok(M.editar(ladoALado, fixa.id, 'largura', '290').ok);
+});
+
+test('arraste de prateleira de largura fixa para ao encostar em outra prateleira', () => {
+  const fixa = inserir(caixa(), 'prateleira', 400, 400);
+  const outra = inserir(editar(fixa.movel, fixa.id, 'largura', '700'), 'prateleira', 400, 800);
+  const r = M.mover(outra.movel, fixa.id, 400, 800, 10, true);
+  assert.equal(bloco(r.movel, fixa.id).y1, bloco(r.movel, outra.id).y0);
+});
+
 test('rascunho antigo: contorno e abertura preservam a profundidade digitada da prateleira', () => {
   const { tela } = require('./apoio/telaMontador.js');
   const { movel, id } = inserir(caixa(), 'prateleira', 400, 600);
