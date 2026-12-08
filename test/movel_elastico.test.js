@@ -88,3 +88,115 @@ test('textoDoAjuste: vazio e vários eixos na ordem altura, largura, profundidad
   assert.equal(M.textoDoAjuste([{ campo: 'altura', de: 1200, para: 1150 }, { campo: 'largura', de: 800, para: 900 }]),
     'Medidas ajustadas ao contorno das peças: 1200 → 1150 de altura, 800 → 900 de largura');
 });
+
+// ---- Tarefa 2: a casca move e mede sem ser limitada pela caixa ----
+const editar = (m, id, campo, v) => { const r = M.editar(m, id, campo, v); assert.ok(r.ok, r.erro); return r.movel; };
+
+test('arrastar a lateral direita para fora cresce a largura; o tampo entre as laterais estica', () => {
+  const r = M.mover(caixa(), 2, 900, 600, 10, true).movel;
+  assert.deepEqual([r.largura, bloco(r, 2).x0, bloco(r, 3).x1, bloco(r, 1).x0, r.pecas[1].pos.mm], [909, 891, 891, 0, 0]);
+});
+test('recolher a lateral encolhe a largura', () => {
+  const r = M.mover(caixa(), 2, 709, 600, 10, true).movel;
+  assert.deepEqual([r.largura, bloco(r, 2).x0, bloco(r, 3).x1], [718, 700, 700]);
+});
+test('a casca não atravessa a divisória: para encostada nela', () => {
+  const { movel } = inserir(caixa(), 'divisoria', 400, 600);  // 391..409
+  const r = M.mover(movel, 2, 300, 600, 10, true).movel;
+  assert.deepEqual([r.largura, bloco(r, 2).x0], [427, 409]);
+});
+test('crescer para a esquerda não mexe nada na tela', () => {
+  const d = inserir(caixa(), 'divisoria', 400, 600);
+  const r = M.mover(d.movel, 1, -91, 600, 10, true).movel;
+  assert.deepEqual([r.largura, bloco(r, 1).x0, bloco(r, d.id).x0, bloco(r, 2).x1, bloco(r, 3).x0], [900, 0, 491, 900, 18]);
+});
+test('subir o tampo estica as laterais', () => {
+  const r = M.mover(caixa(), 3, 400, 1300, 10, true).movel;
+  assert.deepEqual([r.altura, bloco(r, 3).y0, bloco(r, 1).y1, bloco(r, 2).y1], [1309, 1291, 1309, 1309]);
+});
+test('arraste para longe para em 10000 mm, sem erro', () => {
+  const r = M.mover(caixa(), 2, 20000, 600, 10, true).movel;
+  assert.deepEqual([r.largura, bloco(r, 2).x1], [10000, 10000]);
+  assert.deepEqual(M.resolver(r).erros, []);
+});
+test('digitar a largura do tampo maior: a lateral presa vai junto (face anda v − vão)', () => {
+  const r = editar(caixa(), 3, 'largura', '900');
+  assert.deepEqual([r.largura, bloco(r, 3).x1, bloco(r, 2).x0, bloco(r, 4).x1], [936, 918, 918, 918]);
+  assert.equal(editar(caixa(), 3, 'largura', '500').largura, 800, 'menor que o vão: a caixa não muda');
+  assert.deepEqual(M.editar(caixa(), 3, 'largura', '10000'), { ok: false, erro: 'O móvel passaria de 10000 mm.' });
+});
+test('tampo por cima (preso à caixa): digitar 1000 leva a largura a 1000', () => {
+  const r = editar(M.junta(caixa(), 'tampo', 'porCima'), 3, 'largura', '1000');
+  assert.deepEqual([r.largura, bloco(r, 3).x0, bloco(r, 3).x1, bloco(r, 2).x1], [1000, 0, 1000, 1000]);
+});
+test('altura da lateral com o tampo por cima: o tampo vai junto (face anda v − vão)', () => {
+  const r = editar(M.junta(caixa(), 'tampo', 'porCima'), 1, 'altura', '1282');
+  assert.deepEqual([r.altura, bloco(r, 1).y1, bloco(r, 3).y0, bloco(r, 2).y1], [1300, 1282, 1282, 1282]);
+});
+test('profundidade da lateral maior cresce o móvel em z sem mexer nas outras; voltar a 450 encolhe', () => {
+  const r = editar(caixa(), 1, 'profundidade', '600');
+  assert.deepEqual([r.profundidade, bloco(r, 1).z1, bloco(r, 3).z1], [600, 600, 450]);
+  const v = editar(r, 1, 'profundidade', '450');
+  assert.deepEqual([v.profundidade, bloco(v, 1).z1, bloco(v, 3).z1, v.pecas[2].recuoFrente], [450, 450, 450, 0]);
+  assert.deepEqual(M.editar(caixa(), 1, 'profundidade', '10001'), { ok: false, erro: 'O móvel passaria de 10000 mm.' });
+});
+test('profundidade da lateral maior: a prateleira recuada 20 fica no mesmo lugar (recuo 20 → 170)', () => {
+  const p = inserir(caixa(), 'prateleira', 400, 600);
+  const r = editar(p.movel, 1, 'profundidade', '600');
+  const recuo = id => r.pecas.find(q => q.id === id).recuoFrente;
+  assert.deepEqual([recuo(1), recuo(2), recuo(p.id), bloco(r, p.id).z1], [0, 150, 170, 430]);
+});
+test('posição da casca vai até a vizinha', () => {
+  assert.deepEqual(M.editar(caixa(), 1, 'posicao', '765'), { ok: false, erro: 'A posição vai de 0 a 764 mm.' });
+  const { movel } = inserir(caixa(), 'divisoria', 400, 600);  // 391..409
+  assert.deepEqual(M.editar(movel, 2, 'posicao', '374'), { ok: false, erro: 'A posição vai de 0 a 373 mm.' });
+  const r = editar(movel, 2, 'posicao', '373');
+  assert.deepEqual([r.largura, bloco(r, 2).x0, r.pecas[1].pos.mm], [427, 409, 0]);
+});
+test('inserir não cresce a caixa; prateleira continua limitada pelas laterais', () => {
+  const l = inserir(caixa(), 'lateral', 5000, 600);
+  assert.deepEqual([l.movel.largura, bloco(l.movel, l.id).x0], [800, 782]);
+  const p = inserir(caixa(), 'prateleira', 400, 600);
+  const r = M.mover(p.movel, p.id, -500, 600, 10, true).movel;
+  assert.deepEqual([r.largura, bloco(r, p.id).x0], [800, 18]);
+});
+test('vazio: a primeira lateral (ou o primeiro tampo) não encolhe a caixa', () => {
+  const vazio = M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'vazio' }).movel;
+  const l = inserir(vazio, 'lateral', 100, 600);
+  assert.deepEqual([l.movel.largura, l.movel.altura, bloco(l.movel, l.id).x0], [800, 1200, 0]);
+  const t = inserir(vazio, 'tampo', 400, 600);
+  assert.deepEqual([t.movel.largura, t.movel.altura], [800, 1200]);
+  const duas = inserir(l.movel, 'lateral', 700, 600);
+  assert.deepEqual([duas.movel.largura, bloco(duas.movel, duas.id).x1], [800, 800]);
+});
+test('copiar arrastando a lateral para fora cresce a caixa; o fantasma acompanha a origem nova', () => {
+  const r = M.copiarArrastando(caixa(), 2, false, 900, 600, 10, true);
+  assert.deepEqual([r.movel.largura, bloco(r.movel, r.id).x0, r.fantasmas[0].x0], [909, 891, 891]);
+  const e = M.copiarArrastando(caixa(), 1, false, -91, 600, 10, true);
+  assert.deepEqual([e.movel.largura, bloco(e.movel, e.id).x0, e.fantasmas[0].x0], [900, 0, 0]);
+});
+test('o ímã na casca: a guia sai nas coordenadas do móvel já ajustado', () => {
+  const r = M.mover(caixa(), 1, -5, 600, 10, false);  // a face de dentro encosta no 0 antigo: cresce 18 para a esquerda
+  assert.deepEqual([r.movel.largura, bloco(r.movel, 1).x0, r.guias], [818, 0, [{ eixo: 'x', mm: 18 }]]);
+});
+test('junta, apagar, duplicar e afastar saem ajustados', () => {
+  const m = caixa(800, 1200); m.pecas[0].pos.mm = 36;   // como um móvel salvo com folga
+  const t = M.junta(caixa(), 'tampo', 'porCima'); t.pecas[2].pos.mm = 50;   // tampo por cima abaixo da face de cima
+  assert.equal(M.junta(t, 'base', 'porCima').altura, 1150);
+  assert.equal(M.apagar(m, 5).largura, 1164);
+  assert.equal(M.duplicar(m, 4).movel.largura, 1164);
+  const a = M.afastar(m, 2, 'depois', '0');
+  assert.ok(a.ok, a.erro);
+  assert.equal(a.movel.largura, 1164);
+});
+test('o ajuste nunca cria erro novo: recusa (edição) ou devolve sem ajuste (apagar, junta, arraste)', () => {
+  const d = inserir(caixa(), 'divisoria', 50, 600);   // 41..59
+  const m = d.movel; m.pecas[0].pos.mm = 100;          // lateral recuada à direita da divisória (móvel antigo)
+  assert.deepEqual(M.resolver(m).erros, []);
+  assert.deepEqual(M.ajustarAoContorno(m), { ok: false, erro: `O móvel não se ajusta ao contorno: a peça nº ${d.id} ficaria fora do móvel.` });
+  const ap = M.apagar(m, 5);
+  assert.deepEqual([ap.largura, ap.pecas.some(p => p.id === 5), M.resolver(ap).erros], [800, false, []]);
+  assert.deepEqual(M.junta(m, 'tampo', 'porCima').largura, 800);
+  assert.deepEqual(M.mover(m, 2, 700, 600, 10, true), { movel: m, guias: [] });
+  assert.equal(M.editar(m, 3, 'espessura', '15').ok, false);
+});

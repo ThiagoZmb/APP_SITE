@@ -147,6 +147,12 @@
   function junta(movel, qual, modo) {
     const m = copia(movel), p = m.pecas.find(q => q.tipo === qual);
     if (!p) return m;
+    juntaSemAjuste(m, p, qual, modo);
+    return ajustadoOuNao(m);
+  }
+  // o ajuste ao contorno de junta e apagar: se falhar (impossível na prática), fica sem ajuste
+  const ajustadoOuNao = m => { const a = ajustarAoContorno(m); return a.ok ? a.movel : m; };
+  function juntaSemAjuste(m, p, qual, modo) {
     const laterais = m.pecas.filter(q => q.tipo === 'lateral');
     const naPonta = de => laterais.find(q => q.pos.de === de && q.pos.mm === 0);
     const borda = qual === 'tampo' ? 'fim' : 'ini';
@@ -159,7 +165,6 @@
       p.fim = dir ? { ref: dir.id } : CAIXA();
       laterais.forEach(q => { if (q[borda].ref === p.id) q[borda] = CAIXA(); });
     }
-    return m;
   }
 
   const LADOS = ['esq', 'dir', 'baixo', 'cima'];
@@ -228,7 +233,8 @@
       esticar(p, vao);
       porPosicao(m, p, (eixoDe(tipo) === 'x' ? x : y) - p.espessura / 2);
     }
-    return { ok: true, movel: m, id: p.id };
+    const a = ajustarAoContorno(m);
+    return a.ok ? { ok: true, movel: a.movel, id: p.id } : a;
   }
 
   // peça bloqueada (como o "freeze"): a lista de ids fica no móvel; as cópias nascem soltas
@@ -260,13 +266,68 @@
     return ponto;
   }
 
-  // (x, y) = onde o centro da peça deve ficar
+  // bloco da peça mesmo fora do móvel (as que têm erro não estão em resolver().blocos)
+  const blocoDaPeca = (m, caixa, p) => blocoDe(m, caixa, p, m.pecas.find(q => q.tipo === 'fundo')).b;
+  // blocos de todas as peças com medida, inclusive as que passaram da caixa (antes do ajuste ao contorno)
+  function blocosComMedida(m) {
+    const caixa = caixaDe(m), fundo = m.pecas.find(q => q.tipo === 'fundo');
+    return m.pecas.map(p => blocoDe(m, caixa, p, fundo)).filter(x => x.comMedida).map(x => x.b);
+  }
+  const cruza = (a, b, e) => a[e + '0'] < b[e + '1'] && b[e + '0'] < a[e + '1'];
+
+  // por onde a casca anda num eixo: até a vizinha mais próxima do mesmo eixo que a cruza no outro (a regra de folgas);
+  // do lado sem vizinha, até onde o móvel chegaria a MEDIDA_MAX
+  function limitesLivres(movel, r, p, eixo) {
+    const outro = eixo === 'x' ? 'y' : 'x', atual = blocoDaPeca(movel, r.caixa, p);
+    const sobra = MEDIDA_MAX - movel[MEDIDA_DO_EIXO[eixo]];
+    let lo = r.caixa[eixo + '0'] - sobra, hi = r.caixa[eixo + '1'] + sobra;
+    for (const b of r.blocos) {
+      if (b.id === p.id || !pecaDe(movel, b.id) || eixoDe(b.tipo) !== eixo || !cruza(b, atual, outro)) continue;
+      if (b[eixo + '1'] <= atual[eixo + '0']) lo = Math.max(lo, b[eixo + '1']);
+      else if (b[eixo + '0'] >= atual[eixo + '1']) hi = Math.min(hi, b[eixo + '0']);
+    }
+    return [lo, hi];
+  }
+
+  // vão à frente da peça no eixo do comprimento: do início dela até a peça perpendicular que cruza a linha dela, ou até a face.
+  // naFace = o fim do vão é a face, ou uma peça da casca encostada na face do fim (que anda junto com ela)
+  function vaoAdiante(movel, r, p, eixoComp) {
+    const atual = blocoDaPeca(movel, r.caixa, p), linha = eixoDe(p.tipo), a0 = atual[eixoComp + '0'];
+    let alvo = null;
+    for (const b of r.blocos) {
+      const q = pecaDe(movel, b.id);
+      if (!q || q.id === p.id || eixoDe(q.tipo) !== eixoComp || !cruza(b, atual, linha) || b[eixoComp + '0'] < a0) continue;
+      if (!alvo || b[eixoComp + '0'] < alvo[eixoComp + '0']) alvo = b;
+    }
+    if (!alvo) return { a0, a1: r.caixa[eixoComp + '1'], naFace: true };
+    const q = pecaDe(movel, alvo.id);
+    return { a0, a1: alvo[eixoComp + '0'], naFace: CASCA.includes(q.tipo) && q.pos.de === 'fim' && q.pos.mm === 0 };
+  }
+
+  // quanto a origem de cada eixo andou no ajuste (crescer ou encolher pelo início desloca as coordenadas)
+  function deslocamento(antes, depois) {
+    const d = {}, caixa = caixaDe(depois);
+    for (const e of ['x', 'y']) { const c = contornoDaCasca(antes, e); d[e] = c ? caixa[e + '0'] - c[0] : 0; }
+    return d;
+  }
+
+  // (x, y) = onde o centro da peça deve ficar. Termina ajustando a caixa ao contorno; se o ajuste falhar, nada muda
   function mover(movel, id, x, y, tolerancia, semIma) {
+    const p = pecaDe(movel, id);
+    if (!p || p.tipo === 'fundo' || bloqueada(movel, id)) return { movel: copia(movel), guias: [] };
+    const solto = moverSemAjuste(movel, id, x, y, tolerancia, semIma);
+    const a = ajustarAoContorno(solto.movel);
+    if (!a.ok) return { movel: copia(movel), guias: [] };
+    const d = deslocamento(solto.movel, a.movel);
+    return { movel: a.movel, guias: solto.guias.map(g => ({ ...g, mm: g.mm + d[g.eixo] })) };
+  }
+
+  function moverSemAjuste(movel, id, x, y, tolerancia, semIma) {
     const m = copia(movel), p = pecaDe(m, id), guias = [];
     if (!p || p.tipo === 'fundo' || bloqueada(m, id)) return { movel: m, guias };
     const eixo = eixoDe(p.tipo), outro = eixo === 'x' ? 'y' : 'x';
     const r = resolver(m), atual = r.blocos.find(b => b.id === id), ponto = pontoDentro(r, p, x, y);
-    const faixa = limites(r.caixa, r.blocos, eixo, INTERNAS.includes(p.tipo));
+    const faixa = CASCA.includes(p.tipo) ? limitesLivres(m, r, p, eixo) : limites(r.caixa, r.blocos, eixo, INTERNAS.includes(p.tipo));
     let inicio = ponto[eixo] - p.espessura / 2;
     if (!semIma) {
       const candidatos = [r.caixa, ...r.blocos.filter(b => b.id !== id && b.tipo !== 'rodape')]
@@ -324,7 +385,7 @@
     const clonar = (m, origem) => { const c = { ...copia(pecaDe(movel, origem)), id: m.proximoId++ }; m.pecas.push(c); return c; };
 
     const base = copia(movel), arrastada = clonar(base, id).id;
-    const movida = mover(base, arrastada, x, y, tolerancia, semIma), m = movida.movel, c = pecaDe(m, arrastada);
+    const movida = moverSemAjuste(base, arrastada, x, y, tolerancia, semIma), m = movida.movel, c = pecaDe(m, arrastada);
     // o grupo anda junto: para quando a primeira delas encosta no limite, sem mudar as distâncias entre elas
     const pecas = grupo.map(i => pecaDe(movel, i)), original = resolver(movel);
     const faixa = limites(original.caixa, original.blocos, eixo, INTERNAS.includes(p.tipo));
@@ -346,8 +407,8 @@
       if (solta) esticar(q, vaoEm(m, ponto.x, comeco(q) + q.espessura / 2, q.id));
       novos.push(q.id);
     }
-    // cópia exatamente em cima de uma peça igual (ou sem medida no destino) não é criada
-    const { blocos } = resolver(m), ficam = blocos.filter(b => !novos.includes(b.id) && pecaDe(m, b.id)), ids = [];
+    // cópia exatamente em cima de uma peça igual (ou sem medida no destino) não é criada; a casca pode estar além da caixa
+    const blocos = blocosComMedida(m), ficam = blocos.filter(b => !novos.includes(b.id) && pecaDe(m, b.id)), ids = [];
     const fantasmas = novos.map(i => blocos.find(q => q.id === i)).filter(Boolean);
     for (const novoId of novos) {
       const b = blocos.find(q => q.id === novoId);
@@ -356,7 +417,11 @@
     const guias = passo !== livre ? [] : mantem ? [{ eixo, mm: comeco(p) }] : movida.guias;
     if (!ids.length) return nada(guias, fantasmas);
     m.pecas = m.pecas.filter(q => !novos.includes(q.id) || ids.includes(q.id));
-    return { movel: m, guias, id: ids.includes(arrastada) ? arrastada : null, ids, fantasmas };
+    const a = ajustarAoContorno(m);
+    if (!a.ok) return nada();
+    const d = deslocamento(m, a.movel);
+    const anda = b => ({ ...b, x0: b.x0 + d.x, x1: b.x1 + d.x, y0: b.y0 + d.y, y1: b.y1 + d.y });
+    return { movel: a.movel, guias: guias.map(g => ({ ...g, mm: g.mm + d[g.eixo] })), id: ids.includes(arrastada) ? arrastada : null, ids, fantasmas: fantasmas.map(anda) };
   }
 
   // cotas: do bloco (peça ou fantasma de cópia) até o vizinho de cada lado, no eixo em que ele anda
@@ -380,7 +445,8 @@
     if (!(v >= 0)) return falha('Informe a distância em mm (número inteiro).');
     const d = Math.min(v, f.antes + f.depois);
     porPosicao(m, p, qual === 'depois' ? f.limite1 - d - p.espessura : f.limite0 + d);
-    return { ok: true, movel: m, ajustada: d === v ? null : d };
+    const a = ajustarAoContorno(m);
+    return a.ok ? { ok: true, movel: a.movel, ajustada: d === v ? null : d } : a;
   }
 
   const CAMPOS = { altura: 'a altura', largura: 'a largura', profundidade: 'a profundidade', espessura: 'a espessura', posicao: 'a posição', recuoFrente: 'o recuo na frente' };
@@ -388,9 +454,34 @@
     const m = copia(movel), p = pecaDe(m, id), v = inteiro(texto);
     if (!p || !CAMPOS[campo]) return falha('Peça ou campo desconhecido.');
     if (!(v >= 0)) return falha(`Informe ${CAMPOS[campo]} em mm (número inteiro).`);
-    const caixa = caixaDe(m), eixo = eixoDe(p.tipo);
-    const b = resolver(m).blocos.find(q => q.id === id);
-    if (campo === 'espessura') {
+    const caixa = caixaDe(m), eixo = eixoDe(p.tipo), r = resolver(m);
+    const b = r.blocos.find(q => q.id === id), casca = CASCA.includes(p.tipo);
+    const passaria = falha(`O móvel passaria de ${MEDIDA_MAX} mm.`);
+    if (casca && campo === 'posicao') {
+      // até a vizinha do lado de dentro, ou a face do outro lado
+      const [lo, hi] = limitesLivres(m, r, p, eixo);
+      const max = p.pos.de === 'fim' ? caixa[eixo + '1'] - Math.max(lo, caixa[eixo + '0']) - p.espessura
+        : Math.min(hi, caixa[eixo + '1']) - caixa[eixo + '0'] - p.espessura;
+      if (v > max) return falha(`A posição vai de 0 a ${max} mm.`);
+      p.pos.mm = v;
+    } else if (casca && campo === 'profundidade' && v > caixa.z1 - blocoDaPeca(m, caixa, p).z0) {
+      // passa da frente: a frente anda; esta fica sem recuo e as outras ficam no lugar (recuo + d)
+      const d = v - (caixa.z1 - blocoDaPeca(m, caixa, p).z0);
+      if (m.profundidade + d > MEDIDA_MAX) return passaria;
+      const encostadas = m.pecas.filter(q => q !== p && eixoDe(q.tipo) !== 'z' && q.recuoFrente === 0);
+      crescerNaFace(m, 'z', 'fim', d);
+      encostadas.forEach(q => { q.recuoFrente = d; });
+      p.recuoFrente = 0;
+    } else if (casca && (campo === 'largura' || campo === 'altura')) {
+      const doEixo = campo === 'largura' ? 'x' : 'y';
+      if (eixo === doEixo) return falha(`Esta peça não tem ${campo} para editar: mude a espessura.`);
+      if (!(v >= 1)) return falha(`A ${campo} vai de 1 a ${MEDIDA_MAX} mm.`);
+      const { a0, a1, naFace } = vaoAdiante(m, r, p, doEixo);
+      const d = naFace ? Math.max(0, v - (a1 - a0)) : Math.max(0, a0 + v - caixa[doEixo + '1']);
+      if (m[campo] + d > MEDIDA_MAX) return passaria;
+      if (d) crescerNaFace(m, doEixo, 'fim', d);
+      p.fim = { mm: v };
+    } else if (campo === 'espessura') {
       if (p.espessura === 0) return falha('A divisão de frentes não tem chapa.');
       if (!ESPESSURAS.includes(v)) return falha(`Espessura de MDF: ${ESPESSURAS.join(', ')} mm.`);
       // fica parada a face do lado da borda do móvel mais próxima; a peça cresce ou diminui para dentro
@@ -416,7 +507,8 @@
       if (!(v >= 1 && v <= max)) return falha(`A ${campo} vai de 1 a ${max} mm.`);
       p[segundo ? 'fim2' : 'fim'] = { mm: v };
     }
-    return { ok: true, movel: m };
+    const a = ajustarAoContorno(m);
+    return a.ok ? { ok: true, movel: a.movel } : a;
   }
 
   function redimensionar(movel, medidas) {
@@ -452,17 +544,19 @@
     }
   }
 
-  // [menor, maior] dos blocos da casca no eixo (só as peças com medida); null sem casca
+  // [menor, maior] dos blocos da casca no eixo (só as peças com medida); null sem casca que feche o eixo
   function contornoDaCasca(m, eixo) {
     const caixa = caixaDe(m), fundo = m.pecas.find(p => p.tipo === 'fundo');
-    let lo = Infinity, hi = -Infinity;
+    let lo = Infinity, hi = -Infinity, aoLongo = false, deTopo = 0;
     for (const p of m.pecas) {
       if (!CASCA.includes(p.tipo)) continue;
       const { b, comMedida } = blocoDe(m, caixa, p, fundo);
       if (!comMedida) continue;
       lo = Math.min(lo, b[eixo + '0']); hi = Math.max(hi, b[eixo + '1']);
+      if (eixoDe(p.tipo) === eixo) deTopo++; else aoLongo = true;
     }
-    return lo <= hi ? [lo, hi] : null;
+    // uma chapa sozinha de topo no eixo (a primeira lateral de um móvel vazio) não fecha o eixo: a caixa fica
+    return lo <= hi && (aoLongo || deTopo > 1) ? [lo, hi] : null;
   }
 
   // a caixa passa a ser o contorno da casca: em x e y cresce ou encolhe; em z só encolhe (sem tamponamento)
@@ -491,6 +585,9 @@
     if (campos.some(c => m[c] > MEDIDA_MAX)) return falha(`O móvel passaria de ${MEDIDA_MAX} mm.`);
     const cx = caixaDe(m);
     if (campos.some(c => !(m[c] >= 1)) || !(cx.x1 > cx.x0 && cx.y1 > cx.y0 && cx.z1 > cx.z0)) return falha('O móvel ficaria pequeno demais para as peças.');
+    const comErro = new Set(resolver(movel).erros.map(e => e.id));
+    const novo = resolver(m).erros.find(e => !comErro.has(e.id));
+    if (novo) return falha(`O móvel não se ajusta ao contorno: a peça nº ${novo.id} ${/sem medida/.test(novo.erro) ? 'ficaria sem medida' : 'ficaria fora do móvel'}.`);
     const mudou = campos.filter(c => m[c] !== movel[c]).map(c => ({ campo: c, de: movel[c], para: m[c] }));
     return { ok: true, movel: m, mudou };
   }
@@ -557,7 +654,7 @@
       return centros.get(a.id)[e] - centros.get(b.id)[e] || a.ordem - b.ordem;
     }).forEach((f, i) => { f.ordem = i + 1; });
     m.pecas = m.pecas.filter(p => p.id !== id);
-    return m;
+    return ajustadoOuNao(m);
   }
 
   function duplicar(movel, id) {
@@ -570,7 +667,7 @@
       m.pecas.push(c);
       if (c.tipo !== 'fundo') { const [s] = faixaDe(caixaDe(m), p); porPosicao(m, c, s + 100); }
     }
-    return { movel: m, id: novoId };
+    return { movel: ajustadoOuNao(m), id: novoId };
   }
 
   function historico(inicial) {
