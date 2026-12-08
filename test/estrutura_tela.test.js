@@ -354,3 +354,74 @@ test('canto escolhido só na montagem: sem es-ligacao-* nos IDS e a caixa nasce 
   assert.equal(est.ligacaoPadrao, '90');
   assert.ok(est.barras.every(b => b.ini.ligacao === '90' && b.fim.ligacao === '90'));
 });
+
+// ---------- medidas elásticas: abrir ajustado ao contorno e arrastar uma barra para fora ----------
+const caixaPadrao = () => E.novo({ altura: 800, largura: 1200, profundidade: 400, inicio: 'caixa', ligacao: '90', produto: 'P20', acabamento: 'Bronze', secao: { largura: 20, altura: 20 } }, semSecao).estrutura;
+test('rascunho com montantes da direita recuados 36 abre com largura 1164 e o aviso', () => {
+  const est = caixaPadrao();
+  for (const id of [3, 4, 10, 12]) est.barras.find(b => b.id === id).pos.x = { de: 'fim', mm: 36 };
+  const t = tela({ guardado: { montador_estrutura_rascunho: E.serializar(est) } });
+  assert.equal(t.rascunho().largura, 1164, 'o rascunho já fica gravado ajustado');
+  t.ctl.abrir();
+  assert.equal(t.no('es-msg').textContent, 'Medidas ajustadas ao contorno das peças: 1200 → 1164 de largura');
+  assert.equal(t.no('es-titulo-medidas').textContent, 'A 800 × L 1164 × P 400');
+  assert.equal(t.no('es-desfazer').disabled, true);
+  // fechar e abrir de novo: o aviso não se repete
+  t.ctl.fechar();
+  t.ctl.abrir();
+  assert.equal(t.no('es-msg').textContent, '');
+});
+test('rascunho sem folga abre sem aviso e sem mudança', () => {
+  const guardado = E.serializar(caixaPadrao());
+  const t = tela({ guardado: { montador_estrutura_rascunho: guardado } });
+  t.ctl.abrir();
+  assert.equal(t.no('es-msg').textContent, '');
+  assert.equal(t.no('es-titulo-medidas').textContent, 'A 800 × L 1200 × P 400');
+  assert.equal(t.mapa.get(T.CHAVE), guardado);
+});
+test('arrastar o montante 4 para fora cresce a largura num passo; Ctrl+Z volta 1200', async () => {
+  const t = tela({ webgl: true });
+  t.ctl.comecar();
+  await espera();
+  t.criar();
+  const antes = t.rascunho();
+  const a = t.cena.avisos;
+  a.aoSelecionar(4);
+  a.aoArrastar(4, 1310, 400, true, null);
+  assert.equal(t.no('es-titulo-medidas').textContent, 'A 800 × L 1320 × P 400', 'durante o arraste');
+  assert.equal(t.rascunho().largura, 1200, 'nada gravado antes de soltar');
+  a.aoSoltar();
+  assert.equal(t.no('es-titulo-medidas').textContent, 'A 800 × L 1320 × P 400');
+  assert.equal(t.rascunho().largura, 1320);
+  t.tecla('z', { ctrlKey: true });
+  assert.equal(t.no('es-titulo-medidas').textContent, 'A 800 × L 1200 × P 400');
+  assert.equal(t.rascunho().largura, 1200);
+  assert.deepEqual(t.rascunho().barras, antes.barras, 'medida e barras voltam juntas');
+  assert.equal(t.no('es-desfazer').disabled, true, 'um passo só');
+});
+test('Esc no meio do arraste que cresce a caixa volta o título', async () => {
+  const t = tela({ webgl: true });
+  t.ctl.comecar();
+  await espera();
+  t.criar();
+  t.cena.avisos.aoArrastar(4, 1310, 400, true, null);
+  t.cena.avisos.aoCancelar();
+  assert.equal(t.no('es-titulo-medidas').textContent, 'A 800 × L 1200 × P 400');
+});
+test('abrir da biblioteca uma estrutura com folga: aviso junto de "Cópia aberta" e a estrutura entra ajustada', async () => {
+  const salva = caixaPadrao();
+  for (const id of [3, 4, 10, 12]) salva.barras.find(b => b.id === id).pos.x = { de: 'fim', mm: 36 };
+  const biblioteca = { enviar: async (metodo, caminho) => (caminho === '/moveis/3'
+    ? { status: 200, json: { movel: { id: 3, nome: 'Estante', versao: 2, podeAlterar: true, tipo: 'estrutura', dados: salva } } }
+    : { status: 200, json: { moveis: [{ id: 3, nome: 'Estante', ativo: true, versao: 2, altura: 800, largura: 1200, profundidade: 400, podeAlterar: true }] } }) };
+  const t = tela({ biblioteca });
+  t.ctl.comecar();
+  await espera();
+  t.clicar('es-biblioteca-inicio');
+  await espera();
+  t.botao('es-salvos', 'Abrir').disparar('click');
+  await espera();
+  assert.equal(t.no('es-msg').textContent, 'Cópia de “Estante” aberta. Medidas ajustadas ao contorno das peças: 1200 → 1164 de largura');
+  assert.equal(t.rascunho().largura, 1164);
+  assert.equal(t.no('es-titulo-medidas').textContent, 'A 800 × L 1164 × P 400');
+});

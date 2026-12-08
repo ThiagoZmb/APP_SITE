@@ -270,3 +270,11 @@ test('acabamento com HTMLCollection (navegador): as opções chegam e nenhuma re
     process.off('unhandledRejection', aoRejeitar);
   }
 });
+
+test('Medidas mostra a dica', () => {
+  const t = painel({ est: caixa() });
+  t.ctl.mostrar('estrutura');
+  assert.ok(t.textos().includes('Ao mudar a medida total, as peças se ajustam na proporção.'));
+  const dica = t.nos().find(n => n.textContent === 'Ao mudar a medida total, as peças se ajustam na proporção.');
+  assert.equal(dica.tag, 'p');
+});

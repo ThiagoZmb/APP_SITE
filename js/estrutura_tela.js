@@ -14,12 +14,13 @@
   const lib = noNode
     ? fabrica(require('../calculo/estrutura.js'), require('../calculo/estrutura_pecas.js'), require('../calculo/estrutura_materiais.js'),
       require('../calculo/estrutura_salva.js'), require('./estrutura3d.js'), require('./montador3d.js'), require('./estrutura_menu.js'),
-      require('./estrutura_paineis.js'), require('./montador_biblioteca.js'), require('./montador_salvos.js'), require('./montador_menu.js'), raiz)
+      require('./estrutura_paineis.js'), require('./montador_biblioteca.js'), require('./montador_salvos.js'), require('./montador_menu.js'),
+      require('../calculo/movel.js'), raiz)
     : fabrica(raiz.Estrutura, raiz.EstruturaPecas, raiz.EstruturaMateriais, raiz.EstruturaSalva, raiz.Estrutura3D, raiz.Montador3D,
-      raiz.EstruturaMenu, raiz.EstruturaPaineis, raiz.MontadorBiblioteca, raiz.MontadorSalvos, raiz.MontadorMenu, raiz);
+      raiz.EstruturaMenu, raiz.EstruturaPaineis, raiz.MontadorBiblioteca, raiz.MontadorSalvos, raiz.MontadorMenu, raiz.Movel, raiz);
   if (noNode) module.exports = lib;
   else raiz.EstruturaTela = lib;
-})(typeof self !== 'undefined' ? self : this, function (Estrutura, Pecas, Materiais, Salva, Cena3D, Cena, Menu, Paineis, Biblioteca, Salvos, MenuTela, raiz) {
+})(typeof self !== 'undefined' ? self : this, function (Estrutura, Pecas, Materiais, Salva, Cena3D, Cena, Menu, Paineis, Biblioteca, Salvos, MenuTela, Movel, raiz) {
   'use strict';
 
   const CHAVE = 'montador_estrutura_rascunho', CHAVE_TIPO = 'montador_tipo_ativo';
@@ -101,6 +102,8 @@
     let cat = null, carregando = null;
     // começo: ponto de partida escolhido nos botões; o canto (45°/90°) é escolhido por ponta na montagem (menu da barra)
     let partida = 'caixa';
+    // aviso do ajuste do rascunho ao contorno das barras: aparece na primeira vez que a camada abre
+    let avisoAoAbrir = '';
 
     const atual = () => previa || (hist && hist.atual());
     const aviso = t => { no('es-msg').textContent = t || ''; };
@@ -118,13 +121,21 @@
       guardar(CHAVE, Estrutura.serializar(hist.atual()));
       salvos.persistir();
     }
-    function carregarEstrutura(est) {
+    // estrutura aberta (biblioteca ou rascunho) vem ajustada ao contorno das barras; se o ajuste falhar, abre como veio
+    function ajustado(est) {
+      const a = Estrutura.ajustarAoContorno(est, secaoDe);
+      return a.ok ? { est: a.estrutura, texto: Movel.textoDoAjuste(a.mudou) } : { est, texto: '' };
+    }
+    // estrutura vinda da biblioteca: um passo no Desfazer (sem estrutura em montagem, começa um histórico); devolve o aviso do ajuste
+    function carregarEstrutura(lida) {
+      const { est, texto } = ajustado(lida);
       menu.fechar(); desarmar(); limparArraste();
-      sel = null; modo = 'lista'; aviso('');
+      sel = null; modo = 'lista'; aviso(''); avisoAoAbrir = '';
       if (hist) hist.aplicar(est); else hist = Estrutura.historico(est);
       noInicio = false;
       atualizar(); salvar();
       if (cena && cena.zoom) cena.zoom(0);
+      return texto;
     }
     function commit(est) {
       // bloqueio de peça que deixou de existir não fica para trás
@@ -373,13 +384,17 @@
     function marcarVista() {
       for (const [id, ligado] of [['es-frente', vista === 'frente'], ['es-girar', vista === 'livre'], ['es-cotas', verCotas]]) no(id).setAttribute('aria-pressed', String(ligado));
     }
+    // o título acompanha o arraste (a barra arrastada para fora cresce a estrutura)
+    function medidasNoTitulo() {
+      const est = hist && !noInicio && atual();
+      no('es-titulo-medidas').textContent = est ? `A ${est.altura} × L ${est.largura} × P ${est.profundidade}` : '';
+    }
     function atualizar() {
       const inicio = !hist || noInicio;
       no('es-inicio').hidden = !inicio;
       no('es-corpo').hidden = inicio;
       no('es-barra-acoes').hidden = inicio;
-      const est = hist && hist.atual();
-      no('es-titulo-medidas').textContent = est && !inicio ? `A ${est.altura} × L ${est.largura} × P ${est.profundidade}` : '';
+      medidasNoTitulo();
       if (armada && armada.id !== sel) desarmar();
       if (menu.aberto() && menuDe !== sel) menu.fechar();
       no('es-desfazer').disabled = !(hist && hist.podeDesfazer());
@@ -414,6 +429,7 @@
         previa = copiando ? null : r.estrutura;
         copiaEmCurso = copiando ? r : null;
         guias = planoZ === undefined ? r.guias : r.guias.map(g => ({ ...g, z: planoZ }));
+        medidasNoTitulo();
         desenhar();
       },
       // a estrutura não tem alças de borda
@@ -454,7 +470,7 @@
     function mostrarCamada() {
       no('es-camada').hidden = false;
       if (doc.body) doc.body.style.overflow = 'hidden';
-      aviso(''); no('es-erro').textContent = '';
+      aviso(avisoAoAbrir); avisoAoAbrir = ''; no('es-erro').textContent = '';
       if (!cena) {
         if (temWebgl()) {
           no('es-vista').hidden = false;
@@ -589,7 +605,10 @@
     try { guardado = Estrutura.restaurar(ler(CHAVE)); } catch (_) { guardado = null; }
     if (guardado) {
       if (typeof guardado.estrutura.vinculo !== 'string') guardado.estrutura.vinculo = Salvos.novoVinculo();
-      hist = Estrutura.historico(guardado.estrutura);
+      const a = ajustado(guardado.estrutura);
+      hist = Estrutura.historico(a.est);
+      // rascunho antigo (de antes das medidas elásticas) com folga vazia: já fica gravado ajustado
+      if (a.texto) { avisoAoAbrir = a.texto; salvar(); }
     }
     Biblioteca.ligar({ doc, deps: { inserir: tipo => inserir(tipo), soltar }, prefixo: 'es', catalogo: CATALOGO_PECAS });
     marcarInicio();

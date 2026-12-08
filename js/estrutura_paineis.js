@@ -249,6 +249,7 @@
           aplicar(Estrutura.redimensionar(h, { altura: h.altura, largura: h.largura, profundidade: h.profundidade, [chave]: texto }, ctx.secaoDe));
         });
       }
+      dica(alvo, 'Ao mudar a medida total, as peças se ajustam na proporção.');
       alvo.appendChild(elem('h4', '', 'Padrão das barras novas'));
       dado(alvo, 'Perfil', e.padrao && e.padrao.acabamento ? `${e.padrao.produto} ${e.padrao.acabamento}` : (e.padrao && e.padrao.produto) || '—');
       dado(alvo, 'Ligação dos cantos', `${e.ligacaoPadrao}°`);
