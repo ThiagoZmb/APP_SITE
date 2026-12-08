@@ -113,12 +113,13 @@ test('espessura: a face do lado de fora do móvel fica parada e a peça diminui 
   assert.deepEqual([bloco(base, 4).y0, bloco(base, 4).y1], [0, 15]);
 });
 test('espessura: lateral levada para a outra borda (Ctrl + arrastar) mantém a face daquela borda', () => {
-  // medidas elásticas (2026-12-08): a lateral não atravessa a outra; o tampo por cima segura a largura
-  const praEsquerda = M.mover(M.apagar(M.junta(caixa(), 'tampo', 'porCima'), 1), 2, 9, 600, 10, true).movel; // a lateral direita (presa no fim) foi para a esquerda
+  // medidas elásticas (2026-12-08): a lateral não atravessa a outra; o tampo por cima segura a largura; sem base e fundo (ficariam sem medida)
+  const soTampo = sem => [sem, 4, 5].reduce((m, id) => M.apagar(m, id), M.junta(caixa(), 'tampo', 'porCima'));
+  const praEsquerda = M.mover(soTampo(1), 2, 9, 600, 10, true).movel; // a lateral direita (presa no fim) foi para a esquerda
   assert.deepEqual([bloco(praEsquerda, 2).x0, bloco(praEsquerda, 2).x1], [0, 18]);
   const e = editar(praEsquerda, 2, 'espessura', '15');
   assert.deepEqual([bloco(e, 2).x0, bloco(e, 2).x1], [0, 15]);
-  const praDireita = M.mover(M.apagar(M.junta(caixa(), 'tampo', 'porCima'), 2), 1, 791, 600, 10, true).movel; // medidas elásticas (2026-12-08); a esquerda (presa no início) foi para a direita
+  const praDireita = M.mover(soTampo(2), 1, 791, 600, 10, true).movel; // medidas elásticas (2026-12-08); a esquerda (presa no início) foi para a direita
   assert.deepEqual([bloco(praDireita, 1).x0, bloco(praDireita, 1).x1], [782, 800]);
   const d = editar(praDireita, 1, 'espessura', '12');
   assert.deepEqual([bloco(d, 1).x0, bloco(d, 1).x1], [788, 800]);

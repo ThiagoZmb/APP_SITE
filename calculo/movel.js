@@ -276,10 +276,10 @@
   const cruza = (a, b, e) => a[e + '0'] < b[e + '1'] && b[e + '0'] < a[e + '1'];
 
   // por onde a casca anda num eixo: até a vizinha mais próxima do mesmo eixo que a cruza no outro (a regra de folgas);
-  // do lado sem vizinha, até onde o móvel chegaria a MEDIDA_MAX
+  // do lado sem vizinha, até onde o móvel chegaria a MEDIDA_MAX; num eixo que a casca não fecha, até a caixa (ela não cresceria)
   function limitesLivres(movel, r, p, eixo) {
     const outro = eixo === 'x' ? 'y' : 'x', atual = blocoDaPeca(movel, r.caixa, p);
-    const sobra = MEDIDA_MAX - movel[MEDIDA_DO_EIXO[eixo]];
+    const sobra = contornoDaCasca(movel, eixo) ? MEDIDA_MAX - movel[MEDIDA_DO_EIXO[eixo]] : 0;
     let lo = r.caixa[eixo + '0'] - sobra, hi = r.caixa[eixo + '1'] + sobra;
     for (const b of r.blocos) {
       if (b.id === p.id || !pecaDe(movel, b.id) || eixoDe(b.tipo) !== eixo || !cruza(b, atual, outro)) continue;
@@ -316,8 +316,9 @@
     const p = pecaDe(movel, id);
     if (!p || p.tipo === 'fundo' || bloqueada(movel, id)) return { movel: copia(movel), guias: [] };
     const solto = moverSemAjuste(movel, id, x, y, tolerancia, semIma);
+    // a trava compara com o móvel de entrada: erro criado pelo próprio arraste também desfaz o arraste
     const a = ajustarAoContorno(solto.movel);
-    if (!a.ok) return { movel: copia(movel), guias: [] };
+    if (!a.ok || erroNovo(movel, a.movel)) return { movel: copia(movel), guias: [] };
     const d = deslocamento(solto.movel, a.movel);
     return { movel: a.movel, guias: solto.guias.map(g => ({ ...g, mm: g.mm + d[g.eixo] })) };
   }
@@ -419,7 +420,7 @@
     m.pecas = m.pecas.filter(q => !novos.includes(q.id) || ids.includes(q.id));
     // a original copiada fica onde está: quem vai com a face é a cópia
     const a = ajustarAoContorno(m, grupo);
-    if (!a.ok) return nada();
+    if (!a.ok || erroNovo(movel, a.movel)) return nada();
     const d = deslocamento(m, a.movel);
     const anda = b => ({ ...b, x0: b.x0 + d.x, x1: b.x1 + d.x, y0: b.y0 + d.y, y1: b.y1 + d.y });
     return { movel: a.movel, guias: guias.map(g => ({ ...g, mm: g.mm + d[g.eixo] })), id: ids.includes(arrastada) ? arrastada : null, ids, fantasmas: fantasmas.map(anda) };
@@ -562,6 +563,11 @@
   }
 
   // a caixa passa a ser o contorno da casca: em x e y cresce ou encolhe; em z só encolhe (sem tamponamento)
+  // primeiro erro do resolver em `depois` numa peça que estava sem erro em `antes`
+  function erroNovo(antes, depois) {
+    const comErro = new Set(resolver(antes).erros.map(e => e.id));
+    return resolver(depois).erros.find(e => !comErro.has(e.id)) || null;
+  }
   function ajustarAoContorno(movel, fixas) {
     const m = copia(movel);
     for (const eixo of ['x', 'y']) {
@@ -587,8 +593,7 @@
     if (campos.some(c => m[c] > MEDIDA_MAX)) return falha(`O móvel passaria de ${MEDIDA_MAX} mm.`);
     const cx = caixaDe(m);
     if (campos.some(c => !(m[c] >= 1)) || !(cx.x1 > cx.x0 && cx.y1 > cx.y0 && cx.z1 > cx.z0)) return falha('O móvel ficaria pequeno demais para as peças.');
-    const comErro = new Set(resolver(movel).erros.map(e => e.id));
-    const novo = resolver(m).erros.find(e => !comErro.has(e.id));
+    const novo = erroNovo(movel, m);
     if (novo) return falha(`O móvel não se ajusta ao contorno: a peça nº ${novo.id} ${/sem medida/.test(novo.erro) ? 'ficaria sem medida' : 'ficaria fora do móvel'}.`);
     const mudou = campos.filter(c => m[c] !== movel[c]).map(c => ({ campo: c, de: movel[c], para: m[c] }));
     return { ok: true, movel: m, mudou };

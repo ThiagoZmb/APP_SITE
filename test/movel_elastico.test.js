@@ -210,3 +210,17 @@ test('copiar arrastando a lateral para fora: a original fica no lugar, a cópia 
   assert.deepEqual(M.resolver(e.movel).erros, []);
   assert.equal(M.mover(m, 2, 700, 450, 10, true).movel.pecas[1].pos.mm, 0, 'mover continua levando a encostada com a face');
 });
+test('eixo que a casca não fecha: a peça arrastada para na caixa, sem erro (móvel vazio)', () => {
+  const vazio = M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'vazio' }).movel;
+  const l = inserir(vazio, 'lateral', 100, 600);
+  for (const x of [1500, 20000]) {
+    const r = M.mover(l.movel, l.id, x, 600, 10, true).movel;
+    assert.deepEqual([r.largura, bloco(r, l.id).x1, M.resolver(r).erros], [800, 800, []], `x ${x}`);
+  }
+  const t = inserir(vazio, 'tampo', 400, 600);
+  const rt = M.mover(t.movel, t.id, 400, 1500, 10, true).movel;
+  assert.deepEqual([rt.altura, bloco(rt, t.id).y1, M.resolver(rt).erros], [1200, 1200, []]);
+  const c = M.copiarArrastando(l.movel, l.id, false, 1500, 600, 10, true);  // com a cópia, as duas laterais fecham o eixo
+  assert.deepEqual(M.resolver(c.movel).erros, []);
+  assert.ok(c.movel.largura <= 10000);
+});
