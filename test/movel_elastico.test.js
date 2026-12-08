@@ -200,3 +200,13 @@ test('o ajuste nunca cria erro novo: recusa (edição) ou devolve sem ajuste (ap
   assert.deepEqual(M.mover(m, 2, 700, 600, 10, true), { movel: m, guias: [] });
   assert.equal(M.editar(m, 3, 'espessura', '15').ok, false);
 });
+test('copiar arrastando a lateral para fora: a original fica no lugar, a cópia vai à face nova', () => {
+  const m = caixa(900, 600);                               // lateral direita 582..600
+  const r = M.copiarArrastando(m, 2, false, 700, 450, 10, true);
+  assert.deepEqual([r.movel.largura, bloco(r.movel, 2).x0, bloco(r.movel, 2).x1, bloco(r.movel, r.id).x0, bloco(r.movel, r.id).x1], [709, 582, 600, 691, 709]);
+  assert.deepEqual(M.resolver(r.movel).erros, []);
+  const e = M.copiarArrastando(m, 1, false, -91, 450, 10, true); // para a esquerda: a original não vai com a face
+  assert.deepEqual([e.movel.largura, bloco(e.movel, e.id).x0, bloco(e.movel, 1).x0, bloco(e.movel, 2).x1], [700, 0, 100, 700]);
+  assert.deepEqual(M.resolver(e.movel).erros, []);
+  assert.equal(M.mover(m, 2, 700, 450, 10, true).movel.pecas[1].pos.mm, 0, 'mover continua levando a encostada com a face');
+});

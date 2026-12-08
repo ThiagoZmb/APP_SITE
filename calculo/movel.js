@@ -417,7 +417,8 @@
     const guias = passo !== livre ? [] : mantem ? [{ eixo, mm: comeco(p) }] : movida.guias;
     if (!ids.length) return nada(guias, fantasmas);
     m.pecas = m.pecas.filter(q => !novos.includes(q.id) || ids.includes(q.id));
-    const a = ajustarAoContorno(m);
+    // a original copiada fica onde está: quem vai com a face é a cópia
+    const a = ajustarAoContorno(m, grupo);
     if (!a.ok) return nada();
     const d = deslocamento(m, a.movel);
     const anda = b => ({ ...b, x0: b.x0 + d.x, x1: b.x1 + d.x, y0: b.y0 + d.y, y1: b.y1 + d.y });
@@ -531,10 +532,11 @@
 
   // a face `lado` ('inicio' | 'fim') do eixo anda d mm (negativo = encolhe); MUDA `m`. As peças presas a essa face com mm ≠ 0
   // ficam paradas na tela; as encostadas (mm 0) vão junto; as pontas presas esticam sozinhas no resolver
-  function crescerNaFace(m, eixo, lado, d) {
+  // fixas = ids que ficam parados na tela mesmo encostados (as originais de uma cópia arrastada)
+  function crescerNaFace(m, eixo, lado, d, fixas) {
     m[MEDIDA_DO_EIXO[eixo]] += d;
     for (const p of m.pecas) {
-      if (eixoDe(p.tipo) === eixo && p.pos.de === lado && p.pos.mm !== 0) p.pos.mm += d;
+      if (eixoDe(p.tipo) === eixo && p.pos.de === lado && (p.pos.mm !== 0 || (fixas && fixas.includes(p.id)))) p.pos.mm += d;
       if (eixo === 'z' && lado === 'fim' && eixoDe(p.tipo) !== 'z' && p.recuoFrente !== 0) p.recuoFrente += d;
       if (lado !== 'inicio') continue;
       for (const chave of ['ini', 'ini2']) {
@@ -560,7 +562,7 @@
   }
 
   // a caixa passa a ser o contorno da casca: em x e y cresce ou encolhe; em z só encolhe (sem tamponamento)
-  function ajustarAoContorno(movel) {
+  function ajustarAoContorno(movel, fixas) {
     const m = copia(movel);
     for (const eixo of ['x', 'y']) {
       for (let passada = 0; passada < 3; passada++) {
@@ -569,8 +571,8 @@
         const caixa = caixaDe(m);
         const d0 = Math.round(caixa[eixo + '0'] - c[0]), d1 = Math.round(c[1] - caixa[eixo + '1']);
         if (!d0 && !d1) break;
-        if (d1) crescerNaFace(m, eixo, 'fim', d1);
-        if (d0) crescerNaFace(m, eixo, 'inicio', d0);
+        if (d1) crescerNaFace(m, eixo, 'fim', d1, fixas);
+        if (d0) crescerNaFace(m, eixo, 'inicio', d0, fixas);
       }
     }
     const casca = m.pecas.filter(p => CASCA.includes(p.tipo));
