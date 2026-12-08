@@ -10,6 +10,40 @@ const com = (m, tipo, n, x, y) => { for (let i = 0; i < n; i++) m = F.adicionar(
 const portas = () => com(novo('caixote', 1200, 800), 'porta', 2, 400, 600);
 const da = (caixas, id) => caixas.filter(c => c.id === id);
 const frenteZ = c => c.z + c.d / 2;
+
+test('arraste e gizmo usam o centro e o plano da peça lógica dividida', () => {
+  const Gizmo = require('../js/gizmo3d');
+  const id = 6;
+  const partes = [
+    { id, tipo: 'divisoria', selecionada: true, x: 400, y: 200, z: 200, w: 18, h: 300, d: 300 },
+    { id, tipo: 'divisoria', selecionada: true, x: 400, y: 800, z: 250, w: 18, h: 300, d: 400 }
+  ];
+  const logica = C.caixaDaPeca(partes, id);
+  assert.deepEqual([logica.x, logica.y, logica.z, logica.h, frenteZ(logica)], [400, 500, 250, 900, 450]);
+  assert.deepEqual(Gizmo.pecaDoGizmo(partes, C.arrastavel, C.caixaDaPeca), logica);
+  assert.equal(Gizmo.pecaDoGizmo([...partes, { ...partes[0], id: 7 }], C.arrastavel, C.caixaDaPeca), null);
+});
+
+test('na vista de frente, arrastar a metade superior desloca o centro lógico da divisória', () => {
+  const divisoria = M.inserir(novo('caixote', 1200, 800), 'divisoria', 400, 600);
+  const prateleira = M.inserir(divisoria.movel, 'prateleira', 200, 600);
+  const encontro = M.encontros(prateleira.movel).find(e => e.a === divisoria.id && e.b === prateleira.id);
+  const encaixado = M.encaixar(prateleira.movel, encontro.chave, { tipo: 'b', folga: 2 });
+  const altura = M.editar(encaixado.movel, divisoria.id, 'altura', 1000);
+  const alta = M.inserir(altura.movel, 'prateleira', 600, 1050);
+  const caixas = C.caixasDaCena(alta.movel, {});
+  const ponto = { x: 400, y: 814.5 };
+  const parte = C.pegar(caixas, ponto.x, ponto.y, 0);
+  assert.equal(parte.id, divisoria.id);
+  assert.equal(parte.y, ponto.y);
+  const { dx, dy } = C.desvioDoArraste(caixas, parte.id, ponto);
+  const alvo = { x: ponto.x + 200 + dx, y: ponto.y + 220 + dy };
+  assert.deepEqual(alvo, { x: 600, y: 738 });
+  const movida = M.mover(alta.movel, divisoria.id, alvo.x, alvo.y, 0, true);
+  const partes = M.resolver(movida.movel).blocos.filter(b => b.id === divisoria.id);
+  assert.deepEqual(partes.map(b => [b.x0, b.y0, b.y1]), [[591, 18, 589], [591, 611, 1018]]);
+});
+
 test('bloqueada: o ponteiro não a acerta; passa para a peça de trás ou para o vazio', () => {
   const fundo = { id: 1, tipo: 'fundo', x: 400, y: 600, z: 0, w: 800, h: 1200, d: 4 };
   const frente = { id: 2, tipo: 'prateleira', x: 400, y: 600, z: 200, w: 100, h: 100, d: 20, bloqueada: true };

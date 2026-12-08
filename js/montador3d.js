@@ -199,6 +199,22 @@
   }
   // peça que se pega para arrastar: as de número, menos o fundo (as frentes e o fantasma não)
   const arrastavel = k => Number.isInteger(k.id) && !k.fantasma && !['fundo', 'frente', 'vidro', 'erro', 'led'].includes(k.tipo);
+  function caixaEnvolvente(partes) {
+    const [primeira] = partes;
+    if (partes.length <= 1) return primeira;
+    const faixa = (p, t) => {
+      const a = Math.min(...partes.map(k => k[p] - k[t] / 2));
+      const b = Math.max(...partes.map(k => k[p] + k[t] / 2));
+      return [(a + b) / 2, b - a];
+    };
+    const [x, w] = faixa('x', 'w'), [y, h] = faixa('y', 'h'), [z, d] = faixa('z', 'd');
+    return { ...primeira, x, y, z, w, h, d };
+  }
+  const caixaDaPeca = (caixas, id) => caixaEnvolvente(caixas.filter(k => k.id === id && arrastavel(k) && !k.bloqueada));
+  function desvioDoArraste(caixas, id, ponto) {
+    const caixa = caixaDaPeca(caixas, id);
+    return { dx: caixa.x - ponto.x, dy: caixa.y - ponto.y };
+  }
 
   // Estrutura de alumínio: caixa com `forma` (estrutura3d.js) vira o perfil extrudado, em mm, com origem no centro da
   // caixa. Local da malha (Desenho3D.montarMalhaPeca): x = u, y = v, z = ao longo do eixo; daí a permutação fixa
@@ -362,9 +378,7 @@
     function selecionadas() {
       const s = c.caixas.filter(k => k.selecionada && k.tipo !== 'vidro');
       if (!s.length) return null;
-      const faixa = (p, t) => { const a = Math.min(...s.map(k => k[p] - k[t] / 2)), b = Math.max(...s.map(k => k[p] + k[t] / 2)); return [(a + b) / 2, b - a]; };
-      const [x, w] = faixa('x', 'w'), [y, h] = faixa('y', 'h'), [z, d] = faixa('z', 'd');
-      return { x, y, z, w, h, d, rotacao: s[0].rotacao, leve: s.every(k => !!k.corAresta) };
+      return { ...caixaEnvolvente(s), leve: s.every(k => !!k.corAresta) };
     }
 
     // coloca o nó no centro da caixa; frente aberta gira em volta da dobradiça
@@ -507,7 +521,7 @@
       const antes = c.gizmo && c.gizmo.id;
       c.gizmo = null;
       if (!Gizmo || !c.grupo || !c.camera) return;
-      const k = Gizmo.pecaDoGizmo(c.caixas, arrastavel);
+      const k = Gizmo.pecaDoGizmo(c.caixas, arrastavel, caixaDaPeca);
       const ativos = k && !k.rotacao ? (avisos.eixosDoGizmo ? avisos.eixosDoGizmo(k.id) || [] : ['x', 'y']).filter(e => e === 'x' || e === 'y' || e === 'z') : [];
       if (!ativos.length) { c.gizmoSobre = null; return; }
       if (antes !== k.id) c.gizmoSobre = null;
@@ -515,7 +529,7 @@
       const mm = c.vista === 'frente' ? Gizmo.mmPorPixel({ ortografica: true, alturaMm: c.quadro.y1 - c.quadro.y0, alturaPx: h })
         : Gizmo.mmPorPixel({ fov: c.camera.fov, zoom: c.camera.zoom, alturaPx: h, distancia: c.camera.position.distanceTo(new c.T.Vector3(centro.x, centro.y, centro.z)) });
       const comprimento = Gizmo.COMPRIMENTO_PX * mm;
-      c.gizmo = { id: k.id, centro, comprimento, ativos, mm };
+      c.gizmo = { id: k.id, centro, faceFrontal: k.z + k.d / 2, comprimento, ativos, mm };
       c.grupo.add(Gizmo.montar(c.T, { centro, comprimento, ativos, destaque: (c.arraste && c.arraste.eixo) || c.gizmoSobre }));
     }
     // a seta sob o ponteiro (null = nenhuma); o dedo tem área de toque maior
@@ -723,9 +737,8 @@
         const t0 = Gizmo.deslocamentoNoEixo(r.origin, r.direction, g.centro, seta);
         if (t0 !== null) {
           e.preventDefault();
-          const k = c.caixas.find(q => q.id === g.id);
           c.arraste = { ...base, tipo: 'peca', id: g.id, eixo: seta, centro: { ...g.centro }, t0,
-            copia: modoDeCopia(e) || (c.ferr === 'copiar' ? 'uma' : 'mover'), plano: c.vista === 'livre' && k ? k.z + k.d / 2 : undefined };
+            copia: modoDeCopia(e) || (c.ferr === 'copiar' ? 'uma' : 'mover'), plano: c.vista === 'livre' ? g.faceFrontal : undefined };
           c.gizmoSobre = seta;
           marcarGesto();
           return;
@@ -738,7 +751,7 @@
       const peloShift = !c.dedo && e.shiftKey;
       if (c.vista === 'livre') {
         const id = idEm(e);
-        const k = c.caixas.find(q => q.id === id && arrastavel(q) && !q.bloqueada);
+        const k = caixaDaPeca(c.caixas, id);
         const acao = k && acaoNaPeca(e, { livre: true, armada: estaArmada(id) });
         if (acao) {
           const plano = k.z + k.d / 2, p = ponto3d(e.clientX, e.clientY, plano);
@@ -764,7 +777,7 @@
       // tamponamento e rodapé se escolhem, mas não se arrastam (id em texto)
       const peca = achado && arrastavel(achado) ? achado : null;
       const acao = peca && acaoNaPeca(e, { armada: estaArmada(peca.id) });
-      if (acao) c.arraste = { ...base, tipo: 'peca', id: peca.id, dx: peca.x - p.x, dy: peca.y - p.y, copia: comModo(acao) };
+      if (acao) c.arraste = { ...base, tipo: 'peca', id: peca.id, ...desvioDoArraste(c.caixas, peca.id, p), copia: comModo(acao) };
       else c.arraste = { ...base, tipo: peloShift ? 'deslocar' : 'nada', escolhe: peloShift };
       marcarGesto();
       if (c.arraste.tipo !== 'deslocar') avisos.aoSelecionar(achado ? achado.id : null);
@@ -940,5 +953,5 @@
     };
   }
 
-  return { CORES, ESP_FRENTE, caixasDaCena, cotas, cotasDaPeca, eixos, pegar, alcas, enquadrar, ocupado, ampliar, limitarZoom, fatorDaRoda, ancora, pontoNaVista, modoDeCopia, acaoNaPeca, passoDoArraste, arrastavel, malhaDaForma, arestasDaForma, LIMIAR_CANTO, noPlano, deslocarQuadro, criar };
+  return { CORES, ESP_FRENTE, caixasDaCena, caixaDaPeca, desvioDoArraste, cotas, cotasDaPeca, eixos, pegar, alcas, enquadrar, ocupado, ampliar, limitarZoom, fatorDaRoda, ancora, pontoNaVista, modoDeCopia, acaoNaPeca, passoDoArraste, arrastavel, malhaDaForma, arestasDaForma, LIMIAR_CANTO, noPlano, deslocarQuadro, criar };
 });

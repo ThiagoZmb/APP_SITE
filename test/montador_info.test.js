@@ -70,3 +70,28 @@ test('sem dinheiro e sem peso', () => {
   const fonte = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'calculo', 'movel_info.js'), 'utf8');
   assert.doesNotMatch(fonte, /R\$|valor_|pre[çc]o|kg\b/i);
 });
+
+test('informações listam as medidas das duas partes da divisória atravessada', () => {
+  const divisoria = M.inserir(novo(), 'divisoria', 400, 600);
+  const prateleira = M.inserir(divisoria.movel, 'prateleira', 200, 600);
+  const encontro = M.encontros(prateleira.movel).find(e => e.a === divisoria.id && e.b === prateleira.id);
+  const editado = M.encaixar(prateleira.movel, encontro.chave, { tipo: 'b', folga: 2 });
+  assert.equal(editado.ok, true, editado.erro);
+  const info = I.peca(editado.movel, divisoria.id);
+  assert.deepEqual([info.altura, info.largura, info.profundidade], [1164, 18, 441]);
+  assert.deepEqual([info.limites.piso, info.limites.topo], [18, 18]);
+  perto(info.areaFrente, 1142 * 18 / 1e6);
+  perto(info.areaChapa, 1142 * 441 / 1e6);
+  perto(info.volume, 1142 * 18 * 441 / 1e9);
+  perto(info.perimetro, 2 * (1142 + 2 * 441) / 1000);
+  perto(info.fita, 1142 / 1000);
+  assert.deepEqual(info.partes, [
+    { altura: 571, largura: 18, profundidade: 441 },
+    { altura: 571, largura: 18, profundidade: 441 }
+  ]);
+  assert.equal(I.peca(divisoria.movel, divisoria.id).partes, undefined);
+  const resumo = I.resumo(editado.movel);
+  assert.deepEqual(resumo.pecas.find(([nome]) => nome === 'Divisória'), ['Divisória', 2]);
+  const semPrateleira = I.resumo(divisoria.movel);
+  assert.deepEqual(semPrateleira.pecas.find(([nome]) => nome === 'Divisória'), ['Divisória', 1]);
+});

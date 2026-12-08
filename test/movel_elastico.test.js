@@ -317,8 +317,8 @@ test('arraste que criaria erro para na última posição válida, sem pular de v
     assert.deepEqual(M.resolver(r).erros, [], `x ${x}`);
   }
   const c = M.copiarArrastando(m, 1, false, 5000, 600, 10, true);
-  assert.ok(c.id !== null, 'a cópia fica na última posição válida');
-  assert.ok(bloco(c.movel, c.id).x0 >= 781);
+  assert.deepEqual(c.ids, [], 'com a original no lugar, a base e o fundo impedem a cópia');
+  assert.deepEqual(c.movel, m);
   assert.deepEqual(M.resolver(c.movel).erros, []);
 });
 test('lateral puxada para dentro para encostada na prateleira de comprimento fixo, sem sobrepor (os dois lados e a cópia)', () => {
@@ -329,7 +329,10 @@ test('lateral puxada para dentro para encostada na prateleira de comprimento fix
   const espelho = copia(m); espelho.pecas.find(q => q.id === p.id).ini = { mm: 82 };   // 82..782, encostada na direita
   const e = M.mover(espelho, 1, 400, 600, 10, true).movel;
   assert.deepEqual([bloco(e, 1).x0, bloco(e, 1).x1, e.largura, bloco(e, p.id).x0, M.resolver(e).erros], [0, 18, 736, 18, []]);
-  const c = M.copiarArrastando(m, 2, false, 400, 600, 10, true);
+  const livre = copia(m);
+  // Abre espaço na casca até a borda da prateleira, mantendo a lateral original no lugar.
+  for (const peca of livre.pecas.filter(p => [3, 4, 5].includes(p.id))) peca.fim = { mm: 700 };
+  const c = M.copiarArrastando(livre, 2, false, 400, 600, 10, true);
   assert.ok(c.id !== null, 'a cópia fica encostada na prateleira');
   assert.deepEqual([bloco(c.movel, c.id).x0, c.movel.largura, M.resolver(c.movel).erros], [718, 800, []]);
 });

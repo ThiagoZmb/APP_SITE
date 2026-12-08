@@ -334,7 +334,7 @@
       if (!arrastando && !verCotas) return null;
       const id = arrastando ? arrastada : sel;
       if (Number.isInteger(id) && Movel.bloqueada(m, id)) return null; // a bloqueada não tem cotas clicáveis
-      const bloco = copiaEmCurso ? copiaEmCurso.fantasmas[0] : Number.isInteger(id) && Movel.resolver(m).blocos.find(q => q.id === id);
+      const bloco = copiaEmCurso ? copiaEmCurso.fantasmas[0] : Number.isInteger(id) && Movel.blocoLogico(Movel.resolver(m).blocos, id);
       const f = bloco && Movel.folgas(copiaEmCurso ? hist.atual() : m, bloco, copiaEmCurso ? copiaEmCurso.fantasmas.slice(1) : []);
       return f ? { id, editavel: !arrastando, linhas: Cena.cotasDaPeca(bloco, f) } : null;
     }

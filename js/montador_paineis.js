@@ -159,16 +159,24 @@
       return p ? `${NOME_PECA[p.tipo]} nº ${id}` : 'Borda do móvel';
     };
     function propriedadesDaPeca(alvo, m, p) {
-      const r = Movel.resolver(m), b = r.blocos.find(q => q.id === p.id), erro = r.erros.find(e => e.id === p.id), i = Info.peca(m, p.id);
+      const i = Info.peca(m, p.id);
       const eixo = Movel.eixoDe(p.tipo);
       titulo(alvo, NOME_PECA[p.tipo], i);
-      if (erro) alvo.appendChild(elem('p', 'mv-aviso', erro.erro));
+      if (i.erro) alvo.appendChild(elem('p', 'mv-aviso', i.erro));
       const editar = nome => texto => Movel.editar(ctx.movel(), p.id, nome, texto);
       const dimensoes = bloco(alvo, 'Dimensões');
-      if (eixo !== 'y') entrada(dimensoes, 'Altura (mm)', b ? b.y1 - b.y0 : '', editar('altura'));
-      if (eixo !== 'x') entrada(dimensoes, 'Largura (mm)', b ? b.x1 - b.x0 : '', editar('largura'));
-      if (eixo !== 'z') entrada(dimensoes, 'Profundidade (mm)', b ? b.z1 - b.z0 : '', editar('profundidade'));
+      if (eixo !== 'y') entrada(dimensoes, 'Altura (mm)', i.altura ?? '', editar('altura'));
+      if (eixo !== 'x') entrada(dimensoes, 'Largura (mm)', i.largura ?? '', editar('largura'));
+      if (eixo !== 'z') entrada(dimensoes, 'Profundidade (mm)', i.profundidade ?? '', editar('profundidade'));
       if (p.espessura) espessuras(dimensoes, p.espessura, e => Movel.editar(ctx.movel(), p.id, 'espessura', String(e)));
+      if (i.partes) {
+        dimensoes.appendChild(elem('p', 'mv-medida', `Partes para corte: ${i.partes.length}`));
+        dimensoes.appendChild(elem('p', 'mv-dica', 'Altura × Largura × Profundidade (mm)'));
+        const lista = dimensoes.appendChild(elem('ul', 'mv-medida'));
+        for (const { altura, largura, profundidade } of i.partes) {
+          lista.appendChild(elem('li', '', `${altura} × ${largura} × ${profundidade}`));
+        }
+      }
       const cotas = bloco(alvo, 'Cotas');
       const de = eixo === 'x' ? (p.pos.de === 'fim' ? 'Da direita' : 'Da esquerda') : eixo === 'y' ? (p.pos.de === 'fim' ? 'Do topo' : 'Do piso do móvel') : 'Do fundo';
       entrada(cotas, `${de} (mm)`, p.pos.mm, editar('posicao'));

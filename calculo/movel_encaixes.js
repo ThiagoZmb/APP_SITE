@@ -69,7 +69,7 @@
     return { forma, padrao, tiposPossiveis };
   }
 
-  function encontros(movel, blocos) {
+  function detectar(movel, blocos) {
     const folgas = new Map((movel.encaixes || []).map(e => [e.chave, e.folga]));
     const pecas = blocos.filter(b => eixoDaChapa(b) && EIXOS.every(e => b[e + '1'] > b[e + '0']));
     pecas.sort((a, b) => {
@@ -84,6 +84,7 @@
       const a = pecas[i];
       for (let j = i + 1; j < pecas.length; j++) {
         const b = pecas[j];
+        if (a.id === b.id) continue;
         for (const eixo of EIXOS) {
           const distancia = Math.max(a[eixo + '0'] - b[eixo + '1'], b[eixo + '0'] - a[eixo + '1']);
           if (distancia < 0) continue;
@@ -91,12 +92,15 @@
           if (!eixosDaFace.every(e => cruzaNaFace(a, b, e))) continue;
           const chave = chaveDe(a.id, b.id, eixo);
           if (distancia !== 0 && distancia !== folgas.get(chave)) continue;
-          lista.push({ chave, a: a.id, b: b.id, eixo, ...classificar(a, b, eixo) });
+          lista.push({ a, b, encontro: { chave, a: a.id, b: b.id, eixo, ...classificar(a, b, eixo) } });
         }
       }
     }
     return lista;
   }
+
+  const semDuplicatas = lista => [...new Map(lista.map(e => [e.chave, e])).values()];
+  const encontros = (movel, blocos) => semDuplicatas(detectar(movel, blocos).map(c => c.encontro));
 
   function limitesDoEncaixe(encontro, a, b, { tipo, folga }) {
     const passa = tipo === 'a' ? a : b;
@@ -127,8 +131,6 @@
     }
 
     const inicioPassa = eixoDaPassante + '0', fimPassa = eixoDaPassante + '1';
-    // Uma chapa que segue dos dois lados precisa ser dividida antes de inverter o encontro.
-    if (coberta[inicioPassa] < passa[inicioPassa] && coberta[fimPassa] > passa[fimPassa]) return [];
     const cobertaAntes = coberta[inicioPassa] < passa[inicioPassa];
     return [
       [passa, faceDeContato, coberta[faceDeContato]],
@@ -138,54 +140,80 @@
   }
 
   function aplicarPasso(blocos, pendentes, gravados) {
-    const originais = new Map(blocos.map(b => [b.id, b]));
     const alterados = new Map();
-    const faces = new Map();
+    const cortes = new Map();
     const contatos = [];
-    for (const encontro of pendentes) {
+    for (const { encontro, a, b } of pendentes) {
       const escolha = gravados.get(encontro.chave);
-      const a = originais.get(encontro.a), b = originais.get(encontro.b);
       const [passa, coberta] = escolha.tipo === 'a' ? [a, b] : [b, a];
       const eixo = escolha.tipo === encontro.padrao ? encontro.eixo : eixoDaChapa(passa);
       if (escolha.folga > 0 && eixo === eixoDaChapa(coberta)) {
         return { erro: `A folga entre as peças nº ${encontro.a} e nº ${encontro.b} não cabe no comprimento da peça coberta sem afetar a espessura.` };
       }
+      const invertido = escolha.tipo !== encontro.padrao;
+      const inicio = eixo + '0', fim = eixo + '1';
+      const divide = invertido && encontro.forma === 'T' &&
+        coberta[inicio] < passa[inicio] && coberta[fim] > passa[fim];
       const limites = limitesDoEncaixe(encontro, a, b, escolha);
-      if (!limites.length) return { erro: `O encaixe faria a peça nº ${encontro.a} ficar sobre a peça nº ${encontro.b}.` };
-      contatos.push({ encontro, eixo, folga: escolha.folga });
+      if (divide) {
+        if (!cortes.has(coberta)) cortes.set(coberta, []);
+        cortes.get(coberta).push({ eixo, de: passa[inicio] - escolha.folga, ate: passa[fim] + escolha.folga });
+      }
+      const eixoCoberta = eixoDaChapa(coberta);
+      const facesExternas = invertido
+        ? [encontro.eixo + (passa[encontro.eixo + '1'] <= coberta[encontro.eixo + '0'] ? '1' : '0')]
+        : eixoCoberta === eixo ? [] : [eixoCoberta + '0', eixoCoberta + '1'].filter(face =>
+          face.endsWith('0') ? passa[face] <= coberta[face] : passa[face] >= coberta[face]);
+      const lados = divide ? [true, false] : [invertido
+        ? (eixo === encontro.eixo ? passa[fim] <= coberta[inicio] : coberta[inicio] < passa[inicio])
+        : coberta[fim] <= passa[inicio]];
+      contatos.push({ encontro, eixo, folga: escolha.folga, passa: passa.id, facesExternas, lados });
       for (const [bloco, face, limite] of limites) {
-        const chave = `${bloco.id}|${face}`;
-        if (faces.has(chave) && faces.get(chave) !== limite) {
+        if (divide && bloco === coberta) continue;
+        if (!alterados.has(bloco)) alterados.set(bloco, {});
+        const faces = alterados.get(bloco);
+        if (face in faces && faces[face] !== limite) {
           return { erro: 'Os encaixes exigem medidas diferentes para a mesma face.' };
         }
-        faces.set(chave, limite);
-        if (!alterados.has(bloco.id)) alterados.set(bloco.id, { ...bloco });
-        alterados.get(bloco.id)[face] = limite;
+        faces[face] = limite;
       }
     }
-    return { blocos: blocos.map(b => alterados.get(b.id) || b), contatos };
+    const ajustados = blocos.flatMap(b => {
+      let partes = [alterados.has(b) ? { ...b, ...alterados.get(b) } : b];
+      for (const { eixo, de, ate } of cortes.get(b) || []) {
+        const inicio = eixo + '0', fim = eixo + '1';
+        partes = partes.flatMap(p => [
+          { ...p, [fim]: Math.min(p[fim], de) },
+          { ...p, [inicio]: Math.max(p[inicio], ate) }
+        ].filter(q => q[inicio] < q[fim]));
+      }
+      return partes;
+    });
+    return { blocos: ajustados, contatos };
   }
 
   function calcular(movel, originais, listaInicial) {
     const gravados = new Map((movel.encaixes || []).filter(e => ['a', 'b'].includes(e.tipo)).map(e => [e.chave, e]));
-    const aplicados = new Map();
+    const aplicados = new Set();
+    const contatos = [];
     const parDe = e => chaveDe(e.a, e.b, '');
     let blocos = originais;
     let lista = listaInicial;
     for (let passo = 0; passo <= MAX_PASSOS_ENCAIXES; passo++) {
       // Um par ajustado conserva sua chave mesmo quando a normal do contato muda.
-      lista = lista.filter(e => !aplicados.has(parDe(e)));
-      const pendentes = lista.filter(e => gravados.has(e.chave));
+      lista = lista.filter(c => !aplicados.has(parDe(c.encontro)));
+      const pendentes = lista.filter(c => gravados.has(c.encontro.chave));
       if (!pendentes.length) {
-        return { blocos, lista: [...Array.from(aplicados.values(), c => c.encontro), ...lista], contatos: aplicados.values() };
+        return { blocos, lista: semDuplicatas([...contatos, ...lista].map(c => c.encontro)), contatos };
       }
       if (passo === MAX_PASSOS_ENCAIXES) break;
 
       const ajuste = aplicarPasso(blocos, pendentes, gravados);
       if (ajuste.erro) return ajuste;
-      for (const contato of ajuste.contatos) aplicados.set(parDe(contato.encontro), contato);
+      for (const contato of ajuste.contatos) aplicados.add(parDe(contato.encontro));
+      contatos.push(...ajuste.contatos);
       blocos = ajuste.blocos;
-      lista = encontros(movel, blocos);
+      lista = detectar(movel, blocos);
     }
     return { erro: 'Os encaixes excederam o limite de ajustes.' };
   }
@@ -197,49 +225,66 @@
     });
   }
 
-  function erroDaGeometria(originais, resultado) {
+  function erroDaGeometria(originais, resultado, validarSobreposicao) {
     const { blocos } = resultado;
+    const basePorId = new Map(originais.map(b => [b.id, b]));
     for (let i = 0; i < blocos.length; i++) {
       const a = blocos[i];
-      if (a !== originais[i] && EIXOS.some(e => a[e + '0'] >= a[e + '1'])) {
+      if (a !== basePorId.get(a.id) && EIXOS.some(e => a[e + '0'] >= a[e + '1'])) {
         return `O encaixe deixaria a peça nº ${a.id} sem medida.`;
       }
-      for (let j = i + 1; j < blocos.length; j++) {
-        const b = blocos[j];
-        if (EIXOS.every(e => cruzaNaFace(a, b, e)) &&
-            !EIXOS.every(e => cruzaNaFace(originais[i], originais[j], e))) {
-          return `O encaixe faria a peça nº ${a.id} ficar sobre a peça nº ${b.id}.`;
-        }
-      }
     }
+    const sobreposicao = validarSobreposicao?.(originais, blocos);
+    if (sobreposicao) return sobreposicao;
     const anterior = contorno(originais);
     if (contorno(blocos).some((v, i) => v !== anterior[i])) {
       return 'O encaixe mudaria o contorno do móvel.';
     }
-    const porId = new Map(blocos.map(b => [b.id, b]));
-    for (const { encontro: { a, b }, eixo, folga } of resultado.contatos) {
-      const p = porId.get(a), q = porId.get(b);
-      const distancia = Math.max(p[eixo + '0'] - q[eixo + '1'], q[eixo + '0'] - p[eixo + '1']);
-      if (distancia !== folga || !EIXOS_DA_FACE[eixo].every(e => cruzaNaFace(p, q, e))) {
-        return `O encaixe entre as peças nº ${a} e nº ${b} perderia o contato entre as faces.`;
+    const porId = agruparBlocos(blocos);
+    for (const { encontro: { a, b }, eixo, folga, passa, facesExternas, lados } of resultado.contatos) {
+      const passantes = porId.get(passa) || [], cobertas = porId.get(passa === a ? b : a) || [];
+      for (const cobertaAntes of lados) {
+        const pares = passantes.flatMap(p => cobertas.filter(q => {
+          const distancia = cobertaAntes ? p[eixo + '0'] - q[eixo + '1'] : q[eixo + '0'] - p[eixo + '1'];
+          return distancia === folga && EIXOS_DA_FACE[eixo].every(e => cruzaNaFace(p, q, e));
+        }).map(q => [p, q]));
+        if (!pares.length) return `O encaixe entre as peças nº ${a} e nº ${b} perderia o contato entre as faces.`;
+        if (pares.some(([p, q]) => facesExternas.some(face => face.endsWith('1')
+          ? p[face] < q[face] : p[face] > q[face]))) {
+          return `O encaixe entre as peças nº ${a} e nº ${b} deixaria a peça passante sem alcançar a face externa da peça coberta.`;
+        }
       }
     }
   }
 
-  function resolverEncontros(movel, originais) {
-    const listaInicial = encontros(movel, originais);
-    const resultado = calcular(movel, originais, listaInicial);
-    const erro = resultado.erro || (resultado.blocos !== originais && erroDaGeometria(originais, resultado));
-    return erro ? { blocos: originais, lista: listaInicial, erro } : resultado;
+  function agruparBlocos(blocos) {
+    const porId = new Map();
+    for (const b of blocos) {
+      if (!porId.has(b.id)) porId.set(b.id, []);
+      porId.get(b.id).push(b);
+    }
+    return porId;
   }
 
-  function validar(movel, blocos) {
-    const resultado = resolverEncontros(movel, blocos);
+  function resolverEncontros(movel, originais, validarSobreposicao) {
+    const listaInicial = detectar(movel, originais);
+    const resultado = calcular(movel, originais, listaInicial);
+    const erro = resultado.erro || (resultado.blocos !== originais && erroDaGeometria(originais, resultado, validarSobreposicao));
+    if (erro) return { blocos: originais, lista: semDuplicatas(listaInicial.map(c => c.encontro)), erro };
+    if (resultado.blocos !== originais) {
+      resultado.blocos = [...agruparBlocos(resultado.blocos).values()].flatMap(partes =>
+        partes.length === 1 ? partes : partes.map((b, i) => ({ ...b, parte: i + 1 })));
+    }
+    return resultado;
+  }
+
+  function validar(movel, blocos, validarSobreposicao) {
+    const resultado = resolverEncontros(movel, blocos, validarSobreposicao);
     return resultado.erro ? { blocos, erro: resultado.erro } : { blocos: resultado.blocos };
   }
 
-  function aplicar(movel, blocos) {
-    return validar(movel, blocos).blocos;
+  function aplicar(movel, blocos, validarSobreposicao) {
+    return validar(movel, blocos, validarSobreposicao).blocos;
   }
 
   return { encontros, chaveDe, aplicar, validar, resolverEncontros };

@@ -330,7 +330,7 @@ test('copiar: outra peça vai sozinha com a regra de mover; fundo e id inexisten
   const d = M.copiarArrastando(movel, divisoria, true, 600, 600, 10, true);
   assert.deepEqual(d.ids, [d.id]);
   assert.deepEqual(lugar(bloco(d.movel, d.id)), [591, 609, 18]);
-  const lat = M.copiarArrastando(movel, 1, false, 200, 600, 10, true);
+  const lat = M.copiarArrastando(movel, 1, false, -91, 600, 10, true);
   assert.deepEqual([bloco(lat.movel, lat.id).y0, bloco(lat.movel, lat.id).y1], [bloco(movel, 1).y0, bloco(movel, 1).y1]);
   for (const id of [5, 999, 'rodape', p + 100]) {
     const r = M.copiarArrastando(movel, id, true, 600, 600, 10, false);
@@ -359,7 +359,9 @@ test('copiar: perto da altura da matriz o fantasma alinha nela, com guia, també
   const encostada = M.copiarArrastando(movel, p, false, 204.5, 618, 20, false);
   assert.equal(bloco(encostada.movel, encostada.id).y0, 609, 'o ímã de encostar na peça continua');
   const solta = M.copiarArrastando(movel, p, false, 204.5, 607, 20, true);
-  assert.equal(bloco(solta.movel, solta.id).y0, 598, 'Alt durante o arraste desliga o ímã');
+  assert.deepEqual(solta.ids, [], 'Alt desliga o ímã e continua impedindo sobreposição');
+  const livre = M.copiarArrastando(movel, p, false, 204.5, 619, 20, true);
+  assert.equal(bloco(livre.movel, livre.id).y0, 610, 'sem sobreposição, Alt deixa a posição seguir o ponteiro');
 });
 test('copiar divisória para o vão de cima: perto do prumo da matriz, fica no mesmo prumo, com guia', () => {
   const corte = inserir(caixa(), 'divisaoH', 400, 600);

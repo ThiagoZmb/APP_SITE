@@ -21,7 +21,7 @@
     const f = {};
     for (const lado of LADOS) {
       const eixo = lado === 'esq' || lado === 'dir' ? 'x' : 'y', ini = lado === 'esq' || lado === 'baixo';
-      const b = r.blocos.find(q => q.id === vao[lado]);
+      const b = Movel.blocoLogico(r.blocos, vao[lado]);
       f[lado] = b ? { ref: b.id, mm: b[eixo + (ini ? '1' : '0')] } : { ref: 'caixa', mm: r.caixa[eixo + (ini ? '0' : '1')] };
     }
     return f;

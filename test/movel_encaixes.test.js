@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const Movel = require('../calculo/movel');
+const Frentes = require('../calculo/movel_frentes');
 const { encontros, chaveDe } = require('../calculo/movel_encaixes');
 
 function novo(modelo = 'caixote') {
@@ -317,7 +318,7 @@ test('redimensionar com tampo fixo preserva o encaixe direito e sua folga', () =
   assert.equal(tampo.y0 - lateral.y1, 10);
 });
 
-test('o encontro entre tampo e tamponamento revelado por outro encaixe aceita folga', () => {
+test('o encontro entre tampo e tamponamento recusa folga que impede o tampo de cobrir a lateral', () => {
   const chave = '3|tamp-esquerdo|x';
   const movel = novo('tamponado');
   assert.ok(!Movel.encontros(movel).some(e => e.chave === chave));
@@ -326,16 +327,14 @@ test('o encontro entre tampo e tamponamento revelado por outro encaixe aceita fo
   const encontro = Movel.encontros(tampoPassa.movel).find(e => e.chave === chave);
   assert.ok(encontro);
 
+  const antes = structuredClone(tampoPassa.movel);
   const editado = Movel.encaixar(tampoPassa.movel, chave, { tipo: encontro.padrao, folga: 2 });
-  assert.equal(editado.ok, true, editado.erro);
-  const blocos = Movel.resolver(editado.movel).blocos;
-  const tampo = blocos.find(b => b.id === 3);
-  const lateral = blocos.find(b => b.id === 'tamp-esquerdo');
-  assert.equal(tampo.x0 - lateral.x1, 2);
-  assert.equal(Movel.encontros(editado.movel).find(e => e.chave === chave).atual.folga, 2);
-  assert.equal(Movel.encontros(editado.movel).filter(e => e.a === 1 && e.b === 3).length, 1);
+  assert.equal(editado.ok, false);
+  assert.match(editado.erro, /face externa/);
+  assert.deepEqual(tampoPassa.movel, antes);
+  assert.equal(Movel.resolver(tampoPassa.movel).blocos.find(b => b.id === 3).x0, 18);
 
-  const restaurado = Movel.encaixar(editado.movel, '1|3|x', { tipo: 'a' });
+  const restaurado = Movel.encaixar(tampoPassa.movel, '1|3|x', { tipo: 'a' });
   assert.equal(restaurado.ok, true, restaurado.erro);
   assert.deepEqual(restaurado.movel.encaixes, []);
 });
@@ -364,4 +363,224 @@ test('redimensionar descarta o encaixe do rodapé quando a profundidade elimina 
   assert.equal(restaurado.ok, true, restaurado.erro);
   assert.equal(Movel.encontros(restaurado.movel).find(e => e.chave === chave).atual.folga, 0);
   assert.equal(salvo.movel.encaixes[0].folga, 2);
+});
+
+test('prateleira atravessa a divisória, que continua uma peça ao selecionar e apagar', () => {
+  const divisoria = Movel.inserir(novo(), 'divisoria', 400, 600);
+  const prateleira = Movel.inserir(divisoria.movel, 'prateleira', 200, 600);
+  const encontro = Movel.encontros(prateleira.movel).find(e => e.a === divisoria.id && e.b === prateleira.id);
+  const editado = Movel.encaixar(prateleira.movel, encontro.chave, { tipo: 'b', folga: 2 });
+  assert.equal(editado.ok, true, editado.erro);
+  const blocos = Movel.resolver(editado.movel).blocos;
+  const partes = blocos.filter(b => b.id === divisoria.id);
+  const chapa = blocos.find(b => b.id === prateleira.id);
+  assert.equal(partes.length, 2);
+  assert.deepEqual(partes.map(b => b.parte), [1, 2]);
+  assert.equal(chapa.y0 - partes[0].y1, 2);
+  assert.equal(partes[1].y0 - chapa.y1, 2);
+  assert.equal(chapa.x1, partes[0].x1);
+  assert.equal(chapa.x1, partes[1].x1);
+  for (const b of partes) {
+    assert.equal(Movel.vaoEm(editado.movel, 200, (b.y0 + b.y1) / 2).dir, divisoria.id);
+  }
+  const copia = Movel.copiarArrastando(editado.movel, divisoria.id, false, 600, 900, 0, true);
+  assert.equal(copia.ids.length, 1);
+  const copiada = Movel.resolver(copia.movel).blocos.filter(b => b.id === copia.id);
+  assert.deepEqual(copiada.map(b => [b.y0, b.y1, b.parte]), [[18, 1182, undefined]]);
+  const movida = Movel.mover(editado.movel, divisoria.id, 450, 900, 0, true);
+  assert.deepEqual(Movel.resolver(movida.movel).blocos.filter(b => b.id === divisoria.id)
+    .map(b => [b.x0, b.y0, b.y1]), partes.map(b => [b.x0 + 50, b.y0, b.y1]));
+  const apagado = Movel.apagar(editado.movel, prateleira.id);
+  assert.deepEqual(apagado.encaixes, []);
+  assert.deepEqual(Movel.resolver(apagado).blocos.filter(b => b.id === divisoria.id),
+    Movel.resolver(divisoria.movel).blocos.filter(b => b.id === divisoria.id));
+});
+
+test('mover para além da altura da divisória dividida para antes de criar sobreposição elástica', () => {
+  const divisoria = Movel.inserir(novo(), 'divisoria', 400, 600);
+  const prateleira = Movel.inserir(divisoria.movel, 'prateleira', 200, 600);
+  const encontro = Movel.encontros(prateleira.movel).find(e => e.a === divisoria.id && e.b === prateleira.id);
+  const encaixado = Movel.encaixar(prateleira.movel, encontro.chave, { tipo: 'b', folga: 2 });
+  const altura = Movel.editar(encaixado.movel, divisoria.id, 'altura', 1000);
+  const alta = Movel.inserir(altura.movel, 'prateleira', 600, 1050);
+  assert.equal(alta.ok, true, alta.erro);
+
+  const movida = Movel.mover(alta.movel, divisoria.id, 600, 1034.5, 0, true);
+  const blocos = Movel.resolver(movida.movel).blocos;
+  const partes = blocos.filter(b => b.id === divisoria.id);
+  const obstaculo = blocos.find(b => b.id === alta.id);
+  assert.equal(obstaculo.y0, 1041);
+  assert.deepEqual(partes.map(b => [b.y0, b.y1]), [[18, 589], [611, 1018]]);
+  assert.ok(partes[0].x0 > 391 && partes[0].x0 < 591, 'avança até a última posição válida');
+});
+
+test('editar a altura lógica da divisória encurta a parte superior e preserva o encaixe', () => {
+  const divisoria = Movel.inserir(novo(), 'divisoria', 400, 600);
+  const prateleira = Movel.inserir(divisoria.movel, 'prateleira', 200, 600);
+  const encontro = Movel.encontros(prateleira.movel).find(e => e.a === divisoria.id && e.b === prateleira.id);
+  const encaixado = Movel.encaixar(prateleira.movel, encontro.chave, { tipo: 'b', folga: 2 });
+  assert.equal(encaixado.ok, true, encaixado.erro);
+  const partes = m => Movel.resolver(m).blocos.filter(b => b.id === divisoria.id);
+  const antes = structuredClone(encaixado.movel);
+  const altura = Movel.editar(encaixado.movel, divisoria.id, 'altura', 1163);
+  assert.equal(altura.ok, true, altura.erro);
+  assert.deepEqual(partes(altura.movel).map(b => [b.y0, b.y1]), [[18, 589], [611, 1181]]);
+  assert.deepEqual(altura.movel.encaixes, antes.encaixes);
+  assert.deepEqual(encaixado.movel, antes);
+
+  const profundidade = Movel.editar(altura.movel, divisoria.id, 'profundidade', 440);
+  assert.equal(profundidade.ok, true, profundidade.erro);
+  assert.deepEqual(partes(profundidade.movel).map(b => b.z1 - b.z0), [440, 440]);
+  const posicao = Movel.editar(profundidade.movel, divisoria.id, 'posicao', 420);
+  assert.equal(posicao.ok, true, posicao.erro);
+  assert.deepEqual(partes(posicao.movel).map(b => b.x0), [420, 420]);
+});
+
+test('editar a largura lógica da prateleira mantém as partes separadas pela divisória', () => {
+  const prateleira = Movel.inserir(novo(), 'prateleira', 200, 600);
+  const divisoria = Movel.inserir(prateleira.movel, 'divisoria', 400, 900);
+  const encontro = Movel.encontros(divisoria.movel).find(e => e.a === prateleira.id && e.b === divisoria.id);
+  const encaixado = Movel.encaixar(divisoria.movel, encontro.chave, { tipo: 'b', folga: 2 });
+  assert.equal(encaixado.ok, true, encaixado.erro);
+  const editado = Movel.editar(encaixado.movel, prateleira.id, 'largura', 763);
+  assert.equal(editado.ok, true, editado.erro);
+  assert.deepEqual(Movel.resolver(editado.movel).blocos.filter(b => b.id === prateleira.id)
+    .map(b => [b.x0, b.x1]), [[18, 389], [411, 781]]);
+  assert.deepEqual(editado.movel.encaixes, encaixado.movel.encaixes);
+});
+
+test('copiar todas agrupa prateleiras do mesmo vão lógico mesmo com a matriz em partes', () => {
+  const baixa = Movel.inserir(novo(), 'prateleira', 200, 300);
+  const alta = Movel.inserir(baixa.movel, 'prateleira', 200, 600);
+  const superior = Movel.inserir(alta.movel, 'divisoria', 400, 900);
+  const cruzada = Movel.inserir(superior.movel, 'divisoria', 250, 750);
+  const encaixado = Movel.encaixar(cruzada.movel, chaveDe(alta.id, cruzada.id, 'y'), { tipo: 'b', folga: 2 });
+  assert.equal(encaixado.ok, true, encaixado.erro);
+  assert.equal(Movel.resolver(encaixado.movel).blocos.filter(b => b.id === alta.id).length, 2);
+  const copia = Movel.copiarArrastando(encaixado.movel, alta.id, true, 200, 500, 0, true);
+  assert.equal(copia.ids.length, 2);
+  const blocos = Movel.resolver(copia.movel).blocos;
+  assert.deepEqual(copia.ids.map(id => {
+    const b = blocos.find(q => q.id === id);
+    return (b.y0 + b.y1) / 2;
+  }), [500, 200]);
+});
+
+test('faces de um vão usam o limite externo da peça referenciada em partes', () => {
+  const movel = novo(), r = Movel.resolver(movel);
+  const divisoria = { id: 6, x0: 391, x1: 409 };
+  r.blocos.push({ ...divisoria, parte: 1 }, { ...divisoria, parte: 2, x1: 411 });
+  const faces = Frentes.faces(movel, r, { esq: 6, dir: 'caixa', baixo: 'caixa', cima: 'caixa' });
+  assert.deepEqual(faces.esq, { ref: 6, mm: 411 });
+});
+
+test('inserir junto à parte superior e apagar a divisória respeita a peça inteira', () => {
+  const divisoria = Movel.inserir(novo(), 'divisoria', 400, 600);
+  const prateleira = Movel.inserir(divisoria.movel, 'prateleira', 200, 600);
+  const encontro = Movel.encontros(prateleira.movel).find(e => e.a === divisoria.id && e.b === prateleira.id);
+  const encaixado = Movel.encaixar(prateleira.movel, encontro.chave, { tipo: 'b', folga: 2 });
+  assert.equal(encaixado.ok, true, encaixado.erro);
+  const inserida = Movel.inserir(encaixado.movel, 'divisoria', 400, 900);
+  assert.equal(inserida.ok, true, inserida.erro);
+  const blocos = Movel.resolver(inserida.movel).blocos;
+  const vizinha = blocos.find(b => b.id === inserida.id);
+  const superior = blocos.find(b => b.id === divisoria.id && b.parte === 2);
+  assert.deepEqual([vizinha.x1, vizinha.y0, vizinha.y1], [superior.x0, 609, 1182]);
+
+  const frente = Frentes.adicionar(encaixado.movel, 'porta', 200, 900);
+  assert.equal(frente.ok, true, frente.erro);
+  assert.equal(frente.movel.frentes[0].vao.dir, divisoria.id);
+  const apagada = Movel.apagar(frente.movel, divisoria.id);
+  assert.equal(apagada.erro, undefined);
+  assert.equal(apagada.frentes[0].vao.dir, 2);
+  assert.equal(apagada.pecas.find(p => p.id === prateleira.id).fim.ref, 2);
+  assert.deepEqual(apagada.encaixes, []);
+});
+
+test('a cota lateral da divisória dividida considera vizinhas de qualquer parte', () => {
+  const divisoria = Movel.inserir(novo(), 'divisoria', 400, 600);
+  const prateleira = Movel.inserir(divisoria.movel, 'prateleira', 200, 600);
+  const encontro = Movel.encontros(prateleira.movel).find(e => e.a === divisoria.id && e.b === prateleira.id);
+  const encaixado = Movel.encaixar(prateleira.movel, encontro.chave, { tipo: 'b', folga: 2 });
+  assert.equal(encaixado.ok, true, encaixado.erro);
+  const vizinha = Movel.inserir(encaixado.movel, 'divisoria', 200, 900);
+  assert.equal(vizinha.ok, true, vizinha.erro);
+  const blocos = Movel.resolver(vizinha.movel).blocos;
+  const limite = blocos.find(b => b.id === vizinha.id).x1;
+  for (const parte of blocos.filter(b => b.id === divisoria.id)) {
+    assert.equal(Movel.folgas(vizinha.movel, parte).limite0, limite);
+  }
+  const afastada = Movel.afastar(vizinha.movel, divisoria.id, 'antes', 10);
+  assert.equal(afastada.ok, true, afastada.erro);
+  assert.deepEqual(Movel.resolver(afastada.movel).blocos.filter(b => b.id === divisoria.id)
+    .map(b => b.x0), [limite + 10, limite + 10]);
+});
+
+test('copiar divisória dividida sobre a prateleira passante impede o cruzamento', () => {
+  const divisoria = Movel.inserir(novo(), 'divisoria', 400, 600);
+  const prateleira = Movel.inserir(divisoria.movel, 'prateleira', 200, 600);
+  const encaixado = Movel.encaixar(prateleira.movel, chaveDe(divisoria.id, prateleira.id, 'x'), { tipo: 'b', folga: 2 });
+  assert.equal(encaixado.ok, true, encaixado.erro);
+  const antes = structuredClone(encaixado.movel);
+  const copia = Movel.copiarArrastando(encaixado.movel, divisoria.id, false, 300, 600, 10, false);
+  assert.equal(copia.id, null);
+  assert.deepEqual(copia.movel, antes);
+  assert.deepEqual(encaixado.movel, antes);
+});
+
+test('editar prateleira elástica recusa sobreposição com outra elástica', () => {
+  const baixa = Movel.inserir(novo(), 'prateleira', 200, 300);
+  const alta = Movel.inserir(baixa.movel, 'prateleira', 200, 600);
+  assert.match(Movel.editar(alta.movel, alta.id, 'posicao', 291).erro, /ficaria sobre/);
+});
+
+test('duplicar prateleira elástica recusa destino ocupado por outra elástica', () => {
+  const baixa = Movel.inserir(novo(), 'prateleira', 200, 300);
+  const alta = Movel.inserir(baixa.movel, 'prateleira', 200, 400);
+  const copia = Movel.duplicar(alta.movel, baixa.id);
+  assert.match(copia.erro, /ficaria sobre/);
+  assert.deepEqual(copia.movel, alta.movel);
+});
+
+test('apagar divisória recusa a expansão de duas prateleiras para o mesmo espaço', () => {
+  const divisoria = Movel.inserir(novo(), 'divisoria', 400, 600);
+  const esquerda = Movel.inserir(divisoria.movel, 'prateleira', 200, 600);
+  const direita = Movel.inserir(esquerda.movel, 'prateleira', 600, 600);
+  const apagado = Movel.apagar(direita.movel, divisoria.id);
+  assert.match(apagado.erro, /ficaria sobre/);
+  assert.deepEqual(apagado.pecas, direita.movel.pecas);
+});
+
+test('junta por cima recusa tampo que avançaria sobre um fundo', () => {
+  const movel = novo();
+  Object.assign(movel.pecas[4], {
+    pos: { de: 'inicio', mm: 430 },
+    ini: { mm: 0 }, fim: { mm: 18 },
+    ini2: { mm: 1182 }, fim2: { mm: 18 }
+  });
+  movel.pecas[0].recuoFrente = 20;
+  const resultado = Movel.junta(movel, 'tampo', 'porCima');
+  assert.match(resultado.erro, /ficaria sobre/);
+  assert.deepEqual(resultado.pecas, movel.pecas);
+});
+
+test('redimensionar recusa altura que sobreporia duas prateleiras elásticas', () => {
+  const baixa = Movel.inserir(novo(), 'prateleira', 200, 300);
+  const alta = Movel.inserir(baixa.movel, 'prateleira', 200, 330);
+  const resultado = Movel.redimensionar(alta.movel, { ...alta.movel, altura: 600 });
+  assert.match(resultado.erro, /ficaria sobre/);
+});
+
+test('ajustar ao contorno recusa nova sobreposição ao encolher a caixa', () => {
+  const movel = novo();
+  const divisoria = Movel.inserir(movel, 'divisoria', 709, 600);
+  const prateleira = Movel.inserir(divisoria.movel, 'prateleira', 300, 600);
+  const modelo = prateleira.movel;
+  const chapa = id => modelo.pecas.find(p => p.id === id);
+  modelo.pecas = modelo.pecas.filter(p => [1, 2, divisoria.id, prateleira.id].includes(p.id));
+  chapa(2).pos = { de: 'inicio', mm: 600 };
+  chapa(divisoria.id).pos = { de: 'fim', mm: 0 };
+  Object.assign(chapa(prateleira.id), { fim: { mm: 532 } });
+  const resultado = Movel.ajustarAoContorno(modelo);
+  assert.match(resultado.erro, /ficaria sobre/);
 });

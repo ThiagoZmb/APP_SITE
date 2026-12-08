@@ -76,23 +76,37 @@
   function peca(movel, id) {
     const f = movel.frentes.find(q => q.id === id);
     if (f) return frente(movel, f);
-    const r = Movel.resolver(movel), b = r.blocos.find(q => q.id === id);
+    const r = Movel.resolver(movel), blocos = r.blocos.filter(q => q.id === id), b = Movel.limitesDosBlocos(blocos);
     const p = movel.pecas.find(q => q.id === id), erro = r.erros.find(e => e.id === id);
     if (!b) return p ? { tipo: 'peca', id, nome: nomeDe(movel, id), erro: erro ? erro.erro : null, altura: null, largura: null, profundidade: null, espessura: espessuraDe(movel, id), limites: null, areaFrente: null, areaChapa: null, volume: null, perimetro: null, fita: null } : null;
     const espessura = espessuraDe(movel, id), w = b.x1 - b.x0, h = b.y1 - b.y0, d = b.z1 - b.z0;
-    return { tipo: p ? 'peca' : b.tipo, id, nome: nomeDe(movel, id), erro: null, altura: h, largura: w, profundidade: d, espessura,
+    const materiais = chapa(blocos[0], espessura);
+    let areaFrente = espessura ? (blocos[0].x1 - blocos[0].x0) * (blocos[0].y1 - blocos[0].y0) / 1e6 : null;
+    if (espessura) {
+      for (const parte of blocos.slice(1)) {
+        const medidas = chapa(parte, espessura);
+        for (const campo of Object.keys(materiais)) {
+          if (medidas[campo] !== null) materiais[campo] += medidas[campo];
+        }
+        areaFrente += (parte.x1 - parte.x0) * (parte.y1 - parte.y0) / 1e6;
+      }
+    }
+    return { tipo: p ? 'peca' : blocos[0].tipo, id, nome: nomeDe(movel, id), erro: null, altura: h, largura: w, profundidade: d, espessura,
+      ...(blocos.length > 1 && { partes: blocos.map(q => ({
+        altura: q.y1 - q.y0, largura: q.x1 - q.x0, profundidade: q.z1 - q.z0
+      })) }),
       limites: { esquerda: b.x0, direita: movel.largura - b.x1, piso: b.y0, topo: movel.altura - b.y1, frente: movel.profundidade - b.z1, fundo: b.z0 },
-      areaFrente: espessura ? w * h / 1e6 : null, ...chapa(b, espessura) };
+      areaFrente, ...materiais };
   }
 
   function resumo(movel) {
     const contagem = new Map(), mdf = new Map();
     let fita = 0;
     const contar = nome => contagem.set(nome, (contagem.get(nome) || 0) + 1);
-    for (const p of movel.pecas) contar(NOME_PECA[p.tipo]);
     for (const b of Movel.resolver(movel).blocos) {
       if (b.tipo === 'tamponamento') contar('Tamponamento');
-      if (b.tipo === 'rodape') { contar('Rodapé'); continue; }
+      else if (b.tipo === 'rodape') { contar('Rodapé'); continue; }
+      else contar(NOME_PECA[b.tipo]);
       const e = espessuraDe(movel, b.id);
       if (!e) continue;
       const c = chapa(b, e);

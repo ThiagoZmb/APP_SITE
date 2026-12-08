@@ -33,12 +33,13 @@
   const vetorDe = eixo => typeof eixo === 'string' ? VETORES[eixo] : unit(eixo);
 
   // a peça que leva o gizmo: UMA só escolhida (sem contar o fantasma), que se arrasta e não está bloqueada
-  function pecaDoGizmo(caixas, arrastavel) {
+  function pecaDoGizmo(caixas, arrastavel, caixaDaPeca) {
     const escolhidas = (caixas || []).filter(k => k.selecionada && !k.fantasma);
-    if (escolhidas.length !== 1) return null;
     const k = escolhidas[0];
-    if (k.bloqueada || (typeof arrastavel === 'function' && !arrastavel(k))) return null;
-    return k;
+    if (!k || escolhidas.some(q => q.id !== k.id || q.bloqueada ||
+      (typeof arrastavel === 'function' && !arrastavel(q)))) return null;
+    if (escolhidas.length === 1) return k;
+    return caixaDaPeca ? caixaDaPeca(escolhidas, k.id) : null;
   }
 
   // Quanto o ponto (pontoInicial) anda ao longo do eixo para ficar sob o raio do ponteiro (mm, com sinal).

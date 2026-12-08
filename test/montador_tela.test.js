@@ -145,9 +145,37 @@ test('resumo das frentes na camada mostra o aviso de cobertura', () => {
 // cena de mentira: guarda o último desenho e deixa o teste "clicar" numa peça
 function comCena(guardado, extra = {}) {
   const cena = {};
-  const t = tela({ ...extra, guardado, webgl: true, criarCena: (_, avisos) => { cena.clicar = id => avisos.aoSelecionar(id); cena.avisos = avisos; cena.zooms = []; cena.vistas = []; cena.arrastando = false; return { zoom: p => cena.zooms.push(p), vista: v => cena.vistas.push(v), destruir() {}, ponto: () => cena.ponto || null, mmPorPx: () => 1, posicaoSelecionada: () => ({ x: 111, y: 222 }), cancelar() { const a = cena.arrastando; cena.arrastando = false; return a; }, desenhar(caixas, cotas, guias) { cena.caixas = caixas; cena.guias = guias; } }; } });
+  const t = tela({ ...extra, guardado, webgl: true, criarCena: (_, avisos) => { cena.clicar = id => avisos.aoSelecionar(id); cena.avisos = avisos; cena.zooms = []; cena.vistas = []; cena.arrastando = false; return { zoom: p => cena.zooms.push(p), vista: v => cena.vistas.push(v), destruir() {}, ponto: () => cena.ponto || null, mmPorPx: () => 1, posicaoSelecionada: () => ({ x: 111, y: 222 }), cancelar() { const a = cena.arrastando; cena.arrastando = false; return a; }, desenhar(caixas, cotas, guias, frente, medidas, cotasVivas) { cena.caixas = caixas; cena.guias = guias; cena.cotasVivas = cotasVivas; } }; } });
   return { ...t, cena };
 }
+test('cada parte da divisória abre as medidas de corte e a altura lógica editável', () => {
+  const m = M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'caixote' }).movel;
+  const divisoria = M.inserir(m, 'divisoria', 400, 600);
+  const prateleira = M.inserir(divisoria.movel, 'prateleira', 200, 600);
+  const encontro = M.encontros(prateleira.movel).find(e => e.a === divisoria.id && e.b === prateleira.id);
+  const encaixado = M.encaixar(prateleira.movel, encontro.chave, { tipo: 'b', folga: 2 });
+  assert.equal(encaixado.ok, true, encaixado.erro);
+  const t = comCena({ montador_movel_rascunho: M.serializar(encaixado.movel) });
+  t.no('mv-abrir').disparar('click');
+  const altura = () => t.achar('mv-propriedades', 'Altura (mm)');
+  const partes = t.cena.caixas.filter(c => c.id === divisoria.id);
+  assert.equal(partes.length, 2);
+  for (const parte of partes) {
+    t.cena.clicar(parte.id);
+    assert.equal(altura().value, '1164');
+    assert.deepEqual(t.cena.cotasVivas.linhas.map(linha => linha.de.y), [600, 600]);
+    const textos = t.textos('mv-propriedades');
+    const inicio = textos.indexOf('Partes para corte: 2');
+    assert.ok(inicio > textos.indexOf('Altura (mm)') && inicio < textos.indexOf('Cotas'));
+    assert.deepEqual(textos.slice(inicio + 1, inicio + 4), [
+      'Altura × Largura × Profundidade (mm)', '571 × 18 × 441', '571 × 18 × 441'
+    ]);
+  }
+  t.mudar(altura(), '1163');
+  assert.equal(altura().value, '1163');
+  assert.deepEqual(t.rascunho().movel.encaixes, encaixado.movel.encaixes);
+});
+
 test('clique no tamponamento no desenho abre as propriedades daquele lado, editáveis', () => {
   const t = comCena();
   t.criarMovel('1500', '1000', '400', 'tamponado');
