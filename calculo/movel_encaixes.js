@@ -9,6 +9,8 @@
   const MAX_PASSOS_ENCAIXES = 64;
   const EIXOS = ['x', 'y', 'z'];
   const EIXOS_DA_FACE = { x: ['y', 'z'], y: ['x', 'z'], z: ['x', 'y'] };
+  const FACES = ['x0', 'x1', 'y0', 'y1', 'z0', 'z1'];
+  const ERRO_MEIA_ESQUADRIA = 'Meia-esquadria só em canto, com as duas chapas da mesma espessura.';
   const TIPOS_DA_CASCA = new Set(['lateral', 'tampo', 'base', 'tamponamento']);
   const TIPOS_INTERNOS = new Set(['prateleira', 'divisoria']);
   const EIXOS_DA_CHAPA = new Map([
@@ -52,9 +54,7 @@
     const chapaA = eixoDaChapa(a), chapaB = eixoDaChapa(b);
     const temFundo = a.tipo === 'fundo' || b.tipo === 'fundo';
     let forma = 'face', padrao;
-    if (temFundo && eixo === 'z') {
-      padrao = 'sobreposto';
-    } else if (chapaA !== chapaB && (chapaA === eixo || chapaB === eixo)) {
+    if (chapaA !== chapaB && (chapaA === eixo || chapaB === eixo)) {
       // A normal aponta pela espessura da chapa de apoio e pelo comprimento da ponta.
       const apoioEmA = chapaA === eixo;
       const apoio = apoioEmA ? a : b;
@@ -65,6 +65,7 @@
       // Em faces paralelas, ganha a peça que ultrapassa mais bordas nos três eixos.
       padrao = bordasQuePassam(b, a) > bordasQuePassam(a, b) ? 'b' : 'a';
     }
+    if (temFundo && eixo === 'z') padrao = 'sobreposto';
     const tiposPossiveis = ['a', 'b'];
     if (forma === 'canto') tiposPossiveis.push('45');
     if (temFundo) tiposPossiveis.push('canal', 'sobreposto');
@@ -153,6 +154,31 @@
     return volume;
   }
 
+  function ajustarMeiaEsquadria(encontro, a, b, { folga = 0 }, medir) {
+    if (folga !== 0) return { erro: 'Meia-esquadria não leva folga.' };
+    if (encontro.forma !== 'canto') return { erro: ERRO_MEIA_ESQUADRIA };
+    const { eixo } = encontro;
+    const [apoio, ponta] = eixoDaChapa(a) === eixo ? [a, b] : [b, a];
+    const eixoPonta = eixoDaChapa(ponta);
+    const espessura = (bloco, normal) => medir(bloco, normal + '1') - medir(bloco, normal + '0');
+    if (espessura(apoio, eixo) !== espessura(ponta, eixoPonta)) return { erro: ERRO_MEIA_ESQUADRIA };
+
+    const apoioAntes = apoio[eixo + '1'] <= ponta[eixo + '0'];
+    const facePonta = eixo + (apoioAntes ? '0' : '1');
+    const faceApoio = eixoPonta + (apoio[eixoPonta + '0'] === ponta[eixoPonta + '0'] ? '0' : '1');
+    const limitePonta = medir(apoio, facePonta);
+    const limiteApoio = medir(ponta, faceApoio);
+    const caixaMedida = bloco => Object.fromEntries(FACES.map(face => [face, medir(bloco, face)]));
+    const volume = intersecao(
+      { ...caixaMedida(apoio), [faceApoio]: limiteApoio },
+      { ...caixaMedida(ponta), [facePonta]: limitePonta }
+    );
+    return {
+      limites: [[apoio, faceApoio, limiteApoio], [ponta, facePonta, limitePonta]],
+      canto: { encontro, apoio: apoio.id, ponta: ponta.id, faceApoio, facePonta, limiteApoio, limitePonta, volume }
+    };
+  }
+
   function ajustarFundo(encontro, a, b, { tipo, folga, canal = 8 }, medir) {
     const { eixo } = encontro;
     const fundosEmpilhados = tipo === 'sobreposto' && eixo === 'z' && a.tipo === 'fundo' && b.tipo === 'fundo';
@@ -212,6 +238,7 @@
     const cortes = new Map();
     const contatos = [];
     const rasgos = [];
+    const cantos = [];
     const medidas = new Map();
     let conflito = false;
     let erroDoAjuste;
@@ -220,7 +247,15 @@
       const medir = (bloco, face) => anteriores.get(bloco)?.[face]?.find(m => m.chave !== encontro.chave)?.limite ?? bloco[face];
       const eFundo = escolha.tipo === 'canal' || escolha.tipo === 'sobreposto';
       let limites, divide = false, coberta;
-      if (eFundo) {
+      if (escolha.tipo === '45') {
+        const ajuste = ajustarMeiaEsquadria(encontro, a, b, escolha, medir);
+        if (ajuste.erro) {
+          erroDoAjuste ||= ajuste.erro;
+          continue;
+        }
+        limites = ajuste.limites;
+        cantos.push(ajuste.canto);
+      } else if (eFundo) {
         const ajuste = ajustarFundo(encontro, a, b, escolha, medir);
         if (ajuste.erro) {
           erroDoAjuste ||= ajuste.erro;
@@ -280,7 +315,7 @@
       return partes;
     });
     const erro = erroDoAjuste || (conflito ? 'Os encaixes exigem medidas diferentes para a mesma face.' : undefined);
-    return { blocos: ajustados, contatos, rasgos, medidas, erro };
+    return { blocos: ajustados, contatos, rasgos, cantos, medidas, erro };
   }
 
   function estabilizar(blocos, pendentes) {
@@ -315,22 +350,30 @@
     });
   }
 
-  function calcular(movel, originais, listaInicial) {
-    const gravados = new Map((movel.encaixes || []).filter(e => ['a', 'b', 'canal', 'sobreposto'].includes(e.tipo)).map(e => [e.chave, e]));
+  function calcular(movel, originais, listaInicial, chaveExcluida) {
+    const gravados = new Map((movel.encaixes || []).map(e => [e.chave, e]));
     const aplicados = new Set();
     const contatos = [];
     const rasgos = [];
+    const cantos = [];
     const parDe = e => chaveDe(e.a, e.b, '');
     let blocos = originais;
     let lista = listaInicial;
     for (let passo = 0; passo <= MAX_PASSOS_ENCAIXES; passo++) {
       // Um par ajustado conserva sua chave mesmo quando a normal do contato muda.
       lista = lista.filter(c => !aplicados.has(parDe(c.encontro)));
-      const pendentes = lista.filter(({ encontro }) => encontro.tiposPossiveis.includes(gravados.get(encontro.chave)?.tipo))
+      const pendentes = lista.filter(({ encontro }) => {
+        const tipo = gravados.get(encontro.chave)?.tipo;
+        return encontro.chave !== chaveExcluida && (tipo === '45' || encontro.tiposPossiveis.includes(tipo));
+      })
         .map(c => ({ ...c, escolha: gravados.get(c.encontro.chave) }));
       if (!pendentes.length) {
-        return { blocos, lista: semDuplicatas([...contatos, ...lista].map(c => c.encontro)),
-          contatos, rasgos: volumesDosRasgos(blocos, rasgos) };
+        const volumesPermitidos = volumesDosRasgos(blocos, rasgos);
+        for (const { encontro: { chave }, volume } of cantos) {
+          if (volume) volumesPermitidos.push({ chave, volume });
+        }
+        return { blocos, lista: semDuplicatas([...contatos, ...cantos, ...lista].map(c => c.encontro)),
+          contatos, cantos, volumesPermitidos };
       }
       if (passo === MAX_PASSOS_ENCAIXES) break;
 
@@ -348,9 +391,10 @@
       }
       const ajuste = estabilizar(blocos, pendentes);
       if (ajuste.erro) return ajuste;
-      for (const contato of ajuste.contatos) aplicados.add(parDe(contato.encontro));
+      for (const contato of [...ajuste.contatos, ...ajuste.cantos]) aplicados.add(parDe(contato.encontro));
       contatos.push(...ajuste.contatos);
       rasgos.push(...ajuste.rasgos);
+      cantos.push(...ajuste.cantos);
       blocos = ajuste.blocos;
       lista = detectar(movel, blocos);
     }
@@ -364,21 +408,21 @@
     });
   }
 
-  function sobreposicaoNova(antes, depois, encaixesAntes = [], encaixesDepois = [], rasgosAntes = [], rasgosDepois = []) {
-    const permissoes = (encaixes, rasgos) => {
-      const porChave = new Map(encaixes.filter(e => e.tipo === '45').map(e => [e.chave, null]));
-      for (const { chave, volume } of rasgos) {
+  function sobreposicaoNova(antes, depois, volumesAntes = [], volumesDepois = []) {
+    const permissoes = volumes => {
+      const porChave = new Map();
+      for (const { chave, volume } of volumes) {
         if (!porChave.has(chave)) porChave.set(chave, []);
-        porChave.get(chave)?.push(volume);
+        porChave.get(chave).push(volume);
       }
       return porChave;
     };
-    const antesPermitidos = permissoes(encaixesAntes, rasgosAntes);
-    const depoisPermitidos = permissoes(encaixesDepois, rasgosDepois);
+    const antesPermitidos = permissoes(volumesAntes);
+    const depoisPermitidos = permissoes(volumesDepois);
     const isento = (permitidos, a, b, cruzamento) => permitidos.size > 0 && EIXOS.some(eixo => {
       const volumes = permitidos.get(chaveDe(a.id, b.id, eixo));
-      return volumes === null || volumes?.some(rasgo => EIXOS.every(e =>
-        cruzamento[e + '0'] >= rasgo[e + '0'] && cruzamento[e + '1'] <= rasgo[e + '1']));
+      return volumes?.some(volume => EIXOS.every(e =>
+        cruzamento[e + '0'] >= volume[e + '0'] && cruzamento[e + '1'] <= volume[e + '1']));
     });
     const partes = blocos => {
       const porId = new Map();
@@ -410,7 +454,7 @@
   }
 
   const textoSobreposicaoEncaixe = ({ a, b }) => `O encaixe faria a peça nº ${a} ficar sobre a peça nº ${b}.`;
-  function erroDaGeometria(movel, originais, resultado, validarSobreposicao) {
+  function erroDaGeometria(originais, resultado, validarSobreposicao) {
     const { blocos } = resultado;
     const basePorId = new Map(originais.map(b => [b.id, b]));
     for (let i = 0; i < blocos.length; i++) {
@@ -419,7 +463,7 @@
         return `O encaixe deixaria a peça nº ${a.id} sem medida.`;
       }
     }
-    const nova = sobreposicaoNova(originais, blocos, movel.encaixes, movel.encaixes, [], resultado.rasgos);
+    const nova = sobreposicaoNova(originais, blocos, [], resultado.volumesPermitidos);
     if (nova) return textoSobreposicaoEncaixe(nova);
     const sobreposicao = validarSobreposicao?.(originais, blocos);
     if (sobreposicao) return sobreposicao;
@@ -459,13 +503,45 @@
     return porId;
   }
 
+  function marcarCortes45(porId, cantos) {
+    for (const { apoio, ponta, faceApoio, facePonta, limiteApoio, limitePonta, volume } of cantos) {
+      for (const [id, outroId, face, limite] of [
+        [apoio, ponta, faceApoio, limiteApoio], [ponta, apoio, facePonta, limitePonta]
+      ]) {
+        const partes = porId.get(id);
+        const outrasPartes = porId.get(outroId);
+        porId.set(id, partes.map(b => {
+          const trecho = b[face] === limite && intersecao(b, volume);
+          if (!trecho || !outrasPartes.some(outra => intersecao(trecho, outra))) return b;
+          return { ...b, cortes: { ...b.cortes, [face]: '45' } };
+        }));
+      }
+    }
+  }
+
   function resolverEncontros(movel, originais, validarSobreposicao) {
-    const listaInicial = detectar(movel, originais);
-    const resultado = calcular(movel, originais, listaInicial);
-    const erro = resultado.erro || (resultado.blocos !== originais && erroDaGeometria(movel, originais, resultado, validarSobreposicao));
+    let atual = movel;
+    let listaInicial, resultado;
+    for (;;) {
+      listaInicial = detectar(atual, originais);
+      resultado = calcular(atual, originais, listaInicial);
+      if (resultado.erro || !atual.encaixes?.length) break;
+      const aplicados = new Set([...resultado.contatos, ...resultado.cantos].map(c => c.encontro.chave));
+      const encaixes = atual.encaixes.filter(({ chave, tipo }) => {
+        if (!aplicados.has(chave) || tipo === 'canal' || tipo === 'sobreposto') return true;
+        // Recalcula os outros encaixes, inclusive as divisões, sem a extensão deste par.
+        const semExtensao = calcular(atual, originais, listaInicial, chave);
+        return Boolean(semExtensao.erro) || semExtensao.lista.some(e => e.chave === chave);
+      });
+      if (encaixes.length === atual.encaixes.length) break;
+      atual = { ...atual, encaixes };
+    }
+    const erro = resultado.erro || (resultado.blocos !== originais && erroDaGeometria(originais, resultado, validarSobreposicao));
     if (erro) return { blocos: originais, lista: semDuplicatas(listaInicial.map(c => c.encontro)), erro };
     if (resultado.blocos !== originais) {
-      resultado.blocos = [...agruparBlocos(resultado.blocos).values()].flatMap(partes =>
+      const porId = agruparBlocos(resultado.blocos);
+      marcarCortes45(porId, resultado.cantos);
+      resultado.blocos = [...porId.values()].flatMap(partes =>
         partes.length === 1 ? partes : partes.map((b, i) => ({ ...b, parte: i + 1 })));
     }
     return resultado;

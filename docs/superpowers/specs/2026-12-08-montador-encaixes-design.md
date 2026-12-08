@@ -68,3 +68,4 @@ Hoje só o tampo e a base têm "Montagem" (entre as laterais ou por cima/por bai
 
 - Desenho aprovado pelo dono em 2026-12-08.
 - **Rodapé × lateral "lateral passa"** (decisão minha, o dono não respondeu): a altura total (A) continua sem o rodapé (regra atual "o rodapé nunca entra em medida"); só a lateral fica mais comprida, descendo a altura do rodapé até o chão, e o rodapé encurta entre as laterais. Se o dono quiser o contrário, é uma troca localizada.
+- **Meia-esquadria não leva folga** (decisão minha, 2026-12-08): entre faces a 45° a folga não seria uniforme (2 mm de deslocamento = ~1,41 mm entre as faces); folga diferente de zero com 45° é recusada.

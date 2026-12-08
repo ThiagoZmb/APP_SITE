@@ -14,6 +14,7 @@
   const NOME_PECA = { lateral: 'Lateral', tampo: 'Tampo', base: 'Base', prateleira: 'Prateleira', divisoria: 'Divisória', fundo: 'Fundo', rodape: 'Rodapé',
     divisaoH: 'Divisão de frentes (deitada)', divisaoV: 'Divisão de frentes (em pé)', porta: 'Porta', gaveta: 'Gaveta', basculante: 'Basculante' };
   const NOME_LADO = { cima: 'Em cima', baixo: 'Embaixo', esquerdo: 'À esquerda', direito: 'À direita' };
+  const NOME_PONTA = { x0: 'à esquerda', x1: 'à direita', y0: 'embaixo', y1: 'em cima', z0: 'no fundo', z1: 'na frente' };
   const BORDAS = [['cima', 'Cima'], ['baixo', 'Baixo'], ['esq', 'Esquerda'], ['dir', 'Direita']];
   const nomeDoLado = lado => `Tamponamento ${NOME_LADO[lado].toLowerCase()}`;
 
@@ -91,7 +92,9 @@
         areaFrente += (parte.x1 - parte.x0) * (parte.y1 - parte.y0) / 1e6;
       }
     }
+    const cortes = blocos.flatMap(q => Object.entries(q.cortes || {}).map(([ponta, angulo]) => `Corte ${angulo}° ${NOME_PONTA[ponta]}`));
     return { tipo: p ? 'peca' : blocos[0].tipo, id, nome: nomeDe(movel, id), erro: null, altura: h, largura: w, profundidade: d, espessura,
+      ...(cortes.length > 0 && { cortes }),
       ...(blocos.length > 1 && { partes: blocos.map(q => ({
         altura: q.y1 - q.y0, largura: q.x1 - q.x0, profundidade: q.z1 - q.z0
       })) }),

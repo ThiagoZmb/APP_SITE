@@ -71,6 +71,15 @@ test('sem dinheiro e sem peso', () => {
   assert.doesNotMatch(fonte, /R\$|valor_|pre[çc]o|kg\b/i);
 });
 
+test('informações mostram o corte 45° na ponta de cada peça', () => {
+  const inicial = novo('tamponado');
+  const resultado = M.encaixar(inicial, 'tamp-cima|tamp-esquerdo|x', { tipo: '45' });
+  assert.equal(resultado.ok, true, resultado.erro);
+  assert.deepEqual(I.peca(resultado.movel, 'tamp-esquerdo').cortes, ['Corte 45° em cima']);
+  assert.deepEqual(I.peca(resultado.movel, 'tamp-cima').cortes, ['Corte 45° à esquerda']);
+  assert.equal(I.peca(inicial, 'tamp-cima').cortes, undefined);
+});
+
 test('informações listam as medidas das duas partes da divisória atravessada', () => {
   const divisoria = M.inserir(novo(), 'divisoria', 400, 600);
   const prateleira = M.inserir(divisoria.movel, 'prateleira', 200, 600);

@@ -126,9 +126,9 @@ test('só aceita contato com área positiva e zero ou a folga gravada para o par
 
 test('contato pela face larga do fundo oferece canal e sobreposto', () => {
   const fundo = { id: 1, tipo: 'fundo', x0: 0, x1: 100, y0: 0, y1: 100, z0: 0, z1: 9 };
-  const lateral = { id: 2, tipo: 'lateral', x0: 0, x1: 18, y0: 0, y1: 100, z0: 9, z1: 100 };
+  const lateral = { id: 2, tipo: 'lateral', x0: 10, x1: 28, y0: 0, y1: 100, z0: 9, z1: 100 };
   assert.deepEqual(encontros({}, [fundo, lateral]), [{
-    chave: '1|2|z', a: 1, b: 2, eixo: 'z', forma: 'face', padrao: 'sobreposto',
+    chave: '1|2|z', a: 1, b: 2, eixo: 'z', forma: 'T', padrao: 'sobreposto',
     tiposPossiveis: ['a', 'b', 'canal', 'sobreposto']
   }]);
 });
@@ -267,8 +267,8 @@ test('redimensionar recusa largura incompatível com as duas folgas salvas do ta
   assert.equal(lateralDir.x0 - tampo.x1, 50);
 });
 
-test('recusa encaixes quando uma folga elimina a área de contato de outro encontro salvo', () => {
-  const { validar } = require('../calculo/movel_encaixes');
+test('descarta o encaixe quando uma folga de outro par elimina a área de contato', () => {
+  const { resolverEncontros } = require('../calculo/movel_encaixes');
   const blocos = [
     { id: 1, tipo: 'lateral', x0: 0, x1: 18, y0: 0, y1: 100, z0: 0, z1: 100 },
     { id: 2, tipo: 'tampo', x0: 18, x1: 100, y0: 82, y1: 100, z0: 0, z1: 100 },
@@ -278,9 +278,10 @@ test('recusa encaixes quando uma folga elimina a área de contato de outro encon
     { chave: '1|2|x', tipo: 'a', folga: 2 },
     { chave: '1|3|y', tipo: 'b', folga: 30 }
   ] };
-  assert.deepEqual(validar(movel, blocos), {
-    blocos, erro: 'O encaixe entre as peças nº 1 e nº 2 perderia o contato entre as faces.'
-  });
+  const resultado = resolverEncontros(movel, blocos);
+  assert.equal(resultado.erro, undefined);
+  assert.ok(!resultado.lista.some(e => e.chave === '1|2|x'));
+  assert.deepEqual(resultado.blocos, [{ ...blocos[0], y1: 70 }, blocos[1], blocos[2]]);
 });
 
 test('editar largura do tampo aplica a medida final com o encaixe à esquerda', () => {
@@ -747,6 +748,181 @@ test('tamponamento superior pode passar pelo lateral usando os ids sintéticos',
   const { blocos } = Movel.resolver(resultado.movel);
   assert.equal(blocos.find(b => b.id === 'tamp-cima').x0, 0);
   assert.equal(blocos.find(b => b.id === 'tamp-esquerdo').y1, 1182);
+});
+
+test('meia-esquadria de 18 mm leva ambos os tamponamentos ao canto externo', () => {
+  const inicial = novo('tamponado');
+  const chave = 'tamp-cima|tamp-esquerdo|x';
+  const antes = Movel.resolver(inicial);
+  const resultado = Movel.encaixar(inicial, chave, { tipo: '45' });
+  assert.equal(resultado.ok, true, resultado.erro);
+  const depois = Movel.resolver(resultado.movel);
+  const contorno = ({ blocos }) => ['x', 'y', 'z'].flatMap(eixo => [
+    Math.min(...blocos.map(b => b[eixo + '0'])), Math.max(...blocos.map(b => b[eixo + '1']))
+  ]);
+  assert.deepEqual(contorno(depois), contorno(antes));
+  assert.deepEqual(depois.blocos, antes.blocos.map(b => {
+    if (b.id === 'tamp-cima') return { ...b, x0: 0, cortes: { x0: '45' } };
+    if (b.id === 'tamp-esquerdo') return { ...b, cortes: { y1: '45' } };
+    return b;
+  }));
+  assert.equal(Movel.encontros(resultado.movel).find(e => e.chave === chave).atual.tipo, '45');
+  assert.equal(inicial.encaixes, undefined);
+  const direita = Movel.encaixar(resultado.movel, 'tamp-cima|tamp-direito|x', { tipo: '45' });
+  assert.equal(direita.ok, true, direita.erro);
+  assert.deepEqual(Movel.resolver(direita.movel).blocos.find(b => b.id === 'tamp-cima').cortes,
+    { x0: '45', x1: '45' });
+  const historico = Movel.historico(inicial);
+  historico.aplicar(resultado.movel);
+  assert.deepEqual(Movel.resolver(historico.desfazer()), antes);
+});
+
+test('meia-esquadria recusa folga informada, inclusive em um canto já editado', () => {
+  const inicial = novo('tamponado');
+  const chave = 'tamp-cima|tamp-esquerdo|x';
+  const erro = { ok: false, erro: 'Meia-esquadria não leva folga.' };
+  assert.deepEqual(Movel.encaixar(inicial, chave, { tipo: '45', folga: 2 }), erro);
+  const canto = Movel.encaixar(inicial, chave, { tipo: '45' });
+  assert.equal(canto.ok, true, canto.erro);
+  assert.deepEqual(Movel.encaixar(canto.movel, chave, { tipo: '45', folga: 2 }), erro);
+});
+
+test('trocar para meia-esquadria exige zerar a folga já gravada', () => {
+  const inicial = novo('tamponado');
+  const chave = 'tamp-cima|tamp-esquerdo|x';
+  const comFolga = Movel.encaixar(inicial, chave, { tipo: 'b', folga: 2 });
+  assert.equal(comFolga.ok, true, comFolga.erro);
+  assert.deepEqual(Movel.encaixar(comFolga.movel, chave, { tipo: '45' }),
+    { ok: false, erro: 'Meia-esquadria não leva folga.' });
+  assert.equal(Movel.encaixar(comFolga.movel, chave, { tipo: '45', folga: 0 }).ok, true);
+});
+
+test('validação recusa meia-esquadria com folga já gravada e preserva os blocos originais', () => {
+  const { validar } = require('../calculo/movel_encaixes');
+  const inicial = novo('tamponado');
+  const blocos = Movel.resolver(inicial).blocos;
+  const movel = { ...inicial, encaixes: [{ chave: 'tamp-cima|tamp-esquerdo|x', tipo: '45', folga: 2 }] };
+  assert.deepEqual(validar(movel, blocos), { blocos, erro: 'Meia-esquadria não leva folga.' });
+  assert.deepEqual(Movel.resolver(movel).blocos, blocos);
+});
+
+test('meia-esquadria recusa canto de 18 e 15 mm e encontro em T', () => {
+  const erro = { ok: false, erro: 'Meia-esquadria só em canto, com as duas chapas da mesma espessura.' };
+  const inicial = novo('tamponado');
+  inicial.tamponado.cima.espessura = 15;
+  assert.deepEqual(Movel.encaixar(inicial, 'tamp-cima|tamp-esquerdo|x', { tipo: '45' }), erro);
+
+  const prateleira = Movel.inserir(novo(), 'prateleira', 200, 600);
+  const encontro = Movel.encontros(prateleira.movel).find(e => e.a === 1 && e.b === prateleira.id);
+  assert.equal(encontro.forma, 'T');
+  assert.deepEqual(Movel.encaixar(prateleira.movel, encontro.chave, { tipo: '45' }), erro);
+});
+
+test('meia-esquadria marca apenas a parte da divisória que encontra o fundo', () => {
+  const { resolverEncontros } = require('../calculo/movel_encaixes');
+  const originais = [
+    { id: 1, tipo: 'divisoria', x0: 10, x1: 28, y0: 0, y1: 100, z0: 0, z1: 100 },
+    { id: 2, tipo: 'prateleira', x0: 0, x1: 10, y0: 40, y1: 58, z0: 18, z1: 100 },
+    { id: 3, tipo: 'fundo', x0: 28, x1: 100, y0: 60, y1: 100, z0: 0, z1: 18 }
+  ];
+  const { blocos, erro } = resolverEncontros({ encaixes: [
+    { chave: '1|2|x', tipo: 'b', folga: 0 },
+    { chave: '1|3|x', tipo: '45', folga: 0 }
+  ] }, originais);
+  assert.equal(erro, undefined);
+  assert.deepEqual(blocos.filter(b => b.id === 1).map(b => [b.y0, b.y1, b.cortes]), [
+    [0, 40, undefined],
+    [58, 100, { z0: '45' }]
+  ]);
+  assert.deepEqual(blocos.find(b => b.id === 3).cortes, { x0: '45' });
+});
+
+test('encaixe que perde contato na divisão volta à geometria padrão', () => {
+  const { resolverEncontros } = require('../calculo/movel_encaixes');
+  const fundo = { id: 3, tipo: 'fundo', x0: 28, x1: 100, y0: 40, y1: 58, z0: 0, z1: 18 };
+  const originais = [
+    { id: 1, tipo: 'divisoria', x0: 10, x1: 28, y0: 0, y1: 100, z0: 0, z1: 100 },
+    { id: 2, tipo: 'prateleira', x0: 0, x1: 10, y0: 40, y1: 58, z0: 18, z1: 100 },
+    fundo
+  ];
+  for (const tipo of ['45', 'b']) {
+    const { blocos, lista, erro } = resolverEncontros({ encaixes: [
+      { chave: '1|2|x', tipo: 'b', folga: 0 },
+      { chave: '1|3|x', tipo, folga: 0 }
+    ] }, originais);
+    assert.equal(erro, undefined);
+    assert.ok(!lista.some(e => e.chave === '1|3|x'), tipo);
+    assert.deepEqual(blocos.find(b => b.id === fundo.id), fundo);
+    assert.deepEqual(blocos.filter(b => b.id === 1).map(b => [b.y0, b.y1, b.cortes]), [
+      [0, 40, undefined], [58, 100, undefined]
+    ]);
+  }
+});
+
+test('fundo e lateral que terminam na mesma borda aceitam meia-esquadria', () => {
+  const { resolverEncontros } = require('../calculo/movel_encaixes');
+  const fundo = { id: 1, tipo: 'fundo', x0: 0, x1: 100, y0: 0, y1: 100, z0: 0, z1: 18 };
+  const lateral = { id: 2, tipo: 'lateral', x0: 0, x1: 18, y0: 0, y1: 100, z0: 18, z1: 200 };
+  const chave = '1|2|z';
+  const [encontro] = encontros({}, [fundo, lateral]);
+  assert.equal(encontro.forma, 'canto');
+  assert.equal(encontro.padrao, 'sobreposto');
+  assert.ok(encontro.tiposPossiveis.includes('45'));
+  const { blocos, erro } = resolverEncontros({ encaixes: [{ chave, tipo: '45', folga: 0 }] }, [fundo, lateral]);
+  assert.equal(erro, undefined);
+  assert.deepEqual(blocos, [
+    { ...fundo, cortes: { x0: '45' } },
+    { ...lateral, z0: 0, cortes: { z0: '45' } }
+  ]);
+});
+
+test('editar o encaixe da prateleira retira a meia-esquadria sem contato do móvel', () => {
+  const { movel } = Movel.novo({ altura: 100, largura: 100, profundidade: 100, modelo: 'vazio' });
+  const divisoria = Movel.peca(movel, 'divisoria', { pos: { de: 'inicio', mm: 10 } });
+  const prateleira = Movel.peca(movel, 'prateleira', {
+    pos: { de: 'inicio', mm: 40 }, fim: { ref: divisoria.id }
+  });
+  const fundo = Movel.peca(movel, 'fundo', {
+    espessura: 18, ini: { mm: 10 }, ini2: { mm: 40 }, fim2: { mm: 18 }
+  });
+  const chave45 = chaveDe(divisoria.id, fundo.id, 'z');
+  const canto = Movel.encaixar(movel, chave45, { tipo: '45' });
+  assert.equal(canto.ok, true, canto.erro);
+  assert.deepEqual(Movel.resolver(canto.movel).blocos.find(b => b.id === fundo.id).cortes, { x0: '45' });
+
+  const chavePrateleira = chaveDe(divisoria.id, prateleira.id, 'x');
+  const editado = Movel.encaixar(canto.movel, chavePrateleira, { tipo: 'b' });
+  assert.equal(editado.ok, true, editado.erro);
+  assert.deepEqual(editado.movel.encaixes.map(e => e.chave), [chavePrateleira]);
+  assert.ok(!Movel.encontros(editado.movel).some(e => e.chave === chave45));
+  const blocos = Movel.resolver(editado.movel).blocos;
+  assert.deepEqual(blocos.find(b => b.id === fundo.id), Movel.resolver(movel).blocos.find(b => b.id === fundo.id));
+  assert.deepEqual(blocos.filter(b => b.id === divisoria.id).map(b => [b.y0, b.y1, b.z0, b.cortes]), [
+    [0, 40, 18, undefined], [58, 100, 18, undefined]
+  ]);
+});
+
+test('a trava de meia-esquadria só libera o volume do canto para aquele par', () => {
+  const { resolverEncontros, sobreposicaoNova } = require('../calculo/movel_encaixes');
+  const inicial = novo('tamponado');
+  const originais = Movel.resolver(inicial).blocos;
+  const chave = 'tamp-cima|tamp-esquerdo|x';
+  const { blocos, volumesPermitidos } = resolverEncontros({
+    ...inicial, encaixes: [{ chave, tipo: '45', folga: 0 }]
+  }, originais);
+  const cima = blocos.find(b => b.id === 'tamp-cima');
+  const esquerda = blocos.find(b => b.id === 'tamp-esquerdo');
+  assert.deepEqual(volumesPermitidos, [{ chave, volume: { x0: 0, x1: 18, y0: 1182, y1: 1200, z0: 0, z1: 450 } }]);
+  assert.equal(sobreposicaoNova(originais, blocos, [], volumesPermitidos), null);
+  assert.deepEqual(sobreposicaoNova(originais, [
+    { ...esquerda, x1: 19 }, cima
+  ], [], volumesPermitidos), { a: esquerda.id, b: cima.id });
+  assert.deepEqual(sobreposicaoNova(blocos, [
+    { ...esquerda, x1: 19 }, cima
+  ], volumesPermitidos, volumesPermitidos), { a: esquerda.id, b: cima.id });
+  assert.deepEqual(sobreposicaoNova(originais, [
+    esquerda, { ...cima, id: 99 }
+  ], [], volumesPermitidos), { a: esquerda.id, b: 99 });
 });
 
 test('canal só permite sobreposição dentro do rasgo daquele par', () => {
