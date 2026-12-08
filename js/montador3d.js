@@ -7,6 +7,8 @@
 // Câmera (gestos3d.js): botão do meio ou Alt + arrastar gira (só na livre); com Shift desloca (nas duas); um dedo gira.
 // Gizmo de mover (gizmo3d.js): na UMA peça escolhida e solta, setas dos 3 eixos; arrastar uma seta (mouse ou dedo) move
 // só naquele eixo pelo mesmo avisos.aoArrastar, que recebe também { eixo, mm } (com Shift, copia no eixo). Sem Gizmo3D carregado, tudo segue como antes.
+// Empurrar/Puxar (ferramenta 'puxar'): a face sob o ponteiro acende; arrastar chama avisos.aoPuxarFace(id, face, mm, semIma),
+// com mm = coordenada pedida para a face (no eixo dela); soltar = avisos.aoSoltar. Na Frente só as bordas (x e y).
 // ==========================================================================
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
@@ -271,6 +273,31 @@
     return { ...primeira, x, y, z, w, h, d };
   }
   const caixaDaPeca = (caixas, id) => caixaEnvolvente(caixas.filter(k => k.id === id && arrastavel(k) && !k.bloqueada));
+  // ----- Empurrar/Puxar: face da peça (nome da coordenada do bloco: 'x0' | 'x1' | 'y0' | 'y1' | 'z0' | 'z1') -----
+  const TAMANHO = { x: 'w', y: 'h', z: 'd' };
+  const PUXAVEIS = ['lateral', 'tampo', 'base', 'divisoria', 'prateleira', 'divisaoV', 'divisaoH', 'fundo'];
+  const puxavel = k => !!k && typeof k.id === 'number' && PUXAVEIS.includes(k.tipo) && !k.bloqueada && !k.fantasma;
+  // coordenada (mm) da face da caixa {x, y, z, w, h, d}
+  const coordDaFace = (k, face) => k[face[0]] + (face[1] === '1' ? 1 : -1) * k[TAMANHO[face[0]]] / 2;
+  // a face mais perto do ponto, só nos eixos dados (na vista de Frente, x e y: as bordas do retângulo)
+  function faceDoPonto(k, p, eixos = EIXOS) {
+    let melhor = null, dist = Infinity;
+    for (const e of eixos) {
+      for (const lado of ['0', '1']) {
+        const d = Math.abs(p[e] - coordDaFace(k, e + lado));
+        if (d < dist) { dist = d; melhor = e + lado; }
+      }
+    }
+    return melhor;
+  }
+  // placa fina sobre a face (o destaque laranja)
+  function placaDaFace(k, face, espessura = 1) {
+    const e = face[0], placa = { x: k.x, y: k.y, z: k.z, w: k.w, h: k.h, d: k.d };
+    placa[e] = coordDaFace(k, face);
+    placa[TAMANHO[e]] = espessura;
+    return placa;
+  }
+
   function desvioDoArraste(caixas, id, ponto) {
     const caixa = caixaDaPeca(caixas, id);
     return { dx: caixa.x - ponto.x, dy: caixa.y - ponto.y };
@@ -365,7 +392,7 @@
   // ---------------------------------------------------------------- navegador
   function criar(container, avisos) {
     const c = { T: null, renderer: null, cena: null, camera: null, grupo: null, malhas: [], livre: SEM_OCUPADO, emUso: SEM_OCUPADO, zoom: 1, pan: SEM_PAN, base: null, quadro: null, caixas: [], cotas: [], guias: [], vista: 'frente', ferr: 'selecionar', az: 30, el: 15, arraste: null, dedo: false, sobODedo: null, vivo: true, obs: null,
-      vivas: null, eixos: [], claro: false, camada: null, rotulos: {}, cursor: null, gizmo: null, gizmoSobre: null };
+      vivas: null, eixos: [], claro: false, camada: null, rotulos: {}, cursor: null, gizmo: null, gizmoSobre: null, faceSobre: null };
     const doc = container.ownerDocument;
 
     function tamanho() {
@@ -590,7 +617,7 @@
     function colocarGizmo() {
       const antes = c.gizmo && c.gizmo.id;
       c.gizmo = null;
-      if (!Gizmo || !c.grupo || !c.camera) return;
+      if (!Gizmo || !c.grupo || !c.camera || c.ferr === 'puxar') return;
       const k = Gizmo.pecaDoGizmo(c.caixas, arrastavel, caixaDaPeca);
       const ativos = k && !k.rotacao ? (avisos.eixosDoGizmo ? avisos.eixosDoGizmo(k.id) || [] : ['x', 'y']).filter(e => e === 'x' || e === 'y' || e === 'z') : [];
       if (!ativos.length) { c.gizmoSobre = null; return; }
@@ -726,10 +753,37 @@
       const p = ponto(e.clientX, e.clientY), achado = p && pegar(c.caixas, p.x, p.y, folgaMm(e));
       return achado ? achado.id : null;
     }
+    // Empurrar/Puxar: a peça e a face sob o ponteiro, com o ponto apertado (mm); null = nada que se puxe
+    function faceEm(e) {
+      if (!c.renderer || !c.camera) return null;
+      if (c.vista === 'livre') {
+        const h = raioNoPonto(e.clientX, e.clientY).intersectObjects(c.malhas, false).find(x => !x.object.userData.bloqueada);
+        const k = h && caixaDaPeca(c.caixas, h.object.userData.id);
+        if (!puxavel(k)) return null;
+        const ponto = { x: h.point.x, y: h.point.y, z: h.point.z };
+        return { id: k.id, k, ponto, face: faceDoPonto(k, ponto) };
+      }
+      const p = ponto(e.clientX, e.clientY), achado = p && pegar(c.caixas, p.x, p.y, folgaMm(e));
+      const k = achado && caixaDaPeca(c.caixas, achado.id);
+      if (!puxavel(k)) return null;
+      const pt = { x: p.x, y: p.y, z: k.z + k.d / 2 };
+      return { id: k.id, k, ponto: pt, face: faceDoPonto(k, pt, ['x', 'y']) };
+    }
+    function sobreFace(e) {
+      if (c.arraste || c.ferr !== 'puxar' || Gestos.ehDedo(e)) return;
+      const f = e.altKey || e.shiftKey || e.ctrlKey || e.metaKey ? null : faceEm(e);
+      const novo = f ? { id: f.id, face: f.face } : null;
+      if (JSON.stringify(novo) === JSON.stringify(c.faceSobre)) return;
+      c.faceSobre = novo;
+      redesenhar();
+      if (avisos.aoSobreFace) avisos.aoSobreFace(novo && novo.id, novo && novo.face);
+    }
     const estaArmada = id => !!avisos.armada && avisos.armada() === id;
     // cursor e rótulo do modo (Gestos.cursorDoModo), conforme as teclas e o que há sob o ponteiro
     function consultar(estado) {
       const a = c.arraste;
+      if (a && a.tipo === 'face') return { cursor: 'crosshair', rotulo: 'Puxando a face' };
+      if (c.ferr === 'puxar' && !estado.gesto && !estado.alt && !estado.shift && !estado.ctrl && c.faceSobre) return { cursor: 'crosshair', rotulo: 'Empurrar/Puxar a face' };
       if (estado.gesto && a && a.eixo) return { cursor: copiaNoGizmo(a) ? 'copy' : 'move', rotulo: Gizmo.rotulo(a.eixo, copiaNoGizmo(a) ? 'copiando' : 'movendo') };
       if (!estado.gesto && !estado.alt && c.gizmoSobre && c.gizmo) {
         const copiar = estado.shift || c.ferr === 'copiar';
@@ -800,6 +854,19 @@
       try { e.target.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
       const base = { x: e.clientX, y: e.clientY, andou: false, pointerId: e.pointerId, folga: c.dedo ? 10 : 4 };
       if (camera) { c.arraste = { ...base, tipo: gesto }; marcarGesto(); return; }
+      // Empurrar/Puxar: a face sob o ponteiro anda no eixo dela (mouse ou dedo)
+      if (Gizmo && c.ferr === 'puxar' && !e.ctrlKey && !e.shiftKey && !e.metaKey) {
+        const f = faceEm(e), r = f && raioNoPonto(e.clientX, e.clientY).ray;
+        const t0 = f ? Gizmo.deslocamentoNoEixo(r.origin, r.direction, f.ponto, f.face[0]) : null;
+        if (t0 !== null) {
+          e.preventDefault();
+          c.arraste = { ...base, tipo: 'face', id: f.id, face: f.face, ponto: f.ponto, t0, mm0: coordDaFace(f.k, f.face) };
+          c.faceSobre = { id: f.id, face: f.face };
+          marcarGesto();
+          avisos.aoSelecionar(f.id);
+          return;
+        }
+      }
       // seta do gizmo (mouse ou dedo): move só naquele eixo; com Shift (ou a ferramenta Copiar), copia no eixo
       const seta = e.altKey ? null : setaEm(e);
       if (seta) {
@@ -855,7 +922,7 @@
     function moveu(e) {
       longo.mover(e);
       const a = c.arraste;
-      if (!a) sobreGizmo(e);
+      if (!a) { sobreGizmo(e); sobreFace(e); }
       if (!a || a.pointerId !== e.pointerId) return;
       if (e.altKey) Gestos.usouAlt(doc);
       if (a.tipo === 'nada') return;
@@ -873,6 +940,14 @@
           c.pan = { x: lim(c.pan.x + dx), y: lim(c.pan.y + dy) };
           redesenhar();
         }
+        return;
+      }
+      if (a.tipo === 'face') {
+        // o raio do ponteiro projetado na reta perpendicular à face, a partir do ponto apertado
+        const r = raioNoPonto(e.clientX, e.clientY).ray;
+        const t = Gizmo.deslocamentoNoEixo(r.origin, r.direction, a.ponto, a.face[0]);
+        if (t === null) return;
+        avisos.aoPuxarFace(a.id, a.face, Math.round(a.mm0 + t - a.t0), e.altKey);
         return;
       }
       if (a.eixo) {
@@ -916,7 +991,7 @@
     }
     // Esc no meio de um arraste: larga sem aplicar. Devolve se havia arraste de peça ou borda.
     function cancelar() {
-      if (!c.arraste || !['peca', 'borda'].includes(c.arraste.tipo)) return false;
+      if (!c.arraste || !['peca', 'borda', 'face'].includes(c.arraste.tipo)) return false;
       longo.soltar();
       largar();
       return true;
@@ -934,7 +1009,20 @@
       }
       c.renderer.render(c.cena, c.camera);
     }
-    function redesenhar() { render(); marcarAlcas(); }
+    // destaque laranja da face sob o ponteiro (ou da que está sendo puxada), sobre o desenho
+    function marcarFace() {
+      const a = c.arraste, f = a && a.tipo === 'face' ? a : c.ferr === 'puxar' ? c.faceSobre : null;
+      const k = f && c.grupo && caixaDaPeca(c.caixas, f.id);
+      if (!k) return;
+      const T = c.T, p = placaDaFace(k, f.face, 1.5);
+      const m = new T.Mesh(new T.BoxGeometry(Math.max(p.w, 0.5), Math.max(p.h, 0.5), Math.max(p.d, 0.5)),
+        new T.MeshBasicMaterial({ color: new T.Color(CORES.selecao), transparent: true, opacity: 0.45, depthTest: false, depthWrite: false }));
+      m.position.set(p.x, p.y, p.z);
+      m.renderOrder = 12;
+      c.grupo.add(m);
+      c.renderer.render(c.cena, c.camera);
+    }
+    function redesenhar() { render(); marcarAlcas(); marcarFace(); }
 
     async function iniciar() {
       c.T = await raiz.Desenho3D.carregarThree();
@@ -954,7 +1042,7 @@
       el.addEventListener('pointerup', soltou);
       el.addEventListener('pointercancel', soltou);
       el.addEventListener('contextmenu', pediuMenu);
-      el.addEventListener('pointerleave', () => { if (c.gizmoSobre && !c.arraste) { c.gizmoSobre = null; redesenhar(); } });
+      el.addEventListener('pointerleave', () => { if ((c.gizmoSobre || c.faceSobre) && !c.arraste) { c.gizmoSobre = null; c.faceSobre = null; redesenhar(); } });
       Gestos.semRolagemDoMeio(el);
       el.addEventListener('wheel', e => { e.preventDefault(); if (!c.arraste && e.deltaY) aplicarZoom(c.zoom * fatorDaRoda(e.deltaY * (e.deltaMode === 1 ? 33 : 1))); }, { passive: false });
       c.camada = doc.createElement('div');
@@ -979,8 +1067,13 @@
       // fundo claro ou escuro (a cor do fundo é do CSS; aqui mudam contornos e sombra)
       fundo(claro) { c.claro = !!claro; if (c.grupo) redesenhar(); },
       vista(nome) { c.vista = nome === 'livre' ? 'livre' : 'frente'; c.zoom = 1; c.pan = SEM_PAN; c.base = null; redesenhar(); },
-      // ferramenta da barra vertical: 'selecionar' | 'mover' | 'copiar' | 'orbita' | 'mao'
-      ferramenta(nome) { c.ferr = ['mover', 'copiar', 'orbita', 'mao'].includes(nome) ? nome : 'selecionar'; if (c.cursor) c.cursor.atualizar(); },
+      // ferramenta da barra vertical: 'selecionar' | 'mover' | 'copiar' | 'puxar' | 'orbita' | 'mao'
+      ferramenta(nome) {
+        c.ferr = ['mover', 'copiar', 'puxar', 'orbita', 'mao'].includes(nome) ? nome : 'selecionar';
+        c.faceSobre = null;
+        if (c.cursor) c.cursor.atualizar();
+        redesenhar();
+      },
       // vista 3D com a câmera num ângulo pronto (graus): isométrica, de cima, de lado...
       angulo(az, el) { c.vista = 'livre'; c.az = az; c.el = Math.min(80, Math.max(-20, el)); c.zoom = 1; c.pan = SEM_PAN; c.base = null; redesenhar(); },
       // área coberta por botões e cartão (vale no próximo desenho; durante um arraste o quadro não se mexe)
@@ -1023,5 +1116,5 @@
     };
   }
 
-  return { CORES, ESP_FRENTE, caixasDaCena, caixaDaPeca, desvioDoArraste, cotas, cotasDaPeca, eixos, pegar, alcas, enquadrar, ocupado, ampliar, limitarZoom, fatorDaRoda, ancora, pontoNaVista, modoDeCopia, acaoNaPeca, passoDoArraste, arrastavel, malhaDaForma, arestasDaForma, LIMIAR_CANTO, noPlano, deslocarQuadro, criar };
+  return { CORES, ESP_FRENTE, caixasDaCena, caixaDaPeca, desvioDoArraste, cotas, cotasDaPeca, eixos, pegar, alcas, enquadrar, ocupado, ampliar, limitarZoom, fatorDaRoda, ancora, pontoNaVista, modoDeCopia, acaoNaPeca, passoDoArraste, arrastavel, malhaDaForma, arestasDaForma, LIMIAR_CANTO, noPlano, deslocarQuadro, puxavel, coordDaFace, faceDoPonto, placaDaFace, criar };
 });

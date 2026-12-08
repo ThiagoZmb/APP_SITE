@@ -230,3 +230,32 @@ test('o tampo recuado deixa os 100 mm dianteiros da lateral com espessura inteir
   assert.deepEqual(cantosDoTopo(1), ['1182,0', '1182,350', '1200,350', '1200,450']);
   assert.deepEqual(cantosDoTopo(3), ['1182,0', '1182,350']);
 });
+
+test('Empurrar/Puxar: a face mais perto do ponto; na Frente só as bordas; placa sobre a face', () => {
+  const k = { id: 6, tipo: 'prateleira', x: 490, y: 500, z: 250, w: 944, h: 18, d: 480 };
+  assert.equal(C.faceDoPonto(k, { x: 300, y: 509, z: 300 }), 'y1');
+  assert.equal(C.faceDoPonto(k, { x: 300, y: 500, z: 490 }), 'z1');
+  assert.equal(C.faceDoPonto(k, { x: 960, y: 500, z: 250 }, ['x', 'y']), 'x1');
+  assert.equal(C.faceDoPonto(k, { x: 490, y: 495, z: 490 }, ['x', 'y']), 'y0');
+  assert.equal(C.coordDaFace(k, 'x0'), 18);
+  assert.equal(C.coordDaFace(k, 'z1'), 490);
+  assert.deepEqual(C.placaDaFace(k, 'x1', 2), { x: 962, y: 500, z: 250, w: 2, h: 18, d: 480 });
+});
+
+test('Empurrar/Puxar: só peças do móvel se puxam (não a bloqueada, o fantasma, a frente nem o rodapé)', () => {
+  const k = { id: 6, tipo: 'prateleira', x: 0, y: 0, z: 0, w: 1, h: 1, d: 1 };
+  assert.equal(C.puxavel(k), true);
+  assert.equal(C.puxavel({ ...k, bloqueada: true }), false);
+  assert.equal(C.puxavel({ ...k, fantasma: true }), false);
+  assert.equal(C.puxavel({ ...k, tipo: 'frente' }), false);
+  assert.equal(C.puxavel({ ...k, id: 'rodape', tipo: 'rodape' }), false);
+  assert.equal(C.puxavel(null), false);
+});
+
+test('Empurrar/Puxar: com a cena real, a ponta direita da prateleira está na coordenada da face', () => {
+  const m = M.inserir(novo('caixote', 1000, 980), 'prateleira', 490, 500).movel;
+  const id = m.pecas.find(p => p.tipo === 'prateleira').id;
+  const k = C.caixaDaPeca(C.caixasDaCena(m, {}), id);
+  assert.equal(C.faceDoPonto(k, { x: k.x + k.w / 2 - 1, y: k.y, z: k.z }, ['x', 'y']), 'x1');
+  assert.equal(C.coordDaFace(k, 'x1'), 962);
+});
