@@ -584,3 +584,226 @@ test('ajustar ao contorno recusa nova sobreposição ao encolher a caixa', () =>
   const resultado = Movel.ajustarAoContorno(modelo);
   assert.match(resultado.erro, /ficaria sobre/);
 });
+
+test('validar sem callback recusa sobreposição nova entre prateleiras', () => {
+  const { validar } = require('../calculo/movel_encaixes');
+  const blocos = [
+    { id: 1, tipo: 'divisoria', x0: 10, x1: 28, y0: 0, y1: 100, z0: 0, z1: 100 },
+    { id: 2, tipo: 'prateleira', x0: 0, x1: 10, y0: 40, y1: 58, z0: 0, z1: 150 },
+    { id: 3, tipo: 'prateleira', x0: 20, x1: 60, y0: 40, y1: 58, z0: 110, z1: 150 }
+  ];
+  const movel = { encaixes: [{ chave: '1|2|x', tipo: 'b', folga: 2 }] };
+  assert.deepEqual(validar(movel, blocos), {
+    blocos, erro: 'O encaixe faria a peça nº 2 ficar sobre a peça nº 3.'
+  });
+});
+
+test('canal de 8 mm aumenta fundo de 9 mm na ponta e mantém lateral de 18 mm', () => {
+  const inicial = novo();
+  const antes = Movel.resolver(inicial).blocos;
+  const chave = '1|5|x';
+  const resultado = Movel.encaixar(inicial, chave, { tipo: 'canal' });
+  assert.equal(resultado.ok, true, resultado.erro);
+  const depois = Movel.resolver(resultado.movel).blocos;
+  assert.deepEqual(depois[0], antes[0]);
+  assert.deepEqual(depois[4], { ...antes[4], x0: antes[4].x0 - 8 });
+  assert.deepEqual(Movel.encontros(resultado.movel).find(e => e.chave === chave).atual,
+    { tipo: 'canal', folga: 0, canal: 8 });
+  const raso = Movel.encaixar(resultado.movel, chave, { tipo: 'canal', canal: 5, folga: 2 });
+  assert.equal(raso.ok, true, raso.erro);
+  assert.equal(Movel.resolver(raso.movel).blocos[4].x0, antes[4].x0 - 3);
+});
+
+test('canal de 18 mm é recusado numa lateral de 18 mm', () => {
+  assert.deepEqual(Movel.encaixar(novo(), '1|5|x', { tipo: 'canal', canal: 18 }),
+    { ok: false, erro: 'Canal mais fundo que a chapa.' });
+});
+
+test('canal no fundo da prateleira preserva uma parede no eixo da profundidade', () => {
+  const inserida = Movel.inserir(novo(), 'prateleira', 200, 600);
+  assert.equal(inserida.ok, true, inserida.erro);
+  const rasa = Movel.editar(inserida.movel, inserida.id, 'profundidade', 3);
+  assert.equal(rasa.ok, true, rasa.erro);
+  const chave = '5|6|z';
+  for (const canal of [8, 3]) {
+    const resultado = Movel.encaixar(rasa.movel, chave, { tipo: 'canal', canal });
+    assert.equal(resultado.ok, false, `canal de ${canal} mm`);
+    assert.equal(resultado.erro, 'Canal mais fundo que a chapa.');
+  }
+
+  const resultado = Movel.encaixar(rasa.movel, chave, { tipo: 'canal', canal: 2 });
+  assert.equal(resultado.ok, true, resultado.erro);
+  const blocos = Movel.resolver(resultado.movel).blocos;
+  assert.equal(blocos.find(b => b.id === 5).z1, 11);
+  assert.equal(blocos.find(b => b.id === inserida.id).z1, 12);
+});
+
+test('canal no fundo da prateleira respeita os 18 mm de espessura da chapa', () => {
+  const inserida = Movel.inserir(novo(), 'prateleira', 200, 600);
+  assert.equal(inserida.ok, true, inserida.erro);
+  const chave = '5|6|z';
+  const antes = Movel.resolver(inserida.movel).blocos;
+  const resultado = Movel.encaixar(inserida.movel, chave, { tipo: 'canal', canal: 17 });
+  assert.equal(resultado.ok, true, resultado.erro);
+  const depois = Movel.resolver(resultado.movel).blocos;
+  assert.equal(antes.find(b => b.id === 5).z1, 9);
+  assert.equal(depois.find(b => b.id === 5).z1, 26);
+  assert.deepEqual(depois.find(b => b.id === inserida.id), antes.find(b => b.id === inserida.id));
+
+  for (const canal of [100, 18]) {
+    assert.deepEqual(Movel.encaixar(inserida.movel, chave, { tipo: 'canal', canal }),
+      { ok: false, erro: 'Canal mais fundo que a chapa.' }, `canal de ${canal} mm`);
+  }
+});
+
+test('canal de 8 mm recusa folga que impede a entrada do fundo', () => {
+  for (const folga of [20, 8]) {
+    assert.deepEqual(Movel.encaixar(novo(), '1|5|x', { tipo: 'canal', canal: 8, folga }),
+      { ok: false, erro: 'A folga não pode ser maior que o canal.' });
+  }
+});
+
+test('canais na lateral e no tampo acompanham a geometria final do fundo', () => {
+  const inicial = novo();
+  const antes = Movel.resolver(inicial).blocos;
+  const lateral = Movel.encaixar(inicial, '1|5|x', { tipo: 'canal' });
+  assert.equal(lateral.ok, true, lateral.erro);
+  const tampo = Movel.encaixar(lateral.movel, '3|5|y', { tipo: 'canal' });
+  assert.equal(tampo.ok, true, tampo.erro);
+  assert.deepEqual(Movel.resolver(tampo.movel).blocos, [
+    ...antes.slice(0, 4), { ...antes[4], x0: antes[4].x0 - 8, y1: antes[4].y1 + 8 }
+  ]);
+});
+
+test('sobreposto traz o fundo recuado para trás e desfazer restaura o recuo', () => {
+  const recuado = Movel.editar(novo(), 5, 'posicao', 20);
+  assert.equal(recuado.ok, true, recuado.erro);
+  const antes = Movel.resolver(recuado.movel).blocos;
+  assert.deepEqual([antes[4].z0, antes[4].z1], [20, 29]);
+  const historico = Movel.historico(recuado.movel);
+  const resultado = Movel.encaixar(historico.atual(), '1|5|x', { tipo: 'sobreposto' });
+  assert.equal(resultado.ok, true, resultado.erro);
+  historico.aplicar(resultado.movel);
+  const depois = Movel.resolver(historico.atual()).blocos;
+  assert.deepEqual(depois[4], { ...antes[4], x0: antes[0].x0, z0: 0, z1: 9 });
+  assert.deepEqual(depois[0], { ...antes[0], z0: 9 });
+  assert.equal(depois[0].z1 - depois[0].z0, 441);
+  assert.deepEqual(Movel.resolver(historico.desfazer()).blocos, antes);
+});
+
+test('folga no sobreposto da prateleira mantém o recuo do fundo', () => {
+  const recuado = Movel.editar(novo(), 5, 'posicao', 20);
+  assert.equal(recuado.ok, true, recuado.erro);
+  const prateleira = Movel.inserir(recuado.movel, 'prateleira', 200, 600);
+  assert.equal(prateleira.ok, true, prateleira.erro);
+  const antes = Movel.resolver(prateleira.movel).blocos;
+  const fundo = antes.find(b => b.id === 5);
+  const chapa = antes.find(b => b.id === prateleira.id);
+  assert.deepEqual([fundo.z0, fundo.z1], [20, 29]);
+  assert.equal(chapa.z1 - chapa.z0, 401);
+
+  const chave = chaveDe(5, prateleira.id, 'z');
+  const encontro = Movel.encontros(prateleira.movel).find(e => e.chave === chave);
+  assert.equal(encontro.atual.tipo, 'sobreposto');
+  const resultado = Movel.encaixar(prateleira.movel, chave, { ...encontro.atual, folga: 1 });
+  assert.equal(resultado.ok, true, resultado.erro);
+  const depois = Movel.resolver(resultado.movel).blocos;
+  assert.deepEqual(depois.find(b => b.id === 5), fundo);
+  assert.deepEqual(depois.find(b => b.id === prateleira.id), { ...chapa, z0: fundo.z1 + 1 });
+  assert.equal(chapa.z1 - (fundo.z1 + 1), 400);
+});
+
+test('fundo sobreposto cobre a lateral e reduz a profundidade dela em 9 mm', () => {
+  const inicial = novo();
+  const antes = Movel.resolver(inicial).blocos;
+  const resultado = Movel.encaixar(inicial, '1|5|x', { tipo: 'sobreposto' });
+  assert.equal(resultado.ok, true, resultado.erro);
+  const depois = Movel.resolver(resultado.movel).blocos;
+  assert.deepEqual(depois[0], { ...antes[0], z0: antes[0].z0 + 9 });
+  assert.deepEqual(depois[4], { ...antes[4], x0: antes[0].x0 });
+});
+
+test('rodapé de 100 mm entre as laterais deixa as laterais com 1300 mm', () => {
+  let movel = { ...novo(), rodape: { altura: 100, recuo: 50 } };
+  for (const chave of ['1|rodape|y', '2|rodape|y']) {
+    const resultado = Movel.encaixar(movel, chave, { tipo: 'a' });
+    assert.equal(resultado.ok, true, resultado.erro);
+    movel = resultado.movel;
+  }
+  const { blocos } = Movel.resolver(movel);
+  for (const lateral of blocos.slice(0, 2)) {
+    assert.deepEqual([lateral.y0, lateral.y1], [-100, 1200]);
+  }
+  const rodape = blocos.find(b => b.id === 'rodape');
+  assert.deepEqual([rodape.x0, rodape.x1], [18, 782]);
+  assert.equal(movel.altura, 1200);
+});
+
+test('tamponamento superior pode passar pelo lateral usando os ids sintéticos', () => {
+  const inicial = novo('tamponado');
+  const chave = 'tamp-cima|tamp-esquerdo|x';
+  const resultado = Movel.encaixar(inicial, chave, { tipo: 'a' });
+  assert.equal(resultado.ok, true, resultado.erro);
+  const { blocos } = Movel.resolver(resultado.movel);
+  assert.equal(blocos.find(b => b.id === 'tamp-cima').x0, 0);
+  assert.equal(blocos.find(b => b.id === 'tamp-esquerdo').y1, 1182);
+});
+
+test('canal só permite sobreposição dentro do rasgo daquele par', () => {
+  const { validar } = require('../calculo/movel_encaixes');
+  const blocos = [
+    { id: 1, tipo: 'lateral', x0: 0, x1: 18, y0: 0, y1: 100, z0: 0, z1: 100 },
+    { id: 2, tipo: 'fundo', x0: 18, x1: 100, y0: 18, y1: 100, z0: 0, z1: 9 },
+    { id: 3, tipo: 'base', x0: 18, x1: 100, y0: 0, y1: 18, z0: 0, z1: 100 },
+    { id: 4, tipo: 'prateleira', x0: 10, x1: 18, y0: 0, y1: 18, z0: 0, z1: 100 }
+  ];
+  const movel = { encaixes: [
+    { chave: '1|2|x', tipo: 'canal', folga: 0, canal: 8 },
+    { chave: '2|3|y', tipo: 'canal', folga: 0, canal: 8 }
+  ] };
+  assert.deepEqual(validar(movel, blocos), {
+    blocos, erro: 'O encaixe faria a peça nº 2 ficar sobre a peça nº 4.'
+  });
+});
+
+test('folga entre dois fundos sobrepostos preserva as duas chapas de 9 mm', () => {
+  const inserido = Movel.inserir(novo(), 'fundo', 400, 600);
+  assert.equal(inserido.ok, true, inserido.erro);
+  const antes = Movel.resolver(inserido.movel).blocos;
+  const original = antes.find(b => b.id === inserido.id);
+  assert.deepEqual([original.z0, original.z1], [9, 18]);
+
+  const resultado = Movel.encaixar(inserido.movel, '5|6|z', { tipo: 'sobreposto', folga: 1 });
+  assert.equal(resultado.ok, true, resultado.erro);
+  const depois = Movel.resolver(resultado.movel).blocos;
+  assert.deepEqual(depois, antes.map(b => b.id === inserido.id ? { ...b, z0: 10, z1: 19 } : b));
+
+  const terceiro = Movel.inserir(inserido.movel, 'fundo', 400, 600);
+  assert.equal(terceiro.ok, true, terceiro.erro);
+  assert.deepEqual(Movel.encaixar(terceiro.movel, '5|6|z', { tipo: 'sobreposto', folga: 1 }),
+    { ok: false, erro: 'O encaixe faria a peça nº 6 ficar sobre a peça nº 7.' });
+});
+
+test('sobrepostos na prateleira e na lateral acompanham o fundo em qualquer ordem', () => {
+  const recuado = Movel.editar(novo(), 5, 'posicao', 20);
+  assert.equal(recuado.ok, true, recuado.erro);
+  const prateleira = Movel.inserir(recuado.movel, 'prateleira', 200, 600);
+  assert.equal(prateleira.ok, true, prateleira.erro);
+  const escolhas = [
+    ['5|6|z', { tipo: 'sobreposto', folga: 1 }],
+    ['1|5|x', { tipo: 'sobreposto' }]
+  ];
+
+  const blocos = [escolhas, escolhas.slice().reverse()].map(ordem => {
+    const movel = ordem.reduce((atual, [chave, escolha]) => {
+      const resultado = Movel.encaixar(atual, chave, escolha);
+      assert.equal(resultado.ok, true, resultado.erro);
+      return resultado.movel;
+    }, prateleira.movel);
+    assert.equal(movel.encaixes.length, escolhas.length);
+    return Movel.resolver(movel).blocos;
+  });
+  assert.deepEqual(blocos[0], blocos[1]);
+  assert.deepEqual(blocos[0].filter(b => [1, 5, 6].includes(b.id)).map(b => [b.id, b.z0, b.z1]),
+    [[1, 9, 450], [5, 0, 9], [6, 10, 430]]);
+});

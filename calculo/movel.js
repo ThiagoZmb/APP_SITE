@@ -143,14 +143,20 @@
   }
 
   function resolver(movel) {
+    const { caixa, blocos, erros } = resolverComEncaixes(movel);
+    return { caixa, blocos, erros };
+  }
+
+  function resolverComEncaixes(movel) {
     const base = resolverBase(movel);
-    if (movel.encaixes?.length) base.blocos = Encaixes.aplicar(movel, base.blocos, validadorDeEncaixe(movel));
-    return base;
+    if (!movel.encaixes?.length) return base;
+    const { blocos, rasgos } = Encaixes.resolverEncontros(movel, base.blocos);
+    return { ...base, blocos, rasgos };
   }
 
   function encontros(movel) {
     const gravados = new Map((movel.encaixes || []).map(e => [e.chave, e]));
-    return Encaixes.resolverEncontros(movel, resolverBase(movel).blocos, validadorDeEncaixe(movel)).lista.map(encontro => {
+    return Encaixes.resolverEncontros(movel, resolverBase(movel).blocos).lista.map(encontro => {
       const { tipo = encontro.padrao, folga = 0, canal = 8 } = gravados.get(encontro.chave) || {};
       return { ...encontro, atual: { tipo, folga, canal } };
     });
@@ -164,24 +170,26 @@
   }
 
   function erroDosEncaixes(movel) {
-    if (movel.encaixes?.length) return Encaixes.validar(movel, resolverBase(movel).blocos, validadorDeEncaixe(movel)).erro;
+    if (movel.encaixes?.length) return Encaixes.validar(movel, resolverBase(movel).blocos).erro;
   }
 
-  function encaixar(movel, chave, { tipo, folga = 0 } = {}) {
+  function encaixar(movel, chave, { tipo, folga = 0, canal = 8 } = {}) {
     const lista = encontros(movel);
     const encontro = lista.find(e => e.chave === chave);
     if (!encontro) return falha('Este encaixe não existe mais.');
     if (!Number.isInteger(folga) || folga < 0 || folga > 50) return falha('Informe a folga em mm (número inteiro de 0 a 50).');
     const padraoSemFolga = tipo === encontro.padrao && folga === 0;
-    if (tipo !== 'a' && tipo !== 'b' && !padraoSemFolga) return falha('Tipo de encaixe indisponível.');
+    if ((!encontro.tiposPossiveis.includes(tipo) || tipo === '45') && !padraoSemFolga) return falha('Tipo de encaixe indisponível.');
 
     const m = copia(movel);
     m.encaixes = (m.encaixes || []).filter(e => e.chave !== chave);
-    if (!padraoSemFolga) m.encaixes.push({ chave, tipo, folga, canal: 8 });
+    if (!padraoSemFolga) m.encaixes.push({ chave, tipo, folga, canal: tipo === 'canal' ? canal : 8 });
     const erro = erroDosEncaixes(m);
     if (erro) return falha(erro);
     const final = retirarEncaixesAusentes(m);
-    const nova = sobreposicaoNova(resolver(movel).blocos, resolver(final).blocos, movel.encaixes, final.encaixes);
+    const antes = resolverComEncaixes(movel);
+    const depois = resolverComEncaixes(final);
+    const nova = sobreposicaoNova(antes.blocos, depois.blocos, movel.encaixes, final.encaixes, antes.rasgos, depois.rasgos);
     return nova ? falha(textoSobreposicaoEncaixe(nova)) : { ok: true, movel: final };
   }
 
@@ -766,55 +774,18 @@
     });
   }
 
-  function sobreposicaoNova(antes, depois, encaixesAntes = [], encaixesDepois = []) {
-    const eixos = ['x', 'y', 'z'];
-    const cruza = (a, b) => a && b && eixos.every(e =>
-      Math.max(a[e + '0'], b[e + '0']) < Math.min(a[e + '1'], b[e + '1']));
-    const meiasEsquadrias = encaixes => new Set(encaixes.filter(e => e.tipo === '45').map(e => e.chave));
-    const meiasAntes = meiasEsquadrias(encaixesAntes), meiasDepois = meiasEsquadrias(encaixesDepois);
-    const isento = (meias, a, b) => meias.size > 0 && eixos.some(e => meias.has(Encaixes.chaveDe(a.id, b.id, e)));
-    const partes = blocos => {
-      const porId = new Map();
-      return blocos.map(b => {
-        const indice = porId.get(b.id) || 0;
-        porId.set(b.id, indice + 1);
-        return { bloco: b, indice };
-      });
-    };
-    const anteriores = new Map();
-    for (const { bloco, indice } of partes(antes)) {
-      if (indice === 0) anteriores.set(bloco.id, []);
-      anteriores.get(bloco.id).push(bloco);
-    }
-    const atuais = partes(depois);
-    for (let i = 0; i < atuais.length; i++) {
-      const { bloco: a, indice } = atuais[i];
-      for (let j = i + 1; j < atuais.length; j++) {
-        const { bloco: b, indice: indiceB } = atuais[j];
-        if (a.id === b.id || !cruza(a, b) || isento(meiasDepois, a, b)) continue;
-        const anteriorA = anteriores.get(a.id)?.[indice], anteriorB = anteriores.get(b.id)?.[indiceB];
-        if (!cruza(anteriorA, anteriorB) || isento(meiasAntes, a, b)) return { a: a.id, b: b.id };
-      }
-    }
-    return null;
-  }
-
-  const textoSobreposicaoEncaixe = ({ a, b }) => `O encaixe faria a peça nº ${a} ficar sobre a peça nº ${b}.`;
-  const validadorDeEncaixe = movel => (antes, depois) => {
-    const nova = sobreposicaoNova(antes, depois, movel.encaixes, movel.encaixes);
-    if (nova) return textoSobreposicaoEncaixe(nova);
-  };
+  const { sobreposicaoNova, textoSobreposicaoEncaixe } = Encaixes;
 
   function estadoParaValidar(movel) {
-    const { blocos, erros } = resolver(movel);
-    return { blocos, comErro: new Map(erros.map(e => [e.id, e.erro])), encaixes: movel.encaixes };
+    const { blocos, erros, rasgos } = resolverComEncaixes(movel);
+    return { blocos, rasgos, comErro: new Map(erros.map(e => [e.id, e.erro])), encaixes: movel.encaixes };
   }
 
   function problemaNovo(antes, depois, editada) {
-    const { blocos, erros } = resolver(depois);
+    const { blocos, erros, rasgos } = resolverComEncaixes(depois);
     const e = erros.find(x => antes.comErro.get(x.id) !== x.erro);
     if (e) return { id: e.id, texto: /sem medida/.test(e.erro) ? 'ficaria sem medida' : 'ficaria fora do móvel' };
-    const nova = sobreposicaoNova(antes.blocos, blocos, antes.encaixes, depois.encaixes);
+    const nova = sobreposicaoNova(antes.blocos, blocos, antes.encaixes, depois.encaixes, antes.rasgos, rasgos);
     if (!nova) return null;
     const { a, b } = nova;
     // Mantém a peça de medida fixa ou a editada em primeiro lugar na mensagem.
