@@ -164,10 +164,11 @@ html body .mv-camada .mv-pesquisa { flex: 0 1 240px; min-width: 0; min-height: 3
 .mv-grupo { display: flex; gap: 6px; padding-bottom: 2px; }
 #mv-encaixes { overflow: auto; max-height: 180px; min-width: 0; }
 #mv-encaixes:not([hidden]) { flex: 1; }
-.mv-encaixe { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 6px; align-items: end; padding: 6px; border-radius: 6px; }
+.mv-encaixe { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-items: end; padding: 6px; border-radius: 6px; }
 .mv-encaixe:hover, .mv-encaixe:focus-within { background: var(--surface-2); }
 .mv-encaixe-par { grid-column: 1 / -1; font-size: 13px; font-weight: 600; }
-.mv-encaixe .mv-campo:last-child:nth-child(4) { grid-column: 2; }
+/* o tipo ocupa a linha inteira (o nome do encaixe cabe); folga e canal lado a lado embaixo */
+.mv-encaixe .mv-campo:nth-child(2) { grid-column: 1 / -1; }
 html body .mv-camada .mv-encaixe .mv-campo { margin-bottom: 0; min-width: 0; }
 /* touch-action pan-x: a faixa rola de lado com o dedo e puxar a peça para o desenho chega ao código */
 html body .mv-camada .mv-peca { touch-action: pan-x; flex: 0 0 auto; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; width: 92px; height: 72px; padding: 4px; cursor: grab; text-align: center; font-size: 10.5px; font-weight: 600; line-height: 1.15; color: var(--text-mid); background: var(--surface-2); border: 1px solid var(--border-color); border-radius: 8px; }
