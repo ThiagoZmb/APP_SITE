@@ -241,3 +241,14 @@ test('rascunho e biblioteca preservam os blocos dos encaixes dependentes em qual
     }
   }
 });
+
+test('biblioteca guarda recuo atrás positivo e omite zero ou ausência', () => {
+  const original = movel();
+  original.pecas[0].recuoTras = 30;
+  original.pecas[1].recuoTras = 0;
+  const salvo = S.validarMovel(original);
+  assert.equal(salvo.ok, true, JSON.stringify(salvo.erros));
+  assert.equal(salvo.movel.pecas[0].recuoTras, 30);
+  assert.equal('recuoTras' in salvo.movel.pecas[1], false);
+  assert.equal('recuoTras' in salvo.movel.pecas[2], false);
+});

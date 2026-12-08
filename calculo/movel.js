@@ -113,6 +113,7 @@
       [b.y0, b.y1] = trecho(movel, caixa, 'y', p.ini2, p.fim2);
     }
     if (fundo && INTERNAS.includes(p.tipo)) b.z0 = faixaDe(caixa, fundo)[1];
+    if (eixo !== 'z') b.z0 += p.recuoTras || 0;
     const comprimentos = [eixo !== 'x' && b.x1 - b.x0, eixo !== 'y' && b.y1 - b.y0, eixo !== 'z' && b.z1 - b.z0];
     return { b, comMedida: comprimentos.every(c => c === false || c > 0) };
   }
@@ -613,7 +614,7 @@
     return a.ok ? { ok: true, movel: a.movel, ajustada: d === v ? null : d } : a;
   }
 
-  const CAMPOS = { altura: 'a altura', largura: 'a largura', profundidade: 'a profundidade', espessura: 'a espessura', posicao: 'a posição', recuoFrente: 'o recuo na frente' };
+  const CAMPOS = { altura: 'a altura', largura: 'a largura', profundidade: 'a profundidade', espessura: 'a espessura', posicao: 'a posição', recuoFrente: 'o recuo na frente', recuoTras: 'o recuo atrás' };
   function editar(movel, id, campo, texto) {
     const m = copia(movel), p = pecaDe(m, id), v = inteiro(texto);
     if (!p || !CAMPOS[campo]) return falha('Peça ou campo desconhecido.');
@@ -664,6 +665,12 @@
       const max = caixa[eixo + '1'] - caixa[eixo + '0'] - p.espessura;
       if (v > max) return falha(`A posição vai de 0 a ${max} mm.`);
       p.pos.mm = v;
+    } else if (campo === 'recuoTras') {
+      if (eixo === 'z') return falha('O fundo não tem profundidade para editar: mude a espessura.');
+      const bloco = blocoDaPeca(m, caixa, p);
+      const max = bloco.z1 - (bloco.z0 - (p.recuoTras || 0)) - 1;
+      if (v > max) return falha(`O recuo vai de 0 a ${max} mm.`);
+      definirRecuoTras(p, v);
     } else if (campo === 'profundidade' || campo === 'recuoFrente') {
       if (eixo === 'z') return falha('O fundo não tem profundidade para editar: mude a espessura.');
       const referencia = campo === 'recuoFrente' ? b : original;
@@ -686,6 +693,142 @@
       if (final && comprimento(final) !== v) return falha('Os encaixes impedem a medida informada.');
     }
     return { ok: true, movel: a.movel };
+  }
+
+  function definirRecuoTras(p, mm) {
+    if (mm) p.recuoTras = mm;
+    else delete p.recuoTras;
+  }
+
+  function dadosDaFace(movel, id, face) {
+    if (bloqueada(movel, id)) return falha(`A peça nº ${id} está bloqueada.`);
+    const p = pecaDe(movel, id);
+    if (!p || !['x0', 'x1', 'y0', 'y1', 'z0', 'z1'].includes(face)) return falha('Peça ou face desconhecida.');
+    const [eixo, lado] = face, fim = lado === '1';
+    const faceOposta = eixo + (fim ? '0' : '1');
+    const { caixa, blocos } = resolver(movel);
+    const b = blocoLogico(blocos, id);
+    if (!b) return falha('A peça ficou sem medida nesta posição.');
+    const espessura = eixo === eixoDe(p.tipo);
+    if (espessura && !p.espessura) return falha('A divisão de frentes não tem chapa.');
+    const tipo = espessura ? 'espessura' : eixo !== 'z' ? 'comprimento' : fim ? 'frente' : 'tras';
+    const base = blocoDaPeca(movel, caixa, p);
+    const mm = b[face], oposta = b[faceOposta], sentido = fim ? 1 : -1;
+    const vetor = coord => sentido * (coord - mm);
+    const z0base = base.z0 - (p.recuoTras || 0);
+    const borda = tipo === 'tras' ? z0base : caixa[face];
+    const podeCrescer = CASCA.includes(p.tipo) && tipo !== 'tras' && contornoDaCasca(movel, eixo);
+    const sobra = podeCrescer ? MEDIDA_MAX - movel[MEDIDA_DO_EIXO[eixo]] : 0;
+    const distMin = espessura ? ESPESSURAS[0] : 1;
+    const dentro = Math.min(vetor(oposta + sentido * distMin), 0);
+    let fora = Math.max(0, vetor(borda) + sobra);
+    if (espessura) fora = Math.max(0, Math.min(fora, ESPESSURAS.at(-1) - p.espessura));
+    const transversais = ['x', 'y', 'z'].filter(e => e !== eixo);
+    const partes = blocos.filter(q => q.id === id);
+    const imas = new Set([borda]);
+    for (const vizinha of blocos) {
+      if (vizinha.id === id || vizinha.tipo === 'rodape' ||
+        !partes.some(parte => transversais.every(e => cruza(parte, vizinha, e)))) continue;
+      imas.add(vizinha[face]);
+      imas.add(vizinha[faceOposta]);
+      const distancia = vetor(vizinha[faceOposta]);
+      if (distancia >= 0) fora = Math.min(fora, distancia);
+    }
+    const extremos = [mm + sentido * dentro, mm + sentido * fora];
+    const min = Math.ceil(Math.min(...extremos)), max = Math.floor(Math.max(...extremos));
+    const info = { ok: true, eixo, tipo, mm, oposta, min, max, imas: [...imas].filter(v => v >= min && v <= max) };
+    return { ...info, caixa, base, faceOposta, z0base };
+  }
+
+  function infoFace(movel, id, face) {
+    const { caixa, base, faceOposta, z0base, ...info } = dadosDaFace(movel, id, face);
+    return info;
+  }
+
+  // Fixa somente os limites que mudariam com a ampliação da caixa.
+  function manterNaTela(antes, m, id, eixo, deslocamento) {
+    const caixa = caixaDe(m), antiga = caixaDe(antes);
+    for (const p of m.pecas) {
+      if (p.id === id) continue;
+      const original = blocoDaPeca(antes, antiga, pecaDe(antes, p.id));
+      const inicio = original[eixo + '0'] + deslocamento;
+      if (eixoDe(p.tipo) === eixo) porPosicao(m, p, inicio);
+    }
+    for (const p of m.pecas) {
+      if (p.id === id || eixoDe(p.tipo) === eixo) continue;
+      const original = blocoDaPeca(antes, antiga, pecaDe(antes, p.id));
+      if (eixo === 'z') {
+        p.recuoFrente = caixa.z1 - original.z1;
+        if (INTERNAS.includes(p.tipo)) {
+          const atual = blocoDaPeca(m, caixa, p);
+          definirRecuoTras(p, (p.recuoTras || 0) + original.z0 - atual.z0);
+        }
+      } else {
+        const segundo = p.tipo === 'fundo' && eixo === 'y';
+        const ini = segundo ? 'ini2' : 'ini', fim = segundo ? 'fim2' : 'fim';
+        const atual = blocoDaPeca(m, caixa, p);
+        const inicio = original[eixo + '0'] + deslocamento, final = original[eixo + '1'] + deslocamento;
+        if (atual[eixo + '0'] !== inicio) p[ini] = { mm: inicio - caixa[eixo + '0'] };
+        if (blocoDaPeca(m, caixa, p)[eixo + '1'] !== final) p[fim] = { mm: final - inicio };
+      }
+    }
+  }
+
+  function aplicarNaFace(movel, id, face, alvo, dados) {
+    const { eixo, tipo, base, mm, oposta, faceOposta, z0base } = dados;
+    const m = copia(movel), p = pecaDe(m, id), fim = face[1] === '1';
+    const alvoBase = base[face] + alvo - mm;
+    const crescimento = Math.max(0, (fim ? 1 : -1) * (alvoBase - dados.caixa[face]));
+    const deslocamento = fim ? 0 : crescimento;
+    if (crescimento) {
+      crescerNaFace(m, eixo, fim ? 'fim' : 'inicio', crescimento);
+      manterNaTela(movel, m, id, eixo, deslocamento);
+    }
+    const caixa = caixaDe(m);
+    if (tipo === 'espessura') {
+      p.espessura = Math.abs(alvoBase - base[faceOposta]);
+      porPosicao(m, p, Math.min(alvoBase, base[faceOposta]) + deslocamento);
+    } else if (tipo === 'frente') {
+      p.recuoFrente = caixa.z1 - alvoBase;
+    } else if (tipo === 'tras') {
+      if (alvoBase < z0base) return falha('A face traseira passaria do limite.');
+      definirRecuoTras(p, alvoBase - z0base);
+    } else {
+      const segundo = p.tipo === 'fundo' && eixo === 'y';
+      const inicio = fim ? base[eixo + '0'] : alvoBase;
+      if (!fim) p[segundo ? 'ini2' : 'ini'] = { mm: inicio + deslocamento - caixa[eixo + '0'] };
+      p[segundo ? 'fim2' : 'fim'] = { mm: (fim ? alvoBase : base[eixo + '1']) - inicio };
+    }
+    const r = ajustarEdicao(movel, m, id);
+    if (!r.ok) return r;
+    const b = blocoLogico(resolver(r.movel).blocos, id);
+    const exata = b && b[face] - b[faceOposta] === alvo - oposta;
+    return exata ? { ok: true, movel: r.movel, mm: alvo } : falha('O contorno ou os encaixes impedem a medida informada.');
+  }
+
+  function puxarFace(movel, id, face, mm, { tolerancia = 0, semIma = false, exato = false } = {}) {
+    const dados = dadosDaFace(movel, id, face);
+    const recusar = erro => ({ ...falha(erro), movel: copia(movel) });
+    if (!dados.ok) return recusar(dados.erro);
+    if (!Number.isFinite(mm) || (exato && !Number.isInteger(mm))) return recusar('Informe a medida em mm (número inteiro).');
+    const { min, max, eixo, tipo, oposta, imas } = dados;
+    if (exato && (mm < min || mm > max)) return recusar(`A face pode ir de ${min} a ${max} mm.`);
+    const pedido = limitar(Math.round(mm), min, max);
+    const { valor, preso } = semIma || exato ? { valor: pedido, preso: null } : ima(pedido, imas, tolerancia);
+    const chapa = tipo === 'espessura';
+    const espessuras = ESPESSURAS.map(v => oposta + (face[1] === '1' ? v : -v));
+    if (exato && chapa && !espessuras.includes(valor)) return recusar(`Espessura de MDF: ${ESPESSURAS.join(', ')} mm.`);
+    const alvo = chapa && !exato
+      ? ima(valor, espessuras.filter(v => v >= min && v <= max), Infinity).valor
+      : valor;
+    const passo = alvo < dados.mm ? 1 : -1;
+    for (let pos = alvo; (dados.mm - pos) * passo > 0; pos += passo) {
+      if (chapa && !espessuras.includes(pos)) continue;
+      const r = aplicarNaFace(movel, id, face, pos, dados);
+      if (r.ok) return { ...r, guias: r.mm === preso ? [{ eixo, mm: preso }] : [] };
+      if (exato) return recusar(r.erro);
+    }
+    return { ok: true, movel: copia(movel), mm: dados.mm, guias: dados.mm === preso ? [{ eixo, mm: preso }] : [] };
   }
 
   function ajustarEdicao(antes, m, id) {
@@ -961,6 +1104,7 @@
   const ferragemOk = f => objeto(f) && Object.prototype.hasOwnProperty.call(FERRAGENS, f.tipo) && (f.t === undefined || numeroOk(f.t));
   const talvez = (v, ok) => v === null || v === undefined || ok(v);
   const pecaOk = p => objeto(p) && TIPOS.includes(p.tipo) && Number.isInteger(p.id) && numeroOk(p.espessura) && numeroOk(p.recuoFrente) &&
+    (p.recuoTras === undefined || (Number.isInteger(p.recuoTras) && p.recuoTras >= 0)) &&
     objeto(p.pos) && numeroOk(p.pos.mm) && limiteOk(p.ini) && limiteOk(p.fim) && (p.tipo !== 'fundo' || (limiteOk(p.ini2) && limiteOk(p.fim2)));
   const frenteOk = f => objeto(f) && ['porta', 'gaveta', 'basculante'].includes(f.tipo) && Number.isInteger(f.id) && numeroOk(f.ordem) &&
     talvez(f.fixo, v => Number.isInteger(v) && v > 0 && v <= MEDIDA_MAX) && talvez(f.ferragem, ferragemOk) &&
@@ -1045,6 +1189,6 @@
 
   return {
     ESPESSURAS, FERRAGENS, MEDIDA_MAX, VERTICAIS, HORIZONTAIS, LADOS, eixoDe, eixoPilha, chaveVao, inteiro, caixaDe, faixaDe, peca, novo, resolver, junta, encaixar, encontros, retirarEncaixesAusentes,
-    vaoEm, ima, inserir, mover, eixosDoMover, prateleirasDoLado, copiarArrastando, bloqueada, bloquear, desbloquearTudo, folgas, afastar, editar, limitesDosBlocos, blocoLogico, redimensionar, ajustarAoContorno, textoDoAjuste, prender, apagar, duplicar, historico, limparEncaixes, serializar, restaurar
+    vaoEm, ima, inserir, mover, eixosDoMover, prateleirasDoLado, copiarArrastando, bloqueada, bloquear, desbloquearTudo, folgas, afastar, editar, infoFace, puxarFace, limitesDosBlocos, blocoLogico, redimensionar, ajustarAoContorno, textoDoAjuste, prender, apagar, duplicar, historico, limparEncaixes, serializar, restaurar
   };
 });

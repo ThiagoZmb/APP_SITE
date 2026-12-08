@@ -32,6 +32,7 @@
     const s = { id: num(p.id), tipo: p.tipo, espessura: num(p.espessura), pos: { de: um(p.pos.de, ['inicio', 'fim']), mm: num(p.pos.mm) },
       ini: limite(p.ini), fim: limite(p.fim), recuoFrente: num(p.recuoFrente), divideFrente: p.divideFrente === true };
     if (p.tipo === 'fundo') Object.assign(s, { ini2: limite(p.ini2), fim2: limite(p.fim2) });
+    if (p.recuoTras) s.recuoTras = num(p.recuoTras);
     return s;
   }
   function frenteLimpa(f) {

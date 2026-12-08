@@ -40,6 +40,8 @@
     const semMovimento = () => !!(raiz.matchMedia && raiz.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const proximoQuadro = deps.quadro || (raiz.requestAnimationFrame ? f => { if (semMovimento()) f(null); else raiz.requestAnimationFrame(f); } : null);
     let previa = null, baseArraste = null, borda = null, guias = [], erroArraste = null;
+    // Empurrar/Puxar: a face puxada por último ({ id, face }); a cota dela fica clicável para digitar a medida exata
+    let puxada = null;
     // aviso do ajuste do rascunho ao contorno das peças: aparece na primeira vez que a camada abre
     let avisoAoAbrir = '';
     // armada: botão Copiar esperando o arraste ({ id, todas }); copiando/copiaEmCurso: o arraste de cópia
@@ -57,8 +59,8 @@
       no('mv-abrir-frentes').textContent = algumaAberta() ? 'Fechar portas' : 'Abrir portas';
     };
     // barra vertical de ferramentas: o modo do esquerdo no desenho (a tecla de verdade sempre vale por cima)
-    const FERRAMENTAS = { selecionar: 'mv-f-selecionar', mover: 'mv-f-mover', copiar: 'mv-f-copiar', orbita: 'mv-f-orbita', mao: 'mv-f-mao' };
-    const ATALHOS = { v: 'selecionar', m: 'mover', c: 'copiar', o: 'orbita', h: 'mao' };
+    const FERRAMENTAS = { selecionar: 'mv-f-selecionar', mover: 'mv-f-mover', copiar: 'mv-f-copiar', puxar: 'mv-f-puxar', orbita: 'mv-f-orbita', mao: 'mv-f-mao' };
+    const ATALHOS = { v: 'selecionar', m: 'mover', c: 'copiar', p: 'puxar', o: 'orbita', h: 'mao' };
     let ferr = 'selecionar';
     const marcarFerr = () => { for (const [nome, id] of Object.entries(FERRAMENTAS)) no(id).setAttribute('aria-pressed', String(nome === ferr)); };
     const aplicarFundo = () => {
@@ -341,12 +343,26 @@
     function cotasVivas(m) {
       if (borda) return null;
       const arrastando = !!(previa || copiaEmCurso);
+      // com Empurrar/Puxar ligado só a cota da face puxada: as distâncias da peça escolhida cobririam as faces
+      if (ferr === 'puxar') return puxada ? cotaDaFace(m, arrastando) : null;
       if (!arrastando && !verCotas) return null;
       const id = arrastando ? arrastada : sel;
       if (Number.isInteger(id) && Movel.bloqueada(m, id)) return null; // a bloqueada não tem cotas clicáveis
       const bloco = copiaEmCurso ? copiaEmCurso.fantasmas[0] : Number.isInteger(id) && Movel.blocoLogico(Movel.resolver(m).blocos, id);
       const f = bloco && Movel.folgas(copiaEmCurso ? hist.atual() : m, bloco, copiaEmCurso ? copiaEmCurso.fantasmas.slice(1) : []);
       return f ? { id, editavel: !arrastando, linhas: Cena.cotasDaPeca(bloco, f) } : null;
+    }
+
+    // Empurrar/Puxar: uma cota só, a medida da peça no eixo da face puxada (ao vivo; parada, clicável para digitar)
+    function cotaDaFace(m, arrastando) {
+      const { id, face } = puxada;
+      if (!arrastando && sel !== id) return null;
+      const bloco = existe(m, id) && Movel.blocoLogico(Movel.resolver(m).blocos, id);
+      if (!bloco) return null;
+      const e = face[0], meio = q => (bloco[q + '0'] + bloco[q + '1']) / 2;
+      const em = v => ({ x: e === 'x' ? v : meio('x'), y: e === 'y' ? v : meio('y'), z: e === 'z' ? v : bloco.z1 + 2 });
+      const linha = { qual: 'depois', mm: bloco[e + '1'] - bloco[e + '0'], rotulo: 'Medida da peça no eixo da face puxada (mm)', de: em(bloco[e + '0']), ate: em(bloco[e + '1']) };
+      return { id, editavel: !arrastando, linhas: [linha] };
     }
 
     function pendentes() {
@@ -485,6 +501,19 @@
         medidasNoTitulo();
         desenhar();
       },
+      // Empurrar/Puxar: mm = onde a face deve ficar (no eixo dela); a conta decide até onde vai (para na vizinha, ímã)
+      aoPuxarFace(id, face, mm, semIma) {
+        if (!hist) return;
+        if (!baseArraste) { baseArraste = hist.atual(); arrastada = id; }
+        puxada = { id, face };
+        const r = Movel.puxarFace(baseArraste, id, face, mm, { tolerancia: 10 * (cena.mmPorPx() || 2), semIma });
+        previa = r.movel;
+        erroArraste = r.ok === false ? r.erro : null;
+        guias = r.guias || [];
+        cartaoNaFrente(false);
+        medidasNoTitulo();
+        desenhar();
+      },
       aoArrastarBorda(id, lado, x, y) {
         borda = { id, lado, x, y };
         const eixo = lado === 'esq' || lado === 'dir' ? 'x' : 'y';
@@ -527,6 +556,14 @@
       },
       aoDigitarCota(id, qual, texto) {
         if (!hist) return;
+        if (ferr === 'puxar' && puxada && puxada.id === id) {
+          // a medida digitada é a final; a face oposta fica parada
+          const m = hist.atual(), limpo = String(texto).replace(/mm/i, '').trim(), info = Movel.infoFace(m, id, puxada.face);
+          if (!info.ok) return tentar(info);
+          if (!/^\d+$/.test(limpo)) return tentar({ ok: false, erro: 'Informe a medida em mm (número inteiro).' });
+          const alvo = info.oposta + (puxada.face[1] === '1' ? 1 : -1) * Number(limpo);
+          return tentar(Movel.puxarFace(m, id, puxada.face, alvo, { exato: true }));
+        }
         const r = Movel.afastar(hist.atual(), id, qual, texto);
         tentar(r);
         if (r.ok && r.ajustada !== null) aviso(`Distância ajustada para ${r.ajustada} mm: é o que cabe no vão.`);
@@ -619,6 +656,7 @@
     };
     const escolherFerr = nome => {
       ferr = nome;
+      puxada = null;
       if (nome === 'orbita' && vista !== 'livre') verDe('livre'); // girar só existe no 3D
       if (cena && cena.ferramenta) cena.ferramenta(ferr);
       marcarFerr();

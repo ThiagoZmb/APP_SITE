@@ -211,6 +211,7 @@
       const de = eixo === 'x' ? (p.pos.de === 'fim' ? 'Da direita' : 'Da esquerda') : eixo === 'y' ? (p.pos.de === 'fim' ? 'Do topo' : 'Do piso do móvel') : 'Do fundo';
       entrada(cotas, `${de} (mm)`, p.pos.mm, editar('posicao'));
       if (eixo !== 'z') entrada(cotas, 'Recuo na frente (mm)', p.recuoFrente, editar('recuoFrente'));
+      if (eixo !== 'z') entrada(cotas, 'Recuo atrás (mm)', p.recuoTras || 0, editar('recuoTras'));
       limites(cotas, i.limites);
       areas(bloco(alvo, 'Materiais / Área'), i);
       encaixesDaPeca(alvo, m, p.id);

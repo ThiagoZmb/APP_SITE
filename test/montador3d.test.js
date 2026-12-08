@@ -240,6 +240,12 @@ test('Empurrar/Puxar: a face mais perto do ponto; na Frente só as bordas; placa
   assert.equal(C.coordDaFace(k, 'x0'), 18);
   assert.equal(C.coordDaFace(k, 'z1'), 490);
   assert.deepEqual(C.placaDaFace(k, 'x1', 2), { x: 962, y: 500, z: 250, w: 2, h: 18, d: 480 });
+  // a distância conta em proporção ao tamanho: a 21 mm da ponta de uma prateleira de 18 mm, vale a ponta
+  assert.equal(C.faceDoPonto(k, { x: 941, y: 500, z: 250 }, ['x', 'y']), 'x1');
+  assert.equal(C.faceDoPonto(k, { x: 490, y: 508, z: 250 }, ['x', 'y']), 'y1');
+  // na vista plana a placa vai para dentro da peça, com espessura que se veja
+  assert.deepEqual(C.placaDaFace(k, 'x1', 10, true), { x: 957, y: 500, z: 250, w: 10, h: 18, d: 480 });
+  assert.deepEqual(C.placaDaFace(k, 'y0', 4, true), { x: 490, y: 493, z: 250, w: 944, h: 4, d: 480 });
 });
 
 test('Empurrar/Puxar: só peças do móvel se puxam (não a bloqueada, o fantasma, a frente nem o rodapé)', () => {

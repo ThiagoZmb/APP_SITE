@@ -776,3 +776,47 @@ test('Shift + arrastar a lateral para dentro: a cópia entra como divisória e a
   assert.equal(t.no('mv-msg').textContent, 'Dentro do móvel, a cópia da lateral virou divisória.');
   assert.equal(t.no('mv-desfazer').disabled, false);
 });
+
+// ---------- Empurrar/Puxar ----------
+test('Empurrar/Puxar: tecla P liga a ferramenta; puxar a ponta da prateleira grava, a cota digitada dá a medida exata e o Desfazer volta', () => {
+  const t = comCena();
+  t.criarMovel();
+  t.botao('mv-pecas', 'Prateleira').disparar('click');
+  t.tecla('p');
+  assert.equal(t.no('mv-f-puxar')['aria-pressed'], 'true');
+  const b = () => M.resolver(t.rascunho().movel).blocos.find(q => q.id === 6);
+  t.cena.avisos.aoSelecionar(6);
+  t.cena.avisos.aoPuxarFace(6, 'x1', 500, true);
+  assert.equal(t.cena.cotasVivas.linhas.length, 1);
+  assert.equal(t.cena.cotasVivas.linhas[0].mm, 482);
+  assert.equal(t.cena.cotasVivas.editavel, false);
+  t.cena.avisos.aoSoltar();
+  assert.deepEqual([b().x0, b().x1], [18, 500]);
+  assert.equal(t.cena.cotasVivas.editavel, true);
+  t.cena.avisos.aoDigitarCota(6, 'depois', '300');
+  assert.deepEqual([b().x0, b().x1], [18, 318]);
+  t.cena.avisos.aoDigitarCota(6, 'depois', '5000');
+  assert.notEqual(t.no('mv-msg').textContent, '');
+  assert.deepEqual([b().x0, b().x1], [18, 318], 'medida impossível não muda nada');
+  t.no('mv-desfazer').disparar('click');
+  assert.deepEqual([b().x0, b().x1], [18, 500]);
+});
+test('Empurrar/Puxar: peça bloqueada não se puxa e avisa', () => {
+  const m = M.inserir(M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'caixote' }).movel, 'prateleira', 400, 600);
+  const t = comCena({ montador_movel_rascunho: M.serializar(M.bloquear(m.movel, m.id)) });
+  t.no('mv-abrir').disparar('click');
+  t.tecla('p');
+  t.cena.avisos.aoPuxarFace(m.id, 'x1', 500, true);
+  t.cena.avisos.aoSoltar();
+  assert.match(t.no('mv-msg').textContent, /bloqueada/);
+  assert.equal(M.resolver(t.rascunho().movel).blocos.find(q => q.id === m.id).x1, 782);
+});
+test('Empurrar/Puxar: o painel mostra o Recuo atrás e editar grava recuoTras', () => {
+  const t = comCena();
+  t.criarMovel();
+  t.botao('mv-pecas', 'Prateleira').disparar('click');
+  const campo = t.achar('mv-propriedades', 'Recuo atrás (mm)');
+  assert.equal(campo.value, '0');
+  t.mudar(campo, '30');
+  assert.equal(t.rascunho().movel.pecas.find(p => p.id === 6).recuoTras, 30);
+});

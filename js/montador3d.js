@@ -280,20 +280,23 @@
   // coordenada (mm) da face da caixa {x, y, z, w, h, d}
   const coordDaFace = (k, face) => k[face[0]] + (face[1] === '1' ? 1 : -1) * k[TAMANHO[face[0]]] / 2;
   // a face mais perto do ponto, só nos eixos dados (na vista de Frente, x e y: as bordas do retângulo)
+  // a distância vale em proporção à metade da peça naquele eixo: numa prateleira de 18 mm a ponta se pega a uns
+  // centímetros dela, e a face de cima só bem perto da borda
   function faceDoPonto(k, p, eixos = EIXOS) {
     let melhor = null, dist = Infinity;
     for (const e of eixos) {
       for (const lado of ['0', '1']) {
-        const d = Math.abs(p[e] - coordDaFace(k, e + lado));
+        const d = Math.abs(p[e] - coordDaFace(k, e + lado)) / Math.max(k[TAMANHO[e]] / 2, 0.5);
         if (d < dist) { dist = d; melhor = e + lado; }
       }
     }
     return melhor;
   }
-  // placa fina sobre a face (o destaque laranja)
-  function placaDaFace(k, face, espessura = 1) {
+  // placa fina sobre a face (o destaque laranja); `dentro` = encostada na face pelo lado de dentro da peça (vista plana,
+  // em que a face aparece de perfil e precisa de espessura para ser vista)
+  function placaDaFace(k, face, espessura = 1, dentro = false) {
     const e = face[0], placa = { x: k.x, y: k.y, z: k.z, w: k.w, h: k.h, d: k.d };
-    placa[e] = coordDaFace(k, face);
+    placa[e] = coordDaFace(k, face) - (dentro ? (face[1] === '1' ? 1 : -1) * espessura / 2 : 0);
     placa[TAMANHO[e]] = espessura;
     return placa;
   }
@@ -763,7 +766,9 @@
         const ponto = { x: h.point.x, y: h.point.y, z: h.point.z };
         return { id: k.id, k, ponto, face: faceDoPonto(k, ponto) };
       }
-      const p = ponto(e.clientX, e.clientY), achado = p && pegar(c.caixas, p.x, p.y, folgaMm(e));
+      // a peça que está de fato sob o ponteiro vem antes da vizinha alcançada só pela folga (a ponta da prateleira
+      // encostada na lateral é da prateleira)
+      const p = ponto(e.clientX, e.clientY), achado = p && (pegar(c.caixas, p.x, p.y, 0) || pegar(c.caixas, p.x, p.y, folgaMm(e)));
       const k = achado && caixaDaPeca(c.caixas, achado.id);
       if (!puxavel(k)) return null;
       const pt = { x: p.x, y: p.y, z: k.z + k.d / 2 };
@@ -1014,7 +1019,8 @@
       const a = c.arraste, f = a && a.tipo === 'face' ? a : c.ferr === 'puxar' ? c.faceSobre : null;
       const k = f && c.grupo && caixaDaPeca(c.caixas, f.id);
       if (!k) return;
-      const T = c.T, p = placaDaFace(k, f.face, 1.5);
+      const plana = c.vista !== 'livre', T = c.T;
+      const p = plana ? placaDaFace(k, f.face, Math.min(5 * (c.quadro ? (c.quadro.y1 - c.quadro.y0) / tamanho().h : 2), k[TAMANHO[f.face[0]]]), true) : placaDaFace(k, f.face, 1.5);
       const m = new T.Mesh(new T.BoxGeometry(Math.max(p.w, 0.5), Math.max(p.h, 0.5), Math.max(p.d, 0.5)),
         new T.MeshBasicMaterial({ color: new T.Color(CORES.selecao), transparent: true, opacity: 0.45, depthTest: false, depthWrite: false }));
       m.position.set(p.x, p.y, p.z);

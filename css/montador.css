@@ -44,7 +44,7 @@ html body .mv-camada .mv-criar { grid-column: 1 / -1; justify-self: center; min-
 
 /* corpo: biblioteca em cima; no meio o desenho e o painel lado a lado */
 .mv-corpo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.mv-meio { flex: 1; min-height: 0; display: flex; position: relative; }
+.mv-meio { flex: 1; min-width: 0; min-height: 0; display: flex; position: relative; }
 .mv-centro { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .mv-palco { flex: 1; min-height: 0; position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 38%, var(--surface-3), var(--bg) 78%); }
 .mv-quadro { position: absolute; inset: 0; overflow: hidden; }
