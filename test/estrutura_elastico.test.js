@@ -5,6 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const E = require('../calculo/estrutura.js');
+const P = require('../calculo/estrutura_pecas.js');
 const M = require('../calculo/movel.js');
 const semSecao = () => null;
 const base = { altura: '800', largura: '1200', profundidade: '400', ligacao: '90', produto: 'P20', acabamento: 'Bronze', secao: { largura: 20, altura: 20 } };
@@ -275,4 +276,37 @@ test('edição com barra sem seção conhecida não ajusta a caixa: arrastar um 
   const comLib = E.mover(est, 4, 1310, 400, 20, true, comBiblioteca);
   assert.equal(E.mover(est, 4, 1310, 400, 20, true, semSecao).estrutura.largura, 1200);
   assert.ok(comLib.estrutura.largura > 1200, 'com a biblioteca, o arraste cresce a caixa');
+});
+
+test('editar a seção com biblioteca pendente recusa nova barra fora da estrutura', () => {
+  const { est, internos } = mista();
+  const id = internos[1];
+  barra(est, id).pos.x = { de: 'inicio', mm: 1170 };
+  const antes = copia(est);
+  assert.ok(E.resolver(est, semSecao).pendencias.length > 0);
+  assert.equal(res(est, id).erro, null);
+  const r = E.digitarSecao(est, 'Q', { largura: 40, altura: 40 }, semSecao);
+  assert.deepEqual(r, { ok: false, erro: `Barra nº ${id} fora da estrutura.` });
+  assert.deepEqual(E.digitarSecao(est, 'Q', { largura: 40, altura: 40 }), r);
+  assert.deepEqual(est, antes);
+});
+
+test('redimensionar recusa vidro sobreposto cujo recuo passa do novo quadro', () => {
+  const v = P.inserirVidro(caixa(), 'xy', 600, 400, 'Vidro', semSecao);
+  assert.ok(v.ok, v.erro);
+  const est = P.editarVidro(P.editarVidro(v.estrutura, v.id, 'montagem', 'sobreposto').estrutura, v.id, 'recuo', 100).estrutura;
+  assert.deepEqual(P.medir(est, null, semSecao).pendencias, []);
+  const antes = copia(est);
+  assert.deepEqual(E.redimensionar(est, { ...est, largura: 150 }, semSecao),
+    { ok: false, erro: 'A estrutura não cabe nessa medida: a barra nº 2 ficaria sem comprimento.' });
+  assert.deepEqual(est, antes);
+});
+
+test('redimensionar recusa sobreposição nova entre montantes de comprimento automático', () => {
+  const r = E.inserirBarra(caixa(), 'y', 600, 400, semSecao);
+  assert.ok(r.ok, r.erro);
+  const est = r.estrutura, antes = copia(est);
+  assert.deepEqual(E.redimensionar(est, { ...est, largura: 50 }, semSecao),
+    { ok: false, erro: 'A estrutura não cabe nessa medida: a barra nº 2 ficaria sem comprimento.' });
+  assert.deepEqual(est, antes);
 });

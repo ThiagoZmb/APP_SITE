@@ -56,12 +56,13 @@ test('ajuste em y: tampo por cima das laterais, abaixo da face de cima, encolhe 
   assert.deepEqual(r.mudou, [{ campo: 'altura', de: 1200, para: 1150 }]);
   assert.deepEqual([r.movel.pecas[2].pos.mm, bloco(r.movel, 3).y1, bloco(r.movel, 1).y1], [0, 1150, 1132]);
 });
-test('ajuste em z: toda a casca recuada 150 encolhe a profundidade e tira 150 dos recuos (prateleira 20 → mínimo 0)', () => {
+test('ajuste em z: toda a casca recuada 150 encolhe a profundidade sem cortar as prateleiras', () => {
   let m = caixa();
   const p1 = inserir(m, 'prateleira', 400, 400); m = p1.movel;
   const p2 = inserir(m, 'prateleira', 400, 800); m = p2.movel;
   for (const p of m.pecas) if (['lateral', 'tampo', 'base'].includes(p.tipo)) p.recuoFrente = 150;
   m.pecas.find(p => p.id === p1.id).recuoFrente = 170;
+  m.pecas.find(p => p.id === p2.id).recuoFrente = 150;
   const r = M.ajustarAoContorno(m);
   assert.ok(r.ok, r.erro);
   assert.deepEqual(r.mudou, [{ campo: 'profundidade', de: 450, para: 300 }]);
@@ -69,6 +70,36 @@ test('ajuste em z: toda a casca recuada 150 encolhe a profundidade e tira 150 do
   assert.deepEqual([recuo(1), recuo(2), recuo(3), recuo(4), recuo(p1.id), recuo(p2.id)], [0, 0, 0, 0, 20, 0]);
   assert.equal(M.textoDoAjuste(r.mudou), 'Medidas ajustadas ao contorno das peças: 450 → 300 de profundidade');
   assert.deepEqual(M.ajustarAoContorno(r.movel).mudou, []);
+});
+test('rascunho antigo: contorno e abertura preservam a profundidade digitada da prateleira', () => {
+  const { tela } = require('./apoio/telaMontador.js');
+  const { movel, id } = inserir(caixa(), 'prateleira', 400, 600);
+  const m = M.editar(movel, id, 'profundidade', '430').movel;
+  for (const p of m.pecas.slice(0, 4)) p.recuoFrente = 150;
+  const profundidade = modelo => bloco(modelo, id).z1 - bloco(modelo, id).z0;
+  const chave = 'montador_movel_rascunho';
+  const t = tela({ guardado: { [chave]: M.serializar(m, []) } });
+  assert.equal(profundidade(t.rascunho().movel), 430);
+  assert.equal(t.rascunho().movel.profundidade, 439);
+
+  const a = M.ajustarAoContorno(m);
+  assert.ok(a.ok, a.erro);
+  assert.equal(profundidade(a.movel), 430);
+  assert.deepEqual(M.ajustarAoContorno(a.movel).mudou, []);
+});
+
+test('posição, cota direita e largura recusam nova sobreposição de prateleira fixa com a casca', () => {
+  const p = inserir(caixa(), 'prateleira', 400, 600);
+  const m = M.editar(p.movel, p.id, 'largura', '700').movel;
+  const antes = copia(m);
+  const falha = { ok: false, erro: `A peça nº ${p.id} ficaria sobre a peça nº 2.` };
+  const resultados = [
+    M.editar(m, 2, 'posicao', '70'),
+    M.afastar(m, 2, 'depois', '70'),
+    M.editar(m, p.id, 'largura', '770')
+  ];
+  assert.deepEqual(resultados, [falha, falha, falha]);
+  assert.deepEqual(m, antes);
 });
 test('ajuste em z: com tamponamento ligado a profundidade não muda', () => {
   const m = M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'tamponado' }).movel;

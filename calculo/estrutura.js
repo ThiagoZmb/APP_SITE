@@ -8,9 +8,10 @@
 // desenho, da largura/altura digitadas (secoesDigitadas). Nunca se inventa medida. Sem dinheiro.
 // ==========================================================================
 (function (raiz, fabrica) {
-  if (typeof module === 'object' && module.exports) module.exports = fabrica(require('./movel.js'));
-  else raiz.Estrutura = fabrica(raiz.Movel);
-})(typeof self !== 'undefined' ? self : this, function (Movel) {
+  // EstruturaPecas usa Estrutura ao carregar. Consulte a medição só no redimensionamento.
+  if (typeof module === 'object' && module.exports) module.exports = fabrica(require('./movel.js'), () => require('./estrutura_pecas.js'));
+  else raiz.Estrutura = fabrica(raiz.Movel, () => raiz.EstruturaPecas);
+})(typeof self !== 'undefined' ? self : this, function (Movel, pecas) {
   'use strict';
 
   const MEDIDA_MAX = 10000;
@@ -365,18 +366,21 @@
 
   // problemas de uma estrutura: barras com erro no resolver e barras de comprimento fixo sobrepostas a outra barra
   // (menos as que se prendem uma à outra, que se encostam ou cruzam no canto)
-  function problemas(est, secaoDe) {
+  function problemas(est, secaoDe, paralelas = false) {
     const r = resolver(est, secaoDe), sobre = new Set();
     const presa = (a, c) => PONTAS.some(p => (a[p] && a[p].ref === c.id) || (c[p] && c[p].ref === a.id));
     for (const f of r.barras) {
       const bf = barraDe(est, f.id);
-      if (!temMedida(f) || comprimentoFixo(bf) === null) continue;
+      const fixa = comprimentoFixo(bf) !== null;
+      if (!temMedida(f) || (!fixa && !paralelas)) continue;
       for (const q of r.barras) {
-        if (q.id === f.id || !temMedida(q) || presa(bf, barraDe(est, q.id))) continue;
+        if (q.id === f.id || !temMedida(q)) continue;
+        const paralela = paralelas && q.eixo === f.eixo;
+        if (!paralela && (!fixa || presa(bf, barraDe(est, q.id)))) continue;
         if (EIXOS.every(a => f[a + '0'] < q[a + '1'] && q[a + '0'] < f[a + '1'])) sobre.add(f.id + ':' + q.id);
       }
     }
-    return { comErro: new Set(r.barras.filter(q => q.erro).map(q => q.id)), sobre };
+    return { resolvido: r, comErro: new Set(r.barras.filter(q => q.erro).map(q => q.id)), sobre };
   }
   // há problema em `depois` que não existia em `antes` (= problemas(...) já calculado)?
   function problemaNovo(antes, depois, secaoDe) {
@@ -384,9 +388,11 @@
   }
   // id da primeira barra (na ordem da lista) com erro novo ou sobreposição nova (a de comprimento fixo); null = nenhuma
   function primeiroProblemaNovo(antes, depois, secaoDe) {
-    const d = problemas(depois, secaoDe);
+    return idProblemaNovo(antes, problemas(depois, secaoDe), depois.barras);
+  }
+  function idProblemaNovo(antes, d, barras) {
     const sobre = new Set([...d.sobre].filter(k => !antes.sobre.has(k)).map(k => Number(k.split(':')[0])));
-    const b = depois.barras.find(q => (d.comErro.has(q.id) && !antes.comErro.has(q.id)) || sobre.has(q.id));
+    const b = barras.find(q => (d.comErro.has(q.id) && !antes.comErro.has(q.id)) || sobre.has(q.id));
     return b ? b.id : null;
   }
 
@@ -555,9 +561,9 @@
   }
   // girar e virar mudam a seção na tela, então a caixa segue o contorno; sem secaoDe (chamada antiga) não se ajusta,
   // porque sem a biblioteca as barras dela ficariam sem medida e a caixa encolheria sem motivo
-  const seAjusta = (res, secaoDe) => typeof secaoDe === 'function' ? ajustado(res, secaoDe) : res;
-  const girar = (est, id, secaoDe) => seAjusta(mudarBarra(est, id, b => { b.giro = ((GIROS.includes(b.giro) ? b.giro : 0) + 90) % 360; }), secaoDe);
-  const virar = (est, id, secaoDe) => seAjusta(mudarBarra(est, id, b => { b.virar = b.virar !== true; }), secaoDe);
+  const seAjusta = (res, secaoDe, est) => typeof secaoDe === 'function' ? ajustado(res, secaoDe, est) : validarEdicaoPendente(est, res, secaoDe);
+  const girar = (est, id, secaoDe) => seAjusta(mudarBarra(est, id, b => { b.giro = ((GIROS.includes(b.giro) ? b.giro : 0) + 90) % 360; }), secaoDe, est);
+  const virar = (est, id, secaoDe) => seAjusta(mudarBarra(est, id, b => { b.virar = b.virar !== true; }), secaoDe, est);
 
   function trocarProduto(est, ids, produto, acabamento, secaoDigitada, secaoDe) {
     const prod = typeof produto === 'string' ? produto.trim() : '';
@@ -574,7 +580,7 @@
     }
     const acab = acabamento === undefined || acabamento === null ? null : String(acabamento);
     for (const b of lista) { b.produto = prod; b.acabamento = acab; }
-    return ajustado({ ok: true, estrutura: m }, secaoDe);
+    return ajustado({ ok: true, estrutura: m }, secaoDe, est);
   }
 
   function digitarSecao(est, produto, secao, secaoDe) {
@@ -584,7 +590,7 @@
     if (!s.ok) return s;
     const m = copia(est);
     m.secoesDigitadas[prod] = s.secao;
-    return seAjusta({ ok: true, estrutura: m }, secaoDe);
+    return seAjusta({ ok: true, estrutura: m }, secaoDe, est);
   }
 
   // muda a ligação de uma ponta e a de UMA outra barra no mesmo canto: a barra a que a ponta está presa; se a ponta está
@@ -615,7 +621,7 @@
       achados.sort((a, d) => (a.c.eixo === 'z') - (d.c.eixo === 'z') || a.c.id - d.c.id);
       if (achados.length) { const { c, k } = achados[0]; c[k] = { ref: id, ligacao: lig }; }
     }
-    return ajustado({ ok: true, estrutura: m }, secaoDe);
+    return ajustado({ ok: true, estrutura: m }, secaoDe, est);
   }
 
   // comprimento da barra digitado nas Propriedades: fixa o comprimento externo, mantém a ponta de início e estica ou
@@ -629,7 +635,7 @@
   function definirComprimento(est, id, texto, secaoDe) {
     if (!barraDe(est, id)) return falha('Barra não encontrada.');
     if (bloqueada(est, id)) return falha('Barra bloqueada: desbloqueie antes de mudar.');
-    if (texto === null || texto === undefined || String(texto).trim() === '') return ajustado(mudarBarra(est, id, b => { delete b.comprimento; }), secaoDe);
+    if (texto === null || texto === undefined || String(texto).trim() === '') return ajustado(mudarBarra(est, id, b => { delete b.comprimento; }), secaoDe, est);
     const v = decimalMm(texto);
     if (!(v > 0)) return falha('Informe o comprimento da barra em mm (número maior que zero, até uma casa decimal).');
     const b = barraDe(est, id), rb = resolver(est, secaoDe).barras.find(q => q.id === id);
@@ -647,7 +653,7 @@
     const m = copia(est);
     if (d) crescerNaFace(m, e, 'fim', d);
     barraDe(m, id).comprimento = v;
-    return ajustado({ ok: true, estrutura: m }, secaoDe);
+    return ajustado({ ok: true, estrutura: m }, secaoDe, est);
   }
 
   function redimensionar(est, medidas, secaoDe) {
@@ -660,9 +666,20 @@
     const eixos = EIXOS.filter(e => m[MEDIDA_DO_EIXO[e]] !== est[MEDIDA_DO_EIXO[e]]);
     if (!eixos.length) return { ok: true, estrutura: m };
     proporcional(est, m, eixos, secaoDe);
-    const novo = primeiroProblemaNovo(problemas(est, secaoDe), m, secaoDe);
+    const antes = problemas(est, secaoDe, true), depois = problemas(m, secaoDe, true);
+    const erro = m.barras.find(b => depois.comErro.has(b.id) && !antes.comErro.has(b.id));
+    const novo = erro ? erro.id : idProblemaNovo(antes, depois, m.barras) ??
+      barraDeVidroComProblemaNovo(est, m, antes.resolvido, depois.resolvido, secaoDe);
     if (novo !== null) return falha(`A estrutura não cabe nessa medida: a barra nº ${novo} ficaria sem comprimento.`);
     return { ok: true, estrutura: m };
+  }
+  function barraDeVidroComProblemaNovo(est, m, antes, depois, secaoDe) {
+    if (!m.vidros?.length) return null;
+    const medir = pecas().medir;
+    const erros = new Set(medir(est, antes, secaoDe).vidros.map(v => v.erro));
+    const novos = new Set(medir(m, depois, secaoDe).vidros.filter(v => v.erro && !erros.has(v.erro)).map(v => v.id));
+    const barras = new Set(m.vidros.filter(v => novos.has(v.id)).flatMap(v => v.quadro.barras));
+    return m.barras.find(b => barras.has(b.id))?.id ?? null;
   }
   // A × L × P digitados, nos eixos que mudaram; MUDA `m` (cópia de `antes` com as medidas novas). Seções e ligações não
   // mudam. A posição (eixos cruzados) vai pelo centro, na mesma fração de 0..medida (a encostada, mm 0, fica na face; a
@@ -761,10 +778,23 @@
     return { ok: true, estrutura: m, mudou, origem };
   }
   // fim das edições: { ok, estrutura } com a caixa no contorno; se o ajuste recusar, a edição é recusada com o motivo dele
-  function ajustado(res, secaoDe) {
+  function ajustado(res, secaoDe, est) {
     if (!res.ok) return res;
     const a = ajustarAoContorno(res.estrutura, secaoDe);
-    return a.ok ? { ...res, estrutura: a.estrutura } : a;
+    if (!a.ok) return a;
+    const editado = { ...res, estrutura: a.estrutura };
+    return est ? validarEdicaoPendente(est, editado, secaoDe) : editado;
+  }
+  // Com seção desconhecida, o ajuste pula a validação do contorno.
+  function validarEdicaoPendente(est, res, secaoDe) {
+    if (!res.ok || !resolver(res.estrutura, secaoDe).barras.some(q => !temMedida(q))) return res;
+    const antes = problemas(est, secaoDe), depois = problemas(res.estrutura, secaoDe);
+    const erro = depois.resolvido.barras.find(q => q.erro && !antes.comErro.has(q.id));
+    if (erro) return falha(erro.erro);
+    const sobre = [...depois.sobre].find(k => !antes.sobre.has(k));
+    if (!sobre) return res;
+    const [f, q] = sobre.split(':');
+    return falha(`A barra nº ${f} ficaria sobre a barra nº ${q}.`);
   }
   // duplicar e apagar: se o ajuste falhar (impossível na prática), fica sem ajuste
   const ajustadoOuNao = (m, secaoDe) => { const a = ajustarAoContorno(m, secaoDe); return a.ok ? a.estrutura : m; };
@@ -796,7 +826,7 @@
     const d = Math.min(v, f.antes + f.depois);
     posicionar(m, b, f.eixo, qual === 'depois' ? f.limite1 - d - med : f.limite0 + d, med);
     reencaixar(m, [id, ...presasA(m, id)], secaoDe);
-    return ajustado({ ok: true, estrutura: m, ajustada: d === v ? null : d }, secaoDe);
+    return ajustado({ ok: true, estrutura: m, ajustada: d === v ? null : d }, secaoDe, est);
   }
 
   // rascunho: { versao: 1, estrutura }

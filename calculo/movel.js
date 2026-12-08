@@ -476,7 +476,7 @@
     if (!(v >= 0)) return falha('Informe a distância em mm (número inteiro).');
     const d = Math.min(v, f.antes + f.depois);
     porPosicao(m, p, qual === 'depois' ? f.limite1 - d - p.espessura : f.limite0 + d);
-    const a = ajustarAoContorno(m);
+    const a = ajustarEdicao(movel, m);
     return a.ok ? { ok: true, movel: a.movel, ajustada: d === v ? null : d } : a;
   }
 
@@ -538,8 +538,15 @@
       if (!(v >= 1 && v <= max)) return falha(`A ${campo} vai de 1 a ${max} mm.`);
       p[segundo ? 'fim2' : 'fim'] = { mm: v };
     }
-    const a = ajustarAoContorno(m);
+    const a = ajustarEdicao(movel, m);
     return a.ok ? { ok: true, movel: a.movel } : a;
+  }
+
+  function ajustarEdicao(antes, m) {
+    const a = ajustarAoContorno(m);
+    if (!a.ok) return a;
+    const novo = problemaNovo(problemas(antes), a.movel);
+    return novo ? falha(`A peça nº ${novo.id} ${novo.texto}.`) : a;
   }
 
   // A × L × P digitados: as peças se reajustam na proporção. A posição vai pelo centro, na fração da caixa interna (a
@@ -635,12 +642,12 @@
     const de = teste => r.blocos.filter(b => { const p = pecaDe(m, b.id); return p && teste(p); });
     const fixas = de(comprimentoFixo), casca = de(p => CASCA.includes(p.tipo));
     for (const f of fixas) for (const c of casca) if (f.id !== c.id && ['x', 'y', 'z'].every(e => cruza(f, c, e))) sobre.add(f.id + ':' + c.id);
-    return { erros: r.erros, comErro: new Set(r.erros.map(e => e.id)), sobre };
+    return { erros: r.erros, comErro: new Map(r.erros.map(e => [e.id, e.erro])), sobre };
   }
   // primeiro problema de `depois` que não existia em `antes` (antes = problemas(...) já calculado): { id, texto } ou null
   function problemaNovo(antes, depois) {
     const d = problemas(depois);
-    const e = d.erros.find(x => !antes.comErro.has(x.id));
+    const e = d.erros.find(x => antes.comErro.get(x.id) !== x.erro);
     if (e) return { id: e.id, texto: /sem medida/.test(e.erro) ? 'ficaria sem medida' : 'ficaria fora do móvel' };
     const s = [...d.sobre].find(k => !antes.sobre.has(k));
     if (s) { const [f, c] = s.split(':'); return { id: Number(f), texto: `ficaria sobre a peça nº ${c}` }; }
@@ -662,10 +669,19 @@
     }
     const casca = m.pecas.filter(p => CASCA.includes(p.tipo));
     if (casca.length && !LADOS_TAMPONADO.some(l => m.tamponado[l].ligado)) {
-      const r = Math.min(...casca.map(p => p.recuoFrente));
+      const chapas = m.pecas.filter(p => p.tipo !== 'fundo');
+      const fundo = m.pecas.find(p => p.tipo === 'fundo');
+      const folgaDoFundo = fundo ? m.profundidade - fundo.pos.mm - fundo.espessura : Infinity;
+      // O rascunho guarda a profundidade da chapa como recuo. Só a folga livre de todas pode sair.
+      const r = Math.min(folgaDoFundo, ...chapas.map(p => p.recuoFrente));
       if (r > 0) {
         m.profundidade -= r;
-        for (const p of m.pecas) if (p.tipo !== 'fundo') p.recuoFrente = Math.max(0, p.recuoFrente - r);
+        // Uma chapa interna parte da face do fundo. Se o fundo andar junto com a frente,
+        // o recuo dessas chapas fica igual para preservar também a profundidade delas.
+        for (const p of chapas) {
+          if (fundo && fundo.pos.de === 'fim' && INTERNAS.includes(p.tipo)) continue;
+          p.recuoFrente -= r;
+        }
       }
     }
     const campos = ['altura', 'largura', 'profundidade'];
