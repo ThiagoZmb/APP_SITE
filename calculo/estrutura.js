@@ -380,8 +380,14 @@
   }
   // há problema em `depois` que não existia em `antes` (= problemas(...) já calculado)?
   function problemaNovo(antes, depois, secaoDe) {
+    return primeiroProblemaNovo(antes, depois, secaoDe) !== null;
+  }
+  // id da primeira barra (na ordem da lista) com erro novo ou sobreposição nova (a de comprimento fixo); null = nenhuma
+  function primeiroProblemaNovo(antes, depois, secaoDe) {
     const d = problemas(depois, secaoDe);
-    return [...d.comErro].some(i => !antes.comErro.has(i)) || [...d.sobre].some(k => !antes.sobre.has(k));
+    const sobre = new Set([...d.sobre].filter(k => !antes.sobre.has(k)).map(k => Number(k.split(':')[0])));
+    const b = depois.barras.find(q => (d.comErro.has(q.id) && !antes.comErro.has(q.id)) || sobre.has(q.id));
+    return b ? b.id : null;
   }
 
   // termina um arraste: ajusta a caixa ao contorno (fixas = ficam paradas na tela mesmo encostadas), prende de novo as
@@ -651,7 +657,40 @@
       if (!(v > 0 && v <= MEDIDA_MAX)) return falha(`Informe a ${campo} da estrutura em mm (número inteiro de 1 a ${MEDIDA_MAX}).`);
       m[campo] = v;
     }
+    const eixos = EIXOS.filter(e => m[MEDIDA_DO_EIXO[e]] !== est[MEDIDA_DO_EIXO[e]]);
+    if (!eixos.length) return { ok: true, estrutura: m };
+    proporcional(est, m, eixos, secaoDe);
+    const novo = primeiroProblemaNovo(problemas(est, secaoDe), m, secaoDe);
+    if (novo !== null) return falha(`A estrutura não cabe nessa medida: a barra nº ${novo} ficaria sem comprimento.`);
     return { ok: true, estrutura: m };
+  }
+  // A × L × P digitados, nos eixos que mudaram; MUDA `m` (cópia de `antes` com as medidas novas). Seções e ligações não
+  // mudam. A posição (eixos cruzados) vai pelo centro, na mesma fração de 0..medida (a encostada, mm 0, fica na face; a
+  // bloqueada também vai na proporção). Depois, o comprimento fixo muda na proporção do vão da própria barra (o corte
+  // automático, medido de novo com as posições novas), para nunca atravessar a vizinha; a bloqueada mantém o comprimento.
+  // Os cortes (descontos de 45°/90°) saem do resolver, como sempre.
+  function proporcional(antes, m, eixos, secaoDe) {
+    const d0 = dimDe(antes), d1 = dimDe(m), r0 = resolver(antes, secaoDe);
+    for (const b of m.barras) {
+      const rb = r0.barras.find(q => q.id === b.id);
+      for (const a of CRUZADOS[b.eixo]) {
+        const p = b.pos && b.pos[a];
+        if (!eixos.includes(a) || !p || !p.mm) continue;
+        if (!temMedida(rb)) { p.mm = Math.round(p.mm * d1[a] / d0[a]); continue; }
+        const med = rb[a + '1'] - rb[a + '0'], inicio = Math.round(centroDe(rb, a) * d1[a] / d0[a] - med / 2);
+        p.mm = p.de === 'fim' ? d1[a] - inicio - med : inicio;
+      }
+    }
+    // vão = corte automático (o corte não depende de nenhum comprimento fixo, só das posições e das seções)
+    const semFixo = e => { const c = copia(e); for (const b of c.barras) delete b.comprimento; return resolver(c, secaoDe); };
+    const fixas = m.barras.filter(b => eixos.includes(b.eixo) && comprimentoFixo(b) !== null && !bloqueada(antes, b.id));
+    if (!fixas.length) return;
+    const va = semFixo(antes), vd = semFixo(m);
+    const vao = (r, id) => { const q = r.barras.find(x => x.id === id); return temMedida(q) ? q[q.eixo + '1'] - q[q.eixo + '0'] : null; };
+    for (const b of fixas) {
+      const de = vao(va, b.id), para = vao(vd, b.id);
+      if (de > 0 && para !== null) b.comprimento = Math.round(b.comprimento * para / de * 10) / 10;
+    }
   }
 
   // ======================================================================

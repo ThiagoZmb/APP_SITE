@@ -189,3 +189,55 @@ test('arraste: eixo que as barras não fecham para na caixa; barra de compriment
   assert.equal(res(E.mover(est, 16, 700, 400, 10, true, semSecao).estrutura, 16).x0, 910);
   assert.deepEqual(est, antes, 'a entrada não muda');
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// A × L × P digitados: as barras se reajustam na proporção (Tarefa 6)
+// ---------------------------------------------------------------------------------------------------------------
+test('proporcional: montante do meio de 1200 → 1500 vai ao centro; os dois vãos ficam 720; volta exata', () => {
+  const est = comModulos(), antes = copia(est);
+  const r = E.redimensionar(est, { altura: '800', largura: '1500', profundidade: '400' }, semSecao).estrutura;
+  assert.deepEqual([res(r, 13).x0, res(r, 14).corte, res(r, 15).corte], [740, 720, 720]);
+  const v = E.redimensionar(r, { altura: '800', largura: '1200', profundidade: '400' }, semSecao).estrutura;
+  assert.equal(res(v, 13).x0, 590);
+  assert.deepEqual(v, est, 'ida e volta exata');
+  assert.deepEqual(est, antes, 'a entrada não muda');
+});
+test('proporcional: barra afastada da face vai na proporção pelo centro; encostada fica na face', () => {
+  const est = comModulos();
+  barra(est, 14).pos.y = { de: 'inicio', mm: 390 }; // travessa 14 a meia altura (390..410, centro 400)
+  const r = E.redimensionar(est, { altura: '1000', largura: '1200', profundidade: '400' }, semSecao).estrutura;
+  assert.deepEqual([res(r, 14).y0, res(r, 5).y0, res(r, 7).y1, res(r, 13).corte], [490, 0, 1000, 960]);
+  assert.deepEqual(E.resolver(r, semSecao).pendencias, []);
+});
+test('proporcional mantém os descontos: travessa a 45° nas duas pontas 1500, a 90° 1460', () => {
+  let est = E.mudarLigacao(caixa(), 6, 'ini', '45', semSecao).estrutura;
+  est = E.mudarLigacao(est, 6, 'fim', '45', semSecao).estrutura;
+  const r = E.redimensionar(est, { altura: '800', largura: '1500', profundidade: '400' }, semSecao).estrutura;
+  assert.deepEqual([res(r, 6).corte, res(r, 8).corte], [1500, 1460]);
+});
+test('proporcional: comprimento fixo pelo vão (580 em 1160 → 730); bloqueada mantém 580; sai no contorno', () => {
+  const est = E.definirComprimento(caixa(), 5, '580', semSecao).estrutura;
+  const r = E.redimensionar(est, { altura: '800', largura: '1500', profundidade: '400' }, semSecao).estrutura;
+  assert.deepEqual([barra(r, 5).comprimento, res(r, 5).corte, res(r, 5).x0], [730, 730, 20]);
+  assert.deepEqual(E.ajustarAoContorno(r, semSecao).mudou, []);
+  const b = E.redimensionar(E.bloquear(est, 5), { altura: '800', largura: '1500', profundidade: '400' }, semSecao).estrutura;
+  assert.equal(barra(b, 5).comprimento, 580);
+  assert.deepEqual(E.ajustarAoContorno(b, semSecao).mudou, []);
+  // casa decimal: 0,1 mm
+  const d = E.redimensionar(E.definirComprimento(caixa(), 5, '500', semSecao).estrutura, { altura: '800', largura: '1000', profundidade: '400' }, semSecao).estrutura;
+  assert.equal(barra(d, 5).comprimento, Math.round(500 * 960 / 1160 * 10) / 10);
+});
+test('proporcional: encolher com comprimento fixo nunca atravessa a vizinha', () => {
+  // travessa 14 (montante 2 → montante 13) fixa em 500 de 570; encolhe para 600 de largura
+  const est = E.definirComprimento(comModulos(), 14, '500', semSecao).estrutura;
+  const r = E.redimensionar(est, { altura: '800', largura: '600', profundidade: '400' }, semSecao);
+  assert.ok(r.ok, r.erro);
+  assert.ok(res(r.estrutura, 14).x1 <= res(r.estrutura, 13).x0);
+  assert.deepEqual(E.resolver(r.estrutura, semSecao).pendencias, []);
+});
+test('recusa: menor que as seções', () => {
+  const est = caixa(), antes = copia(est);
+  assert.deepEqual(E.redimensionar(est, { altura: '800', largura: '30', profundidade: '400' }, semSecao),
+    { ok: false, erro: 'A estrutura não cabe nessa medida: a barra nº 5 ficaria sem comprimento.' });
+  assert.deepEqual(est, antes);
+});
