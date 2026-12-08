@@ -298,10 +298,48 @@ test('menu do botão direito: seleciona a peça e abre no ponteiro; Duplicar e A
   t.cena.avisos.aoMenu(5, 1, 1);
   assert.deepEqual(t.menu.rotulos(), ['Duplicar', 'Bloquear peça', 'Apagar']);
   t.menu.escolher('Duplicar');
-  assert.equal(t.rascunho().movel.pecas.length, 5);
+  assert.match(t.no('mv-msg').textContent, /sobre a peça/);
+  assert.equal(t.rascunho().movel.pecas.length, 4);
   t.botao('mv-pecas', 'Rodapé').disparar('click');
   t.cena.avisos.aoMenu('rodape', 1, 1);
   assert.deepEqual([t.menu.atual.titulo, t.menu.rotulos()], ['Rodapé', ['Bloquear peça', 'Apagar']]);
+});
+test('duplicar lateral sobreposta avisa e preserva seleção, rascunho e histórico', () => {
+  const base = M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'caixote' }).movel;
+  const { movel } = M.encaixar(base, '2|3|x', { tipo: 'b' });
+  const t = comCena({ montador_movel_rascunho: M.serializar(movel) });
+  t.no('mv-abrir').disparar('click');
+  t.cena.avisos.aoMenu(2, 1, 1);
+  t.menu.escolher('Duplicar');
+  assert.match(t.no('mv-msg').textContent, /sobre a peça/);
+  assert.deepEqual(t.rascunho().movel, movel);
+  assert.equal(t.no('mv-desfazer').disabled, true);
+  assert.ok(t.textos('mv-propriedades').includes('Lateral'));
+});
+test('apagar e mudar Montagem recusados avisam sem gravar nem limpar a seleção', () => {
+  const base = M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'caixote' }).movel;
+  const { movel } = M.inserir(base, 'divisoria', 50, 600);
+  movel.pecas[0].pos.mm = 100;
+  const t = comCena({ montador_movel_rascunho: M.serializar(movel) });
+  t.no('mv-abrir').disparar('click');
+  t.cena.avisos.aoMenu(5, 1, 1);
+  t.menu.escolher('Apagar');
+  assert.match(t.no('mv-msg').textContent, /peça nº 6 ficaria fora do móvel/);
+  assert.ok(t.textos('mv-propriedades').includes('Fundo'));
+  assert.deepEqual(t.rascunho().movel, movel);
+
+  assert.equal(t.no('mv-desfazer').disabled, true);
+
+  const comPrateleira = M.inserir(base, 'prateleira', 27, 18).movel;
+  comPrateleira.pecas[3].pos.mm = 50;
+  const montagem = comCena({ montador_movel_rascunho: M.serializar(comPrateleira) });
+  montagem.no('mv-abrir').disparar('click');
+  montagem.cena.clicar(4);
+  montagem.mudar(montagem.achar('mv-propriedades', 'Montagem'), 'porCima');
+  assert.match(montagem.no('mv-msg').textContent, /peça nº 6 ficaria fora do móvel/);
+  assert.equal(montagem.achar('mv-propriedades', 'Montagem').value, 'entre');
+  assert.deepEqual(montagem.rascunho().movel, comPrateleira);
+  assert.equal(montagem.no('mv-desfazer').disabled, true);
 });
 test('bloqueada: o botão direito nela abre só o menu do vazio (Desbloquear tudo); a mensagem não manda usar o botão direito', () => {
   const t = comCena();
@@ -617,4 +655,49 @@ test('Esc no meio do arraste que cresce a caixa volta o título', () => {
   t.cena.avisos.aoArrastar(2, 900, 600, true);
   t.cena.avisos.aoCancelar();
   assert.equal(t.no('mv-titulo-medidas').textContent, 'A 1200 × L 800 × P 450');
+});
+
+test('desligar e religar uma chapa opcional recria seus encaixes sem a folga anterior', () => {
+  const casos = [
+    { modelo: 'caixote', chave: '1|rodape|y', rotulo: 'Com rodapé' },
+    { modelo: 'tamponado', chave: 'tamp-cima|tamp-esquerdo|x', rotulo: 'À esquerda' }
+  ];
+  for (const { modelo, chave, rotulo } of casos) {
+    const movel = M.novo({ modelo, altura: 1200, largura: 800, profundidade: 450 }).movel;
+    if (modelo === 'caixote') movel.rodape = { altura: 100, recuo: 50 };
+    const encontro = M.encontros(movel).find(e => e.chave === chave);
+    assert.ok(encontro, rotulo);
+    const salvo = M.encaixar(movel, encontro.chave, { tipo: encontro.padrao, folga: 2 });
+    assert.equal(salvo.ok, true, salvo.erro);
+    const t = tela({ guardado: { montador_movel_rascunho: M.serializar(salvo.movel) } });
+    t.no('mv-abrir').disparar('click');
+    const marcar = checked => {
+      const campo = t.achar('mv-movel', rotulo);
+      campo.checked = checked;
+      campo.disparar('change');
+    };
+    assert.equal(M.encontros(t.rascunho().movel).find(e => e.chave === encontro.chave).atual.folga, 2);
+    marcar(false);
+    assert.deepEqual(t.rascunho().movel.encaixes, [], rotulo);
+    marcar(true);
+    assert.equal(M.encontros(t.rascunho().movel).find(e => e.chave === encontro.chave).atual.folga, 0);
+  }
+});
+
+test('recuar o rodapé até perder o contato descarta a folga antes de recriar o encontro', () => {
+  const movel = M.novo({ modelo: 'caixote', altura: 1200, largura: 800, profundidade: 450 }).movel;
+  movel.rodape = { altura: 100, recuo: 50 };
+  const chave = '1|rodape|y';
+  const salvo = M.encaixar(movel, chave, { tipo: 'b', folga: 2 });
+  assert.equal(salvo.ok, true, salvo.erro);
+  const t = tela({ guardado: { montador_movel_rascunho: M.serializar(salvo.movel) } });
+  t.no('mv-abrir').disparar('click');
+  const recuar = valor => t.mudar(t.achar('mv-movel', 'Recuo do rodapé (mm)'), valor);
+  recuar('450');
+  const afastado = t.rascunho().movel;
+  assert.equal(afastado.rodape.recuo, 450);
+  assert.ok(!M.encontros(afastado).some(e => e.chave === chave));
+  assert.deepEqual(afastado.encaixes, []);
+  recuar('50');
+  assert.equal(M.encontros(t.rascunho().movel).find(e => e.chave === chave).atual.folga, 0);
 });

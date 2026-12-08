@@ -177,7 +177,10 @@
       areas(bloco(alvo, 'Materiais / Área'), i);
       if (p.tipo === 'tampo' || p.tipo === 'base') {
         escolha(bloco(alvo, 'Outras'), 'Montagem', [['entre', 'Entre as laterais'], ['porCima', p.tipo === 'tampo' ? 'Por cima das laterais' : 'Por baixo das laterais']],
-          p.ini.ref === 'caixa' && p.fim.ref === 'caixa' ? 'porCima' : 'entre', v => ({ ok: true, movel: Movel.junta(ctx.movel(), p.tipo, v) }));
+          p.ini.ref === 'caixa' && p.fim.ref === 'caixa' ? 'porCima' : 'entre', v => {
+            const movel = Movel.junta(ctx.movel(), p.tipo, v);
+            return { ok: !movel.erro, movel, erro: movel.erro };
+          });
       }
       if (p.tipo === 'prateleira') marca(bloco(alvo, 'Outras'), 'Divide a frente', p.divideFrente, v => mudar(n => { n.pecas.find(q => q.id === p.id).divideFrente = v; }));
     }

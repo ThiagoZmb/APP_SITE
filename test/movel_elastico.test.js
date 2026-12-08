@@ -256,24 +256,31 @@ test('o ímã na casca: a guia sai nas coordenadas do móvel já ajustado', () =
   const r = M.mover(caixa(), 1, -5, 600, 10, false);  // a face de dentro encosta no 0 antigo: cresce 18 para a esquerda
   assert.deepEqual([r.movel.largura, bloco(r.movel, 1).x0, r.guias], [818, 0, [{ eixo: 'x', mm: 18 }]]);
 });
-test('junta, apagar, duplicar e afastar saem ajustados', () => {
+test('junta, apagar e afastar saem ajustados; duplicar base sobre o fundo é recusado', () => {
   const m = caixa(800, 1200); m.pecas[0].pos.mm = 36;   // como um móvel salvo com folga
   const t = M.junta(caixa(), 'tampo', 'porCima'); t.pecas[2].pos.mm = 50;   // tampo por cima abaixo da face de cima
   assert.equal(M.junta(t, 'base', 'porCima').altura, 1150);
   assert.equal(M.apagar(m, 5).largura, 1164);
-  assert.equal(M.duplicar(m, 4).movel.largura, 1164);
+  assert.deepEqual(M.duplicar(m, 4), { movel: m, erro: 'A peça nº 6 ficaria sobre a peça nº 5.' });
   const a = M.afastar(m, 2, 'depois', '0');
   assert.ok(a.ok, a.erro);
   assert.equal(a.movel.largura, 1164);
 });
-test('o ajuste nunca cria erro novo: recusa (edição) ou devolve sem ajuste (apagar, junta, arraste)', () => {
+test('apagar e junta devolvem os dados originais e o erro quando o ajuste falha', () => {
   const d = inserir(caixa(), 'divisoria', 50, 600);   // 41..59
   const m = d.movel; m.pecas[0].pos.mm = 100;          // lateral recuada à direita da divisória (móvel antigo)
   assert.deepEqual(M.resolver(m).erros, []);
   assert.deepEqual(M.ajustarAoContorno(m), { ok: false, erro: `O móvel não se ajusta ao contorno: a peça nº ${d.id} ficaria fora do móvel.` });
-  const ap = M.apagar(m, 5);
-  assert.deepEqual([ap.largura, ap.pecas.some(p => p.id === 5), M.resolver(ap).erros], [800, false, []]);
-  assert.deepEqual(M.junta(m, 'tampo', 'porCima').largura, 800);
+  const antes = structuredClone(m);
+  const erro = `O móvel não se ajusta ao contorno: a peça nº ${d.id} ficaria fora do móvel.`;
+  assert.deepEqual(M.apagar(m, 5), { ...antes, erro });
+  assert.deepEqual(m, antes);
+  const comPrateleira = inserir(caixa(), 'prateleira', 27, 18).movel;
+  comPrateleira.pecas[3].pos.mm = 50;
+  const antesDaJunta = structuredClone(comPrateleira);
+  assert.deepEqual(M.resolver(comPrateleira).erros, []);
+  assert.deepEqual(M.junta(comPrateleira, 'base', 'porCima'), { ...antesDaJunta, erro });
+  assert.deepEqual(comPrateleira, antesDaJunta);
   assert.deepEqual(M.mover(m, 2, 700, 600, 10, true), { movel: m, guias: [] });
   assert.equal(M.editar(m, 3, 'espessura', '15').ok, false);
 });

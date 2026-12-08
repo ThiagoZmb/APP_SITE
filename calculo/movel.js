@@ -6,10 +6,9 @@
 // (em `ini` o mm é a coordenada a partir da caixa; em `fim` é o comprimento a partir do início).
 // ==========================================================================
 (function (raiz, fabrica) {
-  const lib = fabrica();
-  if (typeof module === 'object' && module.exports) module.exports = lib;
-  else raiz.Movel = lib;
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = fabrica(require('./movel_encaixes'));
+  else raiz.Movel = fabrica(raiz.MovelEncaixes);
+})(typeof self !== 'undefined' ? self : this, function (Encaixes) {
   'use strict';
 
   const ESPESSURAS = [9, 12, 15, 18];
@@ -118,7 +117,7 @@
     return { b, comMedida: comprimentos.every(c => c === false || c > 0) };
   }
 
-  function resolver(movel) {
+  function resolverBase(movel) {
     const caixa = caixaDe(movel), blocos = [], erros = [];
     const fundo = movel.pecas.find(p => p.tipo === 'fundo');
     for (const p of movel.pecas) {
@@ -143,15 +142,61 @@
     return { caixa, blocos, erros };
   }
 
+  function resolver(movel) {
+    const base = resolverBase(movel);
+    if (movel.encaixes?.length) base.blocos = Encaixes.aplicar(movel, base.blocos);
+    return base;
+  }
+
+  function encontros(movel) {
+    const gravados = new Map((movel.encaixes || []).map(e => [e.chave, e]));
+    return Encaixes.resolverEncontros(movel, resolverBase(movel).blocos).lista.map(encontro => {
+      const { tipo = encontro.padrao, folga = 0, canal = 8 } = gravados.get(encontro.chave) || {};
+      return { ...encontro, atual: { tipo, folga, canal } };
+    });
+  }
+
+  function retirarEncaixesAusentes(movel) {
+    if (!movel.encaixes?.length) return movel;
+    const chaves = new Set(encontros(movel).map(e => e.chave));
+    const encaixes = movel.encaixes.filter(e => chaves.has(e.chave));
+    return encaixes.length === movel.encaixes.length ? movel : { ...movel, encaixes };
+  }
+
+  function erroDosEncaixes(movel) {
+    if (movel.encaixes?.length) return Encaixes.validar(movel, resolverBase(movel).blocos).erro;
+  }
+
+  function encaixar(movel, chave, { tipo, folga = 0 } = {}) {
+    const lista = encontros(movel);
+    const encontro = lista.find(e => e.chave === chave);
+    if (!encontro) return falha('Este encaixe não existe mais.');
+    if (!Number.isInteger(folga) || folga < 0 || folga > 50) return falha('Informe a folga em mm (número inteiro de 0 a 50).');
+    const padraoSemFolga = tipo === encontro.padrao && folga === 0;
+    if (tipo !== 'a' && tipo !== 'b' && !padraoSemFolga) return falha('Tipo de encaixe indisponível.');
+
+    const m = copia(movel);
+    m.encaixes = (m.encaixes || []).filter(e => e.chave !== chave);
+    if (!padraoSemFolga) m.encaixes.push({ chave, tipo, folga, canal: 8 });
+    const erro = erroDosEncaixes(m);
+    return erro ? falha(erro) : { ok: true, movel: retirarEncaixesAusentes(m) };
+  }
+
   // tampo/base entre as laterais ou por cima (por baixo) delas
   function junta(movel, qual, modo) {
     const m = copia(movel), p = m.pecas.find(q => q.tipo === qual);
     if (!p) return m;
     juntaSemAjuste(m, p, qual, modo);
-    return ajustadoOuNao(m);
+    const ajuste = ajustarEdicao(movel, m);
+    return ajuste.ok ? ajuste.movel : { ...copia(movel), erro: ajuste.erro };
   }
-  // o ajuste ao contorno de junta e apagar: se falhar (impossível na prática), fica sem ajuste
-  const ajustadoOuNao = m => { const a = ajustarAoContorno(m); return a.ok ? a.movel : m; };
+  function ajustarEdicao(entrada, editado, id = null) {
+    const ajuste = ajustarAoContorno(editado);
+    if (!ajuste.ok) return ajuste;
+    // O ajuste compara com o candidato, que já pode ter recebido uma sobreposição da edição.
+    const novo = problemaNovo(problemas(entrada), ajuste.movel, id);
+    return novo ? falha(`A peça nº ${novo.id} ${novo.texto}.`) : ajuste;
+  }
   function juntaSemAjuste(m, p, qual, modo) {
     const laterais = m.pecas.filter(q => q.tipo === 'lateral');
     const naPonta = de => laterais.find(q => q.pos.de === de && q.pos.mm === 0);
@@ -253,6 +298,7 @@
     ].map(v => limitar(Math.round(v), minimo, maximo)))].sort((a, b) => Math.abs(a - desejado) - Math.abs(b - desejado));
     const fundo = m.pecas.find(q => q.tipo === 'fundo');
     const antes = problemas(movel);
+    let erroEncaixe;
     for (const inicio of candidatos) {
       porPosicao(m, p, inicio, faixa);
       if (interna) {
@@ -261,14 +307,14 @@
       }
       const { b, comMedida } = blocoDe(m, caixa, p, fundo);
       if (!comMedida || (tipo !== 'fundo' && travas.some(q => interioresSeCruzam(b, q)))) continue;
-      const a = ajustarAoContorno(m);
+      const a = ajustarAoContorno(m, undefined, erro => { erroEncaixe ??= erro; });
       if (!a.ok || problemaNovo(antes, a.movel, p.id)) continue;
       const blocos = resolver(a.movel).blocos, nova = blocos.find(q => q.id === p.id);
       if (nova && blocos.every(q => q === nova || !interioresSeCruzam(nova, q))) {
         return { ok: true, movel: a.movel, id: p.id };
       }
     }
-    return semEspaco;
+    return erroEncaixe ? falha(erroEncaixe) : semEspaco;
   }
 
   // peça bloqueada (como o "freeze"): a lista de ids fica no móvel; as cópias nascem soltas
@@ -351,14 +397,18 @@
     if (!p || p.tipo === 'fundo' || bloqueada(movel, id)) return { movel: copia(movel), guias: [] };
     // a trava compara com o móvel de entrada: posição que cria erro ou sobreposição (ou que o ajuste recusa) não vale
     const antes = problemas(movel);
+    let erroEncaixe;
     const tentar = (px, py, sem) => {
       const solto = moverSemAjuste(movel, id, px, py, tolerancia, sem);
-      const a = ajustarAoContorno(solto.movel);
+      const a = ajustarAoContorno(solto.movel, undefined, erro => { erroEncaixe = erro; });
       if (!a.ok || problemaNovo(antes, a.movel)) return null;
       const d = deslocamento(solto.movel, a.movel);
       return { movel: a.movel, guias: solto.guias.map(g => ({ ...g, mm: g.mm + d[g.eixo] })) };
     };
-    return tentar(x, y, semIma) || ultimaValida(movel, p, x, y, (px, py) => tentar(px, py, true)) || { movel: copia(movel), guias: [] };
+    const alvo = tentar(x, y, semIma);
+    if (alvo) return alvo;
+    if (erroEncaixe) return { ...falha(erroEncaixe), movel: copia(movel), guias: [] };
+    return ultimaValida(movel, p, x, y, (px, py) => tentar(px, py, true)) || { movel: copia(movel), guias: [] };
   }
 
   // o alvo não vale: a peça para no ponto válido mais longe entre onde está e o alvo, no eixo dela (busca em mm
@@ -521,6 +571,13 @@
     if (!(v >= 0)) return falha(`Informe ${CAMPOS[campo]} em mm (número inteiro).`);
     const caixa = caixaDe(m), eixo = eixoDe(p.tipo), r = resolver(m);
     const b = r.blocos.find(q => q.id === id), casca = CASCA.includes(p.tipo);
+    const eixoMedida = { altura: 'y', largura: 'x', profundidade: 'z' }[campo];
+    const comprimento = bloco => bloco[eixoMedida + '1'] - bloco[eixoMedida + '0'];
+    const base = eixoMedida && b && m.encaixes?.length ? resolverBase(m) : r;
+    const original = base.blocos.find(q => q.id === id);
+    // Os limites da peça são gravados na geometria base. A medida digitada é a da chapa pronta.
+    const deltaEncaixe = eixoMedida && b && original ? comprimento(b) - comprimento(original) : 0;
+    const medidaBase = v - deltaEncaixe;
     const passaria = falha(`O móvel passaria de ${MEDIDA_MAX} mm.`);
     if (casca && campo === 'posicao') {
       // até a vizinha do lado de dentro, ou a face do outro lado
@@ -529,9 +586,9 @@
         : Math.min(hi, caixa[eixo + '1']) - caixa[eixo + '0'] - p.espessura;
       if (v > max) return falha(`A posição vai de 0 a ${max} mm.`);
       p.pos.mm = v;
-    } else if (casca && campo === 'profundidade' && v > caixa.z1 - blocoDaPeca(m, caixa, p).z0) {
+    } else if (casca && campo === 'profundidade' && medidaBase > caixa.z1 - blocoDaPeca(m, caixa, p).z0) {
       // passa da frente: a frente anda; esta fica sem recuo e as outras ficam no lugar (recuo + d)
-      const d = v - (caixa.z1 - blocoDaPeca(m, caixa, p).z0);
+      const d = medidaBase - (caixa.z1 - blocoDaPeca(m, caixa, p).z0);
       if (m.profundidade + d > MEDIDA_MAX) return passaria;
       const encostadas = m.pecas.filter(q => q !== p && eixoDe(q.tipo) !== 'z' && q.recuoFrente === 0);
       crescerNaFace(m, 'z', 'fim', d);
@@ -540,12 +597,12 @@
     } else if (casca && (campo === 'largura' || campo === 'altura')) {
       const doEixo = campo === 'largura' ? 'x' : 'y';
       if (eixo === doEixo) return falha(`Esta peça não tem ${campo} para editar: mude a espessura.`);
-      if (!(v >= 1)) return falha(`A ${campo} vai de 1 a ${MEDIDA_MAX} mm.`);
-      const { a0, a1, naFace } = vaoAdiante(m, r, p, doEixo);
-      const d = naFace ? Math.max(0, v - (a1 - a0)) : Math.max(0, a0 + v - caixa[doEixo + '1']);
+      if (!(v >= 1 && medidaBase >= 1)) return falha(`A ${campo} vai de ${Math.max(1, deltaEncaixe + 1)} a ${MEDIDA_MAX} mm.`);
+      const { a0, a1, naFace } = vaoAdiante(m, base, p, doEixo);
+      const d = naFace ? Math.max(0, medidaBase - (a1 - a0)) : Math.max(0, a0 + medidaBase - caixa[doEixo + '1']);
       if (m[campo] + d > MEDIDA_MAX) return passaria;
       if (d) crescerNaFace(m, doEixo, 'fim', d);
-      p.fim = { mm: v };
+      p.fim = { mm: medidaBase };
     } else if (campo === 'espessura') {
       if (p.espessura === 0) return falha('A divisão de frentes não tem chapa.');
       if (!ESPESSURAS.includes(v)) return falha(`Espessura de MDF: ${ESPESSURAS.join(', ')} mm.`);
@@ -560,20 +617,26 @@
       p.pos.mm = v;
     } else if (campo === 'profundidade' || campo === 'recuoFrente') {
       if (eixo === 'z') return falha('O fundo não tem profundidade para editar: mude a espessura.');
-      const disponivel = caixa.z1 - (b ? b.z0 : caixa.z0);
-      const recuo = campo === 'recuoFrente' ? v : disponivel - v;
+      const referencia = campo === 'recuoFrente' ? b : original;
+      const disponivel = caixa.z1 - (referencia ? referencia.z0 : caixa.z0);
+      const recuo = campo === 'recuoFrente' ? v : disponivel - medidaBase;
       if (!(recuo >= 0 && recuo < disponivel)) return falha(`${campo === 'recuoFrente' ? 'O recuo vai de 0 a ' + (disponivel - 1) : 'A profundidade vai de 1 a ' + disponivel} mm.`);
       p.recuoFrente = recuo;
     } else {
       const doEixo = campo === 'largura' ? 'x' : 'y';
       if (eixo === doEixo) return falha(`Esta peça não tem ${campo} para editar: mude a espessura.`);
       const segundo = p.tipo === 'fundo' && doEixo === 'y';
-      const comeco = b ? b[doEixo + '0'] : caixa[doEixo + '0'], max = caixa[doEixo + '1'] - comeco;
-      if (!(v >= 1 && v <= max)) return falha(`A ${campo} vai de 1 a ${max} mm.`);
-      p[segundo ? 'fim2' : 'fim'] = { mm: v };
+      const comeco = original ? original[doEixo + '0'] : caixa[doEixo + '0'], max = caixa[doEixo + '1'] - comeco;
+      if (!(v >= 1 && medidaBase >= 1 && medidaBase <= max)) return falha(`A ${campo} vai de ${Math.max(1, deltaEncaixe + 1)} a ${max + deltaEncaixe} mm.`);
+      p[segundo ? 'fim2' : 'fim'] = { mm: medidaBase };
     }
     const a = ajustarEdicao(movel, m, id);
-    return a.ok ? { ok: true, movel: a.movel } : a;
+    if (!a.ok) return a;
+    if (eixoMedida && m.encaixes?.length) {
+      const final = resolver(a.movel).blocos.find(q => q.id === id);
+      if (final && comprimento(final) !== v) return falha('Os encaixes impedem a medida informada.');
+    }
+    return { ok: true, movel: a.movel };
   }
 
   function ajustarEdicao(antes, m, id) {
@@ -597,15 +660,17 @@
     const c = caixaDe(m);
     if (!(c.x1 > c.x0 && c.y1 > c.y0 && c.z1 > c.z0)) return falha('O móvel fica pequeno demais para o tamponamento.');
     const eixos = ['x', 'y', 'z'].filter(e => m[MEDIDA_DO_EIXO[e]] !== movel[MEDIDA_DO_EIXO[e]]);
+    if (eixos.length) proporcional(movel, m, eixos);
     if (!eixos.length) return ajustarAoContorno(m);
-    proporcional(movel, m, eixos);
+    const erro = erroDosEncaixes(m);
+    if (erro) return falha(erro);
     const novo = problemaNovo(problemas(movel), m);
     if (novo) return falha(`O móvel não cabe nessa medida: a peça nº ${novo.id} ${novo.texto}.`);
-    return { ok: true, movel: m };
+    return { ok: true, movel: retirarEncaixesAusentes(m) };
   }
   // MUDA `m` (cópia de `antes` com as medidas novas) nos eixos que mudaram
   function proporcional(antes, m, eixos) {
-    const c0 = caixaDe(antes), c1 = caixaDe(m), r0 = resolver(antes);
+    const c0 = caixaDe(antes), c1 = caixaDe(m), r0 = resolverBase(antes);
     const vao = e => c0[e + '1'] - c0[e + '0'], fator = e => (c1[e + '1'] - c1[e + '0']) / vao(e);
     const comprimentos = [];
     for (const p of m.pecas) {
@@ -680,7 +745,7 @@
     const { blocos, erros } = resolver(m);
     return { comErro: new Map(erros.map(e => [e.id, e.erro])), blocos: new Map(blocos.map(b => [b.id, b])) };
   }
-  // primeiro problema de `depois` que não existia em `antes` (antes = problemas(...) já calculado): { id, texto } ou null
+  // Primeiro problema novo. Passe null para verificar todas as chapas sem priorizar uma peça editada.
   function problemaNovo(antes, depois, editada) {
     const { blocos, erros } = resolver(depois);
     const e = erros.find(x => antes.comErro.get(x.id) !== x.erro);
@@ -697,7 +762,7 @@
     return null;
   }
   // a caixa passa a ser o contorno da casca: em x e y cresce ou encolhe; em z só encolhe (sem tamponamento)
-  function ajustarAoContorno(movel, fixas) {
+  function ajustarAoContorno(movel, fixas, aoFalharEncaixe) {
     const m = copia(movel);
     for (const eixo of ['x', 'y']) {
       for (let passada = 0; passada < 3; passada++) {
@@ -726,10 +791,15 @@
     if (campos.some(c => m[c] > MEDIDA_MAX)) return falha(`O móvel passaria de ${MEDIDA_MAX} mm.`);
     const cx = caixaDe(m);
     if (campos.some(c => !(m[c] >= 1)) || !(cx.x1 > cx.x0 && cx.y1 > cx.y0 && cx.z1 > cx.z0)) return falha('O móvel ficaria pequeno demais para as peças.');
+    const erro = erroDosEncaixes(m);
+    if (erro) {
+      aoFalharEncaixe?.(erro);
+      return falha(erro);
+    }
     const novo = problemaNovo(problemas(movel), m);
     if (novo) return falha(`O móvel não se ajusta ao contorno: a peça nº ${novo.id} ${novo.texto}.`);
     const mudou = campos.filter(c => m[c] !== movel[c]).map(c => ({ campo: c, de: movel[c], para: m[c] }));
-    return { ok: true, movel: m, mudou };
+    return { ok: true, movel: retirarEncaixesAusentes(m), mudou };
   }
 
   function textoDoAjuste(mudou) {
@@ -794,7 +864,8 @@
       return centros.get(a.id)[e] - centros.get(b.id)[e] || a.ordem - b.ordem;
     }).forEach((f, i) => { f.ordem = i + 1; });
     m.pecas = m.pecas.filter(p => p.id !== id);
-    return ajustadoOuNao(m);
+    const ajuste = ajustarEdicao(movel, m);
+    return ajuste.ok ? ajuste.movel : { ...copia(movel), erro: ajuste.erro };
   }
 
   function duplicar(movel, id) {
@@ -807,7 +878,8 @@
       m.pecas.push(c);
       if (c.tipo !== 'fundo') { const [s] = faixaDe(caixaDe(m), p); porPosicao(m, c, s + 100); }
     }
-    return { movel: ajustadoOuNao(m), id: novoId };
+    const ajuste = ajustarEdicao(movel, m, novoId);
+    return ajuste.ok ? { movel: ajuste.movel, id: novoId } : { movel, erro: ajuste.erro };
   }
 
   function historico(inicial) {
@@ -852,7 +924,7 @@
   }
 
   return {
-    ESPESSURAS, FERRAGENS, MEDIDA_MAX, VERTICAIS, HORIZONTAIS, LADOS, eixoDe, eixoPilha, chaveVao, inteiro, caixaDe, faixaDe, peca, novo, resolver, junta,
+    ESPESSURAS, FERRAGENS, MEDIDA_MAX, VERTICAIS, HORIZONTAIS, LADOS, eixoDe, eixoPilha, chaveVao, inteiro, caixaDe, faixaDe, peca, novo, resolver, junta, encaixar, encontros, retirarEncaixesAusentes,
     vaoEm, ima, inserir, mover, eixosDoMover, prateleirasDoLado, copiarArrastando, bloqueada, bloquear, desbloquearTudo, folgas, afastar, editar, redimensionar, ajustarAoContorno, textoDoAjuste, prender, apagar, duplicar, historico, serializar, restaurar
   };
 });

@@ -33,7 +33,7 @@
     let abertas = false, fracoes = {}, animacao = 0, animando = false;
     const semMovimento = () => !!(raiz.matchMedia && raiz.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const proximoQuadro = deps.quadro || (raiz.requestAnimationFrame ? f => { if (semMovimento()) f(null); else raiz.requestAnimationFrame(f); } : null);
-    let previa = null, baseArraste = null, borda = null, guias = [];
+    let previa = null, baseArraste = null, borda = null, guias = [], erroArraste = null;
     // aviso do ajuste do rascunho ao contorno das peças: aparece na primeira vez que a camada abre
     let avisoAoAbrir = '';
     // armada: botão Copiar esperando o arraste ({ id, todas }); copiando/copiaEmCurso: o arraste de cópia
@@ -149,6 +149,7 @@
           if (!ficam.length) delete movel.bloqueadas;
         }
       }
+      movel = Movel.retirarEncaixesAusentes(movel);
       if (JSON.stringify(movel) !== JSON.stringify(hist.atual())) hist.aplicar(movel);
       if (sel !== null && !existe(movel, sel)) soltarSelecao();
       atualizar();
@@ -398,16 +399,21 @@
     function duplicar() {
       if (!hist || sel === null || typeof sel === 'string') return;
       const r = Movel.duplicar(hist.atual(), sel);
+      if (r.erro) return tentar({ ok: false, erro: r.erro });
       sel = r.id;
-      commit(r.movel);
+      tentar({ ok: true, movel: r.movel });
     }
     function apagar() {
       if (!hist || sel === null) return;
       const id = sel, lado = Paineis.ladoTamponado(id);
       const semLado = () => { const m = mudar(n => { n.tamponado[lado].ligado = false; }).movel; return Movel.redimensionar(m, m); };
+      const semPeca = () => {
+        const movel = Movel.apagar(hist.atual(), id);
+        return { ok: !movel.erro, movel, erro: movel.erro };
+      };
       const r = id === 'rodape' ? mudar(m => { m.rodape = null; })
         : lado ? semLado()
-        : { ok: true, movel: Movel.apagar(hist.atual(), id) };
+        : semPeca();
       if (r.ok) soltarSelecao();
       tentar(r);
     }
@@ -445,7 +451,7 @@
       const baixo = b.lado === 'esq' || b.lado === 'baixo';
       return (baixo ? b[eixo] <= r.caixa[eixo + '0'] + 60 : b[eixo] >= r.caixa[eixo + '1'] - 60) ? 'caixa' : null;
     }
-    function limparArraste() { previa = null; baseArraste = null; borda = null; guias = []; copiando = null; copiaEmCurso = null; arrastada = null; }
+    function limparArraste() { previa = null; baseArraste = null; borda = null; guias = []; copiando = null; copiaEmCurso = null; arrastada = null; erroArraste = null; }
     // larga o arraste sem aplicar nada
     function cancelarArraste() { limparArraste(); cartaoNaFrente(true); atualizar(); }
     const avisosDaCena = {
@@ -462,6 +468,7 @@
         const r = copiando ? Movel.copiarArrastando(baseArraste, id, copiando === 'todas', x, y, tolerancia, semIma)
           : Movel.mover(baseArraste, id, x, y, tolerancia, semIma);
         previa = copiando ? null : r.movel;
+        erroArraste = r.ok === false ? r.erro : null;
         copiaEmCurso = copiando ? r : null;
         guias = planoZ === undefined ? r.guias : r.guias.map(g => ({ ...g, z: planoZ }));
         cartaoNaFrente(false);
@@ -476,9 +483,10 @@
         desenhar();
       },
       aoSoltar() {
-        const movida = previa, b = borda, feita = copiaEmCurso;
+        const movida = previa, b = borda, feita = copiaEmCurso, erro = erroArraste;
         limparArraste();
         cartaoNaFrente(true);
+        if (erro) { aviso(erro); return atualizar(); }
         if (feita) {
           desarmar();
           if (!feita.ids.length) { aviso('A cópia ficaria em cima de outra peça.'); return atualizar(); }
