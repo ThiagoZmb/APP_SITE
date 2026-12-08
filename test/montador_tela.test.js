@@ -551,3 +551,50 @@ test('barra vertical: ferramenta escolhida vai à cena; órbita liga o 3D; vista
   assert.equal(log.ferr.at(-1), 'selecionar');
   assert.equal(t.no('mv-camada').hidden, false, 'o Esc só voltou à ferramenta, não fechou');
 });
+
+// ---------- medidas elásticas: abrir ajustado ao contorno e arrastar a casca ----------
+test('rascunho antigo com folga vazia abre ajustado e avisa', () => {
+  const m = M.novo({ altura: 800, largura: 1200, profundidade: 450, modelo: 'caixote' }).movel;
+  m.pecas[0].pos.mm = 36;
+  const t = tela({ guardado: { montador_movel_rascunho: M.serializar(m) } });
+  t.no('mv-abrir').disparar('click');
+  assert.equal(t.no('mv-msg').textContent, 'Medidas ajustadas ao contorno das peças: 1200 → 1164 de largura');
+  assert.equal(t.no('mv-titulo-medidas').textContent, 'A 800 × L 1164 × P 450');
+  assert.equal(t.rascunho().movel.largura, 1164);
+  // fechar e abrir de novo: o aviso não se repete
+  t.no('mv-fechar').disparar('click');
+  t.no('mv-abrir').disparar('click');
+  assert.equal(t.no('mv-msg').textContent, '');
+});
+test('rascunho sem folga abre sem aviso e sem mudança', () => {
+  const m = M.novo({ altura: 800, largura: 1200, profundidade: 450, modelo: 'caixote' }).movel;
+  const t = tela({ guardado: { montador_movel_rascunho: M.serializar(m) } });
+  t.no('mv-abrir').disparar('click');
+  assert.equal(t.no('mv-msg').textContent, '');
+  assert.equal(t.no('mv-titulo-medidas').textContent, 'A 800 × L 1200 × P 450');
+  assert.equal(t.no('mv-desfazer').disabled, true);
+});
+test('arrastar a lateral para fora: título com a largura nova durante o arraste e depois; um Ctrl+Z volta 800', () => {
+  const t = comCena();
+  t.criarMovel();
+  const antes = t.rascunho().movel;
+  t.cena.avisos.aoSelecionar(2);
+  t.cena.avisos.aoArrastar(2, 900, 600, true);
+  assert.equal(t.no('mv-titulo-medidas').textContent, 'A 1200 × L 909 × P 450', 'durante o arraste');
+  assert.equal(t.rascunho().movel.largura, 800, 'nada gravado antes de soltar');
+  t.cena.avisos.aoSoltar();
+  assert.equal(t.no('mv-titulo-medidas').textContent, 'A 1200 × L 909 × P 450', 'depois de soltar');
+  assert.equal(t.rascunho().movel.largura, 909);
+  t.tecla('z', { ctrlKey: true });
+  assert.equal(t.no('mv-titulo-medidas').textContent, 'A 1200 × L 800 × P 450');
+  assert.deepEqual(t.rascunho().movel.pecas, antes.pecas, 'medida e peças voltam juntas');
+  assert.equal(t.rascunho().movel.largura, 800);
+  assert.equal(t.no('mv-desfazer').disabled, true, 'um passo só');
+});
+test('Esc no meio do arraste que cresce a caixa volta o título', () => {
+  const t = comCena();
+  t.criarMovel();
+  t.cena.avisos.aoArrastar(2, 900, 600, true);
+  t.cena.avisos.aoCancelar();
+  assert.equal(t.no('mv-titulo-medidas').textContent, 'A 1200 × L 800 × P 450');
+});

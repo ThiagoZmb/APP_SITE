@@ -28,7 +28,8 @@
   const origemValida = o => !!o && Number.isInteger(o.id) && Number.isInteger(o.versao) && typeof o.nome === 'string' && typeof o.dados === 'string';
 
   // deps.api.enviar(metodo, caminho, corpo) -> { status, json }; deps.movel() = móvel em montagem ou null;
-  // deps.carregar(movel) = põe o móvel na tela como um passo do Desfazer
+  // deps.carregar(movel) -> string = põe o móvel na tela como um passo do Desfazer; devolve o aviso do ajuste ao
+  // contorno das peças ('' quando nada mudou)
   function ligar({ doc, armazem, deps, prefixo = 'mv', tipo = 'mdf', modulo = MODULO_MDF }) {
     const no = id => doc.getElementById(id);
     const Salvo = modulo; // daqui em diante, o módulo da instância (MovelSalvo ou EstruturaSalva)
@@ -259,8 +260,9 @@
         const movel = { ...lido, vinculo: novoVinculo() };
         origens.set(movel.vinculo, { id: s.id, versao: s.versao, nome: s.nome, podeAlterar: s.podeAlterar === true, dados: Salvo.texto(movel) });
         fechar();
-        deps.carregar(movel);
-        deps.avisar(`Cópia de “${s.nome}” aberta.`);
+        // a origem fica com o texto de antes do ajuste: móvel ajustado = mudança não salva
+        const extra = deps.carregar(movel);
+        deps.avisar(`Cópia de “${s.nome}” aberta.` + (typeof extra === 'string' && extra ? ' ' + extra : ''));
       }
 
       focar(busca);

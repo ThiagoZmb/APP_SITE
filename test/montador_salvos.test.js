@@ -170,3 +170,28 @@ test('a biblioteca não usa innerHTML nem mostra dinheiro; a página liga a API 
   const html = fs.readFileSync(path.join(__dirname, '..', 'orcamentos.html'), 'utf8');
   assert.match(html, /biblioteca: \{ enviar: enviarComStatus \}/);
 });
+
+test('abrir móvel com folga vazia: aviso "Cópia de “X” aberta. Medidas ajustadas..." e abrir outro em seguida pede confirmação', async () => {
+  const folga = movel();
+  folga.pecas[0].pos.mm = 36;
+  const perguntas = [];
+  const a = api({ respostas: { 'GET /moveis/3': { status: 200, json: { movel: { ...item(), dados: folga } } } } });
+  const t = tela({ biblioteca: a, confirmar: p => { perguntas.push(p); return true; } });
+  t.no('mv-abrir').disparar('click');
+  await abrirDe(t, 'mv-biblioteca-inicio');
+  await clicar(t, 'Abrir');
+  assert.equal(t.no('mv-msg').textContent, 'Cópia de “Balcão” aberta. Medidas ajustadas ao contorno das peças: 600 → 564 de largura');
+  assert.equal(t.rascunho().movel.largura, 564);
+  assert.equal(perguntas.length, 0);
+  await abrirDe(t, 'mv-biblioteca-abrir');
+  await clicar(t, 'Abrir');
+  assert.equal(perguntas.length, 1, 'o móvel ajustado tem mudanças não salvas');
+});
+
+test('abrir móvel sem folga: só o aviso de sempre', async () => {
+  const t = tela({ biblioteca: api() });
+  t.no('mv-abrir').disparar('click');
+  await abrirDe(t, 'mv-biblioteca-inicio');
+  await clicar(t, 'Abrir');
+  assert.equal(t.no('mv-msg').textContent, 'Cópia de “Balcão” aberta.');
+});

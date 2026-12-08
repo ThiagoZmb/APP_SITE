@@ -306,6 +306,7 @@
           return Movel.redimensionar(h, { altura: h.altura, largura: h.largura, profundidade: h.profundidade, [chave]: texto });
         });
       }
+      medidas.appendChild(elem('p', 'mv-dica', 'Ao mudar a medida total, as peças se ajustam na proporção.'));
       const dobradicas = secao(alvo, 'Dobradiças e folgas');
       ferragem(dobradicas, 'Dobradiça das portas', 'Tampagem das portas (mm)', DE_PORTA, m.ferragem, null, (n, v) => { n.ferragem = v; });
       ferragem(dobradicas, 'Montagem das gavetas', 'Tampagem das gavetas (mm)', DE_GAVETA, m.ferragemGaveta, null, (n, v) => { n.ferragemGaveta = v; });

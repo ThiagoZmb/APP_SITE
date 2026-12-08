@@ -148,3 +148,8 @@ test('painel e simulador sem innerHTML e sem dinheiro', () => {
     assert.doesNotMatch(fonte, /innerHTML|R\$|formatCurrency/, n);
   }
 });
+
+test('seção Medidas mostra a dica', () => {
+  const t = montar();
+  assert.ok(t.textos('mv-movel').includes('Ao mudar a medida total, as peças se ajustam na proporção.'));
+});

@@ -34,6 +34,8 @@
     const semMovimento = () => !!(raiz.matchMedia && raiz.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const proximoQuadro = deps.quadro || (raiz.requestAnimationFrame ? f => { if (semMovimento()) f(null); else raiz.requestAnimationFrame(f); } : null);
     let previa = null, baseArraste = null, borda = null, guias = [];
+    // aviso do ajuste do rascunho ao contorno das peças: aparece na primeira vez que a camada abre
+    let avisoAoAbrir = '';
     // armada: botão Copiar esperando o arraste ({ id, todas }); copiando/copiaEmCurso: o arraste de cópia
     let armada = null, copiando = null, copiaEmCurso = null, menuDe = null, arrastada = null;
     // fundo do desenho: preferência deste navegador
@@ -74,14 +76,21 @@
       feitosDe.set(de, envio.feitos());
       envio.restaurarFeitos(feitosDe.get(para) || []);
     }
-    // móvel vindo da biblioteca: um passo no Desfazer (sem móvel em montagem, começa um histórico)
-    function carregarMovel(movel) {
+    // móvel aberto (biblioteca ou rascunho) vem ajustado ao contorno das peças; se o ajuste falhar, abre como veio
+    function ajustado(movel) {
+      const a = Movel.ajustarAoContorno(movel);
+      return a.ok ? { movel: a.movel, texto: Movel.textoDoAjuste(a.mudou) } : { movel, texto: '' };
+    }
+    // móvel vindo da biblioteca: um passo no Desfazer (sem móvel em montagem, começa um histórico); devolve o aviso do ajuste
+    function carregarMovel(lido) {
+      const { movel, texto } = ajustado(lido);
       menu.fechar(); desarmar(); limparArraste(); cartaoNaFrente(true); fecharFrentes();
-      sel = null; ferramenta = 'peca'; recolhido = estreito(); aviso('');
+      sel = null; ferramenta = 'peca'; recolhido = estreito(); aviso(''); avisoAoAbrir = '';
       if (hist) { trocarFeitos(hist.atual().vinculo, movel.vinculo); hist.aplicar(movel); }
       else { envio.restaurarFeitos([]); hist = Movel.historico(movel); }
       atualizar(); salvar();
       if (cena && cena.zoom) cena.zoom(0);
+      return texto;
     }
 
     function salvar() {
@@ -335,13 +344,18 @@
       envio.definir(Frentes.agrupar(medidas), medidas.filter(f => f.erro).length);
     }
 
+    // o título acompanha o arraste (a casca arrastada para fora cresce o móvel)
+    function medidasNoTitulo() {
+      const m = hist && atual();
+      no('mv-titulo-medidas').textContent = m ? `A ${m.altura} × L ${m.largura} × P ${m.profundidade}` : '';
+    }
     function atualizar() {
       no('mv-inicio').hidden = !!hist;
       no('mv-corpo').hidden = !hist;
       no('mv-barra-acoes').hidden = !hist;
       const m = hist && hist.atual();
       if (m && sel !== null && Movel.bloqueada(m, sel)) soltarSelecao();
-      no('mv-titulo-medidas').textContent = m ? `A ${m.altura} × L ${m.largura} × P ${m.profundidade}` : '';
+      medidasNoTitulo();
       if (armada && armada.id !== sel) desarmar();
       if (menu.aberto() && menuDe !== sel) menu.fechar();
       no('mv-desfazer').disabled = !(hist && hist.podeDesfazer());
@@ -451,6 +465,7 @@
         copiaEmCurso = copiando ? r : null;
         guias = planoZ === undefined ? r.guias : r.guias.map(g => ({ ...g, z: planoZ }));
         cartaoNaFrente(false);
+        medidasNoTitulo();
         desenhar();
       },
       aoArrastarBorda(id, lado, x, y) {
@@ -503,7 +518,7 @@
     function abrir() {
       no('mv-camada').hidden = false;
       if (doc.body) doc.body.style.overflow = 'hidden';
-      aviso(''); no('mv-erro').textContent = '';
+      aviso(avisoAoAbrir); avisoAoAbrir = ''; no('mv-erro').textContent = '';
       if (!cena) {
         if (temWebgl()) {
           no('mv-quadro').replaceChildren();
@@ -652,7 +667,10 @@
     try { guardado = Movel.restaurar(armazem.getItem(CHAVE)); } catch (_) { guardado = null; }
     if (guardado) {
       if (typeof guardado.movel.vinculo !== 'string') guardado.movel.vinculo = Salvos.novoVinculo(); // rascunho anterior à biblioteca
-      hist = Movel.historico(guardado.movel); envio.restaurarFeitos(guardado.feitos);
+      const a = ajustado(guardado.movel);
+      hist = Movel.historico(a.movel); envio.restaurarFeitos(guardado.feitos);
+      // rascunho antigo (de antes das medidas elásticas) com folga vazia: já fica gravado ajustado
+      if (a.texto) { avisoAoAbrir = a.texto; salvar(); }
     }
     Biblioteca.ligar({ doc, deps: { inserir: tipo => inserir(tipo), soltar } });
     aplicarFundo();
