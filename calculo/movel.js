@@ -174,9 +174,13 @@
   }
 
   function encaixar(movel, chave, { tipo, folga: folgaInformada, canal = 8 } = {}) {
-    const lista = encontros(movel);
-    const encontro = lista.find(e => e.chave === chave);
+    const encontro = encontros(movel).find(e => e.chave === chave);
     if (!encontro) return falha('Este encaixe não existe mais.');
+    return encaixarNoEncontro(movel, encontro, tipo, folgaInformada, canal);
+  }
+
+  function encaixarNoEncontro(movel, encontro, tipo, folgaInformada, canal) {
+    const { chave } = encontro;
     const folga = folgaInformada === undefined ? (tipo === '45' ? encontro.atual.folga : 0) : folgaInformada;
     if (tipo !== '45' && (!Number.isInteger(folga) || folga < 0 || folga > 50)) return falha('Informe a folga em mm (número inteiro de 0 a 50).');
     const padraoSemFolga = tipo === encontro.padrao && folga === 0;
@@ -938,7 +942,7 @@
     };
   }
 
-  const serializar = (movel, feitos) => JSON.stringify({ versao: 1, movel, feitos: feitos || [] });
+  const serializar = (movel, feitos) => JSON.stringify({ versao: 1, movel: comEncaixesLimpos(movel), feitos: feitos || [] });
   const objeto = o => !!o && typeof o === 'object';
   const numeroOk = v => Number.isFinite(v);
   const refOk = v => v === 'caixa' || Number.isInteger(v);
@@ -951,6 +955,65 @@
     talvez(f.fixo, v => Number.isInteger(v) && v > 0 && v <= MEDIDA_MAX) && talvez(f.ferragem, ferragemOk) &&
     objeto(f.vao) && LADOS.every(l => refOk(f.vao[l])) && objeto(f.bordas) && LADOS.every(l => talvez(f.bordas[l], ferragemOk));
   const bloqueioOk = i => (Number.isInteger(i) && i > 0) || (typeof i === 'string' && /^(rodape|tamp-(esquerdo|direito|cima|baixo))$/.test(i));
+  const idEncaixeOk = id => /^[1-9]\d*$/.test(id) ? Number.isSafeInteger(Number(id)) : bloqueioOk(id);
+  function limparEncaixes(movel) {
+    if (!Array.isArray(movel.encaixes) || !movel.encaixes.length) return [];
+    const base = resolverBase(movel).blocos;
+    const ids = new Set(base.map(b => String(b.id)));
+    const porChave = new Map();
+    const limiteRegistros = 400;
+    const limitePorChave = 3;
+    for (const registro of movel.encaixes.slice(-limiteRegistros)) {
+      if (!objeto(registro)) continue;
+      const { chave, tipo, folga, canal } = registro;
+      if (typeof chave !== 'string' || !['a', 'b', '45', 'canal', 'sobreposto'].includes(tipo) ||
+          !Number.isInteger(folga) || folga < 0 || folga > 50 || (tipo === '45' && folga !== 0) ||
+          !Number.isSafeInteger(canal) || canal < 1) continue;
+      const [a, b, eixo, extra] = chave.split('|');
+      if (extra !== undefined || !['x', 'y', 'z'].includes(eixo) || a >= b ||
+          !idEncaixeOk(a) || !idEncaixeOk(b) || !ids.has(a) || !ids.has(b)) continue;
+      if (!porChave.has(chave)) porChave.set(chave, []);
+      const candidatos = porChave.get(chave);
+      candidatos.push({ chave, tipo, folga, canal });
+      if (candidatos.length > limitePorChave) candidatos.shift();
+    }
+
+    const aceitos = [];
+    const chavesAceitas = new Set();
+    // Cada passagem que progride aceita pelo menos uma chave pendente.
+    while (chavesAceitas.size < porChave.size) {
+      const antes = aceitos.length;
+      for (const [chave, candidatos] of porChave) {
+        if (chavesAceitas.has(chave)) continue;
+        for (let i = candidatos.length - 1; i >= 0; i--) {
+          const candidato = candidatos[i];
+          const tentativa = [...aceitos, candidato];
+          const resultado = Encaixes.resolverEncontros({ ...movel, encaixes: tentativa }, base);
+          if (resultado.erro) continue;
+          const aplicados = new Map([...resultado.contatos, ...resultado.cantos]
+            .map(({ encontro }) => [encontro.chave, encontro]));
+          if (!tentativa.every(({ chave, tipo, folga }) => {
+            const encontro = aplicados.get(chave);
+            return encontro?.tiposPossiveis.includes(tipo) && (tipo !== encontro.padrao || folga !== 0);
+          })) continue;
+          aceitos.push(candidato);
+          chavesAceitas.add(chave);
+          break;
+        }
+      }
+      if (aceitos.length === antes) break;
+    }
+    const vencedores = new Map(aceitos.map(registro => [registro.chave, registro]));
+    return [...porChave.keys()].filter(chave => vencedores.has(chave)).map(chave => vencedores.get(chave));
+  }
+
+  function comEncaixesLimpos(movel) {
+    if (!objeto(movel) || movel.encaixes === undefined) return movel;
+    if (Array.isArray(movel.encaixes)) return { ...movel, encaixes: limparEncaixes(movel) };
+    const { encaixes: descartados, ...limpo } = movel;
+    return limpo;
+  }
+
   function movelValido(m) {
     return objeto(m) && m.versao === 1 && [m.altura, m.largura, m.profundidade].every(v => Number.isInteger(v) && v > 0 && v <= MEDIDA_MAX) &&
       objeto(m.tamponado) && numeroOk(m.tamponado.recuo) && LADOS_TAMPONADO.every(l => objeto(m.tamponado[l]) && numeroOk(m.tamponado[l].espessura)) &&
@@ -963,13 +1026,14 @@
     try {
       const d = JSON.parse(texto);
       if (!objeto(d) || d.versao !== 1 || !movelValido(d.movel)) return null;
-      resolver(d.movel);
-      return { movel: d.movel, feitos: Array.isArray(d.feitos) ? d.feitos : [] };
+      const movel = comEncaixesLimpos(d.movel);
+      resolver(movel);
+      return { movel, feitos: Array.isArray(d.feitos) ? d.feitos : [] };
     } catch { return null; }
   }
 
   return {
     ESPESSURAS, FERRAGENS, MEDIDA_MAX, VERTICAIS, HORIZONTAIS, LADOS, eixoDe, eixoPilha, chaveVao, inteiro, caixaDe, faixaDe, peca, novo, resolver, junta, encaixar, encontros, retirarEncaixesAusentes,
-    vaoEm, ima, inserir, mover, eixosDoMover, prateleirasDoLado, copiarArrastando, bloqueada, bloquear, desbloquearTudo, folgas, afastar, editar, limitesDosBlocos, blocoLogico, redimensionar, ajustarAoContorno, textoDoAjuste, prender, apagar, duplicar, historico, serializar, restaurar
+    vaoEm, ima, inserir, mover, eixosDoMover, prateleirasDoLado, copiarArrastando, bloqueada, bloquear, desbloquearTudo, folgas, afastar, editar, limitesDosBlocos, blocoLogico, redimensionar, ajustarAoContorno, textoDoAjuste, prender, apagar, duplicar, historico, limparEncaixes, serializar, restaurar
   };
 });

@@ -195,3 +195,39 @@ test('abrir móvel sem folga: só o aviso de sempre', async () => {
   await clicar(t, 'Abrir');
   assert.equal(t.no('mv-msg').textContent, 'Cópia de “Balcão” aberta.');
 });
+
+test('rascunho com encaixe restaura o mesmo móvel e descarta registros inválidos', () => {
+  const original = movel();
+  const encontro = M.encontros(original).find(e => e.tiposPossiveis.includes('45'));
+  const resultado = M.encaixar(original, encontro.chave, { tipo: '45' });
+  assert.equal(resultado.ok, true, resultado.erro);
+  const comEncaixe = resultado.movel;
+  const feitos = [1];
+  assert.deepEqual(M.restaurar(M.serializar(comEncaixe, feitos)), { movel: comEncaixe, feitos });
+
+  const sujo = { ...comEncaixe, encaixes: [
+    { ...comEncaixe.encaixes[0], preco: 123 },
+    { ...comEncaixe.encaixes[0], tipo: 'inválido' },
+    { chave: '1|6|z', tipo: 'a', folga: 0, canal: 8 },
+    null
+  ] };
+  const textoSujo = JSON.stringify({ versao: 1, movel: sujo, feitos });
+  assert.deepEqual(M.restaurar(textoSujo), { movel: comEncaixe, feitos });
+  assert.equal(M.serializar(sujo, feitos), M.serializar(comEncaixe, feitos));
+});
+
+test('rascunho preserva o corte válido ao descartar meia-esquadria de espessuras diferentes', () => {
+  const original = M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'tamponado' }).movel;
+  original.tamponado.cima.espessura = 25;
+  const valido = M.encaixar(original, '1|3|x', { tipo: '45' });
+  assert.equal(valido.ok, true, valido.erro);
+  const sujo = { ...original, encaixes: [
+    ...valido.movel.encaixes,
+    { chave: 'tamp-cima|tamp-esquerdo|x', tipo: '45', folga: 0, canal: 8 }
+  ] };
+  const textoSujo = JSON.stringify({ versao: 1, movel: sujo, feitos: [] });
+  const restaurado = M.restaurar(textoSujo);
+  assert.deepEqual(restaurado.movel.encaixes, valido.movel.encaixes);
+  assert.deepEqual(M.resolver(restaurado.movel), M.resolver(valido.movel));
+  assert.equal(M.serializar(sujo), M.serializar(valido.movel));
+});

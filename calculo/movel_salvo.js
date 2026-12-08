@@ -56,6 +56,7 @@
     const existentes = new Set([...s.pecas, ...s.frentes].map(p => p.id));
     const bloqueadas = [...new Set(m.bloqueadas || [])].filter(i => typeof i === 'string' || existentes.has(i));
     if (bloqueadas.length) s.bloqueadas = bloqueadas;
+    if (Array.isArray(m.encaixes)) s.encaixes = Movel.limparEncaixes(m);
     return s;
   }
 
