@@ -87,6 +87,7 @@
     const abas = no(`${prefixo}-grupos`), pecas = no(`${prefixo}-pecas`), busca = no(`${prefixo}-pesquisa`);
     abas.replaceChildren(); pecas.replaceChildren();
     const blocos = [];
+    const encaixes = deps.encaixes && no('mv-encaixes');
     let ativa = catalogo.GRUPOS[0][0];
     // buscando, valem as peças de todas as abas; sem busca, só as da aba escolhida
     function mostrar() {
@@ -97,6 +98,19 @@
         g.aba.setAttribute('aria-pressed', String(!achados && g.nome === ativa));
       }
       no(`${prefixo}-pesquisa-vazio`).hidden = !achados || achados.length > 0;
+      if (encaixes) {
+        encaixes.hidden = !!achados || ativa !== 'Encaixes';
+        pecas.hidden = !encaixes.hidden;
+        abaEncaixes.setAttribute('aria-pressed', String(!encaixes.hidden));
+        if (encaixes.hidden) deps.encaixes.limpar();
+        else deps.encaixes.desenhar();
+      }
+    }
+    const abaEncaixes = encaixes && abas.appendChild(elem('button', 'mv-aba', 'Encaixes'));
+    if (abaEncaixes) {
+      abaEncaixes.type = 'button';
+      abaEncaixes.setAttribute('aria-controls', encaixes.id);
+      abaEncaixes.addEventListener('click', () => { ativa = 'Encaixes'; busca.value = ''; mostrar(); });
     }
     for (const [nome, tipos] of catalogo.GRUPOS) {
       const aba = abas.appendChild(elem('button', 'mv-aba', nome));

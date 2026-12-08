@@ -21,7 +21,7 @@
   const TITULOS = { peca: 'Propriedades', movel: 'Móvel', lista: 'Peças do móvel', aberturas: 'Aberturas' };
   // botão da lista de ferramentas de cada conteúdo
   const FERRAMENTAS = { peca: 'mv-ver-propriedades', movel: 'mv-ver-movel', lista: 'mv-ver-pecas', aberturas: 'mv-ver-aberturas' };
-  const SECOES_ABERTAS = ['Medidas', 'p:Dimensões', 'p:Cotas', 'p:Materiais / Área', 'p:Outras', 'r:Dimensões', 'r:Materiais / Área', 'r:Peças', 'r:Portas e gavetas'];
+  const SECOES_ABERTAS = ['Medidas', 'p:Dimensões', 'p:Cotas', 'p:Materiais / Área', 'p:Outras', 'p:Encaixes', 'r:Dimensões', 'r:Materiais / Área', 'r:Peças', 'r:Portas e gavetas'];
   const copia = o => JSON.parse(JSON.stringify(o));
   // 'tamp-<lado>' -> lado; outros ids -> null
   const ladoTamponado = id => String(id).startsWith('tamp-') ? String(id).slice(5) : null;
@@ -151,6 +151,7 @@
     function titulo(alvo, nome, i) {
       alvo.appendChild(elem('h4', '', nome));
       alvo.appendChild(elem('p', 'mv-dica', i.nome));
+      for (const corte of i.cortes || []) alvo.appendChild(elem('p', 'mv-medida', corte));
     }
 
     // ---------- a peça escolhida ----------
@@ -158,6 +159,35 @@
       const p = m.pecas.find(q => q.id === id);
       return p ? `${NOME_PECA[p.tipo]} nº ${id}` : 'Borda do móvel';
     };
+    const nomesSinteticos = {
+      'tamp-esquerdo': 'Tamponamento esq.', 'tamp-direito': 'Tamponamento dir.',
+      'tamp-cima': 'Tamponamento cima', 'tamp-baixo': 'Tamponamento baixo', rodape: 'Rodapé'
+    };
+    function linhasDeEncaixes(alvo, m, encontros) {
+      alvo.replaceChildren();
+      if (!encontros.length) alvo.appendChild(elem('p', 'mv-dica', 'Nenhum encontro.'));
+      for (const { chave, a, b, atual, tiposPossiveis } of encontros) {
+        const nomeA = nomesSinteticos[a] || Info.nomeDe(m, a), nomeB = nomesSinteticos[b] || Info.nomeDe(m, b);
+        const rotulos = { a: `${nomeA} passa`, b: `${nomeB} passa`, '45': 'Meia-esquadria 45°',
+          canal: 'Fundo em canal', sobreposto: 'Fundo sobreposto' };
+        const linha = alvo.appendChild(elem('div', 'mv-encaixe'));
+        linha.id = `${alvo.id}-${chave.replaceAll('|', '-')}`;
+        const nome = linha.appendChild(elem('span', 'mv-encaixe-par', `${nomeA} × ${nomeB}`));
+        nome.id = `${linha.id}-par`;
+        linha.setAttribute('role', 'group');
+        linha.setAttribute('aria-labelledby', nome.id);
+        linha.addEventListener('mouseenter', () => ctx.destacarEncaixe([a, b]));
+        linha.addEventListener('mouseleave', () => ctx.destacarEncaixe([]));
+        const editar = mudanca => Movel.encaixar(ctx.movel(), chave, { ...atual, ...mudanca });
+        escolha(linha, 'Tipo', tiposPossiveis.map(tipo => [tipo, rotulos[tipo]]), atual.tipo,
+          tipo => editar({ tipo, folga: tipo === '45' ? 0 : atual.folga }));
+        entrada(linha, 'Folga (mm)', atual.folga, v => editar({ folga: Movel.inteiro(v) })).disabled = atual.tipo === '45';
+        if (atual.tipo === 'canal') entrada(linha, 'Canal (mm)', atual.canal, v => editar({ canal: Movel.inteiro(v) }));
+      }
+    }
+    function encaixesDaPeca(alvo, m, id) {
+      linhasDeEncaixes(bloco(alvo, 'Encaixes'), m, Movel.encontros(m).filter(e => e.a === id || e.b === id));
+    }
     function propriedadesDaPeca(alvo, m, p) {
       const i = Info.peca(m, p.id);
       const eixo = Movel.eixoDe(p.tipo);
@@ -183,13 +213,7 @@
       if (eixo !== 'z') entrada(cotas, 'Recuo na frente (mm)', p.recuoFrente, editar('recuoFrente'));
       limites(cotas, i.limites);
       areas(bloco(alvo, 'Materiais / Área'), i);
-      if (p.tipo === 'tampo' || p.tipo === 'base') {
-        escolha(bloco(alvo, 'Outras'), 'Montagem', [['entre', 'Entre as laterais'], ['porCima', p.tipo === 'tampo' ? 'Por cima das laterais' : 'Por baixo das laterais']],
-          p.ini.ref === 'caixa' && p.fim.ref === 'caixa' ? 'porCima' : 'entre', v => {
-            const movel = Movel.junta(ctx.movel(), p.tipo, v);
-            return { ok: !movel.erro, movel, erro: movel.erro };
-          });
-      }
+      encaixesDaPeca(alvo, m, p.id);
       if (p.tipo === 'prateleira') marca(bloco(alvo, 'Outras'), 'Divide a frente', p.divideFrente, v => mudar(n => { n.pecas.find(q => q.id === p.id).divideFrente = v; }));
     }
     const textoDaAbertura = (m, id) => {
@@ -243,6 +267,7 @@
       const material = bloco(alvo, 'Materiais / Área');
       areas(material, i);
       campoCor(material, m, 'revestimento', 'Cor do revestimento e rodapé');
+      encaixesDaPeca(alvo, m, id);
       if (lado) {
         const outras = bloco(alvo, 'Outras');
         recuoDaCaixa(outras, m);
@@ -391,6 +416,10 @@
         configuracoes(m);
         lista(m);
         resumo(m);
+      },
+      encaixes() {
+        const m = ctx.movel();
+        linhasDeEncaixes(no('mv-encaixes'), m, Movel.encontros(m));
       },
       atualizarAbertura() { if (anguloAtual) anguloAtual.no.textContent = textoDaAbertura(ctx.movel(), anguloAtual.id); }
     };

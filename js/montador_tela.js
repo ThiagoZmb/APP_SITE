@@ -26,6 +26,12 @@
     const confirmar = deps.confirmar || (t => raiz.confirm(t));
     const depois = deps.depois || (f => raiz.setTimeout(f, 0));
     let hist = null, sel = null, cena = null, verCotas = true, vista = 'frente';
+    let encaixeDestacado = [];
+    function destacarEncaixe(ids) {
+      if (!ids.length && !encaixeDestacado.length) return;
+      encaixeDestacado = ids;
+      desenhar();
+    }
     // painel "Ferramentas – Propriedades": ferramenta escolhida ('peca' = propriedades) e se o conteúdo está recolhido
     const estreito = deps.estreito || (() => !!(raiz.matchMedia && raiz.matchMedia('(max-width: 899px)').matches));
     let ferramenta = 'peca', recolhido = estreito();
@@ -204,6 +210,7 @@
     const recolher = () => { recolhido = !recolhido; atualizar(); };
     const cartao = Paineis.ligar({ doc, ctx: {
       movel: () => hist.atual(), sel: () => sel, selecionar: id => selecionar(id, true), commit, tentar,
+      destacarEncaixe,
       apagar: () => apagar(),
       duplicar: () => duplicar(),
       copiavel, copiar: armar,
@@ -220,7 +227,9 @@
     function paineis() {
       if (!hist) return;
       const foco = doc.activeElement && doc.activeElement.id;
+      destacarEncaixe([]);
       cartao.desenhar(modoDoCartao());
+      if (!no('mv-encaixes').hidden) cartao.encaixes();
       simulador.desenhar();
       if (foco && /^mvc-/.test(foco)) { const n = doc.getElementById(foco); if (n && n.focus) n.focus(); }
     }
@@ -324,7 +333,8 @@
       areaLivre();
       // copiando: o móvel e a matriz ficam parados e só o fantasma anda
       const aberturas = aberturasDe(m), batendo = batidasDe(m).map(b => b.id);
-      const caixas = Cena.caixasDaCena(m, { aberturas, batendo, selecionado: copiaEmCurso ? null : sel, fantasmas: copiaEmCurso && copiaEmCurso.fantasmas });
+      const caixas = Cena.caixasDaCena(m, { aberturas, batendo, selecionado: copiaEmCurso ? null : sel,
+        destaques: encaixeDestacado, fantasmas: copiaEmCurso && copiaEmCurso.fantasmas });
       cena.desenhar(caixas, verCotas ? Cena.cotas(m, Object.keys(aberturas).map(Number)) : [], guias, frente, Frentes.medir(m), cotasVivas(m), Cena.eixos(m));
     }
     // cotas da peça: ao vivo enquanto se move ou copia; na peça parada e escolhida, clicáveis (com "Cotas" ligado)
@@ -545,6 +555,7 @@
       atualizar();
     }
     function fechar() {
+      encaixeDestacado = [];
       no('mv-camada').hidden = true;
       if (doc.body) doc.body.style.overflow = '';
       menu.fechar();
@@ -680,7 +691,8 @@
       // rascunho antigo (de antes das medidas elásticas) com folga vazia: já fica gravado ajustado
       if (a.texto) { avisoAoAbrir = a.texto; salvar(); }
     }
-    Biblioteca.ligar({ doc, deps: { inserir: tipo => inserir(tipo), soltar } });
+    Biblioteca.ligar({ doc, deps: { inserir: tipo => inserir(tipo), soltar,
+      encaixes: { desenhar: () => { if (hist) cartao.encaixes(); }, limpar: () => destacarEncaixe([]) } } });
     aplicarFundo();
     atualizar();
 

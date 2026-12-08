@@ -153,3 +153,36 @@ test('seção Medidas mostra a dica', () => {
   const t = montar();
   assert.ok(t.textos('mv-movel').includes('Ao mudar a medida total, as peças se ajustam na proporção.'));
 });
+
+test('Encaixes lista os oito encontros do caixote e as opções de cada um', () => {
+  const t = montar(novo());
+  t.botao('mv-grupos', 'Encaixes').disparar('click');
+  const lista = t.no('mv-encaixes');
+  assert.equal(lista.hidden, false);
+  const encontros = M.encontros(novo());
+  assert.equal(lista.children.length, 8);
+  for (const [i, linha] of lista.children.entries()) {
+    assert.deepEqual(linha.children.find(n => n.tag === 'label').children[1].children.map(n => n.value), encontros[i].tiposPossiveis);
+  }
+  assert.ok(t.textos('mv-encaixes').includes('Meia-esquadria 45°'));
+  assert.ok(t.textos('mv-encaixes').includes('Fundo em canal'));
+  const tipoDoFundo = lista.children[2].children.find(n => n.tag === 'label').children[1];
+  t.mudar(tipoDoFundo, 'canal');
+  assert.equal(t.achar('mv-encaixes', 'Canal (mm)').value, '8');
+  t.mudar(t.achar('mv-encaixes', 'Canal (mm)'), '10');
+  assert.equal(t.rascunho().movel.encaixes[0].canal, 10);
+});
+
+test('Propriedades mostra só os três encontros da lateral e substitui Montagem no tampo e na base', () => {
+  const t = montar(novo());
+  t.cena.avisos.aoSelecionar(1);
+  const secao = t.secao('mv-propriedades', 'Encaixes');
+  const linhas = secao.children.flatMap(n => [n, ...n.children]).filter(n => n.className === 'mv-encaixe');
+  assert.equal(linhas.length, 3);
+  assert.ok(linhas.every(linha => linha.children[0].textContent.includes('Lateral nº 1')));
+  for (const id of [3, 4]) {
+    t.cena.avisos.aoSelecionar(id);
+    t.secao('mv-propriedades', 'Encaixes');
+    assert.ok(!t.textos('mv-propriedades').includes('Montagem'));
+  }
+});

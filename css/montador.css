@@ -162,6 +162,13 @@ html body .mv-camada .mv-aba-salvos { border-color: var(--border-color); }
 html body .mv-camada .mv-pesquisa { flex: 0 1 240px; min-width: 0; min-height: 32px; height: 32px; margin: 0 0 0 auto; padding: 4px 10px; font: inherit; font-size: 13px; color: var(--text-dark); background: var(--bg); border: 1px solid var(--border-color); border-radius: 6px; }
 .mv-pecas { min-width: 0; display: flex; gap: 6px; min-height: 74px; overflow-x: auto; overflow-y: hidden; }
 .mv-grupo { display: flex; gap: 6px; padding-bottom: 2px; }
+#mv-encaixes { overflow: auto; max-height: 180px; min-width: 0; }
+#mv-encaixes:not([hidden]) { flex: 1; }
+.mv-encaixe { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 6px; align-items: end; padding: 6px; border-radius: 6px; }
+.mv-encaixe:hover, .mv-encaixe:focus-within { background: var(--surface-2); }
+.mv-encaixe-par { grid-column: 1 / -1; font-size: 13px; font-weight: 600; }
+.mv-encaixe .mv-campo:last-child:nth-child(4) { grid-column: 2; }
+html body .mv-camada .mv-encaixe .mv-campo { margin-bottom: 0; min-width: 0; }
 /* touch-action pan-x: a faixa rola de lado com o dedo e puxar a peça para o desenho chega ao código */
 html body .mv-camada .mv-peca { touch-action: pan-x; flex: 0 0 auto; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; width: 92px; height: 72px; padding: 4px; cursor: grab; text-align: center; font-size: 10.5px; font-weight: 600; line-height: 1.15; color: var(--text-mid); background: var(--surface-2); border: 1px solid var(--border-color); border-radius: 8px; }
 html body .mv-camada .mv-peca:hover { color: var(--text-dark); border-color: var(--primary-color); }
@@ -264,6 +271,8 @@ html body .mv-camada .mvs-inicio { grid-column: 1 / -1; justify-self: center; mi
   .mv-biblioteca { flex: 0 0 188px; width: 188px; min-height: 0; padding: 8px; gap: 8px; border-bottom: 0; border-right: 1px solid var(--border-color); overflow: hidden; background: var(--bg); }
   .mv-faixa-topo { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 6px; }
   .mv-grupos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; background: var(--surface-2); border-radius: 6px; }
+  #mv-grupos { grid-template-columns: repeat(2, 1fr); }
+  #mv-encaixes { max-height: none; min-height: 0; }
   html body .mv-camada .mv-aba { min-height: 26px; padding: 0 4px; font-size: 11.5px; text-align: center; }
   html body .mv-camada .mv-aba-salvos { border-color: var(--border-color); }
   html body .mv-camada .mv-pesquisa { flex: none; width: 100%; min-height: 28px; height: 28px; margin: 0; font-size: 12.5px; }

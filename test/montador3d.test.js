@@ -188,3 +188,45 @@ test('fantasma da cópia: caixas semitransparentes a mais, que não se pegam; o 
   assert.ok(f[0].fantasma && f[0].opacidade > 0 && f[0].opacidade < 1 && !f[0].selecionada);
   assert.equal(C.pegar(com, 400, f[0].y, 2).tipo, 'fundo');
 });
+
+test('as duas caixas com corte de 45° geram formas com a mesma face inclinada', () => {
+  const m = novo('caixote', 1200, 800);
+  const r = M.encaixar(m, '1|3|x', { tipo: '45', folga: 0 });
+  assert.ok(r.ok, r.erro);
+  const caixas = C.caixasDaCena(r.movel);
+  const [lateral, tampo] = [1, 3].map(id => caixas.find(c => c.id === id));
+  for (const caixa of [lateral, tampo]) {
+    assert.ok(caixa.forma);
+    const pontos = C.arestasDaForma(caixa.forma);
+    const face = new Set();
+    for (let i = 0; i < pontos.length; i += 3) {
+      const x = caixa.x + pontos[i], y = caixa.y + pontos[i + 1], z = caixa.z + pontos[i + 2];
+      if (y === 1200 - x && x <= 18) face.add(`${x},${y},${z}`);
+    }
+    assert.deepEqual([...face].sort(), ['0,1200,0', '0,1200,450', '18,1182,0', '18,1182,450']);
+  }
+  assert.equal(caixas.find(c => c.id === 2).forma, undefined);
+});
+
+test('o tampo recuado deixa os 100 mm dianteiros da lateral com espessura inteira', () => {
+  const recuado = M.editar(novo('caixote', 1200, 800), 3, 'recuoFrente', 100);
+  assert.ok(recuado.ok);
+  const r = M.encaixar(recuado.movel, '1|3|x', { tipo: '45', folga: 0 });
+  assert.ok(r.ok, r.erro);
+  const caixas = C.caixasDaCena(r.movel);
+  // a peça pode vir em fatias (chanfro só onde o tampo encontra a lateral): junta os cantos de todas
+  const cantosDoTopo = id => {
+    const cantos = new Set();
+    for (const c of caixas.filter(caixa => caixa.id === id)) {
+      const arestas = C.arestasDaForma(c.forma || { vertices: [0, 1, 2, 3, 4, 5, 6, 7].map(i => [
+        (i & 1 ? 1 : -1) * c.w / 2, (i & 2 ? 1 : -1) * c.h / 2, (i & 4 ? 1 : -1) * c.d / 2]) });
+      for (let i = 0; i < arestas.length; i += 3) {
+        const x = c.x + arestas[i], y = c.y + arestas[i + 1], z = c.z + arestas[i + 2];
+        if (x === 18 && y >= 1182) cantos.add(`${y},${z}`);
+      }
+    }
+    return [...cantos].sort();
+  };
+  assert.deepEqual(cantosDoTopo(1), ['1182,0', '1182,350', '1200,350', '1200,450']);
+  assert.deepEqual(cantosDoTopo(3), ['1182,0', '1182,350']);
+});

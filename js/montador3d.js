@@ -37,14 +37,74 @@
   const escurecer = (hex, f) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
   const misturar = (a, b, f) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - f) + parseInt(b.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
 
+  const EIXOS = ['x', 'y', 'z'];
+  const FACES_CAIXA = [[0, 4, 6, 2], [1, 3, 7, 5], [0, 1, 5, 4], [2, 6, 7, 3], [0, 2, 3, 1], [4, 5, 7, 6]];
+  function eixoDaChapa(b) {
+    if (b.tipo === 'rodape') return 'y';
+    if (b.tipo === 'tamponamento') return b.id === 'tamp-cima' || b.id === 'tamp-baixo' ? 'y' : 'x';
+    return Movel.eixoDe(b.tipo);
+  }
+  // a outra chapa do canto em 45° na face `face` de b (sobreposta a b nos três eixos), ou undefined
+  function outraDoCanto(b, face, blocosChanfrados, paresChanfrados) {
+    const normal = eixoDaChapa(b), eixo = face[0];
+    return blocosChanfrados.find(p => p.id !== b.id && eixoDaChapa(p) === eixo &&
+      paresChanfrados.has([String(b.id), String(p.id)].sort().join('|')) &&
+      p[face] === b[face] && EIXOS.every(e => Math.min(b[e + '1'], p[e + '1']) > Math.max(b[e + '0'], p[e + '0'])) &&
+      [0, 1].some(lado => p.cortes[normal + lado] === '45' && p[normal + lado] === b[normal + lado]));
+  }
+  // o chanfro só vale onde as duas chapas se encontram: corta b em fatias no terceiro eixo, nos limites de cada encontro
+  function fatiasDoChanfro(b, blocosChanfrados, paresChanfrados) {
+    let fatias = [b];
+    const normal = eixoDaChapa(b);
+    for (const [face, corte] of Object.entries(b.cortes || {})) {
+      if (corte !== '45') continue;
+      const outro = outraDoCanto(b, face, blocosChanfrados, paresChanfrados);
+      if (!outro) continue;
+      const terceiro = EIXOS.find(e => e !== normal && e !== face[0]);
+      const limites = [Math.max(b[terceiro + '0'], outro[terceiro + '0']), Math.min(b[terceiro + '1'], outro[terceiro + '1'])];
+      for (const corteEm of limites) {
+        fatias = fatias.flatMap(f => f[terceiro + '0'] < corteEm && corteEm < f[terceiro + '1']
+          ? [{ ...f, [terceiro + '1']: corteEm }, { ...f, [terceiro + '0']: corteEm }] : [f]);
+      }
+    }
+    return fatias;
+  }
+  function formaDoMdf(b, blocosChanfrados, paresChanfrados) {
+    if (!b.cortes) return {};
+    const normal = eixoDaChapa(b), espessura = b[normal + '1'] - b[normal + '0'];
+    // A face cortada da outra chapa indica de que lado fica a aresta externa do canto.
+    const chanfrar = Object.entries(b.cortes).flatMap(([face, corte]) => {
+      if (corte !== '45') return [];
+      const eixo = face[0];
+      const outro = outraDoCanto(b, face, blocosChanfrados, paresChanfrados);
+      if (!outro) return [];
+      const externa = outro.cortes[normal + '0'] === '45' && outro[normal + '0'] === b[normal + '0'] ? 0 : 1;
+      return [{ eixo, lado: Number(face[1]), externa }];
+    });
+    if (!chanfrar.length) return {};
+    const vertices = Array.from({ length: 8 }, (_, i) => {
+      const lados = Object.fromEntries(EIXOS.map((eixo, indice) => [eixo, (i >> indice) & 1]));
+      const v = Object.fromEntries(EIXOS.map(eixo => [eixo, lados[eixo] ? (b[eixo + '1'] - b[eixo + '0']) / 2 : (b[eixo + '0'] - b[eixo + '1']) / 2]));
+      for (const { eixo, lado, externa } of chanfrar) {
+        if (lados[eixo] === lado && lados[normal] !== externa) v[eixo] += lado ? -espessura : espessura;
+      }
+      return EIXOS.map(eixo => v[eixo]);
+    });
+    return { forma: { vertices } };
+  }
+
   // abertas = todas as frentes abertas; aberturas = { id: fração de 0 a 1 }; batendo = ids das que se encontram abertas
-  function caixasDaCena(movel, { abertas, aberturas, batendo, selecionado, fantasmas } = {}) {
+  function caixasDaCena(movel, { abertas, aberturas, batendo, selecionado, fantasmas, destaques = [] } = {}) {
     const r = Movel.resolver(movel), cores = { ...CORES, ...(movel.cores || {}) }, saida = [];
-    for (const b of r.blocos) {
+    const blocosChanfrados = r.blocos.filter(b => b.cortes);
+    const paresChanfrados = new Set((movel.encaixes || []).filter(e => e.tipo === '45').map(e => e.chave.slice(0, -2)));
+    for (const b of r.blocos.flatMap(q => q.cortes ? fatiasDoChanfro(q, blocosChanfrados, paresChanfrados) : [q])) {
       const divisao = b.tipo === 'divisaoV' || b.tipo === 'divisaoH';
       const fora = b.tipo === 'tamponamento' || b.tipo === 'rodape';
       const cor = divisao ? CORES.divisao : fora ? cores.revestimento : cores.interior;
       const marca = b.id === selecionado ? { selecionada: true } : {};
+      if (destaques.includes(b.id)) marca.destacada = true;
+      if (b.cortes) Object.assign(marca, formaDoMdf(b, blocosChanfrados, paresChanfrados));
       if (b.tipo === 'fundo') { saida.push(caixa(b, { cor: escurecer(cor, 0.86), ...marca })); continue; }
       if (divisao) {
         const eixo = b.tipo === 'divisaoV' ? 'x' : 'y';
@@ -222,6 +282,10 @@
   // `triangular(contorno, buracos)` como em montarMalhaPeca. Sem Desenho3D carregado: null (fica a caixa de sempre).
   const CRUZADOS = { x: ['z', 'y'], y: ['z', 'x'], z: ['x', 'y'] };
   function malhaDaForma(forma, triangular) {
+    if (forma?.vertices) {
+      const posicoes = FACES_CAIXA.flatMap(([a, b, c, d]) => [a, b, c, a, c, d].flatMap(i => forma.vertices[i]));
+      return { posicoes };
+    }
     const D = typeof module === 'object' && module.exports ? require('./desenho3d.js') : raiz.Desenho3D;
     if (!D || !forma || !CRUZADOS[forma.eixo]) return null;
     const L = forma.comprimento, p = forma.pontas || {};
@@ -249,6 +313,10 @@
   // longo da barra só nos cantos vivos do contorno (virada >= LIMIAR_CANTO). Sem triangulação: nunca há diagonais.
   const LIMIAR_CANTO = 25; // graus
   function arestasDaForma(forma) {
+    if (forma?.vertices) return FACES_CAIXA.flatMap(face => face.flatMap((a, i) => {
+      const b = face[(i + 1) % face.length];
+      return a < b ? [...forma.vertices[a], ...forma.vertices[b]] : [];
+    }));
     if (!forma || !CRUZADOS[forma.eixo] || !Array.isArray(forma.contorno) || forma.contorno.length < 3) return [];
     const L = forma.comprimento, p = forma.pontas || {};
     const recuo = (pt, q) => pt ? pt.sinal * (q[pt.eixo === 'u' ? 0 : 1] - pt.base) : 0;
@@ -418,18 +486,20 @@
       const triangular = (cont, bur) => T.ShapeUtils.triangulateShape(cont.map(pt), bur.map(b => b.map(pt)));
       for (const cx of c.caixas) {
         // barra da estrutura: o perfil extrudado; sem forma ou sem Desenho3D, a caixa de sempre
-        const perfil = cx.forma && raiz.Desenho3D ? malhaDaForma(cx.forma, triangular) : null;
+        const perfil = cx.forma ? malhaDaForma(cx.forma, triangular) : null;
+        const aluminio = perfil && !cx.forma.vertices;
         let geom;
         if (perfil) {
           geom = new T.BufferGeometry();
           geom.setAttribute('position', new T.Float32BufferAttribute(perfil.posicoes, 3));
-          geom.setAttribute('normal', new T.Float32BufferAttribute(perfil.normais, 3));
+          if (perfil.normais) geom.setAttribute('normal', new T.Float32BufferAttribute(perfil.normais, 3));
+          else geom.computeVertexNormals();
         } else geom = new T.BoxGeometry(Math.max(cx.w, 0.5), Math.max(cx.h, 0.5), Math.max(cx.d, 0.5));
         if (cx.fantasma) { colocar(T, fantasma(T, geom, cx), cx); continue; }
         const clara = cx.opacidade !== undefined;
         // bloqueada: cor acinzentada e arestas tracejadas, sem esconder a peça
-        const cor = cx.bloqueada ? misturar(cx.cor, CORES.bloqueada, 0.45) : cx.cor;
-        const mat = new T.MeshStandardMaterial({ color: new T.Color(cor), roughness: cx.tipo === 'frente' ? 0.45 : perfil ? 0.5 : 0.75, metalness: cx.tipo === 'frente' ? 0.4 : perfil ? 0.15 : 0, transparent: clara, opacity: clara ? cx.opacidade : 1, depthWrite: !clara });
+        const cor = cx.destacada ? misturar(cx.cor, CORES.guia, 0.65) : cx.bloqueada ? misturar(cx.cor, CORES.bloqueada, 0.45) : cx.cor;
+        const mat = new T.MeshStandardMaterial({ color: new T.Color(cor), roughness: cx.tipo === 'frente' ? 0.45 : aluminio ? 0.5 : 0.75, metalness: cx.tipo === 'frente' ? 0.4 : aluminio ? 0.15 : 0, transparent: clara, opacity: clara ? cx.opacidade : 1, depthWrite: !clara });
         // barra da estrutura escolhida: material e arestas não mudam (alumínio continua alumínio); o destaque é o contorno laranja afastado
         const malha = new T.Mesh(geom, mat);
         // barra da estrutura: só as arestas de verdade (contorno nas pontas e cantos vivos ao longo), sem diagonais

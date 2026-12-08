@@ -344,7 +344,7 @@ test('duplicar lateral sobreposta avisa e preserva seleção, rascunho e histór
   assert.equal(t.no('mv-desfazer').disabled, true);
   assert.ok(t.textos('mv-propriedades').includes('Lateral'));
 });
-test('apagar e mudar Montagem recusados avisam sem gravar nem limpar a seleção', () => {
+test('apagar e encaixar recusados avisam sem gravar nem limpar a seleção', () => {
   const base = M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'caixote' }).movel;
   const { movel } = M.inserir(base, 'divisoria', 50, 600);
   movel.pecas[0].pos.mm = 100;
@@ -358,16 +358,16 @@ test('apagar e mudar Montagem recusados avisam sem gravar nem limpar a seleção
 
   assert.equal(t.no('mv-desfazer').disabled, true);
 
-  const comPrateleira = M.inserir(base, 'prateleira', 27, 18).movel;
-  comPrateleira.pecas[3].pos.mm = 50;
-  const montagem = comCena({ montador_movel_rascunho: M.serializar(comPrateleira) });
-  montagem.no('mv-abrir').disparar('click');
-  montagem.cena.clicar(4);
-  montagem.mudar(montagem.achar('mv-propriedades', 'Montagem'), 'porCima');
-  assert.match(montagem.no('mv-msg').textContent, /peça nº 6 ficaria fora do móvel/);
-  assert.equal(montagem.achar('mv-propriedades', 'Montagem').value, 'entre');
-  assert.deepEqual(montagem.rascunho().movel, comPrateleira);
-  assert.equal(montagem.no('mv-desfazer').disabled, true);
+  base.pecas.find(p => p.id === 4).espessura = 15;
+  const encaixe = comCena({ montador_movel_rascunho: M.serializar(base) });
+  encaixe.no('mv-abrir').disparar('click');
+  encaixe.cena.clicar(4);
+  encaixe.mudar(encaixe.achar('mv-propriedades', 'Tipo'), '45');
+  assert.equal(encaixe.no('mv-msg').textContent, 'Meia-esquadria só em canto, com as duas chapas da mesma espessura.');
+  assert.ok(encaixe.textos('mv-propriedades').includes('Base'));
+  assert.equal(encaixe.achar('mv-propriedades', 'Tipo').value, 'a');
+  assert.deepEqual(encaixe.rascunho().movel, base);
+  assert.equal(encaixe.no('mv-desfazer').disabled, true);
 });
 test('bloqueada: o botão direito nela abre só o menu do vazio (Desbloquear tudo); a mensagem não manda usar o botão direito', () => {
   const t = comCena();
@@ -728,4 +728,42 @@ test('recuar o rodapé até perder o contato descarta a folga antes de recriar o
   assert.deepEqual(afastado.encaixes, []);
   recuar('50');
   assert.equal(M.encontros(t.rascunho().movel).find(e => e.chave === chave).atual.folga, 0);
+});
+
+test('alterar encaixes grava e redesenha, zera a folga no 45° e permite desfazer em um passo', () => {
+  const t = comCena();
+  t.criarMovel();
+  t.botao('mv-grupos', 'Encaixes').disparar('click');
+  const antes = t.cena.caixas;
+  t.mudar(t.achar('mv-encaixes', 'Folga (mm)'), '2');
+  assert.equal(t.rascunho().movel.encaixes[0].folga, 2);
+  assert.notDeepEqual(t.cena.caixas, antes);
+  t.mudar(t.achar('mv-encaixes', 'Tipo'), '45');
+  assert.deepEqual(t.rascunho().movel.encaixes[0], { chave: '1|3|x', tipo: '45', folga: 0, canal: 8 });
+  assert.equal(t.achar('mv-encaixes', 'Folga (mm)').disabled, true);
+  assert.ok(t.cena.caixas.some(c => c.forma));
+  t.cena.clicar(1);
+  assert.ok(t.textos('mv-propriedades').includes('Corte 45° em cima'));
+  t.no('mv-desfazer').disparar('click');
+  assert.equal(t.achar('mv-encaixes', 'Folga (mm)').value, '2');
+  t.mudar(t.achar('mv-encaixes', 'Folga (mm)'), '51');
+  assert.match(t.no('mv-msg').textContent, /folga/i);
+  assert.equal(t.achar('mv-encaixes', 'Folga (mm)').value, '2');
+});
+
+test('passar o mouse no encontro destaca ambos os ids e preserva a seleção', () => {
+  const t = comCena();
+  t.criarMovel();
+  t.cena.clicar(2);
+  t.botao('mv-grupos', 'Encaixes').disparar('click');
+  const linha = t.no('mv-encaixes').children[0];
+  linha.disparar('mouseenter');
+  assert.deepEqual(t.cena.caixas.filter(c => c.destacada).map(c => c.id), [1, 3]);
+  assert.deepEqual(t.cena.caixas.filter(c => c.selecionada).map(c => c.id), [2]);
+  linha.disparar('mouseleave');
+  assert.ok(t.cena.caixas.every(c => !c.destacada));
+  linha.disparar('mouseenter');
+  t.botao('mv-grupos', 'Caixa').disparar('click');
+  assert.equal(t.no('mv-encaixes').hidden, true);
+  assert.ok(t.cena.caixas.every(c => !c.destacada));
 });
