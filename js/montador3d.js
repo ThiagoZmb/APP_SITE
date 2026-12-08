@@ -311,10 +311,11 @@
       return s;
     }
 
-    function linha(T, pontos, cor, tracejada, traco = 30) {
+    function linha(T, pontos, cor, tracejada, traco = 30, opacidade = 1) {
       const geom = new T.BufferGeometry().setFromPoints(pontos.map(p => new T.Vector3(p.x, p.y, p.z)));
-      const mat = tracejada ? new T.LineDashedMaterial({ color: cor, dashSize: traco, gapSize: traco * 0.6, depthTest: false })
-        : new T.LineBasicMaterial({ color: cor, depthTest: false });
+      const transparencia = opacidade < 1 ? { transparent: true, opacity: opacidade } : {};
+      const mat = tracejada ? new T.LineDashedMaterial({ color: cor, dashSize: traco, gapSize: traco * 0.6, depthTest: false, ...transparencia })
+        : new T.LineBasicMaterial({ color: cor, depthTest: false, ...transparencia });
       const l = new T.Line(geom, mat);
       if (tracejada) l.computeLineDistances();
       l.renderOrder = 9;
@@ -443,7 +444,7 @@
       for (const e of c.eixos) {
         // em pedaços: na perspectiva a ponta fica atrás da câmera e um traço único de 30 m não era desenhado
         const pontos = Array.from({ length: 101 }, (_, i) => ({ x: e.de.x + (e.ate.x - e.de.x) * i / 100, y: e.de.y + (e.ate.y - e.de.y) * i / 100, z: e.de.z + (e.ate.z - e.de.z) * i / 100 }));
-        const l = linha(T, pontos, e.cor, e.tracejada, 7 * mmPorPx);
+        const l = linha(T, pontos, e.cor, e.tracejada, 7 * mmPorPx, 0.5);
         l.renderOrder = 6;
         c.grupo.add(l);
       }
