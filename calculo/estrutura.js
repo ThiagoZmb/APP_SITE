@@ -539,6 +539,64 @@
     return { ok: true, estrutura: m };
   }
 
+  // ======================================================================
+  // Medidas elásticas: a caixa (A × L × P) segue o contorno das barras com medida.
+  // ======================================================================
+  const MEDIDA_DO_EIXO = { x: 'largura', y: 'altura', z: 'profundidade' };
+
+  // a face `lado` ('inicio' | 'fim') do eixo anda d mm (negativo = encolhe); MUDA `m`. As barras que não correm nesse
+  // eixo e estão ancoradas naquele lado com mm ≠ 0 ficam paradas na tela; as encostadas (mm 0) vão junto com a face;
+  // as pontas presas à caixa ou a essas barras esticam sozinhas no resolver
+  function crescerNaFace(m, eixo, lado, d) {
+    m[MEDIDA_DO_EIXO[eixo]] += d;
+    for (const b of m.barras) {
+      const p = b.eixo !== eixo && b.pos && b.pos[eixo];
+      if (p && p.de === lado && p.mm !== 0) p.mm += d;
+    }
+  }
+
+  // [menor, maior] das barras com medida no eixo; null quando as barras não fecham o eixo: fecha se alguma corre ao
+  // longo dele, ou se há duas atravessadas que não se sobrepõem nele (uma travessa sozinha, ou duas no mesmo nível,
+  // não decidem a medida; a caixa fica)
+  function contornoDasBarras(r, eixo) {
+    const com = r.barras.filter(temMedida);
+    if (!com.length) return null;
+    const lo = Math.min(...com.map(q => q[eixo + '0'])), hi = Math.max(...com.map(q => q[eixo + '1']));
+    const atravessadas = com.filter(q => q.eixo !== eixo);
+    const fecha = com.some(q => q.eixo === eixo) ||
+      Math.max(...atravessadas.map(q => q[eixo + '0'])) >= Math.min(...atravessadas.map(q => q[eixo + '1']));
+    return fecha ? [lo, hi] : null;
+  }
+
+  const comErro = (est, secaoDe) => resolver(est, secaoDe).barras.filter(q => q.erro);
+  // a caixa passa a ser o contorno das barras nos três eixos. Arredonda para fora (o comprimento fixo vai a 0,1 mm),
+  // para nenhuma barra sobrar fora da caixa. Recusa sem mudar nada se passar de MEDIDA_MAX ou se criar pendência nova.
+  function ajustarAoContorno(est, secaoDe) {
+    const m = copia(est);
+    for (const eixo of EIXOS) {
+      for (let passada = 0; passada < 3; passada++) {
+        const c = contornoDasBarras(resolver(m, secaoDe), eixo);
+        if (!c) break;
+        const dec = v => Math.round(v * 10) / 10;
+        const d0 = -Math.floor(dec(c[0])), d1 = Math.ceil(dec(c[1])) - m[MEDIDA_DO_EIXO[eixo]];
+        if (!d0 && !d1) break;
+        if (d1) crescerNaFace(m, eixo, 'fim', d1);
+        if (d0) crescerNaFace(m, eixo, 'inicio', d0);
+      }
+    }
+    const campos = ['altura', 'largura', 'profundidade'];
+    if (campos.some(c => m[c] > MEDIDA_MAX)) return falha(`A estrutura passaria de ${MEDIDA_MAX} mm.`);
+    if (campos.some(c => !(m[c] >= 1))) return falha('A estrutura ficaria pequena demais para as barras.');
+    const antes = new Set(comErro(est, secaoDe).map(q => q.id));
+    const nova = comErro(m, secaoDe).find(q => !antes.has(q.id));
+    if (nova) {
+      const texto = nova.x0 === null ? 'ficaria sem medida' : !(nova.corte > 0) ? 'ficaria sem comprimento' : 'ficaria fora da estrutura';
+      return falha(`A estrutura não se ajusta ao contorno: a barra nº ${nova.id} ${texto}.`);
+    }
+    const mudou = campos.filter(c => m[c] !== est[c]).map(c => ({ campo: c, de: est[c], para: m[c] }));
+    return { ok: true, estrutura: m, mudou };
+  }
+
   // cotas: da barra até a vizinha paralela de cada lado, no eixo em que ela anda (profundidade: x)
   function folgas(est, id, secaoDe) {
     const b = barraDe(est, id);
@@ -616,7 +674,7 @@
     MEDIDA_MAX, LIGACOES, GIROS, CRUZADOS, EIXOS,
     inteiro, decimalMm, comprimentoFixo, novo, secaoDaBarra, secaoOrientada, resolver,
     inserirBarra, mover, moverNoEixo, eixosDoMover, copiarArrastando, copiarNoEixo, duplicar, apagar, girar, virar, trocarProduto, digitarSecao, mudarLigacao, definirComprimento,
-    redimensionar, bloquear, bloqueada, desbloquearTudo, folgas, afastar, serializar, restaurar,
+    redimensionar, ajustarAoContorno, bloquear, bloqueada, desbloquearTudo, folgas, afastar, serializar, restaurar,
     // reaproveitados do montador de móveis
     historico: Movel && Movel.historico, ima
   };
