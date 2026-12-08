@@ -146,6 +146,86 @@
     function auth() {
         try { return JSON.parse(localStorage.getItem('auth') || 'null'); } catch { return null; }
     }
+    // Lista leve de clientes compartilhada pelas páginas nesta aba. Só nomes e códigos ficam no cache.
+    const CLIENTES_CACHE = 'clientes-lista-v1', CLIENTES_CACHE_TTL = 10 * 60 * 1000;
+    let clientesMemoria = null, clientesCarregando = null, clientesVersao = 0;
+    const chaveDaSessao = () => {
+        const a = auth(), acesso = a?.acesso || {};
+        const escopo = JSON.stringify([...(acesso.estados || [])].sort()) + '|' + JSON.stringify([...(acesso.permissoes || [])].sort());
+        const texto = String(a?.token || '') + '|' + escopo;
+        let h = 2166136261;
+        for (let i = 0; i < texto.length; i++) { h ^= texto.charCodeAt(i); h = Math.imul(h, 16777619); }
+        return (h >>> 0).toString(36);
+    };
+    function lerClientesCache() {
+        const sessao = chaveDaSessao();
+        if (!sessao) return null;
+        try {
+            const salvo = JSON.parse(sessionStorage.getItem(CLIENTES_CACHE) || 'null');
+            if (!salvo || salvo.sessao !== sessao || !Array.isArray(salvo.lista)) {
+                sessionStorage.removeItem(CLIENTES_CACHE); return null;
+            }
+            clientesMemoria = salvo;
+            return salvo;
+        } catch { return null; }
+    }
+    function gravarClientesCache(lista) {
+        const salvo = { sessao: chaveDaSessao(), atualizado: Date.now(), lista: (Array.isArray(lista) ? lista : []).map(c => ({
+            codigo: c.codigo, razaoSocial: c.razaoSocial, fantasia: c.fantasia || '', estado: c.estado || ''
+        })) };
+        clientesMemoria = salvo;
+        try { sessionStorage.setItem(CLIENTES_CACHE, JSON.stringify(salvo)); } catch { /* indisponibilidade de armazenamento não bloqueia a tela */ }
+        return salvo.lista;
+    }
+    async function carregarListaClientes() {
+        const a = auth();
+        if (!a?.token) return [];
+        if (clientesCarregando?.versao === clientesVersao) return clientesCarregando.promessa;
+        const sessao = chaveDaSessao();
+        const versao = clientesVersao;
+        const promessa = fetch(API + '/clientes/lista', { headers: { Authorization: 'Bearer ' + a.token } })
+            .then(async r => {
+                if (!r.ok) throw new Error(`Erro ao carregar a lista de clientes (${r.status}).`);
+                const lista = await r.json();
+                if (chaveDaSessao() !== sessao || clientesVersao !== versao) return [];
+                return gravarClientesCache(lista);
+            }).finally(() => { if (clientesCarregando?.versao === versao) clientesCarregando = null; });
+        clientesCarregando = { versao, promessa };
+        return promessa;
+    }
+    window.ClientesSessao = {
+        async obter() {
+            const salvo = clientesMemoria || lerClientesCache();
+            if (salvo) {
+                if (Date.now() - salvo.atualizado > CLIENTES_CACHE_TTL) carregarListaClientes().catch(() => {});
+                return salvo.lista;
+            }
+            return carregarListaClientes();
+        },
+        atualizar: gravarClientesCache,
+        invalidar() {
+            clientesVersao++;
+            clientesMemoria = null;
+            clientesCarregando = null;
+            try { sessionStorage.removeItem(CLIENTES_CACHE); } catch { /* sem armazenamento: o próximo acesso carrega do servidor */ }
+            carregarListaClientes().catch(() => {});
+        },
+        limpar() {
+            clientesVersao++; clientesMemoria = null; clientesCarregando = null;
+            try { sessionStorage.removeItem(CLIENTES_CACHE); } catch { /* segue a saída */ }
+        }
+    };
+    // Entrar sem sessão remove qualquer lista deixada por uma sessão anterior nesta aba.
+    if (!auth()?.token) window.ClientesSessao.limpar();
+    function aquecerListaClientes() {
+        const permissoes = auth()?.acesso?.permissoes || [];
+        if (!auth()?.token || !['clientes.ver', 'pedidos.ver', 'orcamentos.criar', 'paineis.ver'].some(p => permissoes.includes(p))) return;
+        const iniciar = () => { const salvo = clientesMemoria || lerClientesCache(); if (!salvo || Date.now() - salvo.atualizado > CLIENTES_CACHE_TTL) carregarListaClientes().catch(() => {}); };
+        if (window.requestIdleCallback) window.requestIdleCallback(iniciar, { timeout: 4000 });
+        else setTimeout(iniciar, 1200);
+    }
+    if (document.readyState === 'complete') aquecerListaClientes();
+    else window.addEventListener('load', aquecerListaClientes, { once: true });
     // Logout real: revoga a sessão no servidor (sem esperar a resposta; falha não impede a saída).
     function encerrarSessao() {
         try {
@@ -654,7 +734,7 @@
         }
         const fetchOriginal = window.fetch.bind(window);
         // consultas automáticas em segundo plano (preço, peso, ping do salvador de PDF, alarmes e atualização da semana compartilhada) não mostram o ícone
-        const SEGUNDO_PLANO = /\/(peso\/itens|calcular_preco|ped_orc\/sistema_correr|alarmes)(\?|$)|\/semana_admin\?[^#]*&auto=1|127\.0\.0\.1:3917/;
+        const SEGUNDO_PLANO = /\/(peso\/itens|calcular_preco|clientes\/lista|ped_orc\/sistema_correr|alarmes)(\?|$)|\/semana_admin\?[^#]*&auto=1|127\.0\.0\.1:3917/;
         // gravação = POST/PUT/PATCH que muda dados; não contam as chamadas que só consultam ou autenticam
         const METODOS_GRAVACAO = /^(POST|PUT|PATCH)$/;
         const SO_CONSULTA = /\/(login|logout|regras\/verificar_item|leitura_pdf|ler_imagem|calcular_preco|peso\/itens|danfe\/existentes|estoque\/codigo_barras)(\/|\?|$)/;
@@ -672,6 +752,7 @@
             comecou(gravacao);
             if (el) ocupar(el);
             const p = fetchOriginal(...args);
+            if (/\/clientes\/salvar(?:\?|$)/.test(alvo) && gravacao) p.then(r => { if (r.ok) window.ClientesSessao?.invalidar(); }).catch(() => {});
             p.finally(() => { terminou(gravacao); if (el) liberar(el); }).catch(() => {});
             return p;
         };

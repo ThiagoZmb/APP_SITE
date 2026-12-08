@@ -616,7 +616,7 @@
     </style>
     <link rel="stylesheet" href="css/auditoria_calculo.css?v=202611230900">
     <link rel="stylesheet" href="css/montador.css?v=202612170000">
-    <script src="js/layout.js?v=202612061600" defer></script>
+    <script src="js/layout.js?v=202612081300" defer></script>
 </head>
 <body>
     <div id="toasts" aria-live="polite"></div>
@@ -5062,7 +5062,9 @@
         async function carregarClientes() {
             const sel = document.getElementById('sel-cliente');
             try {
-                const clientes = await fetchAutenticado(`${API_BASE}/dados_clientes`);
+                let clientes;
+                try { clientes = window.ClientesSessao ? await window.ClientesSessao.obter() : null; } catch (_) { clientes = null; }
+                if (!Array.isArray(clientes)) clientes = await fetchAutenticado(`${API_BASE}/dados_clientes`);
                 sel.innerHTML = '<option value="">— Selecione o cliente —</option>' +
                     clientes.map(c => `<option value="${escapeHtml(c.codigo)}">${escapeHtml(c.razaoSocial)}</option>`).join('');
                 sel.selectedIndex = 0; // ✅ força o placeholder após carregar

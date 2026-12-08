@@ -501,6 +501,22 @@ registro.rota('get', '/dados_clientes', [{ algum: ['clientes.ver', 'pedidos.ver'
   }
 });
 
+// Lista leve para seletores: pode ser mantida em cache no navegador durante a sessão.
+// O filtro de estados continua vindo do token, nunca da consulta enviada pelo cliente.
+registro.rota('get', '/clientes/lista', [{ algum: ['clientes.ver', 'pedidos.ver', 'orcamentos.criar', 'paineis.ver'] }], async (req, res) => {
+  try {
+    const est = condicaoEstado(req, 'ESTADO');
+    const [rows] = await pool.execute(`
+      SELECT CODIGO AS codigo, RAZAO_SOCIAL AS razaoSocial, FANTASIA AS fantasia, ESTADO AS estado
+      FROM cadastro_clientes ${est.sql ? 'WHERE ' + est.sql : ''}
+      ORDER BY RAZAO_SOCIAL ASC`, est.params);
+    res.json(rows);
+  } catch (err) {
+    console.error('Erro /clientes/lista:', err.message);
+    res.status(500).json({ error: 'Erro de servidor' });
+  }
+});
+
 // ================= RANKINGS DOS ÚLTIMOS 12 MESES (só pedidos) =================
 // filtro comum: pedidos dos últimos 12 meses, nos estados do usuário; opcional por cliente
 function filtroPedidos12m(req) {
