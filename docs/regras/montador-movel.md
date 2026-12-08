@@ -117,7 +117,7 @@ Projeto: `docs/superpowers/specs/2026-12-08-montador-encaixes-design.md`; plano:
 - Testes: `test/movel_encaixes.test.js` (e os de `movel_salvo`, `montador_salvos`, `montador_info`, `montador_tela`, `montador_painel`, `montador3d`, `movel_elastico`, `movel_edicao`).
 
 ## O que não foi testado
-- Encaixes (2026-12-08): só testes no Node. **Não testado:** Edge com a tela aberta, celular, tablet, cadastro e servidor reais.
+- Encaixes (2026-12-08): testes no Node e Edge sem janela com API simulada (1280 × 800 e 390 × 844, sem erro no console): caixote com 8 encontros, Tampo passa e Ctrl+Z, prateleira atravessando a divisória (2 partes), tamponado com meia-esquadria (folga 0 e travada). **Não testado:** celular, tablet, mouse físico, cadastro e servidor reais.
 - Layout de 2026-12-15, informações da peça e aberturas: testes no Node e Edge sem janela com API simulada (1363 × 690, 1280 × 800, 390 × 844 e 844 × 390), mouse simulado. **Não testado:** celular, tablet e toque reais, mouse e touchpad físicos, WebGL com placa de vídeo, leitor de tela, cadastro e servidor reais.
 - Mover com Ctrl, cotas digitáveis, bloqueio, cursor, fundo claro e eixos (2026-12-14): testes no Node e Edge sem janela com mouse e teclado simulados e API simulada. **Não testado:** celular, tablet, Mac (Cmd), mouse físico, MySQL real.
 - Biblioteca: testes com banco simulado e Edge sem janela com API simulada (1280 × 800 e 390 × 844). **Não testado:** MySQL real (DDL e migração), servidor real, duas pessoas reais, celular e tablet reais, leitor de tela.
