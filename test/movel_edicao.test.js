@@ -156,6 +156,20 @@ test('inserir: lateral, tampo e base vão para a borda; divisão sem chapa e fun
   assert.deepEqual([bloco(f.movel, f.id).x1, bloco(f.movel, f.id).z1], [800, 9]);
   assert.equal(M.inserir(vazio, 'porta', 1, 1).ok, false);
 });
+test('inserir: divisão encosta em outra divisão sem folga nem sobreposição', () => {
+  const horizontal = inserir(caixa(), 'divisaoH', 400, 600);
+  const vertical = inserir(horizontal.movel, 'divisaoV', 300, 300);
+  const base = bloco(vertical.movel, horizontal.id), nova = bloco(vertical.movel, vertical.id);
+  assert.deepEqual([nova.x0, nova.x1, nova.y0, nova.y1], [300, 300, 18, base.y0]);
+  assert.equal(nova.y1, 600);
+});
+test('inserir: recusa chapa quando outra ocupa toda a faixa livre', () => {
+  const cheia = inserir(caixa(1200, 54), 'divisoria', 27, 600);
+  assert.deepEqual(M.inserir(cheia.movel, 'divisoria', 27, 600), {
+    ok: false,
+    erro: 'Não há espaço livre entre as peças para inserir esta chapa.'
+  });
+});
 test('desfazer: volta passo a passo, até 50', () => {
   const h = M.historico(caixa());
   assert.equal(h.podeDesfazer(), false);

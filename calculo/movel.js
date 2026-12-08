@@ -231,30 +231,26 @@
       p.ini = refDe(vao.esq); p.fim = refDe(vao.dir); p.ini2 = refDe(vao.baixo); p.fim2 = refDe(vao.cima);
     } else {
       esticar(p, vao);
-      const eixo = eixoDe(tipo), faixa = limites(caixa, resolver(m).blocos, eixo, true);
-      const divisao = tipo === 'divisaoV' || tipo === 'divisaoH';
-      const tamanhoParaImpedirSobreposicao = divisao ? 2 : p.espessura;
-      const margemVisual = divisao ? 1 : 0;
-      const minimo = faixa[0] + margemVisual, maximo = faixa[1] - p.espessura - margemVisual;
+      const eixo = eixoDe(tipo), inicioEixo = eixo + '0', fimEixo = eixo + '1';
+      const travas = resolver(movel).blocos;
+      const faixa = limites(caixa, travas, eixo, true);
+      const minimo = faixa[0], maximo = faixa[1] - p.espessura;
       if (maximo < minimo) return falha('Não há espaço livre entre as peças para inserir esta chapa.');
       const desejado = (eixo === 'x' ? x : y) - p.espessura / 2;
-      const travas = resolver(m).blocos.filter(b => b.id !== p.id);
-      const inicioRender = b => divisao && (b.tipo === 'divisaoV' || b.tipo === 'divisaoH') ? b[eixo + '0'] - 1 : b[eixo + '0'];
-      const fimRender = b => divisao && (b.tipo === 'divisaoV' || b.tipo === 'divisaoH') ? b[eixo + '1'] + 1 : b[eixo + '1'];
       const candidatos = [...new Set([minimo, maximo, desejado,
-        ...travas.flatMap(b => [inicioRender(b) - (divisao ? 1 : tamanhoParaImpedirSobreposicao), fimRender(b) + margemVisual])
+        ...travas.flatMap(b => {
+          const inicio = b[inicioEixo], fim = b[fimEixo];
+          // Planos coincidentes exigem testar as posições inteiras vizinhas.
+          if (p.espessura === 0 && inicio === fim) return [inicio - 1, fim + 1];
+          return [inicio - p.espessura, fim];
+        })
       ].map(v => Math.max(minimo, Math.min(maximo, v))))].sort((a, b) => Math.abs(a - desejado) - Math.abs(b - desejado));
-      const visual = b => {
-        const q = { ...b };
-        if (q.tipo === 'divisaoV') { q.x0 -= 1; q.x1 += 1; }
-        if (q.tipo === 'divisaoH') { q.y0 -= 1; q.y1 += 1; }
-        return q;
-      };
+      const fundo = m.pecas.find(q => q.tipo === 'fundo');
       let encaixou = false;
       for (const inicio of candidatos) {
         porPosicao(m, p, inicio, faixa);
-        const b = blocoDe(m, caixaDe(m), p, m.pecas.find(q => q.tipo === 'fundo')).b;
-        if (travas.every(q => !sobrepoe(visual(b), visual(q)))) { encaixou = true; break; }
+        const { b } = blocoDe(m, caixa, p, fundo);
+        if (travas.every(q => !interioresSeCruzam(b, q))) { encaixou = true; break; }
       }
       if (!encaixou) return falha('Não há espaço livre entre as peças para inserir esta chapa.');
     }
@@ -663,6 +659,10 @@
   const comprimentoFixo = p => (p.fim && p.fim.mm !== undefined) || (p.fim2 && p.fim2.mm !== undefined);
   const sobrepoe = (a, b) => a && b && ['x', 'y', 'z'].every(e =>
     Math.max(a[e + '0'], b[e + '0']) < Math.min(a[e + '1'], b[e + '1']));
+  const interioresSeCruzam = (a, b) => ['x', 'y', 'z'].every(e => {
+    const [a0, a1] = [a[e + '0'], a[e + '1']], [b0, b1] = [b[e + '0'], b[e + '1']];
+    return (a0 < b1 && b0 < a1) || (a0 === a1 && a0 === b0 && b0 === b1);
+  });
   function problemas(m) {
     const { blocos, erros } = resolver(m);
     return { comErro: new Map(erros.map(e => [e.id, e.erro])), blocos: new Map(blocos.map(b => [b.id, b])) };
