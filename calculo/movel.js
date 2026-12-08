@@ -231,7 +231,32 @@
       p.ini = refDe(vao.esq); p.fim = refDe(vao.dir); p.ini2 = refDe(vao.baixo); p.fim2 = refDe(vao.cima);
     } else {
       esticar(p, vao);
-      porPosicao(m, p, (eixoDe(tipo) === 'x' ? x : y) - p.espessura / 2);
+      const eixo = eixoDe(tipo), faixa = limites(caixa, resolver(m).blocos, eixo, true);
+      const divisao = tipo === 'divisaoV' || tipo === 'divisaoH';
+      const tamanhoParaImpedirSobreposicao = divisao ? 2 : p.espessura;
+      const margemVisual = divisao ? 1 : 0;
+      const minimo = faixa[0] + margemVisual, maximo = faixa[1] - p.espessura - margemVisual;
+      if (maximo < minimo) return falha('Não há espaço livre entre as peças para inserir esta chapa.');
+      const desejado = (eixo === 'x' ? x : y) - p.espessura / 2;
+      const travas = resolver(m).blocos.filter(b => b.id !== p.id);
+      const inicioRender = b => divisao && (b.tipo === 'divisaoV' || b.tipo === 'divisaoH') ? b[eixo + '0'] - 1 : b[eixo + '0'];
+      const fimRender = b => divisao && (b.tipo === 'divisaoV' || b.tipo === 'divisaoH') ? b[eixo + '1'] + 1 : b[eixo + '1'];
+      const candidatos = [...new Set([minimo, maximo, desejado,
+        ...travas.flatMap(b => [inicioRender(b) - (divisao ? 1 : tamanhoParaImpedirSobreposicao), fimRender(b) + margemVisual])
+      ].map(v => Math.max(minimo, Math.min(maximo, v))))].sort((a, b) => Math.abs(a - desejado) - Math.abs(b - desejado));
+      const visual = b => {
+        const q = { ...b };
+        if (q.tipo === 'divisaoV') { q.x0 -= 1; q.x1 += 1; }
+        if (q.tipo === 'divisaoH') { q.y0 -= 1; q.y1 += 1; }
+        return q;
+      };
+      let encaixou = false;
+      for (const inicio of candidatos) {
+        porPosicao(m, p, inicio, faixa);
+        const b = blocoDe(m, caixaDe(m), p, m.pecas.find(q => q.tipo === 'fundo')).b;
+        if (travas.every(q => !sobrepoe(visual(b), visual(q)))) { encaixou = true; break; }
+      }
+      if (!encaixou) return falha('Não há espaço livre entre as peças para inserir esta chapa.');
     }
     const a = ajustarAoContorno(m);
     return a.ok ? { ok: true, movel: a.movel, id: p.id } : a;
