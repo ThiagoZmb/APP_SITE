@@ -42,12 +42,13 @@ test('prateleira inserida estica entre as laterais e acompanha o redimensionamen
   assert.deepEqual([bloco(r.movel, id).x0, bloco(r.movel, id).x1], [18, 982]);
   assert.equal(bloco(r.movel, 2).x1, 1000, 'a lateral direita acompanha');
 });
-test('móvel reduzido: peça que ficou de fora vira erro e a frente presa a ela não é medida', () => {
+test('móvel reduzido: a prateleira vai na proporção (900 de 1200 → 450 de 600) e a frente presa a ela continua medida', () => {
   const p = inserir(caixa(), 'prateleira', 400, 900);
   let m = M.prender(com(p.movel, 'porta', 1, 400, 500), p.movel.proximoId, 'cima', p.id);
   const r = M.redimensionar(m, { altura: 600, largura: 800, profundidade: 450 });
-  assert.deepEqual(M.resolver(r.movel).erros.map(e => e.id), [p.id]);
-  assert.ok(F.medir(r.movel)[0].erro);
+  assert.ok(r.ok, r.erro);
+  assert.deepEqual([bloco(r.movel, p.id).y0, M.resolver(r.movel).erros], [441, []]);
+  assert.ok(!F.medir(r.movel)[0].erro, F.medir(r.movel)[0].erro);
 });
 test('redimensionar recusa medida inválida', () => {
   const m = caixa();

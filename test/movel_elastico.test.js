@@ -250,3 +250,60 @@ test('lateral puxada para dentro para encostada na prateleira de comprimento fix
   assert.ok(c.id !== null, 'a cópia fica encostada na prateleira');
   assert.deepEqual([bloco(c.movel, c.id).x0, c.movel.largura, M.resolver(c.movel).erros], [718, 800, []]);
 });
+
+// ---- redimensionar: a medida total reajusta as peças na proporção ----
+test('proporcional: divisória no centro de 1200 vai ao centro de 1500; os dois vãos crescem igual; volta exata', () => {
+  const d = inserir(caixa(800, 1200), 'divisoria', 600, 400);       // 591..609
+  const r = M.redimensionar(d.movel, { altura: 800, largura: 1500, profundidade: 450 }).movel;
+  assert.deepEqual([bloco(r, d.id).x0, bloco(r, d.id).x1, bloco(r, d.id).x0 - 18, 1482 - bloco(r, d.id).x1], [741, 759, 723, 723]);
+  const v = M.redimensionar(r, { altura: 800, largura: 1200, profundidade: 450 }).movel;
+  assert.deepEqual([bloco(v, d.id).x0, bloco(v, d.id).x1], [591, 609]);
+  assert.equal(d.movel.largura, 1200, 'a entrada não muda');
+});
+test('proporcional: encostadas ficam encostadas; espessuras e recuos não mudam; já sai no contorno', () => {
+  const p = inserir(caixa(1200, 800), 'prateleira', 400, 600);
+  const r = M.redimensionar(p.movel, { altura: 1500, largura: 1000, profundidade: 500 });
+  assert.ok(r.ok, r.erro);
+  const m = r.movel;
+  assert.deepEqual([bloco(m, 1).x0, bloco(m, 1).x1, bloco(m, 2).x0, bloco(m, 2).x1, bloco(m, 3).y0], [0, 18, 982, 1000, 1482]);
+  assert.deepEqual(m.pecas.map(q => q.espessura), p.movel.pecas.map(q => q.espessura));
+  assert.deepEqual(m.pecas.map(q => q.recuoFrente), p.movel.pecas.map(q => q.recuoFrente));
+  assert.equal(m.pecas.find(q => q.id === p.id).recuoFrente, 20);
+  assert.deepEqual([bloco(m, p.id).y0, M.resolver(m).erros], [741, []]);   // centro 600 de 1200 → 750 de 1500
+  assert.deepEqual(M.ajustarAoContorno(m).mudou, []);
+});
+test('proporcional: largura fixa cresce na proporção do vão dela (300 em 764 → 379); bloqueada mantém 300', () => {
+  const p = inserir(caixa(), 'prateleira', 400, 600);
+  const m = M.editar(p.movel, p.id, 'largura', '300').movel;
+  const medidas = { altura: 1200, largura: 1000, profundidade: 450 };
+  const r = M.redimensionar(m, medidas).movel;
+  assert.deepEqual([bloco(r, p.id).x0, bloco(r, p.id).x1 - bloco(r, p.id).x0], [18, 379]);
+  const b = M.redimensionar(M.bloquear(m, p.id), medidas).movel;
+  assert.equal(bloco(b, p.id).x1 - bloco(b, p.id).x0, 300);
+});
+test('encolher: a largura fixa encolhe pelo vão e não atravessa a divisória (300 em 373 → 220)', () => {
+  const d = inserir(caixa(), 'divisoria', 400, 600);                // 391..409
+  const p = inserir(d.movel, 'prateleira', 200, 600);
+  const m = M.editar(p.movel, p.id, 'largura', '300').movel;
+  const r = M.redimensionar(m, { altura: 1200, largura: 600, profundidade: 450 });
+  assert.ok(r.ok, r.erro);
+  assert.deepEqual([bloco(r.movel, d.id).x0, bloco(r.movel, d.id).x1, bloco(r.movel, p.id).x0, bloco(r.movel, p.id).x1], [291, 309, 18, 238]);
+  assert.deepEqual(M.resolver(r.movel).erros, []);
+});
+test('recusas: menor que as chapas e acima de 10000, sem gravar nada', () => {
+  const m = caixa(), antes = copia(m);
+  assert.deepEqual(M.redimensionar(m, { altura: 1200, largura: 30, profundidade: 450 }),
+    { ok: false, erro: 'O móvel não cabe nessa medida: a peça nº 3 ficaria sem medida.' });
+  assert.equal(M.redimensionar(m, { altura: 1200, largura: 10001, profundidade: 450 }).erro,
+    'Informe a largura do móvel em mm (número inteiro de 1 a 10000).');
+  assert.deepEqual(m, antes);
+});
+test('mesmas medidas: valida e ajusta ao contorno (como caber e semLado da tela usam)', () => {
+  const m = caixa(800, 1200); m.pecas[0].pos.mm = 36;
+  const r = M.redimensionar(m, m);
+  assert.ok(r.ok, r.erro);
+  assert.deepEqual([r.movel.largura, bloco(r.movel, 1).x0, M.resolver(r.movel).erros], [1164, 0, []]);
+  const t = M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'tamponado' }).movel;
+  t.tamponado.esquerdo.ligado = false;
+  assert.deepEqual(M.ajustarAoContorno(M.redimensionar(t, t).movel).mudou, []);
+});

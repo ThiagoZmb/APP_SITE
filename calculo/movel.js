@@ -299,9 +299,9 @@
       if (!q || q.id === p.id || eixoDe(q.tipo) !== eixoComp || !cruza(b, atual, linha) || b[eixoComp + '0'] < a0) continue;
       if (!alvo || b[eixoComp + '0'] < alvo[eixoComp + '0']) alvo = b;
     }
-    if (!alvo) return { a0, a1: r.caixa[eixoComp + '1'], naFace: true };
+    if (!alvo) return { a0, a1: r.caixa[eixoComp + '1'], naFace: true, alvo: null };
     const q = pecaDe(movel, alvo.id);
-    return { a0, a1: alvo[eixoComp + '0'], naFace: CASCA.includes(q.tipo) && q.pos.de === 'fim' && q.pos.mm === 0 };
+    return { a0, a1: alvo[eixoComp + '0'], naFace: CASCA.includes(q.tipo) && q.pos.de === 'fim' && q.pos.mm === 0, alvo: q.id };
   }
 
   // quanto a origem de cada eixo andou no ajuste (crescer ou encolher pelo início desloca as coordenadas)
@@ -403,8 +403,7 @@
     if (r || !p) return r || nada();
     return ultimaValida(movel, p, x, y, (px, py) => tentar(px, py, true)) || nada();
   }
-  // null = a posição cria erro (ou o ajuste recusa); comNada = devolve "nada" em vez de null
-  // problemasAntes = problemas(movel); null = devolve "nada"
+  // null = a posição cria erro novo (ou o ajuste recusa); problemasAntes = problemas(movel), ou null para devolver "nada"
   function copiarEm(movel, id, todas, x, y, tolerancia, semIma, problemasAntes) {
     const nada = (guias = [], fantasmas = []) => ({ movel: copia(movel), guias, id: null, ids: [], fantasmas });
     if (!problemasAntes) return nada();
@@ -543,6 +542,10 @@
     return a.ok ? { ok: true, movel: a.movel } : a;
   }
 
+  // A × L × P digitados: as peças se reajustam na proporção. A posição vai pelo centro, na fração da caixa interna (a
+  // encostada, mm 0, fica encostada); ini/ini2 em mm vão na fração; o comprimento fixo (fim/fim2 em mm) muda na proporção
+  // do vão da própria peça, para nunca atravessar a vizinha (a bloqueada mantém o comprimento). Espessuras e recuos não mudam.
+  // Com as mesmas medidas = validação + ajuste ao contorno (mudança no tamponamento)
   function redimensionar(movel, medidas) {
     const m = copia(movel);
     for (const campo of ['altura', 'largura', 'profundidade']) {
@@ -552,7 +555,40 @@
     }
     const c = caixaDe(m);
     if (!(c.x1 > c.x0 && c.y1 > c.y0 && c.z1 > c.z0)) return falha('O móvel fica pequeno demais para o tamponamento.');
+    const eixos = ['x', 'y', 'z'].filter(e => m[MEDIDA_DO_EIXO[e]] !== movel[MEDIDA_DO_EIXO[e]]);
+    if (!eixos.length) return ajustarAoContorno(m);
+    proporcional(movel, m, eixos);
+    const novo = problemaNovo(problemas(movel), m);
+    if (novo) return falha(`O móvel não cabe nessa medida: a peça nº ${novo.id} ${novo.texto}.`);
     return { ok: true, movel: m };
+  }
+  // MUDA `m` (cópia de `antes` com as medidas novas) nos eixos que mudaram
+  function proporcional(antes, m, eixos) {
+    const c0 = caixaDe(antes), c1 = caixaDe(m), r0 = resolver(antes);
+    const vao = e => c0[e + '1'] - c0[e + '0'], fator = e => (c1[e + '1'] - c1[e + '0']) / vao(e);
+    const comprimentos = [];
+    for (const p of m.pecas) {
+      const p0 = pecaDe(antes, p.id), e = eixoDe(p.tipo);
+      if (eixos.includes(e) && p.pos.mm !== 0) {
+        const [a0, a1] = faixaDe(c0, p0), meio = c1[e + '0'] + ((a0 + a1) / 2 - c0[e + '0']) * fator(e);
+        const inicio = Math.round(meio - p.espessura / 2);
+        p.pos.mm = p.pos.de === 'fim' ? c1[e + '1'] - inicio - p.espessura : inicio - c1[e + '0'];
+      }
+      for (const [chave, fim] of [['ini', 'fim'], ['ini2', 'fim2']]) {
+        const ec = eixoDoLimite(p, chave);
+        if (!p[chave] || !eixos.includes(ec)) continue;
+        if (p[chave].mm !== undefined && p[chave].mm !== 0) p[chave].mm = Math.round(p[chave].mm * fator(ec));
+        if (p[fim] && p[fim].mm !== undefined && !bloqueada(antes, p.id)) {
+          const { a0, a1, alvo } = vaoAdiante(antes, r0, p0, ec);
+          comprimentos.push({ p, fim, ec, alvo, antes: a1 - a0 });
+        }
+      }
+    }
+    // o vão novo vai até a mesma vizinha (a posição dela já é a nova); o começo da peça não depende do comprimento
+    for (const { p, fim, ec, alvo, antes: va } of comprimentos) {
+      const a0 = blocoDaPeca(m, c1, p)[ec + '0'], a1 = alvo === null ? c1[ec + '1'] : faixaDe(c1, pecaDe(m, alvo))[0];
+      if (va > 0) p[fim].mm = Math.round(p[fim].mm * (a1 - a0) / va);
+    }
   }
 
   // ---- medidas elásticas: a caixa (A × L × P) é o contorno da casca ----
@@ -592,8 +628,6 @@
     return lo <= hi && (aoLongo || deTopo > 1) ? [lo, hi] : null;
   }
 
-  // a caixa passa a ser o contorno da casca: em x e y cresce ou encolhe; em z só encolhe (sem tamponamento)
-  // primeiro erro do resolver em `depois` numa peça que estava sem erro em `antes`
   // problemas de um móvel: peças com erro no resolver e peças de comprimento fixo (fim/fim2 em mm) sobre uma da casca
   const comprimentoFixo = p => (p.fim && p.fim.mm !== undefined) || (p.fim2 && p.fim2.mm !== undefined);
   function problemas(m) {
@@ -612,6 +646,7 @@
     if (s) { const [f, c] = s.split(':'); return { id: Number(f), texto: `ficaria sobre a peça nº ${c}` }; }
     return null;
   }
+  // a caixa passa a ser o contorno da casca: em x e y cresce ou encolhe; em z só encolhe (sem tamponamento)
   function ajustarAoContorno(movel, fixas) {
     const m = copia(movel);
     for (const eixo of ['x', 'y']) {

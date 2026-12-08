@@ -116,7 +116,7 @@ test('bloquear: a lista fica no móvel; não move, não copia e não entra no Co
 test('bloqueio: redimensionar o móvel mantém a regra de posição da peça bloqueada', () => {
   const m = M.bloquear(com(novo(), 'prateleira', 400, 400), 6);
   const r = M.redimensionar(m, { altura: 1500, largura: 1000, profundidade: 450 }).movel;
-  assert.deepEqual([bloco(r, 6).y0, bloco(r, 6).x1, r.bloqueadas], [391, 982, [6]]);
+  assert.deepEqual([bloco(r, 6).y0, bloco(r, 6).x1, r.bloqueadas], [491, 982, [6]]);   // 400 de 1200 → 500 de 1500
 });
 test('bloqueio no rascunho e na biblioteca; móvel antigo sem o campo continua valendo; valor estranho é recusado', () => {
   const m = M.bloquear(M.bloquear(com(novo(), 'prateleira', 400, 400), 6), 'tamp-cima');
