@@ -595,6 +595,7 @@
     }
     function fechar() {
       encaixeDestacado = [];
+      faixa.cancelarArraste();
       no('mv-camada').hidden = true;
       if (doc.body) doc.body.style.overflow = '';
       menu.fechar();
@@ -731,7 +732,7 @@
       // rascunho antigo (de antes das medidas elásticas) com folga vazia: já fica gravado ajustado
       if (a.texto) { avisoAoAbrir = a.texto; salvar(); }
     }
-    Biblioteca.ligar({ doc, deps: { inserir: tipo => inserir(tipo), soltar,
+    const faixa = Biblioteca.ligar({ doc, deps: { inserir: tipo => inserir(tipo), soltar,
       encaixes: { desenhar: () => { if (hist) cartao.encaixes(); }, limpar: () => destacarEncaixe([]) } } });
     aplicarFundo();
     atualizar();

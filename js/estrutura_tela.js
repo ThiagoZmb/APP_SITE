@@ -521,6 +521,7 @@
       atualizar();
     }
     function fechar() {
+      faixa.cancelarArraste();
       no('es-camada').hidden = true;
       if (doc.body) doc.body.style.overflow = '';
       menu.fechar();
@@ -632,7 +633,7 @@
       // rascunho antigo (de antes das medidas elásticas) com folga vazia: já fica gravado ajustado
       if (a.texto) { avisoAoAbrir = a.texto; salvar(); }
     }
-    Biblioteca.ligar({ doc, deps: { inserir: tipo => inserir(tipo), soltar }, prefixo: 'es', catalogo: CATALOGO_PECAS });
+    const faixa = Biblioteca.ligar({ doc, deps: { inserir: tipo => inserir(tipo), soltar }, prefixo: 'es', catalogo: CATALOGO_PECAS });
     marcarInicio();
     marcarFerr();
     atualizar();

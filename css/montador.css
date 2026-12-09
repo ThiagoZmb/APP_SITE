@@ -174,6 +174,11 @@ html body .mv-camada .mv-encaixe .mv-campo { margin-bottom: 0; min-width: 0; }
 html body .mv-camada .mv-peca { touch-action: pan-x; flex: 0 0 auto; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; width: 92px; height: 72px; padding: 4px; cursor: grab; text-align: center; font-size: 10.5px; font-weight: 600; line-height: 1.15; color: var(--text-mid); background: var(--surface-2); border: 1px solid var(--border-color); border-radius: 8px; }
 html body .mv-camada .mv-peca:hover { color: var(--text-dark); border-color: var(--primary-color); }
 .mv-peca svg { order: -1; flex: none; width: 36px; height: 36px; color: var(--primary-color); pointer-events: none; }
+/* fantasma da peça arrastada: fica no body, segue o ponteiro (left/top pelo script) e nunca o intercepta */
+.mv-fantasma { position: fixed; z-index: 1001; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; width: 84px; padding: 6px 4px; text-align: center; font-size: 10.5px; font-weight: 600; line-height: 1.15; color: var(--text-dark); background: var(--surface-2); border: 1px dashed var(--primary-color); border-radius: 8px; box-shadow: var(--shadow-heavy); opacity: .72; pointer-events: none; }
+.mv-fantasma svg { width: 56px; height: 56px; color: var(--primary-color); }
+/* no toque fica acima do dedo, para não sumir embaixo dele */
+.mv-fantasma-toque { transform: translate(-50%, calc(-100% - 28px)); }
 
 @media (max-width: 899px) {
   .mv-topo { padding: 6px 8px; gap: 4px; }

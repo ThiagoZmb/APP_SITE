@@ -1,6 +1,6 @@
 // ==========================================================================
 // Montador de móveis: a biblioteca de peças (faixa em cima do 3D), em abas, com busca e um desenho de cada peça.
-// Clicar insere; arrastar até o desenho solta no lugar. Textos na tela só por textContent; desenhos em SVG.
+// Clicar insere; arrastar até o desenho solta no lugar, com um fantasma da peça seguindo o ponteiro. Textos na tela só por textContent; desenhos em SVG.
 // ==========================================================================
 (function (raiz, fabrica) {
   const lib = fabrica();
@@ -66,21 +66,57 @@
       }
       return svg;
     }
+    // desiste do arraste em curso (a camada fechou); null = nada sendo arrastado
+    let desistir = null;
     function peca(alvo, tipo) {
-      let inicio = null, arrastou = false;
+      let inicio = null, arrastou = false, fantasma = null;
       const b = alvo.appendChild(elem('button', 'mv-peca', catalogo.NOMES[tipo]));
       b.type = 'button';
       const svg = desenho(tipo);
       if (svg) b.appendChild(svg);
       b.addEventListener('click', () => { if (!arrastou) deps.inserir(tipo); arrastou = false; });
-      b.addEventListener('pointerdown', e => { inicio = { x: e.clientX, y: e.clientY }; arrastou = false; try { b.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ } });
+      const andou = e => Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y) >= 8;
+      function tirarFantasma() {
+        if (!fantasma) return;
+        fantasma.remove(); fantasma = null; desistir = null;
+        if (doc.removeEventListener) doc.removeEventListener('keydown', noEsc, true);
+      }
+      // sem soltar nada: o clique que o navegador ainda dispara ao largar o botão não insere
+      function largar() { inicio = null; arrastou = true; tirarFantasma(); }
+      // na captura, antes do Esc da tela: cancela só o arraste, sem fechar a camada
+      function noEsc(e) { if (e.key !== 'Escape') return; e.preventDefault(); e.stopPropagation(); largar(); }
+      // o desenho da própria miniatura (sem desenho, só o nome); não recebe o ponteiro (CSS)
+      function criarFantasma(toque) {
+        if (!doc.body || !doc.body.appendChild) return;
+        fantasma = doc.body.appendChild(elem('div', toque ? 'mv-fantasma mv-fantasma-toque' : 'mv-fantasma'));
+        fantasma.setAttribute('aria-hidden', 'true');
+        const copia = desenho(tipo);
+        if (copia) fantasma.appendChild(copia);
+        fantasma.appendChild(elem('span', '', catalogo.NOMES[tipo]));
+        desistir = largar;
+        if (doc.addEventListener) doc.addEventListener('keydown', noEsc, true);
+      }
+      b.addEventListener('pointerdown', e => {
+        if (e.button > 0) return;
+        tirarFantasma();
+        inicio = { x: e.clientX, y: e.clientY }; arrastou = false;
+        try { b.setPointerCapture(e.pointerId); } catch (_) { /* sem captura */ }
+      });
+      b.addEventListener('pointermove', e => {
+        if (!inicio || (!fantasma && !andou(e))) return;
+        if (!fantasma) criarFantasma(e.pointerType === 'touch');
+        if (fantasma) { fantasma.style.left = e.clientX + 'px'; fantasma.style.top = e.clientY + 'px'; }
+      });
       b.addEventListener('pointerup', e => {
-        if (!inicio || Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y) < 8) { inicio = null; return; }
+        tirarFantasma();
+        if (!inicio || !andou(e)) { inicio = null; return; }
         inicio = null; arrastou = true;
         deps.soltar(tipo, e.clientX, e.clientY);
       });
       // no toque a faixa rola de lado: o navegador cancela o ponteiro e nada é inserido
-      b.addEventListener('pointercancel', () => { inicio = null; });
+      const interrompido = () => { inicio = null; tirarFantasma(); };
+      b.addEventListener('pointercancel', interrompido);
+      b.addEventListener('lostpointercapture', interrompido);
       return b;
     }
 
@@ -122,6 +158,7 @@
     busca.addEventListener('input', mostrar);
     busca.addEventListener('keydown', e => { if (e.key === 'Escape' && busca.value) { e.preventDefault(); e.stopPropagation(); busca.value = ''; mostrar(); } });
     mostrar();
+    return { cancelarArraste() { if (desistir) desistir(); } };
   }
 
   return { GRUPOS, NOMES, ICONES, filtrar, ligar };

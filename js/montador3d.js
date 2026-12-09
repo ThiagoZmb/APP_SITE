@@ -14,10 +14,10 @@
   const noNode = typeof module === 'object' && module.exports;
   const lib = fabrica(noNode ? require('../calculo/movel.js') : raiz.Movel, noNode ? require('../calculo/movel_frentes.js') : raiz.MovelFrentes,
     noNode ? require('../calculo/movel_aberturas.js') : raiz.MovelAberturas, noNode ? require('./gestos3d.js') : raiz.Gestos3D, raiz,
-    noNode ? require('./gizmo3d.js') : raiz.Gizmo3D);
+    noNode ? require('./gizmo3d.js') : raiz.Gizmo3D, noNode ? require('./dobradica3d.js') : raiz.Dobradica3D);
   if (noNode) module.exports = lib;
   else raiz.Montador3D = lib;
-})(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, Aberturas, Gestos, raiz, Gizmo) {
+})(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, Aberturas, Gestos, raiz, Gizmo, Dobradica) {
   'use strict';
 
   const CORES = { interior: '#d6d0c4', revestimento: '#a9805a', selecao: '#d9822b', aluminio: '#c3c8cd', vidro: '#5fc9e8', divisao: '#7a8791', erro: '#c0392b', contorno: '#55585c', cota: '#c0392b', guia: '#1f7f9c', batida: '#e0483a',
@@ -120,6 +120,7 @@
         continue;
       }
       let [z0, z1] = Aberturas.faixaZ(movel, r, f);
+      const fechada = [z0, z1];
       const aberta = aberturas && aberturas[m.id] !== undefined ? aberturas[m.id] : abertas ? 1 : 0;
       const mov = aberta > 0 ? Aberturas.movimento(movel, m.id) : null;
       const { rotacao, avanco } = mov ? Aberturas.transformacao(mov, aberta) : {};
@@ -128,10 +129,14 @@
       const P = Math.min(PERFIL, m.largura / 3, m.altura / 3);
       const marca = m.id === selecionado ? { selecionada: true } : {};
       const barra = (x0, x1, y0, y1) => saida.push(caixa({ id: m.id, tipo: 'frente', x0, x1, y0, y1, z0, z1 }, { cor: bate ? CORES.batida : CORES.aluminio, ...marca, ...(rotacao ? { rotacao } : {}) }));
+      const primeira = saida.length;
       barra(m.x0, m.x0 + P, m.y0, m.y1);
       barra(m.x1 - P, m.x1, m.y0, m.y1);
       barra(m.x0 + P, m.x1 - P, m.y0, m.y0 + P);
       barra(m.x0 + P, m.x1 - P, m.y1 - P, m.y1);
+      // as dobradiças vão junto da primeira barra: são só desenho, não viram peças da cena
+      const dobradicas = Dobradica ? Dobradica.daFrente(movel, r, m, fechada, rotacao) : [];
+      if (dobradicas.length) saida[primeira].dobradicas = dobradicas;
       const zv = (z0 + z1) / 2;
       saida.push(caixa({ id: m.id, tipo: 'vidro', x0: m.x0 + P, x1: m.x1 - P, y0: m.y0 + P, y1: m.y1 - P, z0: zv - ESP_VIDRO / 2, z1: zv + ESP_VIDRO / 2 }, { cor: bate ? CORES.batida : CORES.vidro, opacidade: 0.4, ...(rotacao ? { rotacao } : {}) }));
     }
@@ -550,6 +555,7 @@
         malha.userData.bloqueada = !!cx.bloqueada;
         c.malhas.push(malha);
         colocar(T, no, cx);
+        if (cx.dobradicas) Dobradica.desenhar(T, cx.dobradicas, c.grupo);
       }
       const q = c.quadro, mmPorPx = mmPorTela, tique = 6 * mmPorPx;
       const s = selecionadas();
