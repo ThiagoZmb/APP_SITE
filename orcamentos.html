@@ -616,7 +616,7 @@
     </style>
     <link rel="stylesheet" href="css/auditoria_calculo.css?v=202611230900">
     <link rel="stylesheet" href="css/montador.css?v=202612200006">
-    <script src="js/layout.js?v=202612081300" defer></script>
+    <script src="js/layout.js?v=202612091200" defer></script>
 </head>
 <body>
     <div id="toasts" aria-live="polite"></div>
@@ -1678,9 +1678,11 @@
         }
         async function carregarCatalogosIniciais() {
             try {
+                // guardados neste navegador: a tela abre com o que já se conhece e o cache se renova em segundo plano
+                const cacheado = (nome, url) => window.CacheSessao ? window.CacheSessao.obter(nome, () => fetchAutenticado(url)) : fetchAutenticado(url);
                 const [cat, cores] = await Promise.all([
-                    fetchAutenticado(`${API_BASE}/catalogos`),
-                    fetchAutenticado(`${API_BASE}/cores_por_tipo`)
+                    cacheado('catalogos', `${API_BASE}/catalogos`),
+                    cacheado('cores_por_tipo', `${API_BASE}/cores_por_tipo`)
                 ]);
                 coresGrupos = cores || {};
                 filtrarCores('f-cor-serr', val('f-acab-serr')); // Serralheria: cor só do tipo do acabamento (Sólida/Metálica)
@@ -5064,6 +5066,7 @@
                 // ============ CARREGAMENTO ============
         async function carregarClientes() {
             const sel = document.getElementById('sel-cliente');
+            const jaEscolhido = sel.value; // ?abrir= pode ter escolhido o cliente do documento antes da lista chegar
             try {
                 let clientes;
                 try { clientes = window.ClientesSessao ? await window.ClientesSessao.obter() : null; } catch (_) { clientes = null; }
@@ -5071,6 +5074,7 @@
                 sel.innerHTML = '<option value="">— Selecione o cliente —</option>' +
                     clientes.map(c => `<option value="${escapeHtml(c.codigo)}">${escapeHtml(c.razaoSocial)}</option>`).join('');
                 sel.selectedIndex = 0; // ✅ força o placeholder após carregar
+                if (jaEscolhido) escolherOpcao('sel-cliente', jaEscolhido);
             } catch (err) {
                 sel.innerHTML = '<option value="">Erro ao carregar clientes</option>';
             }
@@ -5326,12 +5330,11 @@
             aplicarVisibilidadeCampos();
             renderItens();
             atualizarBloqueioCliente(); // inicia travado até o cliente ser escolhido
-            carregarClientes().then(() => {
-                // ?abrir=Pedido/123 (botão ✏️ da lista de pedidos)
-                const m = /^(Orçamento|Pedido)\/(\d+)$/.exec(new URLSearchParams(location.search).get('abrir') || '');
-                if (m) abrirDocumento(m[1], m[2], { confirmar: false });
-                else document.getElementById('sel-cliente').focus(); // começa no campo Cliente
-            });
+            // ?abrir=Pedido/123 (botão ✏️ da lista de pedidos): o documento carrega junto com a lista de clientes
+            const m = /^(Orçamento|Pedido)\/(\d+)$/.exec(new URLSearchParams(location.search).get('abrir') || '');
+            const clientesPronto = carregarClientes();
+            if (m) abrirDocumento(m[1], m[2], { confirmar: false });
+            else clientesPronto.then(() => document.getElementById('sel-cliente').focus()); // começa no campo Cliente
             carregarCatalogosIniciais();
             carregarPerfis();
             desenharVisualizacao();

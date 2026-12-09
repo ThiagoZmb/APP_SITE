@@ -146,8 +146,11 @@
     function auth() {
         try { return JSON.parse(localStorage.getItem('auth') || 'null'); } catch { return null; }
     }
-    // Lista leve de clientes compartilhada pelas páginas nesta aba. Só nomes e códigos ficam no cache.
-    const CLIENTES_CACHE = 'clientes-lista-v1', CLIENTES_CACHE_TTL = 10 * 60 * 1000;
+    // Lista leve de clientes compartilhada pelas páginas e abas deste navegador (localStorage, ligada ao login atual).
+    // Só nomes e códigos ficam no cache. Depois do TTL ela ainda aparece na hora e é renovada em segundo plano;
+    // passada a idade máxima, a tela espera a lista nova.
+    const CLIENTES_CACHE = 'clientes-lista-v2', CLIENTES_CACHE_TTL = 10 * 60 * 1000, CLIENTES_CACHE_MAX = 12 * 60 * 60 * 1000;
+    try { sessionStorage.removeItem('clientes-lista-v1'); } catch { /* sem armazenamento */ }
     let clientesMemoria = null, clientesCarregando = null, clientesVersao = 0;
     const chaveDaSessao = () => {
         const a = auth(), acesso = a?.acesso || {};
@@ -161,9 +164,9 @@
         const sessao = chaveDaSessao();
         if (!sessao) return null;
         try {
-            const salvo = JSON.parse(sessionStorage.getItem(CLIENTES_CACHE) || 'null');
-            if (!salvo || salvo.sessao !== sessao || !Array.isArray(salvo.lista)) {
-                sessionStorage.removeItem(CLIENTES_CACHE); return null;
+            const salvo = JSON.parse(localStorage.getItem(CLIENTES_CACHE) || 'null');
+            if (!salvo || salvo.sessao !== sessao || !Array.isArray(salvo.lista) || Date.now() - salvo.atualizado > CLIENTES_CACHE_MAX) {
+                localStorage.removeItem(CLIENTES_CACHE); return null;
             }
             clientesMemoria = salvo;
             return salvo;
@@ -174,7 +177,7 @@
             codigo: c.codigo, razaoSocial: c.razaoSocial, fantasia: c.fantasia || '', estado: c.estado || ''
         })) };
         clientesMemoria = salvo;
-        try { sessionStorage.setItem(CLIENTES_CACHE, JSON.stringify(salvo)); } catch { /* indisponibilidade de armazenamento não bloqueia a tela */ }
+        try { localStorage.setItem(CLIENTES_CACHE, JSON.stringify(salvo)); } catch { /* indisponibilidade de armazenamento não bloqueia a tela */ }
         return salvo.lista;
     }
     async function carregarListaClientes() {
@@ -193,6 +196,36 @@
         clientesCarregando = { versao, promessa };
         return promessa;
     }
+    // Cache genérico de respostas de catálogo, ligado ao login atual (mesma chave da lista de clientes).
+    // obter(nome, buscar, ttl): devolve o guardado na hora (e renova em segundo plano se passou do ttl) ou espera a busca.
+    const CS_PREFIXO = 'cs:', CS_MAX = 12 * 60 * 60 * 1000, csEmVoo = {};
+    function csLer(nome) {
+        try {
+            const v = JSON.parse(localStorage.getItem(CS_PREFIXO + nome) || 'null');
+            if (!v || v.sessao !== chaveDaSessao() || Date.now() - v.atualizado > CS_MAX) { localStorage.removeItem(CS_PREFIXO + nome); return null; }
+            return v;
+        } catch { return null; }
+    }
+    function csBuscar(nome, buscar) {
+        const sessao = chaveDaSessao();
+        if (csEmVoo[nome]) return csEmVoo[nome];
+        const p = Promise.resolve().then(buscar).then(dados => {
+            if (chaveDaSessao() === sessao) { try { localStorage.setItem(CS_PREFIXO + nome, JSON.stringify({ sessao, atualizado: Date.now(), dados })); } catch { /* sem armazenamento */ } }
+            return dados;
+        }).finally(() => { delete csEmVoo[nome]; });
+        csEmVoo[nome] = p;
+        return p;
+    }
+    window.CacheSessao = {
+        async obter(nome, buscar, ttl) {
+            const v = csLer(nome);
+            if (v) { if (Date.now() - v.atualizado > (ttl || 10 * 60 * 1000)) csBuscar(nome, buscar).catch(() => {}); return v.dados; }
+            return csBuscar(nome, buscar);
+        },
+        limpar() {
+            try { Object.keys(localStorage).filter(k => k.startsWith(CS_PREFIXO)).forEach(k => localStorage.removeItem(k)); } catch { /* segue */ }
+        }
+    };
     window.ClientesSessao = {
         async obter() {
             const salvo = clientesMemoria || lerClientesCache();
@@ -207,12 +240,13 @@
             clientesVersao++;
             clientesMemoria = null;
             clientesCarregando = null;
-            try { sessionStorage.removeItem(CLIENTES_CACHE); } catch { /* sem armazenamento: o próximo acesso carrega do servidor */ }
+            try { localStorage.removeItem(CLIENTES_CACHE); } catch { /* sem armazenamento: o próximo acesso carrega do servidor */ }
             carregarListaClientes().catch(() => {});
         },
         limpar() {
             clientesVersao++; clientesMemoria = null; clientesCarregando = null;
-            try { sessionStorage.removeItem(CLIENTES_CACHE); } catch { /* segue a saída */ }
+            try { localStorage.removeItem(CLIENTES_CACHE); } catch { /* segue a saída */ }
+            window.CacheSessao?.limpar();
         }
     };
     // Entrar sem sessão remove qualquer lista deixada por uma sessão anterior nesta aba.
