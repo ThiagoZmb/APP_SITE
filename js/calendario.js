@@ -33,10 +33,18 @@
     const marcadosOuNulo = () => (loteLigado ? estado.sel.marcados : null);
     const arrastar = podeLote.dataPronto;   // arrastar para outro dia = alterar a data de pronto (mesma permissão)
     const ordemTela = () => L.numerosNaOrdem(estado.semanas);
+    let arraste = null;
+    // Antes de trocar as linhas da tela: cancela o arraste em andamento (a alça que segura o ponteiro vai sumir) e refaz o mapa dos pedidos que vão ser desenhados
+    function prepararDesenho(dias) {
+      if (arraste) arraste.cancelar();
+      estado.pedidos = new Map();
+      for (const dia of dias || []) for (const p of dia.pedidos) estado.pedidos.set(String(p.numero), p);
+    }
 
     function desenhar(d) {
       estado.dadosMes = d;
       if (estado.achadosSrv) return desenharBusca();   // pesquisa ativa: o mês carregado só fica guardado para quando ela for limpa
+      prepararDesenho(d.dias);
       const semanas = K.montarGrade(d.dias, estado.mes, d.hoje || hoje);
       $('cal-titulo').textContent = K.nomeMes(estado.mes);
       $('cal-resumo').textContent = `${d.qtdPedidos} pedido(s) no mês${d.qtdAtrasados ? ` · ${d.qtdAtrasados} atrasado(s)` : ''}`;
@@ -60,8 +68,7 @@
       $('cal-situacao').innerHTML = K.htmlSituacao(estado.situacao);
       $('cal-corpo').dataset.modo = 'lista';
       estado.semanas = semanas;
-      estado.pedidos = new Map();
-      for (const dia of d.dias || []) for (const p of dia.pedidos) estado.pedidos.set(String(p.numero), p);
+      prepararDesenho(d.dias);
       $('cal-folha').innerHTML = K.htmlFolha(semanas, estado.situacao, estado.busca, marcadosOuNulo(), arrastar);
       $('cal-grade').innerHTML = '';
       $('cal-lista').innerHTML = K.htmlListaDias(semanas, estado.situacao, estado.busca, arrastar);
@@ -165,8 +172,6 @@
       try {
         const d = await chamar(`/calendario/pedidos?mes=${encodeURIComponent(estado.mes)}&situacao=${encodeURIComponent(estado.situacao)}`);
         if (minha !== estado.consulta) return; // resposta de uma consulta antiga
-        estado.pedidos = new Map();
-        for (const dia of d.dias || []) for (const p of dia.pedidos) estado.pedidos.set(String(p.numero), p);
         desenhar(d);
       } catch (err) {
         if (minha === estado.consulta) toast(err.message, 'erro');
@@ -273,7 +278,7 @@
     if (arrastar && win.AgendaComum) {
       const movedor = K.criarMovedor({ chamar, toast, recarregar: carregar });
       const pedidoDe = li => estado.pedidos.get(String(li.dataset.numero));
-      const arraste = win.AgendaComum.criarUi(doc, win).ligarArraste({
+      arraste = win.AgendaComum.criarUi(doc, win).ligarArraste({
         raiz: $('cal-corpo'), seletorAlca: '.cal-alca', seletorAlvo: '[data-soltar]',
         textoDe: li => { const p = pedidoDe(li); return p ? `Pedido ${p.numero} · ${p.cliente || '—'}` : ''; },
         podeArrastar: li => !estado.emLote && !movedor.ocupado() && K.podeArrastarPedido(pedidoDe(li)),
