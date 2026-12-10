@@ -77,6 +77,7 @@
     function escolhida(alvo, mov) {
       const m = ctx.movel(), gaveta = mov.movimento === 'gaveta';
       alvo.appendChild(elem('h4', '', Info.nomeDe(m, mov.id)));
+      alvo.appendChild(elem('p', 'mv-medida', Info.textoTamanho(mov.medida)));
       alvo.appendChild(elem('p', 'mv-dica', `${Aberturas.diagrama(mov, 0).vista}. ${gaveta ? `Curso da corrediça (extensão total, estimado): ${mov.max} mm.` : `Abre até ${mov.max}°.`}`));
       if (mov.limitado) alvo.appendChild(elem('p', 'mv-aviso', `Limitada a ${mov.max}°: além disso bateria no próprio móvel.`));
       const svg = desenho(alvo, mov);
@@ -138,7 +139,7 @@
       const m = ctx.movel(), batidas = ctx.batidas();
       for (const { id, b } of vivos.itens) {
         const mov = Aberturas.movimento(m, id);
-        if (mov) b.textContent = `${Info.nomeDe(m, id)} — ${Aberturas.texto(mov, ctx.abertura(id))}${batidas.some(x => x.id === id) ? ' ⚠' : ''}`;
+        if (mov) b.textContent = `${Info.nomeDe(m, id)} · ${Info.textoTamanho(mov.medida)} — ${Aberturas.texto(mov, ctx.abertura(id))}${batidas.some(x => x.id === id) ? ' ⚠' : ''}`;
       }
       const d = vivos.detalhe, mov = d && Aberturas.movimento(m, d.id);
       if (!mov) return;

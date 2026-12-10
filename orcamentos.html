@@ -1351,23 +1351,23 @@
     <script src="js/porta_movel_tela.js?v=202612031500"></script>
     <script src="js/menu_contexto.js?v=202611271000"></script>
     <script src="calculo/movel_encaixes.js?v=202612200300"></script>
-    <script src="calculo/movel.js?v=202612200304"></script>
-    <script src="calculo/movel_frentes.js?v=202612200303"></script>
-    <script src="calculo/movel_info.js?v=202612200304"></script>
-    <script src="calculo/movel_aberturas.js?v=202612150000"></script>
-    <script src="js/montador_lote.js?v=202612052200"></script>
+    <script src="calculo/movel.js?v=202612200305"></script>
+    <script src="calculo/movel_frentes.js?v=202612200305"></script>
+    <script src="calculo/movel_info.js?v=202612200305"></script>
+    <script src="calculo/movel_aberturas.js?v=202612200305"></script>
+    <script src="js/montador_lote.js?v=202612200305"></script>
     <script src="js/montador_menu.js?v=202612200300"></script>
-    <script src="calculo/movel_salvo.js?v=202612200300"></script>
-    <script src="js/montador_envio.js?v=202612052200"></script>
+    <script src="calculo/movel_salvo.js?v=202612200305"></script>
+    <script src="js/montador_envio.js?v=202612200305"></script>
     <script src="js/gizmo3d.js?v=202612190200"></script>
-    <script src="js/dobradica3d.js?v=202612200302"></script>
-    <script src="js/montador3d.js?v=202612200303"></script>
+    <script src="js/dobradica3d.js?v=202612200305"></script>
+    <script src="js/montador3d.js?v=202612200305"></script>
     <script src="js/montador_biblioteca.js?v=202612200100"></script>
     <script src="js/montador_encaixe_desenho.js?v=202612200301"></script>
-    <script src="js/montador_paineis.js?v=202612200304"></script>
-    <script src="js/montador_simulador.js?v=202612150000"></script>
+    <script src="js/montador_paineis.js?v=202612200305"></script>
+    <script src="js/montador_simulador.js?v=202612200305"></script>
     <script src="js/montador_salvos.js?v=202612200000"></script>
-    <script src="js/montador_tela.js?v=202612200303"></script>
+    <script src="js/montador_tela.js?v=202612200305"></script>
     <script src="calculo/estrutura.js?v=202612200000"></script>
     <script src="calculo/estrutura_pecas.js?v=202612070000"></script>
     <script src="calculo/estrutura_materiais.js?v=202612070000"></script>
@@ -3520,11 +3520,13 @@
             });
         }
         // Frente calculada no montador de móveis: troca a frente, repete as escolhas do último item vindo dele (como se a
-        // pessoa escolhesse de novo: só opções que existem; sem valor, furos nem posição do puxador) e escreve as medidas.
+        // pessoa escolhesse de novo) e escreve as medidas e a furação calculadas para o grupo.
         async function aplicarFrenteDoMovel(grupo, memoria) {
             if (consultandoRegras || aplicandoKit || isCarregandoEdicao || adicionandoLote) throw new Error('o formulário está ocupado; tente de novo em instantes');
             const btn = [...document.querySelectorAll('.frente-btn')].find(b => b.dataset.frente === grupo.frente);
             if (!btn) throw new Error('frente não disponível');
+            const furos = grupo.qtdDobradicas === undefined ? null : MontadorLote.furacaoDoGrupo(grupo);
+            if (grupo.qtdDobradicas !== undefined && !furos) throw new Error('a frente não comporta a quantidade de furos em milímetros inteiros');
             await escolherFrente(btn);
             const d = (memoria && memoria.detalhes) || {};
             const campo = id => document.getElementById(id);
@@ -3555,6 +3557,15 @@
                 const toda = campo('chk-toda-ext'), tamanho = campo('f-tamanho-pux');
                 if (d.todaExt && !toda.disabled) { toda.checked = true; avisar('chk-toda-ext', 'change'); }
                 else if (!tamanho.readOnly && Number(d.tamanhoPux) > 0) { tamanho.value = d.tamanhoPux; calcularPrecoAutomatico(); }
+            }
+            if (furos) {
+                furos.lista.forEach(criarLinhaNaTela);
+                ladosFuros = furos.lados;
+                definirAutomatico(obterTamanhoReferencia() > 250);
+                recalcularFurosAutomaticos();
+                sincronizarFurosComMemoria();
+                desenharVisualizacao();
+                calcularPrecoAutomatico();
             }
             campo('quadro-medidas').scrollIntoView({ block: 'center' });
         }

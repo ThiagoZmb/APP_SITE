@@ -20,6 +20,57 @@ function montar(movel = comPortas(), extra = {}) {
   return { ...t, cena, graus, ids: movel.frentes.map(f => f.id) };
 }
 
+test('Móvel mostra só as configurações das frentes presentes e revela a folga ao embutir', () => {
+  const vazio = montar(novo());
+  assert.ok(!vazio.textos('mv-movel').includes('Dobradiças e folgas'));
+  const t = montar();
+  const textos = () => t.textos('mv-movel');
+  assert.ok(textos().includes('Portas de giro'));
+  assert.ok(!textos().includes('Montagem das gavetas'));
+  assert.ok(!textos().includes('Folga da embutida em cada borda (mm)'));
+  t.mudar(t.achar('mv-movel', 'Dobradiça das portas'), 'superCurva');
+  assert.ok(textos().includes('Folga da embutida em cada borda (mm)'));
+  t.no('mv-desfazer').disparar('click');
+  assert.ok(!textos().includes('Folga da embutida em cada borda (mm)'));
+
+  const basc = montar(F.adicionar(novo(), 'basculante', 400, 600).movel);
+  assert.ok(basc.textos('mv-movel').includes('Basculantes'));
+  assert.ok(!basc.textos('mv-movel').includes('Portas de giro'));
+  basc.mudar(basc.achar('mv-movel', 'Dobradiça dos basculantes'), 'superCurva');
+  assert.equal(basc.rascunho().movel.ferragemBasculante.tipo, 'superCurva');
+  assert.equal(basc.rascunho().movel.ferragem.tipo, 'reta');
+
+  const gaveta = montar(F.adicionar(novo(), 'gaveta', 400, 600).movel);
+  assert.ok(gaveta.textos('mv-movel').includes('Montagem das gavetas'));
+  assert.ok(!gaveta.textos('mv-movel').includes('Portas de giro'));
+});
+
+test('editar dobradiças altera o desenho e o rascunho, com validação e Desfazer', () => {
+  const t = montar(), [id] = t.ids;
+  t.cena.avisos.aoSelecionar(id);
+  const campo = () => t.achar('mv-propriedades', 'Quantidade de dobradiças');
+  const guardada = () => t.rascunho().movel.frentes.find(f => f.id === id).qtdDobradicas;
+  const desenhadas = () => t.cena.caixas.find(c => c.id === id && c.dobradicas).dobradicas.length;
+  assert.equal(campo().value, '3');
+  for (const v of ['1', '11', '3.5']) {
+    t.mudar(campo(), v);
+    assert.equal(guardada(), undefined);
+    assert.equal(campo().value, '3');
+  }
+  t.mudar(campo(), '5');
+  assert.equal(guardada(), 5);
+  assert.equal(desenhadas(), 5);
+  t.botao('mv-propriedades', 'Voltar ao automático').disparar('click');
+  assert.equal(guardada(), undefined);
+  assert.equal(desenhadas(), 3);
+  t.no('mv-desfazer').disparar('click');
+  assert.equal(guardada(), 5);
+  assert.equal(desenhadas(), 5);
+  t.cena.avisos.aoSelecionar(id);
+  t.mudar(campo(), '3');
+  assert.equal(guardada(), undefined);
+});
+
 test('pesquisa: acha pelo nome ou pela aba, sem ligar para acento; vazio não filtra', () => {
   assert.equal(B.filtrar('  '), null);
   assert.deepEqual(B.filtrar('rodape'), ['rodape']);
@@ -86,14 +137,14 @@ test('Aberturas: lista as frentes; a escolhida tem controle e campo que abrem o 
   const [a, b] = t.ids;
   t.no('mv-ver-aberturas').disparar('click');
   assert.equal(t.no('mv-aberturas').hidden, false);
-  t.botao('mv-aberturas', `Porta de giro nº ${a} — 0°`).disparar('click');
+  t.botao('mv-aberturas', `Porta de giro nº ${a} · H= 1190 x L= 394 mm — 0°`).disparar('click');
   assert.equal(t.no('mv-aberturas').hidden, false, 'escolher a porta continua em Aberturas');
   const barra = t.achar('mv-aberturas', 'Deslize para abrir');
   assert.equal(barra.max, '110');
   barra.value = '40'; barra.disparar('input');
   assert.deepEqual([t.graus(a), t.graus(b)], [-40, 0]);
   assert.ok(t.textos('mv-aberturas').includes('40°'));
-  assert.ok(t.textos('mv-aberturas').includes(`Porta de giro nº ${a} — 40°`));
+  assert.ok(t.textos('mv-aberturas').includes(`Porta de giro nº ${a} · H= 1190 x L= 394 mm — 40°`));
   assert.equal(t.achar('mv-aberturas', 'Deslize para abrir'), barra, 'arrastar não redesenha o controle');
   const campo = t.achar('mv-aberturas', 'Abertura (graus)');
   t.mudar(campo, '500');

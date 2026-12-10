@@ -159,6 +159,7 @@
       abrirMenu(p.x, p.y, sel);
     }
     function commit(movel) {
+      movel = Frentes.limparDobradicas(movel);
       // bloqueio de peça que deixou de existir (apagada ou desligada) não fica para trás
       if (movel.bloqueadas) {
         const ficam = movel.bloqueadas.filter(i => existe(movel, i));
@@ -423,7 +424,7 @@
     // o título acompanha o arraste (a casca arrastada para fora cresce o móvel)
     function medidasNoTitulo() {
       const m = hist && atual();
-      no('mv-titulo-medidas').textContent = m ? `A ${m.altura} × L ${m.largura} × P ${m.profundidade}` : '';
+      no('mv-titulo-medidas').textContent = m ? Movel.textoTamanho(m) : '';
     }
     function atualizar() {
       no('mv-inicio').hidden = !!hist;

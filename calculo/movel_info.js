@@ -48,7 +48,7 @@
 
   function frente(movel, f) {
     const medida = Frentes.medir(movel).find(q => q.id === f.id);
-    const fe = f.ferragem || (f.tipo === 'gaveta' ? movel.ferragemGaveta : movel.ferragem);
+    const fe = f.ferragem || Movel.ferragemPadrao(movel, f.tipo);
     const base = { tipo: 'frente', frente: f.tipo, id: f.id, nome: nomeDe(movel, f.id), grupo: 'Portas', espessura: null, dobradica: f.tipo === 'porta' ? f.dobradica : null,
       ferragem: (Movel.FERRAGENS[fe.tipo] || Movel.FERRAGENS.reta).rotulo, folgaEntre: movel.folgaEntre, erro: medida.erro || null };
     if (medida.erro) return { ...base, altura: null, largura: null, areaFrente: null, perimetro: null, limites: null, bordas: [] };
@@ -65,10 +65,11 @@
   }
 
   // tudo sobre o que está escolhido (peça, tamponamento 'tamp-<lado>', 'rodape' ou frente); null = não existe
-  function peca(movel, id) {
+  function peca(movel, id, resolvido) {
     const f = movel.frentes.find(q => q.id === id);
     if (f) return frente(movel, f);
-    const r = Movel.resolver(movel), blocos = r.blocos.filter(q => q.id === id), b = Movel.limitesDosBlocos(blocos);
+    const r = resolvido || Movel.resolver(movel);
+    const blocos = r.blocos.filter(q => q.id === id), b = Movel.limitesDosBlocos(blocos);
     const p = movel.pecas.find(q => q.id === id), erro = r.erros.find(e => e.id === id);
     if (!b) return p ? { tipo: 'peca', id, nome: nomeDe(movel, id), erro: erro ? erro.erro : null, altura: null, largura: null, profundidade: null, espessura: espessuraDe(movel, id), limites: null, areaFrente: null, areaChapa: null, volume: null, perimetro: null, fita: null } : null;
     const espessura = espessuraDe(movel, id), w = b.x1 - b.x0, h = b.y1 - b.y0, d = b.z1 - b.z0;
@@ -125,10 +126,10 @@
   // linha do rodapé da tela (altura antes da largura)
   function status(movel, id) {
     const i = id === null || id === undefined ? null : peca(movel, id);
-    if (!i) return `Nada selecionado · móvel A ${movel.altura} × L ${movel.largura} × P ${movel.profundidade}`;
-    const medidas = i.altura === null ? 'sem medida' : i.tipo === 'frente' ? `${i.altura} × ${i.largura}` : `${i.altura} × ${i.largura} × ${i.profundidade}`;
+    if (!i) return `Nada selecionado · móvel ${Movel.textoTamanho(movel)}`;
+    const medidas = i.altura === null ? 'sem medida' : Movel.textoTamanho(i);
     return `Selecionado: ${i.nome} (${medidas})`;
   }
 
-  return { NOME_PECA, NOME_LADO, nomeDoLado, nomeDe, nomeAutomatico, comNomes, peca, resumo, status, m2, m3, metros };
+  return { textoTamanho: Movel.textoTamanho, NOME_PECA, NOME_LADO, nomeDoLado, nomeDe, nomeAutomatico, comNomes, peca, resumo, status, m2, m3, metros };
 });

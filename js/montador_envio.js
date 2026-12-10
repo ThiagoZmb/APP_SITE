@@ -25,8 +25,7 @@
     const avisar = deps.avisar || (() => {});
     const depois = deps.depois || (f => setTimeout(f, 0));
 
-    const linha = g => `${g.qtd} × ${g.frente} · Altura ${g.altura} × Largura ${g.largura}` +
-      (g.par ? ' · par' : g.dobradica ? ` · dobradiça ${g.dobradica}` : '');
+    const linha = Lote.rotulo;
     const pendentes = frente => grupos.filter(g => g.frente === frente && !marcados.has(g.chave));
 
     function criar(tag, classe, texto) {

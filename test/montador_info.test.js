@@ -61,10 +61,10 @@ test('resumo: peças por tipo, m² por espessura, fita e portas', () => {
 });
 test('textos: número em pt-BR e linha de status com altura antes da largura', () => {
   assert.deepEqual([I.m2(0.54), I.m3(0.00972), I.metros(3.3)], ['0,540 m²', '0,0097 m³', '3,30 m']);
-  assert.equal(I.status(novo(), 1), 'Selecionado: Lateral nº 1 (1200 × 18 × 450)');
+  assert.equal(I.status(novo(), 1), 'Selecionado: Lateral nº 1 (H= 1200 x L= 18 x P= 450 mm)');
   const m = portas();
-  assert.equal(I.status(m, m.frentes[0].id), `Selecionado: Porta de giro nº ${m.frentes[0].id} (1190 × 394)`);
-  assert.equal(I.status(m, null), 'Nada selecionado · móvel A 1200 × L 800 × P 450');
+  assert.equal(I.status(m, m.frentes[0].id), `Selecionado: Porta de giro nº ${m.frentes[0].id} (H= 1190 x L= 394 mm)`);
+  assert.equal(I.status(m, null), 'Nada selecionado · móvel H= 1200 x L= 800 x P= 450 mm');
 });
 test('sem dinheiro e sem peso', () => {
   const fonte = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'calculo', 'movel_info.js'), 'utf8');

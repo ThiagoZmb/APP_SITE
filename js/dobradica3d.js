@@ -36,9 +36,9 @@
   const ABA = [[-32, -9], [-19, -17], [19, -17], [32, -9], [32, 7], [22, 10], [-22, 10], [-32, 7]];
   const CAPA = [[-11, -10], [11, -10], [11, 10], [-11, 10]];
 
-  const quantidade = mm => mm <= 900 ? 2 : mm <= 1600 ? 3 : mm <= 2000 ? 4 : 5;
-  function posicoes(inicio, fim) {
-    const total = fim - inicio, n = quantidade(total), ponta = Math.min(DA_PONTA, total / 4);
+  const quantidade = Frentes.qtdAutomatica;
+  function posicoes(inicio, fim, n = quantidade(fim - inicio)) {
+    const total = fim - inicio, ponta = Math.min(DA_PONTA, total / 4);
     return Array.from({ length: n }, (_, i) => Math.round(inicio + ponta + (total - 2 * ponta) * i / (n - 1)));
   }
 
@@ -115,13 +115,13 @@
     const face = chapa.mm;
     const borda = lado === 'esq' ? medida.x0 - face : lado === 'dir' ? face - medida.x1 : face - medida.y1;
     if (Math.abs(borda) > MAX_DA_CHAPA) return []; // porta do meio: a borda dela não chega à chapa
-    const escolha = frente.bordas[lado] || frente.ferragem || movel.ferragem;
+    const escolha = frente.bordas[lado] || frente.ferragem || Movel.ferragemPadrao(movel, frente.tipo);
     const tipo = JOELHO[escolha.tipo] === undefined ? 'reta' : escolha.tipo;
     const normal = lado === 'esq' ? [1, 0, 0] : lado === 'dir' ? [-1, 0, 0] : [0, -1, 0];
     const ao = lado === 'cima' ? [1, 0, 0] : [0, 1, 0];
     const em = lado === 'esq' ? (a, n, z) => [face + n, a, z] : lado === 'dir' ? (a, n, z) => [face - n, a, z] : (a, n, z) => [a, face - n, z];
     const [ini, fim] = lado === 'cima' ? [medida.x0, medida.x1] : [medida.y0, medida.y1];
-    return posicoes(ini, fim).map(a => uma(tipo, a, borda, faixa[0], em, ao, normal, face, rotacao || null));
+    return posicoes(ini, fim, medida.qtdDobradicas).map(a => uma(tipo, a, borda, faixa[0], em, ao, normal, face, rotacao || null));
   }
 
   // ---------------------------------------------------------------- navegador

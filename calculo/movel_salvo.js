@@ -38,7 +38,8 @@
   function frenteLimpa(f) {
     return { id: num(f.id), tipo: f.tipo, vao: Object.fromEntries(Movel.LADOS.map(l => [l, ref(f.vao[l])])), ordem: num(f.ordem),
       fixo: f.fixo || null, dobradica: um(f.dobradica, ['esquerda', 'direita']), ferragem: ferragem(f.ferragem),
-      bordas: Object.fromEntries(Movel.LADOS.map(l => [l, ferragem(f.bordas[l])])) };
+      bordas: Object.fromEntries(Movel.LADOS.map(l => [l, ferragem(f.bordas[l])])),
+      ...(f.qtdDobradicas === undefined ? {} : { qtdDobradicas: f.qtdDobradicas }) };
   }
   function limpo(m) {
     const t = m.tamponado;
@@ -50,6 +51,7 @@
       rodape: m.rodape ? { altura: num(m.rodape.altura), recuo: num(m.rodape.recuo) } : null,
       pecas: m.pecas.map(pecaLimpa), frentes: m.frentes.map(frenteLimpa), proximoId: num(m.proximoId)
     };
+    if (m.ferragemBasculante) s.ferragemBasculante = ferragem(m.ferragemBasculante);
     const cores = Object.entries(m.cores || {})
       .filter(([k, v]) => /^[a-z]{1,20}$/.test(k) && typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)).slice(0, LIMITES.cores);
     if (cores.length) s.cores = Object.fromEntries(cores);
@@ -76,7 +78,7 @@
       if (m.pecas.length > LIMITES.pecas || m.frentes.length > LIMITES.frentes) {
         return recusa(`A biblioteca aceita até ${LIMITES.pecas} peças e ${LIMITES.frentes} frentes por móvel.`);
       }
-      const movel = limpo(m), ids = [...movel.pecas, ...movel.frentes].map(p => p.id);
+      const movel = limpo(Frentes.limparDobradicas(m)), ids = [...movel.pecas, ...movel.frentes].map(p => p.id);
       if (new Set(ids).size !== ids.length || ids.some(i => !Number.isInteger(i) || i < 1 || i >= movel.proximoId)) return recusa(INVALIDO);
       Movel.resolver(movel); Frentes.medir(movel);
       return { ok: true, movel };

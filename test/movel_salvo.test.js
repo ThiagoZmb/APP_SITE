@@ -8,6 +8,25 @@ const Encaixes = require('../calculo/movel_encaixes.js');
 
 const movel = () => F.adicionar(M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'caixote' }).movel, 'porta', 400, 600).movel;
 
+test('biblioteca valida e preserva a quantidade manual sem acrescentar a automática', () => {
+  const m = movel(), f = m.frentes[0];
+  m.ferragemBasculante = { tipo: 'curva', t: 8 };
+  f.qtdDobradicas = 6;
+  const salvo = S.validarMovel(m);
+  assert.equal(salvo.ok, true);
+  assert.equal(salvo.movel.frentes[0].qtdDobradicas, 6);
+  assert.deepEqual(salvo.movel.ferragemBasculante, m.ferragemBasculante);
+  const copia = M.duplicar(salvo.movel, f.id);
+  assert.equal(copia.movel.frentes.at(-1).qtdDobradicas, 6);
+  assert.equal(M.restaurar(M.serializar(salvo.movel)).movel.frentes[0].qtdDobradicas, 6);
+  f.qtdDobradicas = 3;
+  assert.equal(S.validarMovel(m).movel.frentes[0].qtdDobradicas, undefined);
+  for (const v of [1, 11, 2.5, '5', null]) {
+    f.qtdDobradicas = v;
+    assert.equal(S.validarMovel(m).ok, false, String(v));
+  }
+});
+
 test('nome: aparado, obrigatório, até 80 caracteres', () => {
   assert.deepEqual(S.validarNome('  Balcão  '), { ok: true, nome: 'Balcão' });
   for (const v of ['', '   ', null, 5, 'x'.repeat(81)]) assert.equal(S.validarNome(v).ok, false, String(v));

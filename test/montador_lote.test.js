@@ -19,6 +19,21 @@ function itemGiro(extra = {}, det = {}) {
     confirmacoes: ['porta_medida_pequena'], ...extra };
 }
 
+test('furação do grupo prevalece no envio e no lote, com o eixo e os lados da frente', () => {
+  const par = grupo(1200, 400, 2, { par: true, qtdDobradicas: 5 });
+  const furos = { lista: [100, 350, 600, 850, 1100], lados: ['Esquerdo', 'Direito'], referenciaInvertida: false };
+  assert.deepEqual(L.furacaoDoGrupo(par), furos);
+  const plano = L.planejar(L.modeloDoItem(itemGiro()), par);
+  assert.equal(plano.furosAuto, 5);
+  assert.deepEqual(plano.item.furos, furos);
+
+  const basc = { ...par, frente: 'Porta basculante', qtd: 1, par: false, largura: 600, qtdDobradicas: 3 };
+  assert.deepEqual(L.furacaoDoGrupo(basc), { lista: [100, 300, 500], lados: ['Superior'], referenciaInvertida: false });
+  const estreito = L.furacaoDoGrupo({ ...basc, largura: 160, qtdDobradicas: 4 });
+  assert.deepEqual(estreito.lista, [40, 67, 93, 120]);
+  assert.equal(L.furacaoDoGrupo({ ...basc, largura: 1 }), null);
+});
+
 test('modelo do item: sem valor, observação, descrição nem confirmações', () => {
   const m = L.modeloDoItem(itemGiro());
   for (const c of ['valor', 'obs', 'descricao', 'confirmacoes']) assert.equal(c in m, false, c);
@@ -189,7 +204,7 @@ test('recusa no Livro de regras de um grupo: ele falta, os outros entram, resumo
   assert.ok(f.limpezas >= 1, 'o formulário recusado é limpo');
   const texto = L.linhasResumo(r).join('\n');
   assert.match(texto, /2 de 4 frentes entraram/);
-  assert.match(texto, /Faltou 2 × Porta de giro · Altura 700 × Largura 394 · dobradiça esquerda: Regra: porta pequena\./);
+  assert.match(texto, /Faltou 2 × Porta de giro · H= 700 x L= 394 mm · dobradiça esquerda: Regra: porta pequena\./);
 });
 
 test('preço que falha ou vem zero: o grupo não entra e nada é adicionado com valor velho', async () => {

@@ -30,7 +30,7 @@ const item = (g, extra = {}) => ({ frente: g.frente, altura: g.altura, largura: 
 test('uma linha por grupo, na ordem Altura × Largura, com par e dobradiça', () => {
   const t = tela();
   t.ctl.definir([par(), { ...gaveta }, { chave: 'k', frente: 'Porta de giro', altura: 500, largura: 300, qtd: 1, par: false, dobradica: 'direita' }]);
-  for (const s of ['2 × Porta de giro · Altura 1190 × Largura 394 · par', '4 × Frente de gaveta · Altura 171 × Largura 490', '1 × Porta de giro · Altura 500 × Largura 300 · dobradiça direita']) assert.ok(t.textos().includes(s), s);
+  for (const s of ['2 × Porta de giro · H= 1190 x L= 394 mm · par', '4 × Frente de gaveta · H= 171 x L= 490 mm', '1 × Porta de giro · H= 500 x L= 300 mm · dobradiça direita']) assert.ok(t.textos().includes(s), s);
   assert.equal(t.botoes().length, 3);
   t.ctl.definir([]);
   assert.ok(t.textos().includes('Nenhuma frente no móvel ainda.'));

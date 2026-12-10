@@ -320,7 +320,7 @@ test('tela: a lista do cartão marca a bloqueada e permite desbloquear sem o des
   t.cena.avisos.aoMenu(6, 1, 1);
   t.menu.escolher('Bloquear peça');
   t.no('mv-ver-pecas').disparar('click');
-  t.botao('mv-lista', '🔒 Prateleira nº 6').disparar('click');
+  t.botao('mv-lista', '🔒 Prateleira nº 6: H= 18 x L= 764 x P= 421 mm').disparar('click');
   assert.equal(t.no('mv-lista').hidden, false, 'a lista continua aberta');
   t.botao('mv-lista', 'Desbloquear nº 6').disparar('click');
   assert.equal(t.rascunho().movel.bloqueadas, undefined);

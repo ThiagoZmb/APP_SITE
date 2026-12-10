@@ -17,7 +17,7 @@
   const FOLGA = 0.5; // encostar não é bater
 
   function embutida(movel, f) {
-    const fe = f.ferragem || (f.tipo === 'gaveta' ? movel.ferragemGaveta : movel.ferragem);
+    const fe = f.ferragem || Movel.ferragemPadrao(movel, f.tipo);
     return !!(Movel.FERRAGENS[fe.tipo] || {}).embutida;
   }
   // onde a frente fica na profundidade (z de trás para a frente)

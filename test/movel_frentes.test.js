@@ -165,10 +165,22 @@ test('vão impossível vira erro, sem medida', () => {
   assert.ok(F.medir(p)[0].erro);
   assert.equal(F.medir(p)[0].largura, null);
 });
+test('mesma medida com quantidades diferentes vira grupos distintos e desfaz o par', () => {
+  let m = M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'caixote' }).movel;
+  m = F.adicionar(m, 'porta', 400, 600).movel;
+  m = F.adicionar(m, 'porta', 400, 600).movel;
+  m.frentes[1].qtdDobradicas = 5;
+  const separados = F.agrupar(F.medir(m));
+  assert.deepEqual(separados.map(g => [g.qtdDobradicas, g.qtd, g.par]), [[3, 1, false], [5, 1, false]]);
+  assert.equal(new Set(separados.map(g => g.chave)).size, 2);
+  m.frentes[0].qtdDobradicas = 5;
+  assert.deepEqual(F.agrupar(F.medir(m)).map(g => [g.qtdDobradicas, g.qtd, g.par]), [[5, 2, true]]);
+});
+
 test('par: duas portas iguais abrindo para fora; dois pares somam Qtd 4; porta avulsa separa por dobradiça', () => {
   const curva = divisoria({ ...caixa(1200, 800), ferragem: { tipo: 'curva', t: 3 } });
   const pares = com(com(curva, 'porta', 2, 200, 600), 'porta', 2, 600, 600);
-  assert.deepEqual(F.agrupar(F.medir(pares)), [{ chave: 'Porta de giro|1170|188|true|', frente: 'Porta de giro', altura: 1170, largura: 188, qtd: 4, par: true, dobradica: null, avisos: [] }]);
+  assert.deepEqual(F.agrupar(F.medir(pares)), [{ chave: 'Porta de giro|1170|188|true|', frente: 'Porta de giro', altura: 1170, largura: 188, qtd: 4, par: true, dobradica: null, qtdDobradicas: 3, avisos: [] }]);
   const avulsas = com(com(curva, 'porta', 1, 200, 600), 'porta', 1, 600, 600);
   avulsas.frentes[1].dobradica = 'direita';
   assert.deepEqual(F.agrupar(F.medir(avulsas)).map(g => [g.dobradica, g.qtd, g.par]), [['esquerda', 1, false], ['direita', 1, false]]);

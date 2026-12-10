@@ -12,6 +12,13 @@ const portas = ferragem => ({ ...com(novo(), 'porta', 2), ...(ferragem ? { ferra
 const dobradicas = (m, op) => C.caixasDaCena(m, op || {}).filter(c => c.dobradicas).map(c => c.dobradicas);
 const maiorN = d => Math.max(...d.fixas.filter(p => p.parte === 'braco').flatMap(p => [p.de[0], p.ate[0]])) - d.face;
 
+test('basculante usa a largura para o automático e desenha a quantidade escolhida', () => {
+  const m = com(novo(), 'basculante', 1);
+  assert.equal(dobradicas(m)[0].length, 2);
+  m.frentes[0].qtdDobradicas = 5;
+  assert.equal(dobradicas(m)[0].length, 5);
+});
+
 test('dobradiças em lotes respeitam os tetos de triângulos e objetos', () => {
   // Contagem pelas dimensões e subdivisões passadas ao Three, sem dependência de WebGL/CDN.
   class Geometria {

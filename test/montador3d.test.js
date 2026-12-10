@@ -94,7 +94,7 @@ test('peça selecionada marcada sem trocar a cor; rodapé abaixo de zero; frente
   assert.deepEqual(da(C.caixasDaCena(m, {}), m.frentes[0].id).map(x => x.tipo), ['erro']);
 });
 test('cotas: altura antes da largura, do móvel e de cada frente', () => {
-  assert.deepEqual(C.cotas(portas()).map(c => c.texto), ['A 1200', 'L 800', 'A 1190', 'L 394', 'A 1190', 'L 394']);
+  assert.deepEqual(C.cotas(portas()).map(c => c.texto), ['A 1200', 'L 800', 'H= 1190 mm', 'L= 394 mm', 'H= 1190 mm', 'L= 394 mm']);
 });
 test('ponteiro: pega a frente antes da peça, a peça fina antes do fundo e a alça da frente selecionada', () => {
   const m = portas(), caixas = C.caixasDaCena(m, {});

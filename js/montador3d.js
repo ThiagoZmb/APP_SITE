@@ -158,7 +158,7 @@
     for (const f of Frentes.medir(movel)) {
       if (f.erro || ocultar.includes(f.id)) continue;
       const x = f.x0 + f.largura * 0.28, y = f.y0 + f.altura * 0.32;
-      saida.push(linha(`A ${f.altura}`, x, f.y0, x, f.y1), linha(`L ${f.largura}`, f.x0, y, f.x1, y));
+      saida.push(linha(`H= ${f.altura} mm`, x, f.y0, x, f.y1), linha(`L= ${f.largura} mm`, f.x0, y, f.x1, y));
     }
     return saida;
   }

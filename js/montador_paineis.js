@@ -25,18 +25,26 @@
   const copia = o => JSON.parse(JSON.stringify(o));
   // 'tamp-<lado>' -> lado; outros ids -> null
   const ladoTamponado = id => String(id).startsWith('tamp-') ? String(id).slice(5) : null;
-  const textoDaFrente = (movel, f) => `${Info.nomeDe(movel, f.id)}: ${f.erro ? 'com erro' : `${f.altura} × ${f.largura}`}`;
+  const textoDaFrente = (movel, f) => `${Info.nomeDe(movel, f.id)}: ${f.erro ? 'com erro' : Movel.textoTamanho(f)}`;
 
   // tudo o que dá para escolher no móvel, por grupo
-  function arvore(movel) {
+  function arvore(movel, comMedidas = false) {
     const item = (id, texto = Info.nomeDe(movel, id)) => Movel.bloqueada(movel, id) ? { id, texto, bloqueada: true } : { id, texto };
     const peca = p => item(p.id);
     const caixa = movel.pecas.filter(p => DA_CAIXA.includes(p.tipo)).map(peca);
     for (const [lado] of LADOS_TAMPONADO) if (movel.tamponado[lado].ligado) caixa.push(item('tamp-' + lado));
     if (movel.rodape) caixa.push(item('rodape'));
+    const mdf = movel.pecas.filter(p => !DA_CAIXA.includes(p.tipo)).map(peca);
+    if (comMedidas) {
+      const resolvido = Movel.resolver(movel);
+      for (const i of [...caixa, ...mdf]) {
+        const medida = Info.peca(movel, i.id, resolvido);
+        if (medida && medida.altura != null) i.texto += `: ${Movel.textoTamanho(medida)}`;
+      }
+    }
     return [
       { grupo: 'Caixa', itens: caixa },
-      { grupo: 'MDF', itens: movel.pecas.filter(p => !DA_CAIXA.includes(p.tipo)).map(peca) },
+      { grupo: 'MDF', itens: mdf },
       { grupo: 'Portas', itens: Frentes.medir(movel).map(f => item(f.id, textoDaFrente(movel, f))) }
     ];
   }
@@ -135,10 +143,6 @@
         if (l[chave] !== undefined) dado(alvo, rotulo, mm(l[chave]));
       }
     }
-    function medidasInformadas(alvo, i, quais) {
-      for (const [chave, rotulo] of quais) if (i[chave] !== null) dado(alvo, rotulo, mm(i[chave]));
-    }
-    const TRES = [['altura', 'Altura'], ['largura', 'Largura'], ['profundidade', 'Profundidade']];
     function areas(alvo, i) {
       if (i.areaChapa === null || i.areaChapa === undefined) { alvo.appendChild(elem('p', 'mv-dica', 'Não conta como chapa de MDF.')); return; }
       dado(alvo, 'Área vista de frente', Info.m2(i.areaFrente));
@@ -227,6 +231,7 @@
       const eixo = Movel.eixoDe(p.tipo);
       titulo(alvo, NOME_PECA[p.tipo], i);
       if (i.erro) alvo.appendChild(elem('p', 'mv-aviso', i.erro));
+      else if (i.altura !== null) alvo.appendChild(elem('p', 'mv-medida mv-destaque', Movel.textoTamanho(i)));
       const editar = nome => texto => Movel.editar(ctx.movel(), p.id, nome, texto);
       const dimensoes = bloco(alvo, 'Dimensões');
       if (eixo !== 'y') entrada(dimensoes, 'Altura (mm)', i.altura ?? '', editar('altura'));
@@ -235,10 +240,9 @@
       if (p.espessura) espessuras(dimensoes, p.espessura, e => Movel.editar(ctx.movel(), p.id, 'espessura', String(e)));
       if (i.partes) {
         dimensoes.appendChild(elem('p', 'mv-medida', `Partes para corte: ${i.partes.length}`));
-        dimensoes.appendChild(elem('p', 'mv-dica', 'Altura × Largura × Profundidade (mm)'));
         const lista = dimensoes.appendChild(elem('ul', 'mv-medida'));
         for (const { altura, largura, profundidade } of i.partes) {
-          lista.appendChild(elem('li', '', `${altura} × ${largura} × ${profundidade}`));
+          lista.appendChild(elem('li', '', Movel.textoTamanho({ altura, largura, profundidade })));
         }
       }
       const cotas = bloco(alvo, 'Cotas');
@@ -259,10 +263,9 @@
       const tipos = f.tipo === 'gaveta' ? DE_GAVETA : DE_PORTA;
       const na = n => n.frentes.find(q => q.id === f.id);
       titulo(alvo, NOME_FRENTE[f.tipo], i);
-      alvo.appendChild(elem('p', 'mv-medida mv-destaque', medida.erro ? medida.erro : `Altura ${medida.altura} × Largura ${medida.largura} mm`));
+      alvo.appendChild(elem('p', 'mv-medida mv-destaque', medida.erro ? medida.erro : Movel.textoTamanho(medida)));
       medida.avisos.forEach(a => alvo.appendChild(elem('p', 'mv-aviso', a)));
       const dimensoes = bloco(alvo, 'Dimensões');
-      medidasInformadas(dimensoes, i, TRES.slice(0, 2));
       const rotuloFixo = f.tipo === 'porta' ? 'Largura fixa (mm)' : 'Altura fixa (mm)';
       entrada(dimensoes, rotuloFixo, f.fixo || '', texto => String(texto).trim() === ''
         ? mudar(n => { na(n).fixo = null; })
@@ -281,6 +284,17 @@
       material.appendChild(elem('p', 'mv-dica', 'Área e perímetro são estimativas pelo desenho.'));
       const outras = bloco(alvo, 'Outras');
       if (f.tipo === 'porta') escolha(outras, 'Lado da dobradiça', [['esquerda', 'Esquerda'], ['direita', 'Direita']], f.dobradica, v => mudar(n => { na(n).dobradica = v; }));
+      if (f.tipo !== 'gaveta') {
+        const automatica = medida.erro ? null : Frentes.qtdAutomatica(Frentes.eixoDobradicas(medida));
+        entrada(outras, 'Quantidade de dobradiças', f.qtdDobradicas ?? automatica ?? '', texto =>
+          comNumero(texto, 2, Movel.DOBRADICAS_MAX, 'a quantidade de dobradiças', (n, v) => {
+            if (v === automatica) delete na(n).qtdDobradicas;
+            else na(n).qtdDobradicas = v;
+          }));
+        if (f.qtdDobradicas !== undefined) {
+          botao(outras, 'Voltar ao automático', () => ctx.tentar(mudar(n => { delete na(n).qtdDobradicas; })));
+        } else outras.appendChild(elem('p', 'mv-dica', 'Quantidade automática'));
+      }
       ferragem(outras, f.tipo === 'gaveta' ? 'Montagem da gaveta' : 'Dobradiça', 'Tampagem (mm)', tipos, f.ferragem, 'Como o móvel', (n, v) => { na(n).ferragem = v; });
       for (const [lado, rotulo] of BORDAS) {
         ferragem(outras, rotulo, `Tampagem: ${rotulo.toLowerCase()} (mm)`, tipos, f.bordas[lado], 'Como a frente', (n, v) => { na(n).bordas[lado] = v; });
@@ -294,7 +308,7 @@
       if (!i) return;
       titulo(alvo, lado ? nomeDoLado(lado) : 'Rodapé', i);
       const dimensoes = bloco(alvo, 'Dimensões');
-      medidasInformadas(dimensoes, i, TRES);
+      dimensoes.appendChild(elem('p', 'mv-medida', Movel.textoTamanho(i)));
       if (lado) espessuras(dimensoes, m.tamponado[lado].espessura, e => caber(mudar(n => { n.tamponado[lado].espessura = e; })));
       else medidasDoRodape(dimensoes, m);
       limites(bloco(alvo, 'Cotas'), i.limites);
@@ -313,7 +327,7 @@
       alvo.appendChild(elem('h4', '', 'Resumo do móvel'));
       alvo.appendChild(elem('p', 'mv-dica', 'Escolha uma peça no desenho ou na lista para ver os dados dela.'));
       const dimensoes = bloco(alvo, 'Dimensões', 'r');
-      medidasInformadas(dimensoes, r, TRES);
+      dimensoes.appendChild(elem('p', 'mv-medida', Movel.textoTamanho(r)));
       if (r.rodape !== null) dado(dimensoes, 'Rodapé (fora das medidas)', mm(r.rodape));
       const pecas = bloco(alvo, 'Peças', 'r');
       r.pecas.forEach(([nome, n]) => dado(pecas, nome, n));
@@ -376,11 +390,27 @@
         });
       }
       medidas.appendChild(elem('p', 'mv-dica', 'Ao mudar a medida total, as peças se ajustam na proporção.'));
-      const dobradicas = secao(alvo, 'Dobradiças e folgas');
-      ferragem(dobradicas, 'Dobradiça das portas', 'Tampagem das portas (mm)', DE_PORTA, m.ferragem, null, (n, v) => { n.ferragem = v; });
-      ferragem(dobradicas, 'Montagem das gavetas', 'Tampagem das gavetas (mm)', DE_GAVETA, m.ferragemGaveta, null, (n, v) => { n.ferragemGaveta = v; });
-      entrada(dobradicas, 'Folga entre frentes (mm)', m.folgaEntre, t => comNumero(t, 0, 20, 'a folga entre frentes em mm', (n, v) => { n.folgaEntre = v; }));
-      entrada(dobradicas, 'Folga da embutida em cada borda (mm)', m.folgaEmbutida, t => comNumero(t, 0, 20, 'a folga da embutida em mm', (n, v) => { n.folgaEmbutida = v; }));
+      if (m.frentes.length) {
+        const dobradicas = secao(alvo, 'Dobradiças e folgas');
+        const tipos = new Set(m.frentes.map(f => f.tipo));
+        const blocos = [
+          ['porta', 'Portas de giro', 'Dobradiça das portas', 'Tampagem das portas (mm)', DE_PORTA, 'ferragem'],
+          ['basculante', 'Basculantes', 'Dobradiça dos basculantes', 'Tampagem dos basculantes (mm)', DE_PORTA, 'ferragemBasculante'],
+          ['gaveta', 'Gavetas', 'Montagem das gavetas', 'Tampagem das gavetas (mm)', DE_GAVETA, 'ferragemGaveta']
+        ];
+        for (const [tipo, titulo, rotulo, tampagem, opcoes, chave] of blocos) {
+          if (!tipos.has(tipo)) continue;
+          dobradicas.appendChild(elem('h4', '', titulo));
+          ferragem(dobradicas, rotulo, tampagem, opcoes, Movel.ferragemPadrao(m, tipo), null, (n, v) => {
+            if (tipo === 'porta' && !n.ferragemBasculante) n.ferragemBasculante = n.ferragem;
+            n[chave] = v;
+          });
+        }
+        entrada(dobradicas, 'Folga entre frentes (mm)', m.folgaEntre, t => comNumero(t, 0, 20, 'a folga entre frentes em mm', (n, v) => { n.folgaEntre = v; }));
+        if (m.frentes.some(f => Movel.LADOS.some(l => Frentes.ferragemDa(m, f, l).embutida))) {
+          entrada(dobradicas, 'Folga da embutida em cada borda (mm)', m.folgaEmbutida, t => comNumero(t, 0, 20, 'a folga da embutida em mm', (n, v) => { n.folgaEmbutida = v; }));
+        }
+      }
 
       const tamponamento = secao(alvo, 'Tamponamento');
       for (const [lado, rotulo] of LADOS_TAMPONADO) {
@@ -404,14 +434,14 @@
       const alvo = no('mv-lista');
       alvo.replaceChildren();
       if ((m.bloqueadas || []).length) botao(alvo, 'Desbloquear tudo', () => ctx.desbloquear(null), 'btn-mini mv-solta');
-      for (const g of arvore(m)) {
+      for (const g of arvore(m, true)) {
         if (!g.itens.length) continue;
         alvo.appendChild(elem('h4', '', g.grupo));
         for (const i of g.itens) {
           // Ctrl (ou Cmd) + clique soma a peça à escolhida, como no desenho
           const b = botao(alvo, i.bloqueada ? `🔒 ${i.texto}` : i.texto, e => e && (e.ctrlKey || e.metaKey) ? ctx.somar(i.id) : ctx.selecionar(i.id), 'mv-item');
           b.setAttribute('aria-pressed', String(i.id === ctx.sel() || i.id === ctx.par()));
-          if (i.bloqueada) botao(alvo, Number.isInteger(i.id) && !Movel.nomeProprio(m, i.id) ? `Desbloquear nº ${i.id}` : `Desbloquear ${i.texto}`, () => ctx.desbloquear(i.id), 'btn-mini mv-solta');
+          if (i.bloqueada) botao(alvo, Number.isInteger(i.id) && !Movel.nomeProprio(m, i.id) ? `Desbloquear nº ${i.id}` : `Desbloquear ${Info.nomeDe(m, i.id)}`, () => ctx.desbloquear(i.id), 'btn-mini mv-solta');
         }
       }
     }
@@ -424,10 +454,10 @@
       const igual = (a, b) => a.frente === b.frente && a.altura === b.altura && a.largura === b.largura;
       for (const g of grupos) {
         const primeira = medidas.find(f => !f.erro && NOME_FRENTE[f.tipo] === g.frente && f.altura === g.altura && f.largura === g.largura &&
-          !!f.par === !!g.par && (g.par || (f.dobradica || null) === (g.dobradica || null)));
+          f.qtdDobradicas === g.qtdDobradicas && !!f.par === !!g.par && (g.par || (f.dobradica || null) === (g.dobradica || null)));
         // mesma frente e medida em dois grupos: o nome diz qual é qual
         const qual = grupos.filter(o => igual(o, g)).length > 1 ? (g.par ? ' · par' : g.dobradica ? ` · dobradiça ${g.dobradica}` : '') : '';
-        botao(alvo, `${g.qtd} × ${g.frente}: ${g.altura} × ${g.largura}${qual}`, () => ctx.selecionar(primeira.id), 'mv-chip');
+        botao(alvo, `${g.qtd} × ${g.frente}: ${Movel.textoTamanho(g)}${qual}${g.qtdDobradicas === undefined ? '' : ` · ${g.qtdDobradicas} dobradiças`}`, () => ctx.selecionar(primeira.id), 'mv-chip');
         g.avisos.forEach(a => alvo.appendChild(elem('p', 'mv-aviso', a)));
       }
       for (const f of medidas.filter(q => q.erro)) botao(alvo, textoDaFrente(m, f), () => ctx.selecionar(f.id), 'mv-chip mv-chip-erro');

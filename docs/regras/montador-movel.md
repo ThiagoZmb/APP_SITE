@@ -132,6 +132,12 @@ Projeto: `docs/superpowers/specs/2026-12-08-montador-empurrar-puxar-design.md`; 
 4. **Cota:** durante o arraste aparece uma cota só, a medida da peça no eixo da face; parada, ela fica clicável e a medida digitada é a final (face oposta parada; impossível = aviso, nada muda). Um arraste = um passo no Desfazer. Peça bloqueada não se puxa.
 5. **Formato salvo:** `recuoTras` só é gravado quando diferente de 0; móvel antigo abre igual. **Publicar o servidor antes do front** (a biblioteca valida o campo).
 
+## Medidas, configurações e furação das frentes
+
+- As medidas exibidas no montador usam `H= 994 x L= 419 mm`, com `P=` quando houver profundidade. Em Móvel, Dobradiças e folgas mostra os tipos presentes e a folga de embutir aparece quando uma borda usa montagem embutida.
+- Giro e basculante começam com a quantidade automática de dobradiças. Nas Propriedades, é possível escolher de 2 a 10 ou voltar ao automático. O 3D usa essa quantidade, e o orçamento recebe as posições distribuídas ao longo da altura no giro ou da largura no basculante. Quantidades diferentes geram itens separados.
+- A biblioteca guarda a quantidade quando difere do automático e aceita a configuração geral dos basculantes. Publicar o servidor antes do front.
+
 ## O que não foi testado
 - Encaixes (2026-12-08): testes no Node e Edge sem janela com API simulada (1280 × 800 e 390 × 844, sem erro no console): caixote com 8 encontros, Tampo passa e Ctrl+Z, prateleira atravessando a divisória (2 partes), tamponado com meia-esquadria (folga 0 e travada). **Não testado:** celular, tablet, mouse físico, cadastro e servidor reais.
 - Layout de 2026-12-15, informações da peça e aberturas: testes no Node e Edge sem janela com API simulada (1363 × 690, 1280 × 800, 390 × 844 e 844 × 390), mouse simulado. **Não testado:** celular, tablet e toque reais, mouse e touchpad físicos, WebGL com placa de vídeo, leitor de tela, cadastro e servidor reais.

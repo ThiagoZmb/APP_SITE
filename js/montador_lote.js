@@ -6,10 +6,11 @@
 // Decisões: docs/superpowers/specs/2026-12-05-montador-adicionar-todas-design.md
 // ==========================================================================
 (function (raiz, fabrica) {
-  const lib = fabrica(typeof module === 'object' && module.exports ? require('./porta3d_regras.js') : raiz.Porta3DRegras);
+  const noNode = typeof module === 'object' && module.exports;
+  const lib = fabrica(noNode ? require('./porta3d_regras.js') : raiz.Porta3DRegras, noNode ? require('../calculo/movel.js') : raiz.Movel);
   if (typeof module === 'object' && module.exports) module.exports = lib;
   else raiz.MontadorLote = lib;
-})(typeof self !== 'undefined' ? self : this, function (Regras) {
+})(typeof self !== 'undefined' ? self : this, function (Regras, Movel) {
   'use strict';
 
   const copia = o => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
@@ -20,8 +21,9 @@
   // troca Esquerda/Direita no nome, mantendo a caixa das letras
   const comLado = (nome, lado) => nome.replace(/esquerda|direita/i, m => (m === m.toUpperCase() ? lado.toUpperCase() : lado));
   const espelhado = nome => comLado(nome, /esquerda/i.test(nome) ? 'Direita' : 'Esquerda');
-  const rotulo = g => `${g.qtd} × ${g.frente} · Altura ${g.altura} × Largura ${g.largura}` +
-    (g.par ? ' · par' : g.dobradica ? ` · dobradiça ${g.dobradica}` : '');
+  const rotulo = g => `${g.qtd} × ${g.frente} · ${Movel.textoTamanho(g)}` +
+    (g.par ? ' · par' : g.dobradica ? ` · dobradiça ${g.dobradica}` : '') +
+    (g.qtdDobradicas === undefined ? '' : ` · ${g.qtdDobradicas} dobradiças`);
 
   // o mesmo cálculo do "dividir furos por igual" do formulário (recalcularFurosAutomaticos): 1º a 100 mm, último a tamanho − 100
   function furosAutomaticos(tamanho, qtd) {
@@ -38,6 +40,16 @@
 
   // dobradiça da folha i: no par, esquerda nas folhas ímpares (1ª, 3ª...) e direita nas outras, como o formulário espelha
   const dobradicaDa = (g, i) => (g.par ? (i % 2 ? 'direita' : 'esquerda') : g.dobradica);
+
+  function furacaoDoGrupo(g) {
+    const basc = g.frente === 'Porta basculante', tamanho = basc ? g.largura : g.altura, qtd = g.qtdDobradicas;
+    const lados = Array.from({ length: g.qtd }, (_, i) => basc ? 'Superior' : dobradicaDa(g, i) === 'direita' ? 'Direito' : 'Esquerdo');
+    const margem = Math.min(100, Math.floor(tamanho / 4), Math.floor((tamanho - qtd + 1) / 2));
+    if (margem < 0) return null;
+    const lista = tamanho > 250 ? furosAutomaticos(tamanho, qtd) :
+      Array.from({ length: qtd }, (_, i) => Math.round(margem + (tamanho - 2 * margem) * i / (qtd - 1)));
+    return { lista, lados, referenciaInvertida: false };
+  }
 
   // item do grupo com a configuração do modelo: { ok, item, furosAuto, avisos } ou { ok: false, motivo }
   function planejar(modelo, g) {
@@ -74,7 +86,11 @@
 
     // furos: mesma medida = mesmos furos; divididos por igual = o modo automático refaz; digitados à mão = não são copiados
     let furos = { lista: [], lados: [], referenciaInvertida: false }, furosAuto = 0;
-    if (giro || basc) {
+    if ((giro || basc) && g.qtdDobradicas !== undefined) {
+      furos = furacaoDoGrupo(g);
+      if (!furos) return falha('a frente não comporta a quantidade de furos em milímetros inteiros');
+      if ((basc ? L : A) > 250) furosAuto = furos.lista.length;
+    } else if (giro || basc) {
       const fu = modelo.furos || {}, lista = (fu.lista || []).map(Number);
       const refM = basc ? modelo.largura : modelo.altura, refG = basc ? L : A, eixo = basc ? 'largura' : 'altura';
       const lados = Array.from({ length: n }, (_, i) => (giro ? (dobradicaDa(g, i) === 'direita' ? 'Direito' : 'Esquerdo') : ((fu.lados || [])[0] || 'Superior')));
@@ -185,5 +201,5 @@
     return linhas;
   }
 
-  return { modeloDoItem, planejar: planejarSeguro, furosAutomaticos, textoPergunta, rodar, linhasResumo, rotulo };
+  return { furacaoDoGrupo, modeloDoItem, planejar: planejarSeguro, furosAutomaticos, textoPergunta, rodar, linhasResumo, rotulo };
 });

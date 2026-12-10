@@ -36,8 +36,8 @@ test('sem WebGL: mensagem no quadro; peças, propriedades e lista continuam func
   assert.ok(t.textos('mv-quadro').some(s => /WebGL/.test(s)));
   t.botao('mv-pecas', 'Porta').disparar('click');
   t.botao('mv-pecas', 'Porta').disparar('click');
-  assert.ok(t.textos('mv-pendentes').includes('2 × Porta de giro · Altura 1190 × Largura 394 · par'));
-  assert.ok(t.textos('mv-propriedades').includes('Altura 1190 × Largura 394 mm'));
+  assert.ok(t.textos('mv-pendentes').includes('2 × Porta de giro · H= 1190 x L= 394 mm · par · 3 dobradiças'));
+  assert.ok(t.textos('mv-propriedades').includes('H= 1190 x L= 394 mm'));
   t.botao('mv-pendentes', 'Usar').disparar('click');
   assert.equal(t.aplicados[0].qtd, 2);
   assert.equal(t.no('mv-camada').hidden, true, 'usar fecha a camada');
@@ -67,7 +67,7 @@ test('peça selecionada: editar e apagar; rodapé não muda a frente', () => {
   t.botao('mv-pecas', 'Rodapé').disparar('click');
   assert.deepEqual(t.rascunho().movel.rodape, { altura: 100, recuo: 50 });
   assert.ok(t.textos('mv-movel').some(s => /Altura total com rodapé: 1300 mm/.test(s)));
-  assert.ok(t.textos('mv-pendentes').some(s => /Altura 1190 × Largura/.test(s)));
+  assert.ok(t.textos('mv-pendentes').some(s => /H= 1190 x L=/.test(s)));
 });
 test('clique repetido não esconde a prateleira nova atrás da anterior', () => {
   const t = tela();
@@ -168,8 +168,8 @@ test('cada parte da divisória abre as medidas de corte e a altura lógica edit�
     const textos = t.textos('mv-propriedades');
     const inicio = textos.indexOf('Partes para corte: 2');
     assert.ok(inicio > textos.indexOf('Altura (mm)') && inicio < textos.indexOf('Cotas'));
-    assert.deepEqual(textos.slice(inicio + 1, inicio + 4), [
-      'Altura × Largura × Profundidade (mm)', '571 × 18 × 441', '571 × 18 × 441'
+    assert.deepEqual(textos.slice(inicio + 1, inicio + 3), [
+      'H= 571 x L= 18 x P= 441 mm', 'H= 571 x L= 18 x P= 441 mm'
     ]);
   }
   t.mudar(altura(), '1163');
@@ -214,7 +214,7 @@ test('painel: de início mostra o resumo do móvel; cada ferramenta troca o cont
   assert.deepEqual([t.no('mv-cartao-corpo').hidden, visivel(), t.semSelecao()], [false, ['mv-propriedades'], true]);
   t.cena.clicar(1);
   assert.ok(t.textos('mv-propriedades').includes('Lateral'));
-  assert.equal(t.no('mv-status-sel').textContent, 'Selecionado: Lateral nº 1 (1200 × 18 × 450)');
+  assert.equal(t.no('mv-status-sel').textContent, 'Selecionado: Lateral nº 1 (H= 1200 x L= 18 x P= 450 mm)');
   t.no('mv-ver-movel').disparar('click');
   assert.deepEqual(visivel(), ['mv-movel']);
   assert.equal(t.no('mv-ver-movel')['aria-pressed'], 'true');
@@ -222,7 +222,7 @@ test('painel: de início mostra o resumo do móvel; cada ferramenta troca o cont
   assert.equal(t.no('mv-cartao-corpo').hidden, true);
   assert.match(t.no('mv-cartao').className, /mv-recolhido/);
   t.no('mv-ver-pecas').disparar('click');
-  t.botao('mv-lista', 'Fundo nº 5').disparar('click');
+  t.botao('mv-lista', 'Fundo nº 5: H= 1164 x L= 764 x P= 9 mm').disparar('click');
   assert.deepEqual(visivel(), ['mv-propriedades']);
   assert.ok(t.textos('mv-propriedades').includes('Fundo'));
   t.no('mv-cartao-fechar').disparar('click');
@@ -264,8 +264,8 @@ test('resumo e botão de levar contam as frentes; clicar no grupo seleciona', ()
   t.botao('mv-pecas', 'Porta').disparar('click');
   assert.equal(t.no('mv-levar').textContent, 'Levar ao orçamento (2)');
   t.no('mv-cartao-fechar').disparar('click');
-  t.botao('mv-resumo', '2 × Porta de giro: 1190 × 394').disparar('click');
-  assert.ok(t.textos('mv-propriedades').includes('Altura 1190 × Largura 394 mm'));
+  t.botao('mv-resumo', '2 × Porta de giro: H= 1190 x L= 394 mm · 3 dobradiças').disparar('click');
+  assert.ok(t.textos('mv-propriedades').includes('H= 1190 x L= 394 mm'));
   t.no('mv-levar').disparar('click');
   assert.equal(t.no('mv-camada').hidden, true);
 });
@@ -299,7 +299,7 @@ test('biblioteca: a aba escolhe o grupo visível', () => {
 test('Esc solta primeiro a peça e só depois fecha a camada; título mostra altura antes da largura', () => {
   const t = comCena();
   t.criarMovel();
-  assert.equal(t.no('mv-titulo-medidas').textContent, 'A 1200 × L 800 × P 450');
+  assert.equal(t.no('mv-titulo-medidas').textContent, 'H= 1200 x L= 800 x P= 450 mm');
   t.cena.clicar(1);
   t.tecla('Escape');
   assert.deepEqual([t.semSelecao(), t.no('mv-camada').hidden], [true, false]);
@@ -653,7 +653,7 @@ test('rascunho antigo com folga vazia abre ajustado e avisa', () => {
   const t = tela({ guardado: { montador_movel_rascunho: M.serializar(m) } });
   t.no('mv-abrir').disparar('click');
   assert.equal(t.no('mv-msg').textContent, 'Medidas ajustadas ao contorno das peças: 1200 → 1164 de largura');
-  assert.equal(t.no('mv-titulo-medidas').textContent, 'A 800 × L 1164 × P 450');
+  assert.equal(t.no('mv-titulo-medidas').textContent, 'H= 800 x L= 1164 x P= 450 mm');
   assert.equal(t.rascunho().movel.largura, 1164);
   // fechar e abrir de novo: o aviso não se repete
   t.no('mv-fechar').disparar('click');
@@ -685,7 +685,7 @@ test('rascunho sem folga abre sem aviso e sem mudança', () => {
   const t = tela({ guardado: { montador_movel_rascunho: M.serializar(m) } });
   t.no('mv-abrir').disparar('click');
   assert.equal(t.no('mv-msg').textContent, '');
-  assert.equal(t.no('mv-titulo-medidas').textContent, 'A 800 × L 1200 × P 450');
+  assert.equal(t.no('mv-titulo-medidas').textContent, 'H= 800 x L= 1200 x P= 450 mm');
   assert.equal(t.no('mv-desfazer').disabled, true);
 });
 test('arrastar a lateral para fora: título com a largura nova durante o arraste e depois; um Ctrl+Z volta 800', () => {
@@ -694,13 +694,13 @@ test('arrastar a lateral para fora: título com a largura nova durante o arraste
   const antes = t.rascunho().movel;
   t.cena.avisos.aoSelecionar(2);
   t.cena.avisos.aoArrastar(2, 900, 600, true);
-  assert.equal(t.no('mv-titulo-medidas').textContent, 'A 1200 × L 909 × P 450', 'durante o arraste');
+  assert.equal(t.no('mv-titulo-medidas').textContent, 'H= 1200 x L= 909 x P= 450 mm', 'durante o arraste');
   assert.equal(t.rascunho().movel.largura, 800, 'nada gravado antes de soltar');
   t.cena.avisos.aoSoltar();
-  assert.equal(t.no('mv-titulo-medidas').textContent, 'A 1200 × L 909 × P 450', 'depois de soltar');
+  assert.equal(t.no('mv-titulo-medidas').textContent, 'H= 1200 x L= 909 x P= 450 mm', 'depois de soltar');
   assert.equal(t.rascunho().movel.largura, 909);
   t.tecla('z', { ctrlKey: true });
-  assert.equal(t.no('mv-titulo-medidas').textContent, 'A 1200 × L 800 × P 450');
+  assert.equal(t.no('mv-titulo-medidas').textContent, 'H= 1200 x L= 800 x P= 450 mm');
   assert.deepEqual(t.rascunho().movel.pecas, antes.pecas, 'medida e peças voltam juntas');
   assert.equal(t.rascunho().movel.largura, 800);
   assert.equal(t.no('mv-desfazer').disabled, true, 'um passo só');
@@ -710,7 +710,7 @@ test('Esc no meio do arraste que cresce a caixa volta o título', () => {
   t.criarMovel();
   t.cena.avisos.aoArrastar(2, 900, 600, true);
   t.cena.avisos.aoCancelar();
-  assert.equal(t.no('mv-titulo-medidas').textContent, 'A 1200 × L 800 × P 450');
+  assert.equal(t.no('mv-titulo-medidas').textContent, 'H= 1200 x L= 800 x P= 450 mm');
 });
 
 test('desligar e religar uma chapa opcional recria seus encaixes sem a folga anterior', () => {

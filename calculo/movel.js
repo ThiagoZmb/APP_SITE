@@ -1221,6 +1221,12 @@
     return Object.keys(nomes).length ? { ...resto, nomes } : resto;
   }
 
+  const DOBRADICAS_MAX = 10;
+  const qtdDobradicasValida = v => Number.isInteger(v) && v >= 2 && v <= DOBRADICAS_MAX;
+  const ferragemPadrao = (m, tipo) => tipo === 'gaveta' ? m.ferragemGaveta : (tipo === 'basculante' && m.ferragemBasculante) || m.ferragem;
+  const textoTamanho = ({ altura, largura, profundidade }) =>
+    `H= ${altura} x L= ${largura}${profundidade == null ? '' : ` x P= ${profundidade}`} mm`;
+
   const serializar = (movel, feitos) => JSON.stringify({ versao: 1, movel: comNomesLimpos(comEncaixesLimpos(movel)), feitos: feitos || [] });
   const objeto = o => !!o && typeof o === 'object';
   const numeroOk = v => Number.isFinite(v);
@@ -1233,6 +1239,7 @@
     objeto(p.pos) && numeroOk(p.pos.mm) && limiteOk(p.ini) && limiteOk(p.fim) && (p.tipo !== 'fundo' || (limiteOk(p.ini2) && limiteOk(p.fim2)));
   const frenteOk = f => objeto(f) && ['porta', 'gaveta', 'basculante'].includes(f.tipo) && Number.isInteger(f.id) && numeroOk(f.ordem) &&
     talvez(f.fixo, v => Number.isInteger(v) && v > 0 && v <= MEDIDA_MAX) && talvez(f.ferragem, ferragemOk) &&
+    (f.qtdDobradicas === undefined || (f.tipo !== 'gaveta' && qtdDobradicasValida(f.qtdDobradicas))) &&
     objeto(f.vao) && LADOS.every(l => refOk(f.vao[l])) && objeto(f.bordas) && LADOS.every(l => talvez(f.bordas[l], ferragemOk));
   const bloqueioOk = i => (Number.isInteger(i) && i > 0) || (typeof i === 'string' && /^(rodape|tamp-(esquerdo|direito|cima|baixo))$/.test(i));
   const idEncaixeOk = id => /^[1-9]\d*$/.test(id) ? Number.isSafeInteger(Number(id)) : bloqueioOk(id);
@@ -1297,7 +1304,7 @@
   function movelValido(m) {
     return objeto(m) && m.versao === 1 && [m.altura, m.largura, m.profundidade].every(v => Number.isInteger(v) && v > 0 && v <= MEDIDA_MAX) &&
       objeto(m.tamponado) && numeroOk(m.tamponado.recuo) && LADOS_TAMPONADO.every(l => objeto(m.tamponado[l]) && numeroOk(m.tamponado[l].espessura)) &&
-      ferragemOk(m.ferragem) && ferragemOk(m.ferragemGaveta) && numeroOk(m.folgaEntre) && numeroOk(m.folgaEmbutida) &&
+      ferragemOk(m.ferragem) && ferragemOk(m.ferragemGaveta) && talvez(m.ferragemBasculante, ferragemOk) && numeroOk(m.folgaEntre) && numeroOk(m.folgaEmbutida) &&
       talvez(m.rodape, r => objeto(r) && numeroOk(r.altura) && numeroOk(r.recuo)) &&
       talvez(m.bloqueadas, l => Array.isArray(l) && l.every(bloqueioOk)) &&
       Number.isInteger(m.proximoId) && Array.isArray(m.pecas) && Array.isArray(m.frentes) && m.pecas.every(pecaOk) && m.frentes.every(frenteOk);
@@ -1313,7 +1320,7 @@
   }
 
   return {
-    ESPESSURAS, FERRAGENS, MEDIDA_MAX, VERTICAIS, HORIZONTAIS, LADOS, eixoDe, eixoPilha, chaveVao, inteiro, caixaDe, faixaDe, peca, novo, resolver, junta, encaixar, encontros, retirarEncaixesAusentes,
+    DOBRADICAS_MAX, ferragemPadrao, textoTamanho, ESPESSURAS, FERRAGENS, MEDIDA_MAX, VERTICAIS, HORIZONTAIS, LADOS, eixoDe, eixoPilha, chaveVao, inteiro, caixaDe, faixaDe, peca, novo, resolver, junta, encaixar, encontros, retirarEncaixesAusentes,
     vaoEm, ima, inserir, mover, eixosDoMover, prateleirasDoLado, copiarArrastando, bloqueada, bloquear, desbloquearTudo, folgas, afastar, editar, infoFace, puxarFace, limitesDosBlocos, blocoLogico, redimensionar, ajustarAoContorno, textoDoAjuste, prender, apagar, duplicar, ajustarDobradica, historico, limparEncaixes, NOME_MAX, NOME_PECA, NOME_FRENTE, NOME_LADO, nomeDoLado, nomeProprio, nomeAutomatico, nomeCurto, renomear, limparNomes, serializar, restaurar
   };
 });

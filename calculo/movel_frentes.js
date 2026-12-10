@@ -14,6 +14,8 @@
   const NOMES = { porta: 'Porta de giro', gaveta: 'Frente de gaveta', basculante: 'Porta basculante' };
   const OUTRA_DIRECAO = 'Neste vão já há frentes em outra direção: use uma Divisão de frentes.';
   const SOBREPOSTA = 'Esta frente passaria por cima de outra: apague uma delas ou ajuste o vão.';
+  const qtdAutomatica = mm => mm <= 900 ? 2 : mm <= 1600 ? 3 : mm <= 2000 ? 4 : 5;
+  const eixoDobradicas = f => f.tipo === 'basculante' ? f.largura : f.altura;
   const cruzam = (a0, a1, b0, b1) => a0 < b1 && b0 < a1;
 
   // faces internas do vão (as das peças que o limitam)
@@ -28,7 +30,7 @@
   }
 
   function ferragemDa(movel, frente, lado) {
-    const f = frente.bordas[lado] || frente.ferragem || (frente.tipo === 'gaveta' ? movel.ferragemGaveta : movel.ferragem);
+    const f = frente.bordas[lado] || frente.ferragem || Movel.ferragemPadrao(movel, frente.tipo);
     const def = Movel.FERRAGENS[f.tipo] || Movel.FERRAGENS.reta;
     return def.embutida ? { embutida: true } : { t: f.t === undefined || f.t === null ? def.padrao : f.t };
   }
@@ -144,6 +146,7 @@
         else {
           const x = eixo === 'x' ? [cursor, ao] : [p0, perp], y = eixo === 'x' ? [p0, perp] : [cursor, ao];
           Object.assign(s, { x0: x[0], x1: x[0] + x[1], y0: y[0], y1: y[0] + y[1], altura: y[1], largura: x[1] });
+          if (f.tipo !== 'gaveta') s.qtdDobradicas = f.qtdDobradicas ?? qtdAutomatica(eixoDobradicas(s));
           cursor += ao + movel.folgaEntre;
         }
         saida.set(f.id, s);
@@ -153,7 +156,7 @@
     for (const pilha of todas) {
       const [a, b] = pilha.map(f => saida.get(f.id));
       if (pilha.length === 2 && a.tipo === 'porta' && !a.erro && !b.erro && a.altura === b.altura && a.largura === b.largura &&
-        a.dobradica === 'esquerda' && b.dobradica === 'direita') a.par = b.par = true;
+        a.qtdDobradicas === b.qtdDobradicas && a.dobradica === 'esquerda' && b.dobradica === 'direita') a.par = b.par = true;
     }
     return movel.frentes.map(f => saida.get(f.id));
   }
@@ -207,8 +210,10 @@
     for (const f of medidas) {
       if (f.erro) continue;
       const frente = NOMES[f.tipo], dobradica = f.par ? null : f.dobradica;
-      const chave = [frente, f.altura, f.largura, f.par, dobradica || ''].join('|');
-      if (!grupos.has(chave)) grupos.set(chave, { chave, frente, altura: f.altura, largura: f.largura, qtd: 0, par: f.par, dobradica, avisos: [] });
+      const partes = [frente, f.altura, f.largura, f.par, dobradica || ''];
+      if (f.qtdDobradicas !== undefined && f.qtdDobradicas !== qtdAutomatica(eixoDobradicas(f))) partes.push(f.qtdDobradicas);
+      const chave = partes.join('|');
+      if (!grupos.has(chave)) grupos.set(chave, { chave, frente, altura: f.altura, largura: f.largura, qtd: 0, par: f.par, dobradica, ...(f.qtdDobradicas === undefined ? {} : { qtdDobradicas: f.qtdDobradicas }), avisos: [] });
       const g = grupos.get(chave);
       g.qtd++;
       f.avisos.forEach(a => { if (!g.avisos.includes(a)) g.avisos.push(a); });
@@ -216,5 +221,16 @@
     return [...grupos.values()];
   }
 
-  return { LADOS, NOMES, vaoEm, faces, pilhas, medir, adicionar, colocarPorta, agrupar };
+  function limparDobradicas(movel) {
+    if (!movel.frentes.some(f => f.qtdDobradicas !== undefined)) return movel;
+    const medidas = medir(movel);
+    const frentes = movel.frentes.map((f, i) => {
+      if (f.qtdDobradicas === undefined || medidas[i].erro || f.qtdDobradicas !== qtdAutomatica(eixoDobradicas(medidas[i]))) return f;
+      const { qtdDobradicas, ...automatica } = f;
+      return automatica;
+    });
+    return { ...movel, frentes };
+  }
+
+  return { LADOS, qtdAutomatica, eixoDobradicas, ferragemDa, limparDobradicas, NOMES, vaoEm, faces, pilhas, medir, adicionar, colocarPorta, agrupar };
 });

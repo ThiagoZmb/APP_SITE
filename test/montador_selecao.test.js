@@ -90,9 +90,9 @@ test('menu "Encaixar com…": a peça tocada em seguida vira a segunda', () => {
 test('lista de peças: Ctrl + clique soma', () => {
   const t = montar();
   t.no('mv-ver-pecas').disparar('click');
-  t.botao('mv-lista', 'Lateral nº 1').disparar('click');
+  t.botao('mv-lista', 'Lateral nº 1: H= 1200 x L= 18 x P= 450 mm').disparar('click');
   t.no('mv-ver-pecas').disparar('click');
-  t.botao('mv-lista', 'Tampo nº 3').disparar('click', { ctrlKey: true });
+  t.botao('mv-lista', 'Tampo nº 3: H= 18 x L= 764 x P= 450 mm').disparar('click', { ctrlKey: true });
   assert.deepEqual(t.escolhidas(), [[1], [3]]);
 });
 
@@ -232,12 +232,12 @@ test('campo Nome nas Propriedades: grava, aparece na lista, nos encaixes e no ro
   t.mudar(t.achar('mv-propriedades', 'Nome'), 'Chapéu');
   assert.deepEqual(t.rascunho().movel.nomes, { 3: 'Chapéu' });
   assert.equal(t.no('mv-status-sel').textContent.startsWith('Selecionado: Chapéu ('), true);
-  assert.ok(t.textos('mv-lista').includes('Chapéu'));
+  assert.ok(t.textos('mv-lista').includes('Chapéu: H= 18 x L= 764 x P= 450 mm'));
   t.somar(1);
   assert.ok(t.textos('mv-painel-encaixes').includes('Chapéu passa'));
   t.no('mv-desfazer').disparar('click');
   assert.equal(t.rascunho().movel.nomes, undefined);
-  assert.ok(t.textos('mv-lista').includes('Tampo nº 3'));
+  assert.ok(t.textos('mv-lista').includes('Tampo nº 3: H= 18 x L= 764 x P= 450 mm'));
 });
 
 test('nome repetido ganha o primeiro número livre, sem ligar para maiúsculas e espaços', () => {
