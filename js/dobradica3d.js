@@ -125,25 +125,38 @@
   }
 
   // ---------------------------------------------------------------- navegador
-  function malha(T, p) {
-    const v = a => new T.Vector3(a[0], a[1], a[2]);
-    let geom, posicao, orientar;
-    if (p.forma === 'disco') {
-      geom = new T.CylinderGeometry(p.raio, p.raio, p.altura, 24);
-      posicao = v(p.c);
-      orientar = m => m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), v(p.eixo).normalize());
-    } else if (p.forma === 'aro') {
-      geom = new T.TorusGeometry(p.raio, p.tubo, 10, 32);
-      posicao = v(p.c);
-      orientar = m => m.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), v(p.eixo).normalize());
-    } else if (p.forma === 'placa') {
+  function geometria(T, p, geometrias) {
+    const segmentos = p.raio > 10 ? 20 : 12;
+    const chave = p.forma === 'placa' ? JSON.stringify([p.contorno, p.furos, p.espessura])
+      : JSON.stringify([p.forma, p.forma === 'aro' ? [p.raio, p.tubo] : p.forma === 'disco' ? segmentos : null]);
+    if (geometrias.has(chave)) return geometrias.get(chave);
+    let geom;
+    if (p.forma === 'disco') geom = new T.CylinderGeometry(1, 1, 1, segmentos);
+    else if (p.forma === 'aro') geom = new T.TorusGeometry(p.raio, p.tubo, 6, segmentos);
+    else if (p.forma === 'placa') {
       const forma = new T.Shape(p.contorno.map(q => new T.Vector2(q[0], q[1])));
       for (const f of p.furos) { const furo = new T.Path(); furo.absellipse(f.u, f.v, f.ru, f.rv, 0, Math.PI * 2, true); forma.holes.push(furo); }
-      geom = new T.ExtrudeGeometry(forma, { depth: p.espessura, bevelEnabled: false, curveSegments: 16 });
+      geom = new T.ExtrudeGeometry(forma, { depth: p.espessura, bevelEnabled: false, curveSegments: 6 });
       geom.translate(0, 0, -p.espessura / 2);
-      posicao = v(p.c);
+    } else geom = new T.BoxGeometry(1, 1, 1);
+    const arestas = new T.EdgesGeometry(geom, 35);
+    const modelo = { geom, arestas, porCor: new Map() };
+    geometrias.set(chave, modelo);
+    return modelo;
+  }
+
+  function matrizDaParte(T, p) {
+    const v = a => new T.Vector3(...a);
+    const no = new T.Object3D();
+    if (p.forma === 'disco' || p.forma === 'aro') {
+      no.position.copy(v(p.c));
+      const eixo = p.forma === 'disco' ? [0, 1, 0] : [0, 0, 1];
+      no.quaternion.setFromUnitVectors(v(eixo), v(p.eixo).normalize());
+      if (p.forma === 'disco') no.scale.set(p.raio, p.altura, p.raio);
+    } else if (p.forma === 'placa') {
       const x = v(p.u), y = v(p.v), z = new T.Vector3().crossVectors(x, y);
-      orientar = m => m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z));
+      no.position.copy(v(p.c));
+      no.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, z));
     } else {
       const de = v(p.de), ate = v(p.ate), dir = ate.clone().sub(de), comprimento = Math.max(dir.length(), 0.5);
       dir.normalize();
@@ -151,31 +164,61 @@
       if (y.lengthSq() < 1e-6) y.set(0, 0, 1);
       y.normalize();
       x.crossVectors(y, dir);
-      geom = new T.BoxGeometry(p.largura, p.espessura, comprimento);
-      posicao = de.add(ate).multiplyScalar(0.5);
-      orientar = m => m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, dir));
+      no.position.copy(de.add(ate).multiplyScalar(0.5));
+      no.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, dir));
+      no.scale.set(p.largura, p.espessura, comprimento);
     }
-    // um pouco de luz própria: sem reflexo de ambiente o metal sairia cinza-escuro
-    const cor = new T.Color(p.cor);
-    const m = new T.Mesh(geom, new T.MeshStandardMaterial({ color: cor, emissive: cor.clone().multiplyScalar(0.22), roughness: 0.38, metalness: 0.25 }));
-    m.add(new T.LineSegments(new T.EdgesGeometry(geom, 35), new T.LineBasicMaterial({ color: new T.Color(CORES.aresta), transparent: true, opacity: 0.55 })));
-    m.position.copy(posicao);
-    orientar(m);
-    return m;
+    no.updateMatrix();
+    return no.matrix;
   }
 
+  function matrizDaPorta(T, { eixo, pivo, graus }) {
+    const centro = new T.Vector3(eixo === 'y' ? pivo.x : 0, eixo === 'x' ? pivo.y : 0, pivo.z);
+    const giro = new T.Matrix4();
+    const angulo = graus * Math.PI / 180;
+    if (eixo === 'y') giro.makeRotationY(angulo);
+    else giro.makeRotationX(angulo);
+    return giro.multiply(new T.Matrix4().makeTranslation(-centro.x, -centro.y, -centro.z)).premultiply(
+      new T.Matrix4().makeTranslation(centro.x, centro.y, centro.z));
+  }
+
+  // Os lotes pertencem ao grupo da cena. O montador descarta cada recurso compartilhado uma só vez.
   function desenhar(T, lista, grupo) {
-    for (const d of lista) {
-      for (const p of d.fixas) grupo.add(malha(T, p));
-      if (!d.rotacao) { for (const p of d.naPorta) grupo.add(malha(T, p)); continue; }
-      const { eixo, pivo, graus } = d.rotacao, fora = new T.Group(), dentro = new T.Group();
-      fora.position.set(eixo === 'y' ? pivo.x : 0, eixo === 'x' ? pivo.y : 0, pivo.z);
-      fora.rotation[eixo] = graus * Math.PI / 180;
-      dentro.position.copy(fora.position).multiplyScalar(-1);
-      for (const p of d.naPorta) dentro.add(malha(T, p));
-      fora.add(dentro);
-      grupo.add(fora);
+    if (!lista.length) return;
+    const geometrias = new Map(), materiais = new Map(), contornos = [];
+    const ponto = new T.Vector3();
+    function incluir(p, giro) {
+      const { arestas, porCor } = geometria(T, p, geometrias);
+      const matriz = matrizDaParte(T, p);
+      if (giro) matriz.premultiply(giro);
+      if (!porCor.has(p.cor)) porCor.set(p.cor, []);
+      porCor.get(p.cor).push(matriz);
+      const pos = arestas.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) {
+        ponto.fromBufferAttribute(pos, i).applyMatrix4(matriz);
+        contornos.push(ponto.x, ponto.y, ponto.z);
+      }
     }
+    for (const d of lista) {
+      const giro = d.rotacao && matrizDaPorta(T, d.rotacao);
+      for (const p of d.fixas) incluir(p, null);
+      for (const p of d.naPorta) incluir(p, giro);
+    }
+    for (const { geom, arestas, porCor } of geometrias.values()) {
+      arestas.dispose();
+      for (const [cor, matrizes] of porCor) {
+        if (!materiais.has(cor)) {
+          const emissive = new T.Color(cor).multiplyScalar(0.22);
+          materiais.set(cor, new T.MeshStandardMaterial({ color: cor, emissive, roughness: 0.38, metalness: 0.25 }));
+        }
+        const lote = new T.InstancedMesh(geom, materiais.get(cor), matrizes.length);
+        matrizes.forEach((m, i) => lote.setMatrixAt(i, m));
+        lote.instanceMatrix.needsUpdate = true;
+        grupo.add(lote);
+      }
+    }
+    const bordas = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(contornos, 3));
+    grupo.add(new T.LineSegments(bordas, new T.LineBasicMaterial({ color: CORES.aresta, transparent: true, opacity: 0.55 })));
   }
 
   return { JOELHO, CORES, quantidade, posicoes, daFrente, desenhar };

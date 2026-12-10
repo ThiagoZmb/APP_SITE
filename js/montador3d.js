@@ -403,6 +403,7 @@
     const c = { T: null, renderer: null, cena: null, camera: null, grupo: null, malhas: [], livre: SEM_OCUPADO, emUso: SEM_OCUPADO, zoom: 1, pan: SEM_PAN, base: null, quadro: null, caixas: [], cotas: [], guias: [], vista: 'frente', ferr: 'selecionar', az: 30, el: 15, arraste: null, dedo: false, sobODedo: null, vivo: true, obs: null,
       vivas: null, eixos: [], claro: false, camada: null, rotulos: {}, cursor: null, gizmo: null, gizmoSobre: null, faceSobre: null };
     const doc = container.ownerDocument;
+    let quadroPendente = null, ajustesDaVista = [], noGizmo = null, tamanhoRender;
 
     function tamanho() {
       const r = container.getBoundingClientRect();
@@ -411,12 +412,21 @@
 
     function descartar() {
       if (!c.grupo) return;
+      const recursos = new Set();
       c.grupo.traverse(o => {
-        if (o.geometry) o.geometry.dispose();
-        if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+        if (o.isInstancedMesh) o.dispose();
+        if (o.geometry) recursos.add(o.geometry);
+        if (o.material) {
+          if (o.material.map) recursos.add(o.material.map);
+          recursos.add(o.material);
+        }
       });
+      for (const recurso of recursos) recurso.dispose();
+      ajustesDaVista = [];
+      noGizmo = null;
       c.cena.remove(c.grupo);
       c.grupo = null;
+      c.malhas = [];
     }
 
     function texto(T, escrito, alturaMm) {
@@ -455,26 +465,29 @@
     // barras finas nas 12 arestas: contorno visível da peça escolhida, sem trocar o material dela.
     // `leve` (barras da estrutura): sem o preenchimento laranja e um pouco afastado da peça, para as arestas escuras
     // do perfil continuarem legíveis por dentro do destaque
-    function contorno(T, k, espessura, leve) {
-      if (leve) { const f = espessura * 3; k = { ...k, w: k.w + f, h: k.h + f, d: k.d + f }; }
+    function contorno(T, k, leve) {
       const no = new T.Group(), mat = new T.MeshBasicMaterial({ color: new T.Color(CORES.selecao), depthTest: false });
       const medidas = [k.w, k.h, k.d];
       for (let eixo = 0; eixo < 3; eixo++) {
         const [a, b] = [0, 1, 2].filter(i => i !== eixo);
         for (const sa of [-1, 1]) for (const sb of [-1, 1]) {
-          const tam = [espessura, espessura, espessura]; tam[eixo] = medidas[eixo] + espessura;
-          const m = new T.Mesh(new T.BoxGeometry(...tam), mat);
-          const pos = [0, 0, 0]; pos[a] = sa * medidas[a] / 2; pos[b] = sb * medidas[b] / 2;
-          m.position.set(...pos);
+          const m = new T.Mesh(new T.BoxGeometry(1, 1, 1), mat);
+          ajustesDaVista.push(mm => {
+            const espessura = (leve ? 2 : 3) * mm, folga = leve ? espessura * 3 : 0;
+            const tam = [espessura, espessura, espessura]; tam[eixo] += medidas[eixo] + folga;
+            const pos = [0, 0, 0]; pos[a] = sa * (medidas[a] + folga) / 2; pos[b] = sb * (medidas[b] + folga) / 2;
+            m.scale.set(...tam);
+            m.position.set(...pos);
+          });
           m.renderOrder = 8;
           no.add(m);
         }
       }
       // preenchimento semitransparente da caixa inteira (fora de c.malhas: não recebe clique)
+      if (leve) return no;
       const preenchimento = new T.Mesh(new T.BoxGeometry(Math.max(k.w, 0.5), Math.max(k.h, 0.5), Math.max(k.d, 0.5)), new T.MeshBasicMaterial({ color: new T.Color(CORES.selecao), transparent: true, opacity: 0.4, depthTest: false, depthWrite: false }));
       preenchimento.renderOrder = 7;
-      if (leve) preenchimento.geometry.dispose();
-      else no.add(preenchimento);
+      no.add(preenchimento);
       return no;
     }
 
@@ -517,7 +530,7 @@
       descartar();
       c.grupo = new T.Group();
       c.malhas = [];
-      const mmPorTela = (c.quadro.y1 - c.quadro.y0) / tamanho().h;
+      const dobradicas = [];
       const pt = q => new T.Vector2(q[0], q[1]);
       const triangular = (cont, bur) => T.ShapeUtils.triangulateShape(cont.map(pt), bur.map(b => b.map(pt)));
       for (const cx of c.caixas) {
@@ -547,27 +560,31 @@
         } else geomBordas = new T.EdgesGeometry(geom, cx.corAresta ? LIMIAR_CANTO : 1);
         const corBorda = cx.corAresta || (c.claro ? CORES.contornoClaro : CORES.contorno);
         const bordas = new T.LineSegments(geomBordas, cx.bloqueada
-          ? new T.LineDashedMaterial({ color: new T.Color(CORES.contornoBloqueada), dashSize: 7 * mmPorTela, gapSize: 5 * mmPorTela })
+          ? new T.LineDashedMaterial({ color: new T.Color(CORES.contornoBloqueada), dashSize: 7, gapSize: 5 })
           : new T.LineBasicMaterial({ color: new T.Color(corBorda), transparent: !cx.corAresta, opacity: cx.corAresta ? 1 : c.claro ? 0.85 : 0.6 }));
-        if (cx.bloqueada) bordas.computeLineDistances();
+        if (cx.bloqueada) {
+          bordas.computeLineDistances();
+          ajustesDaVista.push(mm => { bordas.material.dashSize = 7 * mm; bordas.material.gapSize = 5 * mm; });
+        }
         const no = new T.Group();
         no.add(malha, bordas);
         malha.userData.id = cx.id;
         malha.userData.bloqueada = !!cx.bloqueada;
         c.malhas.push(malha);
         colocar(T, no, cx);
-        if (cx.dobradicas) Dobradica.desenhar(T, cx.dobradicas, c.grupo);
+        if (cx.dobradicas) dobradicas.push(...cx.dobradicas);
       }
-      const q = c.quadro, mmPorPx = mmPorTela, tique = 6 * mmPorPx;
+      if (dobradicas.length) Dobradica.desenhar(T, dobradicas, c.grupo);
       const s = selecionadas();
-      if (s) colocar(T, contorno(T, s, (s.leve ? 2 : 3) * mmPorPx, s.leve), s);
+      if (s) colocar(T, contorno(T, s, s.leve), s);
       const segunda = c.caixas.filter(k => k.par && k.tipo !== 'vidro');
-      if (segunda.length) { const k = caixaEnvolvente(segunda); colocar(T, contorno(T, k, 3 * mmPorPx), k); }
+      if (segunda.length) { const k = caixaEnvolvente(segunda); colocar(T, contorno(T, k), k); }
       piso(T);
       for (const e of c.eixos) {
         // em pedaços: na perspectiva a ponta fica atrás da câmera e um traço único de 30 m não era desenhado
         const pontos = Array.from({ length: 101 }, (_, i) => ({ x: e.de.x + (e.ate.x - e.de.x) * i / 100, y: e.de.y + (e.ate.y - e.de.y) * i / 100, z: e.de.z + (e.ate.z - e.de.z) * i / 100 }));
-        const l = linha(T, pontos, e.cor, e.tracejada, 7 * mmPorPx, 0.5);
+        const l = linha(T, pontos, e.cor, e.tracejada, 7, 0.5);
+        if (e.tracejada) ajustesDaVista.push(mm => { l.material.dashSize = 7 * mm; l.material.gapSize = 4.2 * mm; });
         l.renderOrder = 6;
         c.grupo.add(l);
       }
@@ -575,13 +592,18 @@
         const emPe = k.de.x === k.ate.x;
         c.grupo.add(linha(T, [k.de, k.ate], cor));
         for (const p of [k.de, k.ate]) {
-          c.grupo.add(linha(T, [{ ...p, x: p.x - (emPe ? tique : 0), y: p.y - (emPe ? 0 : tique) }, { ...p, x: p.x + (emPe ? tique : 0), y: p.y + (emPe ? 0 : tique) }], cor));
+          const d = { x: emPe ? 1 : 0, y: emPe ? 0 : 1, z: 0 };
+          const l = linha(T, [{ x: -d.x, y: -d.y, z: 0 }, d], cor);
+          l.position.set(p.x, p.y, p.z);
+          ajustesDaVista.push(mm => l.scale.setScalar(6 * mm));
+          c.grupo.add(l);
         }
       };
       for (const k of c.vivas ? c.vivas.linhas : []) medida(k, CORES.cotaViva); // os números são os campos sobre o desenho
       for (const k of c.cotas) {
         medida(k, CORES.cota);
-        const s = texto(T, k.texto, 18 * mmPorPx);
+        const s = texto(T, k.texto, 18);
+        ajustesDaVista.push(mm => s.scale.set(72 * mm, 18 * mm, 1));
         s.position.set((k.de.x + k.ate.x) / 2, (k.de.y + k.ate.y) / 2, k.de.z);
         c.grupo.add(s);
       }
@@ -589,14 +611,19 @@
       for (const g of c.guias) {
         if (g.eixo !== 'x' && g.eixo !== 'y') continue; // guia de profundidade não tem linha na vista
         const gz = g.z === undefined ? z : g.z;
-        const pontos = g.eixo === 'x' ? [{ x: g.mm, y: q.y0, z: gz }, { x: g.mm, y: q.y1, z: gz }] : [{ x: q.x0, y: g.mm, z: gz }, { x: q.x1, y: g.mm, z: gz }];
-        c.grupo.add(linha(T, pontos, CORES.guia, true));
+        const vertical = g.eixo === 'x', l = linha(T, [{ x: 0, y: 0, z: 0 }, { x: vertical ? 0 : 1, y: vertical ? 1 : 0, z: 0 }], CORES.guia, true);
+        ajustesDaVista.push((mm, q) => {
+          const comprimento = vertical ? q.y1 - q.y0 : q.x1 - q.x0;
+          l.position.set(vertical ? g.mm : q.x0, vertical ? q.y0 : g.mm, gz);
+          l.scale.set(vertical ? 1 : comprimento, vertical ? comprimento : 1, 1);
+          l.material.scale = comprimento;
+        });
+        c.grupo.add(l);
       }
       c.cena.add(c.grupo);
     }
 
-    function quadroAtual() {
-      const t = tamanho();
+    function quadroAtual(t) {
       // durante o arraste o enquadramento não muda, senão a peça foge do ponteiro
       if (!c.arraste || !c.base) {
         const l = c.emUso = c.livre, q = enquadrar(c.caixas, t.w / t.h, l);
@@ -629,17 +656,25 @@
     function colocarGizmo() {
       const antes = c.gizmo && c.gizmo.id;
       c.gizmo = null;
-      if (!Gizmo || !c.grupo || !c.camera || c.ferr === 'puxar' || c.caixas.some(k => k.par)) return; // com duas escolhidas não há o que mover pelas setas
+      if (!Gizmo || c.ferr === 'puxar' || c.caixas.some(k => k.par)) return; // com duas escolhidas não há o que mover pelas setas
       const k = Gizmo.pecaDoGizmo(c.caixas, arrastavel, caixaDaPeca);
       const ativos = k && !k.rotacao ? (avisos.eixosDoGizmo ? avisos.eixosDoGizmo(k.id) || [] : ['x', 'y']).filter(e => e === 'x' || e === 'y' || e === 'z') : [];
       if (!ativos.length) { c.gizmoSobre = null; return; }
       if (antes !== k.id) c.gizmoSobre = null;
-      const centro = { x: k.x, y: k.y, z: k.z }, h = tamanho().h;
+      const centro = { x: k.x, y: k.y, z: k.z };
+      noGizmo = Gizmo.montar(c.T, { centro, comprimento: 1, ativos, destaque: (c.arraste && c.arraste.eixo) || c.gizmoSobre });
+      c.grupo.add(noGizmo);
+      c.gizmo = { id: k.id, centro, faceFrontal: k.z + k.d / 2, ativos };
+    }
+
+    function ajustarGizmo(h) {
+      if (!noGizmo) return;
+      const { centro } = c.gizmo;
       const mm = c.vista === 'frente' ? Gizmo.mmPorPixel({ ortografica: true, alturaMm: c.quadro.y1 - c.quadro.y0, alturaPx: h })
         : Gizmo.mmPorPixel({ fov: c.camera.fov, zoom: c.camera.zoom, alturaPx: h, distancia: c.camera.position.distanceTo(new c.T.Vector3(centro.x, centro.y, centro.z)) });
       const comprimento = Gizmo.COMPRIMENTO_PX * mm;
-      c.gizmo = { id: k.id, centro, faceFrontal: k.z + k.d / 2, comprimento, ativos, mm };
-      c.grupo.add(Gizmo.montar(c.T, { centro, comprimento, ativos, destaque: (c.arraste && c.arraste.eixo) || c.gizmoSobre }));
+      Object.assign(c.gizmo, { comprimento, mm });
+      noGizmo.scale.setScalar(comprimento);
     }
     // a seta sob o ponteiro (null = nenhuma); o dedo tem área de toque maior
     function setaEm(e) {
@@ -657,21 +692,24 @@
     }
     const copiaNoGizmo = a => a.copia === 'uma' || a.copia === 'todas';
 
-    function render() {
+    function atualizarVista() {
       if (!c.renderer || !c.vivo) return;
-      const T = c.T, t = tamanho(), q = quadroAtual();
-      c.renderer.setSize(t.w, t.h, false);
-      montar();
+      const T = c.T, t = tamanho(), q = quadroAtual(t);
+      if (!tamanhoRender || t.w !== tamanhoRender.w || t.h !== tamanhoRender.h) {
+        c.renderer.setSize(t.w, t.h, false);
+        tamanhoRender = t;
+      }
       const centro = new T.Vector3((q.x0 + q.x1) / 2, (q.y0 + q.y1) / 2, 200);
       const w = q.x1 - q.x0, h = q.y1 - q.y0;
       if (c.vista === 'frente') {
-        c.camera = new T.OrthographicCamera(-w / 2, w / 2, h / 2, -h / 2, 1, 100000);
+        if (!c.camera || !c.camera.isOrthographicCamera) c.camera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 100000);
+        Object.assign(c.camera, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 });
+        c.camera.updateProjectionMatrix();
         c.camera.position.set(centro.x, centro.y, 20000);
         c.camera.lookAt(centro.x, centro.y, 0);
       } else {
-        c.camera = new T.PerspectiveCamera(35, t.w / t.h, 10, 100000);
+        if (!c.camera || !c.camera.isPerspectiveCamera) c.camera = new T.PerspectiveCamera(35, t.w / t.h, 10, 100000);
         c.camera.zoom = c.zoom;
-        c.camera.updateProjectionMatrix();
         const dist = (c.hSemZoom || h) / 2 / Math.tan(35 * Math.PI / 360) * 1.15, a = c.az * Math.PI / 180, e = c.el * Math.PI / 180;
         const l = c.emUso, m = meioLivre(q, l);
         centro.set(m.x, m.y, 200);
@@ -680,9 +718,16 @@
         // o centro do giro aparece no meio da área livre, não no meio do quadro
         c.camera.setViewOffset(t.w, t.h, -(l.esq - l.dir) / 2 * t.w - c.pan.x, -(l.cima - l.baixo) / 2 * t.h - c.pan.y, t.w, t.h);
       }
-      colocarGizmo();
-      c.renderer.render(c.cena, c.camera);
-      posicionarCotas();
+      c.camera.updateMatrixWorld();
+      ajustarGizmo(t.h);
+      if (quadroPendente === null) quadroPendente = raiz.requestAnimationFrame(() => {
+        quadroPendente = null;
+        if (!c.vivo) return;
+        const q = c.quadro, mm = (q.y1 - q.y0) / tamanhoRender.h;
+        for (const ajustar of ajustesDaVista) ajustar(mm, q);
+        posicionarCotas();
+        c.renderer.render(c.cena, c.camera);
+      });
     }
 
     // ----- cotas ao vivo: campos sobre o desenho, no meio de cada trecho; clicar digita a distância -----
@@ -710,7 +755,6 @@
     function posicionarCotas() {
       if (!c.camada) return;
       const t = tamanho();
-      c.camera.updateMatrixWorld();
       for (const qual of ['antes', 'depois']) {
         const e = c.rotulos[qual], k = c.vivas && c.vivas.linhas.find(l => l.qual === qual);
         if (!k) { e.readOnly = true; e.hidden = true; continue; }
@@ -735,7 +779,7 @@
       c.pan = { x: c.pan.x * k, y: c.pan.y * k }; // o que estava no meio continua no meio
       c.zoom = novo;
       c.base = null;
-      redesenhar();
+      atualizarVista();
     }
 
     function ponto(clientX, clientY) {
@@ -963,11 +1007,11 @@
         if (a.tipo === 'girar' && c.vista === 'livre') {
           c.az -= dx * 0.5;
           c.el = Math.min(80, Math.max(-20, c.el + dy * 0.5));
-          redesenhar();
+          atualizarVista();
         } else if (a.tipo === 'deslocar') {
           const lim = v => Math.min(MAX_PAN, Math.max(-MAX_PAN, v));
           c.pan = { x: lim(c.pan.x + dx), y: lim(c.pan.y + dy) };
-          redesenhar();
+          atualizarVista();
         }
         return;
       }
@@ -1012,7 +1056,7 @@
       if (a.tipo === 'girar' || a.tipo === 'clique' || a.tipo === 'deslocar') {
         if (a.escolhe && !a.andou && e.type === 'pointerup' && c.renderer) avisos.aoSelecionar(idEm(e));
         // o enquadramento pode ter ficado parado durante o arraste
-        if (a.andou) redesenhar();
+        if (a.andou) atualizarVista();
         return;
       }
       if (a.andou) { if (e.type === 'pointerup') avisos.aoSoltar(); else avisos.aoCancelar(); }
@@ -1037,31 +1081,45 @@
 
     function marcarAlcas() {
       const f = c.selecionado && c.frentes.find(q => q.id === c.selecionado && !q.erro);
-      if (!f || c.vista !== 'frente' || !c.grupo) return;
-      const T = c.T, lado = 10 * (c.quadro.y1 - c.quadro.y0) / tamanho().h;
+      if (!f) return;
+      const T = c.T;
       for (const a of alcas(f)) {
-        const m = new T.Mesh(new T.PlaneGeometry(lado, lado), new T.MeshBasicMaterial({ color: new T.Color(CORES.selecao), depthTest: false }));
+        const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: new T.Color(CORES.selecao), depthTest: false }));
         m.position.set(a.x, a.y, 0);
         m.renderOrder = 11;
+        ajustesDaVista.push(mm => { m.visible = c.vista === 'frente'; m.scale.set(10 * mm, 10 * mm, 1); });
         c.grupo.add(m);
       }
-      c.renderer.render(c.cena, c.camera);
     }
     // destaque laranja da face sob o ponteiro (ou da que está sendo puxada), sobre o desenho
     function marcarFace() {
       const a = c.arraste, f = a && a.tipo === 'face' ? a : c.ferr === 'puxar' ? c.faceSobre : null;
       const k = f && c.grupo && caixaDaPeca(c.caixas, f.id);
       if (!k) return;
-      const plana = c.vista !== 'livre', T = c.T;
-      const p = plana ? placaDaFace(k, f.face, Math.min(5 * (c.quadro ? (c.quadro.y1 - c.quadro.y0) / tamanho().h : 2), k[TAMANHO[f.face[0]]]), true) : placaDaFace(k, f.face, 1.5);
-      const m = new T.Mesh(new T.BoxGeometry(Math.max(p.w, 0.5), Math.max(p.h, 0.5), Math.max(p.d, 0.5)),
+      const T = c.T;
+      const m = new T.Mesh(new T.BoxGeometry(1, 1, 1),
         new T.MeshBasicMaterial({ color: new T.Color(CORES.selecao), transparent: true, opacity: 0.45, depthTest: false, depthWrite: false }));
-      m.position.set(p.x, p.y, p.z);
+      ajustesDaVista.push(mm => {
+        const plana = c.vista === 'frente';
+        const esp = plana ? Math.min(5 * mm, k[TAMANHO[f.face[0]]]) : 1.5;
+        const p = placaDaFace(k, f.face, esp, plana);
+        m.position.set(p.x, p.y, p.z);
+        m.scale.set(Math.max(p.w, 0.5), Math.max(p.h, 0.5), Math.max(p.d, 0.5));
+      });
       m.renderOrder = 12;
       c.grupo.add(m);
-      c.renderer.render(c.cena, c.camera);
     }
-    function redesenhar() { render(); marcarAlcas(); marcarFace(); }
+
+    function redesenhar() {
+      if (!c.renderer || !c.vivo) return;
+      montar();
+      colocarGizmo();
+      marcarAlcas();
+      marcarFace();
+      atualizarVista();
+      // O raycast pode acontecer antes do próximo frame.
+      c.grupo.updateMatrixWorld(true);
+    }
 
     async function iniciar() {
       c.T = await raiz.Desenho3D.carregarThree();
@@ -1090,7 +1148,7 @@
       container.appendChild(c.camada);
       // depois dos ouvintes do desenho: o cursor do modo vale por cima
       c.cursor = Gestos.ligarCursor({ el, caixa: container, janela: raiz, consultar });
-      if (typeof ResizeObserver === 'function') { c.obs = new ResizeObserver(redesenhar); c.obs.observe(container); }
+      if (typeof ResizeObserver === 'function') { c.obs = new ResizeObserver(atualizarVista); c.obs.observe(container); }
       redesenhar();
     }
 
@@ -1105,7 +1163,7 @@
       },
       // fundo claro ou escuro (a cor do fundo é do CSS; aqui mudam contornos e sombra)
       fundo(claro) { c.claro = !!claro; if (c.grupo) redesenhar(); },
-      vista(nome) { c.vista = nome === 'livre' ? 'livre' : 'frente'; c.zoom = 1; c.pan = SEM_PAN; c.base = null; redesenhar(); },
+      vista(nome) { c.vista = nome === 'livre' ? 'livre' : 'frente'; c.zoom = 1; c.pan = SEM_PAN; c.base = null; atualizarVista(); },
       // ferramenta da barra vertical: 'selecionar' | 'mover' | 'copiar' | 'puxar' | 'orbita' | 'mao'
       ferramenta(nome) {
         c.ferr = ['mover', 'copiar', 'puxar', 'orbita', 'mao'].includes(nome) ? nome : 'selecionar';
@@ -1114,7 +1172,7 @@
         redesenhar();
       },
       // vista 3D com a câmera num ângulo pronto (graus): isométrica, de cima, de lado...
-      angulo(az, el) { c.vista = 'livre'; c.az = az; c.el = Math.min(80, Math.max(-20, el)); c.zoom = 1; c.pan = SEM_PAN; c.base = null; redesenhar(); },
+      angulo(az, el) { c.vista = 'livre'; c.az = az; c.el = Math.min(80, Math.max(-20, el)); c.zoom = 1; c.pan = SEM_PAN; c.base = null; atualizarVista(); },
       // área coberta por botões e cartão (vale no próximo desenho; durante um arraste o quadro não se mexe)
       livre(l) { c.livre = l || SEM_OCUPADO; if (!c.arraste) c.base = null; },
       zoom,
@@ -1140,6 +1198,7 @@
       eixosDoGizmo: () => c.gizmo ? c.gizmo.ativos.slice() : [],
       destruir() {
         c.vivo = false;
+        if (quadroPendente !== null) raiz.cancelAnimationFrame(quadroPendente);
         longo.soltar();
         if (c.obs) c.obs.disconnect();
         if (c.cursor) { c.cursor.destruir(); c.cursor = null; }

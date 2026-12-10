@@ -12,6 +12,85 @@ const portas = ferragem => ({ ...com(novo(), 'porta', 2), ...(ferragem ? { ferra
 const dobradicas = (m, op) => C.caixasDaCena(m, op || {}).filter(c => c.dobradicas).map(c => c.dobradicas);
 const maiorN = d => Math.max(...d.fixas.filter(p => p.parte === 'braco').flatMap(p => [p.de[0], p.ate[0]])) - d.face;
 
+test('dobradiças em lotes respeitam os tetos de triângulos e objetos', () => {
+  // Contagem pelas dimensões e subdivisões passadas ao Three, sem dependência de WebGL/CDN.
+  class Geometria {
+    constructor(triangulos) { this.triangulos = triangulos; }
+    dispose() {}
+    translate() {}
+    setAttribute() { return this; }
+    getAttribute() { return { count: 2 }; }
+  }
+  class Vetor {
+    clone() { return new Vetor(); }
+    sub() { return this; }
+    add() { return this; }
+    multiplyScalar() { return this; }
+    crossVectors() { return this; }
+    normalize() { return this; }
+    fromBufferAttribute() { return this; }
+    applyMatrix4() { return this; }
+    length() { return 1; }
+    lengthSq() { return 1; }
+  }
+  class Matriz {
+    makeBasis() { return this; }
+    makeRotationY() { return this; }
+    makeTranslation() { return this; }
+    premultiply() { return this; }
+    multiply() { return this; }
+  }
+  class Malha {
+    instanceMatrix = {};
+    constructor(geometry, material, count = 1) { Object.assign(this, { geometry, material, count }); }
+    setMatrixAt() {}
+  }
+  const T = {
+    Vector3: Vetor, Vector2: Vetor, Matrix4: Matriz,
+    Object3D: class {
+      position = { copy() {} };
+      scale = { set() {} };
+      quaternion = { setFromUnitVectors() {}, setFromRotationMatrix() {} };
+      matrix = new Matriz();
+      updateMatrix() {}
+    },
+    BoxGeometry: class extends Geometria { constructor() { super(12); } },
+    CylinderGeometry: class extends Geometria { constructor(a, b, h, n) { super(4 * n); } },
+    TorusGeometry: class extends Geometria { constructor(r, t, n, m) { super(2 * n * m); } },
+    ExtrudeGeometry: class extends Geometria {
+      constructor({ pontos, holes }, { curveSegments }) {
+        // Estimativa superior para os pontos dos furos elípticos e contornos.
+        super(4 * (pontos.length + holes.length * 2 * curveSegments) + 4 * holes.length - 4);
+      }
+    },
+    Shape: class { constructor(pontos) { this.pontos = pontos; this.holes = []; } },
+    Path: class { absellipse() {} },
+    BufferGeometry: Geometria, EdgesGeometry: Geometria, Float32BufferAttribute: Geometria,
+    Color: class { multiplyScalar() { return this; } },
+    MeshStandardMaterial: class {}, LineBasicMaterial: class {},
+    InstancedMesh: Malha, LineSegments: Malha
+  };
+  function medir(lista) {
+    const nos = [];
+    D.desenhar(T, lista, { add: no => nos.push(no) });
+    const malhas = nos.slice(0, -1);
+    return {
+      objetos: nos.length,
+      triangulos: malhas.reduce((total, m) => total + m.geometry.triangulos * m.count, 0),
+      geometrias: new Set(malhas.map(m => m.geometry)).size,
+      materiais: new Set(malhas.map(m => m.material)).size
+    };
+  }
+  const lista = dobradicas(portas(), { abertas: true })[0];
+  const uma = medir(lista.slice(0, 1));
+  const tres = medir(lista);
+  assert.ok(uma.triangulos <= 2600, JSON.stringify(uma));
+  assert.ok(uma.objetos <= 16, JSON.stringify(uma));
+  assert.ok(uma.geometrias < uma.objetos - 1);
+  assert.ok(uma.materiais < uma.objetos - 1);
+  assert.deepEqual(tres, { ...uma, triangulos: 3 * uma.triangulos });
+});
+
 test('quantidade cresce com o tamanho da porta; as das pontas a 100 mm das bordas', () => {
   assert.deepEqual([600, 900, 1200, 1600, 1900, 2400].map(D.quantidade), [2, 2, 3, 3, 4, 5]);
   assert.deepEqual(D.posicoes(5, 1195), [105, 600, 1095]);
