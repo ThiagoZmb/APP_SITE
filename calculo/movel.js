@@ -1096,7 +1096,35 @@
     };
   }
 
-  const serializar = (movel, feitos) => JSON.stringify({ versao: 1, movel: comEncaixesLimpos(movel), feitos: feitos || [] });
+  // nomes dados pela pessoa: movel.nomes = { id: nome } (peça, frente, 'rodape' ou 'tamp-<lado>'). Sem nome próprio vale
+  // o automático; o campo só existe quando há algum. A cópia de uma peça nasce com o automático (o id é outro).
+  const NOME_MAX = 40;
+  const textoDoNome = v => typeof v === 'string'
+    ? Array.from(v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, NOME_MAX).join('').trim() : '';
+  const nomeProprio = (movel, id) => movel.nomes && Object.prototype.hasOwnProperty.call(movel.nomes, id) ? textoDoNome(movel.nomes[id]) : '';
+  function renomear(movel, id, texto) {
+    const m = copia(movel), nomes = { ...m.nomes }, nome = textoDoNome(texto);
+    if (nome) nomes[id] = nome;
+    else delete nomes[id];
+    if (Object.keys(nomes).length) m.nomes = nomes;
+    else delete m.nomes;
+    return { ok: true, movel: m };
+  }
+  // só os nomes de quem existe no móvel, já limpos
+  function limparNomes(movel) {
+    if (!objeto(movel.nomes) || Array.isArray(movel.nomes)) return {};
+    const existentes = new Set([...movel.pecas, ...movel.frentes].map(p => String(p.id)));
+    return Object.fromEntries(Object.entries(movel.nomes)
+      .filter(([id]) => existentes.has(id) || /^(rodape|tamp-(esquerdo|direito|cima|baixo))$/.test(id))
+      .map(([id, v]) => [id, textoDoNome(v)]).filter(([, v]) => v));
+  }
+  function comNomesLimpos(movel) {
+    if (!objeto(movel) || movel.nomes === undefined) return movel;
+    const { nomes: antigos, ...resto } = movel, nomes = limparNomes(movel);
+    return Object.keys(nomes).length ? { ...resto, nomes } : resto;
+  }
+
+  const serializar = (movel, feitos) => JSON.stringify({ versao: 1, movel: comNomesLimpos(comEncaixesLimpos(movel)), feitos: feitos || [] });
   const objeto = o => !!o && typeof o === 'object';
   const numeroOk = v => Number.isFinite(v);
   const refOk = v => v === 'caixa' || Number.isInteger(v);
@@ -1181,7 +1209,7 @@
     try {
       const d = JSON.parse(texto);
       if (!objeto(d) || d.versao !== 1 || !movelValido(d.movel)) return null;
-      const movel = comEncaixesLimpos(d.movel);
+      const movel = comNomesLimpos(comEncaixesLimpos(d.movel));
       resolver(movel);
       return { movel, feitos: Array.isArray(d.feitos) ? d.feitos : [] };
     } catch { return null; }
@@ -1189,6 +1217,6 @@
 
   return {
     ESPESSURAS, FERRAGENS, MEDIDA_MAX, VERTICAIS, HORIZONTAIS, LADOS, eixoDe, eixoPilha, chaveVao, inteiro, caixaDe, faixaDe, peca, novo, resolver, junta, encaixar, encontros, retirarEncaixesAusentes,
-    vaoEm, ima, inserir, mover, eixosDoMover, prateleirasDoLado, copiarArrastando, bloqueada, bloquear, desbloquearTudo, folgas, afastar, editar, infoFace, puxarFace, limitesDosBlocos, blocoLogico, redimensionar, ajustarAoContorno, textoDoAjuste, prender, apagar, duplicar, historico, limparEncaixes, serializar, restaurar
+    vaoEm, ima, inserir, mover, eixosDoMover, prateleirasDoLado, copiarArrastando, bloqueada, bloquear, desbloquearTudo, folgas, afastar, editar, infoFace, puxarFace, limitesDosBlocos, blocoLogico, redimensionar, ajustarAoContorno, textoDoAjuste, prender, apagar, duplicar, historico, limparEncaixes, NOME_MAX, nomeProprio, renomear, limparNomes, serializar, restaurar
   };
 });

@@ -26,6 +26,11 @@
     const confirmar = deps.confirmar || (t => raiz.confirm(t));
     const depois = deps.depois || (f => raiz.setTimeout(f, 0));
     let hist = null, sel = null, cena = null, verCotas = true, vista = 'frente';
+    // segunda peça escolhida (Ctrl + clique): { de: a primeira, com: a segunda }; só vale enquanto `de` for a escolhida
+    let par = null;
+    const segunda = () => par && par.de === sel ? par.com : null;
+    // "Encaixar com…" (menu da peça, o caminho do toque): a peça esperando a segunda
+    let pedindoPar = null;
     let encaixeDestacado = [];
     function destacarEncaixe(ids) {
       if (!ids.length && !encaixeDestacado.length) return;
@@ -73,7 +78,8 @@
       lote: deps.lote, confirmar, avisar: deps.avisar || (t => raiz.alert(t)), depois } });
 
     const atual = () => previa || (hist && hist.atual());
-    const aviso = t => { no('mv-msg').textContent = t || ''; };
+    // as contas citam "peça nº N": a tela troca pelo nome dado à peça
+    const aviso = t => { no('mv-msg').textContent = !t ? '' : hist ? Info.comNomes(hist.atual(), t) : t; };
     // biblioteca de móveis salvos (montador_salvos.js); sem deps.biblioteca as janelas só avisam que não há servidor
     const salvos = Salvos.ligar({ doc, armazem, deps: { api: deps.biblioteca, confirmar, avisar: aviso,
       movel: () => hist && hist.atual(), carregar: movel => carregarMovel(movel) } });
@@ -133,6 +139,7 @@
       if (id === null ? !haBloqueadas() : !item) return false;
       menuDe = sel;
       menu.abrir({ titulo: item ? item.texto : 'Desenho', x, y, itens: Menu.itens({ id, pode: copiavel(id), armada, duplicar, copiar: armar, apagar,
+        encaixarCom: id !== null && !ehFrente(id) ? () => pedirPar(id) : null,
         bloquear: sim => bloquear(id, sim), haBloqueadas: haBloqueadas(), desbloquearTudo: () => bloquear(null, false) }) });
       return true;
     }
@@ -180,13 +187,14 @@
     // ---------- painel ----------
     const modoDoCartao = () => ferramenta;
     const ehFrente = id => !!hist && hist.atual().frentes.some(f => f.id === id);
-    // mostra o que foi escolhido: a ferramenta Aberturas fica se o escolhido é uma frente; senão, as propriedades
+    // mostra o que foi escolhido: Aberturas fica se o escolhido é uma frente e Encaixes se não é; senão, as propriedades
     function mostrarEscolhido(id, abrirPainel) {
-      if (!(ferramenta === 'aberturas' && ehFrente(id))) ferramenta = 'peca';
+      const fica = (ferramenta === 'aberturas' && ehFrente(id)) || (ferramenta === 'encaixes' && !ehFrente(id));
+      if (!fica) ferramenta = 'peca';
       if (abrirPainel) recolhido = false;
     }
     function soltarSelecao() {
-      sel = null;
+      sel = null; par = null; pedindoPar = null;
       if (estreito() && ferramenta === 'peca') recolhido = true;
     }
     // pedido = veio da lista ou do resumo (abre o painel também na tela larga); do desenho, o painel recolhido na tela
@@ -194,12 +202,45 @@
     const selecionar = (id, pedido) => {
       if (id !== null && hist && Movel.bloqueada(hist.atual(), id)) return aviso(BLOQUEADA);
       if (no('mv-msg').textContent === BLOQUEADA) aviso('');
+      if (pedindoPar !== null) {
+        // a peça tocada depois de "Encaixar com…" é a segunda; o vazio ou a própria peça desistem
+        const primeira = pedindoPar;
+        pedindoPar = null; aviso('');
+        if (id !== null && id !== primeira && existe(hist.atual(), primeira)) { sel = primeira; par = null; return somar(id); }
+      }
+      par = null;
       const outra = id !== sel;
       if (id === null) soltarSelecao();
       else { sel = id; mostrarEscolhido(id, pedido || estreito()); }
       atualizar();
       if (outra) no('mv-cartao-corpo').scrollTop = 0;
     };
+    // Ctrl (ou Cmd) + clique: soma a segunda peça (ou tira, se já está escolhida) e abre a guia Encaixes
+    function somar(id) {
+      if (!hist) return;
+      pedindoPar = null;
+      if (Movel.bloqueada(hist.atual(), id)) return aviso(BLOQUEADA);
+      const outra = segunda();
+      if (sel === null) return selecionar(id, true);
+      if (id === sel) {
+        if (outra === null) return selecionar(null);
+        sel = outra; par = null;
+        return atualizar();
+      }
+      if (id === outra) { par = null; return atualizar(); }
+      if (ehFrente(id) || ehFrente(sel)) return aviso('Portas e gavetas não têm encaixe.');
+      par = { de: sel, com: id };
+      ferramenta = 'encaixes'; recolhido = false; aviso('');
+      atualizar();
+      no('mv-cartao-corpo').scrollTop = 0;
+    }
+    function pedirPar(id) {
+      selecionar(id);
+      pedindoPar = id;
+      if (estreito()) recolhido = true; // o desenho precisa aparecer para tocar na outra
+      atualizar();
+      aviso(`Agora clique ou toque na outra peça para encaixar com ${Info.nomeDe(hist.atual(), id)}.`);
+    }
     // na tela estreita o painel é uma folha por cima do desenho: enquanto se arrasta, ela sai da frente
     const cartaoNaFrente = sim => { no('mv-cartao').style.visibility = sim || !estreito() ? '' : 'hidden'; };
     // botão da lista de ferramentas: abre a ferramenta; tocar na que está aberta recolhe
@@ -212,6 +253,7 @@
     const recolher = () => { recolhido = !recolhido; atualizar(); };
     const cartao = Paineis.ligar({ doc, ctx: {
       movel: () => hist.atual(), sel: () => sel, selecionar: id => selecionar(id, true), commit, tentar,
+      par: () => segunda(), somar: id => somar(id),
       destacarEncaixe,
       apagar: () => apagar(),
       duplicar: () => duplicar(),
@@ -240,7 +282,9 @@
       no('mv-cartao-corpo').hidden = recolhido;
       const b = no('mv-cartao-fechar'), texto = recolhido ? 'Mostrar o painel' : 'Recolher o painel';
       b.setAttribute('aria-label', texto); b.setAttribute('aria-expanded', String(!recolhido)); b.title = texto;
-      no('mv-status-sel').textContent = hist ? Info.status(atual(), sel) : '';
+      const outra = segunda();
+      no('mv-status-sel').textContent = !hist ? '' : outra === null ? Info.status(atual(), sel)
+        : `Selecionadas: ${Info.nomeDe(atual(), sel)} + ${Info.nomeDe(atual(), outra)}`;
     }
 
     // ---------- abertura das frentes (só visualização) ----------
@@ -335,7 +379,7 @@
       areaLivre();
       // copiando: o móvel e a matriz ficam parados e só o fantasma anda
       const aberturas = aberturasDe(m), batendo = batidasDe(m).map(b => b.id);
-      const caixas = Cena.caixasDaCena(m, { aberturas, batendo, selecionado: copiaEmCurso ? null : sel,
+      const caixas = Cena.caixasDaCena(m, { aberturas, batendo, selecionado: copiaEmCurso ? null : sel, par: copiaEmCurso ? null : segunda(),
         destaques: encaixeDestacado, fantasmas: copiaEmCurso && copiaEmCurso.fantasmas });
       cena.desenhar(caixas, verCotas ? Cena.cotas(m, Object.keys(aberturas).map(Number)) : [], guias, frente, Frentes.medir(m), cotasVivas(m), Cena.eixos(m));
     }
@@ -345,7 +389,7 @@
       const arrastando = !!(previa || copiaEmCurso);
       // com Empurrar/Puxar ligado só a cota da face puxada: as distâncias da peça escolhida cobririam as faces
       if (ferr === 'puxar') return puxada ? cotaDaFace(m, arrastando) : null;
-      if (!arrastando && !verCotas) return null;
+      if (!arrastando && (!verCotas || segunda() !== null)) return null;
       const id = arrastando ? arrastada : sel;
       if (Number.isInteger(id) && Movel.bloqueada(m, id)) return null; // a bloqueada não tem cotas clicáveis
       const bloco = copiaEmCurso ? copiaEmCurso.fantasmas[0] : Number.isInteger(id) && Movel.blocoLogico(Movel.resolver(m).blocos, id);
@@ -382,6 +426,7 @@
       no('mv-barra-acoes').hidden = !hist;
       const m = hist && hist.atual();
       if (m && sel !== null && Movel.bloqueada(m, sel)) soltarSelecao();
+      if (par && (!m || par.de !== sel || !existe(m, par.com) || Movel.bloqueada(m, par.com))) par = null;
       medidasNoTitulo();
       if (armada && armada.id !== sel) desarmar();
       if (menu.aberto() && menuDe !== sel) menu.fechar();
@@ -482,6 +527,7 @@
     function cancelarArraste() { limparArraste(); cartaoNaFrente(true); atualizar(); }
     const avisosDaCena = {
       aoSelecionar(id) { selecionar(id); },
+      aoSomar(id) { somar(id); },
       // modoTeclado: 'uma' | 'todas' | 'mover' | null (a cena fixa ao apertar); planoZ: na vista 3D, a face em que se arrasta
       aoArrastar(id, x, y, semIma, modoTeclado, planoZ) {
         if (!baseArraste) {
@@ -695,7 +741,7 @@
     no('mv-desfazer').addEventListener('click', desfazer);
     no('mv-salvar').addEventListener('click', () => { menu.fechar(); salvos.salvar(); });
     for (const id of ['mv-biblioteca-abrir', 'mv-biblioteca-inicio', 'mv-faixa-biblioteca']) no(id).addEventListener('click', () => { menu.fechar(); salvos.abrir(); });
-    for (const [id, qual] of [['mv-ver-aberturas', 'aberturas'], ['mv-ver-pecas', 'lista'], ['mv-ver-movel', 'movel'], ['mv-ver-propriedades', 'peca']]) no(id).addEventListener('click', () => mostrarPainel(qual));
+    for (const [id, qual] of [['mv-ver-aberturas', 'aberturas'], ['mv-ver-pecas', 'lista'], ['mv-ver-movel', 'movel'], ['mv-ver-encaixes', 'encaixes'], ['mv-ver-propriedades', 'peca']]) no(id).addEventListener('click', () => mostrarPainel(qual));
     no('mv-cartao-fechar').addEventListener('click', recolher);
     no('mv-levar').addEventListener('click', () => { fechar(); const l = no('mv-pendentes'); if (l.scrollIntoView) l.scrollIntoView({ block: 'center' }); });
     if (doc.addEventListener) doc.addEventListener('keydown', e => {
@@ -709,6 +755,7 @@
         const naCena = !!(cena && cena.cancelar && cena.cancelar());
         if (naCena || baseArraste || borda) { desarmar(); cancelarArraste(); }
         else if (armada) { desarmar(); atualizar(); }
+        else if (pedindoPar !== null) { pedindoPar = null; aviso(''); }
         // solta a peça; na tela estreita, depois recolhe a folha; por último sai da camada
         else if (sel !== null) { soltarSelecao(); atualizar(); }
         else if (estreito() && !recolhido) recolher();
@@ -716,7 +763,11 @@
         else fechar();
       }
       else if (!digitando && (sel !== null || haBloqueadas()) && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) { e.preventDefault(); menuPeloTeclado(); }
-      else if (!digitando && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); apagar(); }
+      else if (!digitando && (e.key === 'Delete' || e.key === 'Backspace')) {
+        e.preventDefault();
+        if (segunda() !== null) aviso('Com duas peças escolhidas nada é apagado: clique em uma só.');
+        else apagar();
+      }
       else if (!digitando && (e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'z') { e.preventDefault(); desfazer(); }
       else if (!digitando && !e.ctrlKey && !e.metaKey && !e.altKey && ATALHOS[String(e.key).toLowerCase()]) { e.preventDefault(); escolherFerr(ATALHOS[String(e.key).toLowerCase()]); }
     });

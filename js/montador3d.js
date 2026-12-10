@@ -96,7 +96,7 @@
   }
 
   // abertas = todas as frentes abertas; aberturas = { id: fração de 0 a 1 }; batendo = ids das que se encontram abertas
-  function caixasDaCena(movel, { abertas, aberturas, batendo, selecionado, fantasmas, destaques = [] } = {}) {
+  function caixasDaCena(movel, { abertas, aberturas, batendo, selecionado, par, fantasmas, destaques = [] } = {}) {
     const r = Movel.resolver(movel), cores = { ...CORES, ...(movel.cores || {}) }, saida = [];
     const blocosChanfrados = r.blocos.filter(b => b.cortes);
     const paresChanfrados = new Set((movel.encaixes || []).filter(e => e.tipo === '45').map(e => e.chave.slice(0, -2)));
@@ -106,6 +106,7 @@
       const cor = divisao ? CORES.divisao : fora ? cores.revestimento : cores.interior;
       const marca = b.id === selecionado ? { selecionada: true } : {};
       if (destaques.includes(b.id)) marca.destacada = true;
+      if (par !== undefined && par !== null && b.id === par) marca.par = true; // a segunda peça escolhida (Ctrl + clique)
       if (b.cortes) Object.assign(marca, formaDoMdf(b, blocosChanfrados, paresChanfrados));
       if (b.tipo === 'fundo') { saida.push(caixa(b, { cor: escurecer(cor, 0.86), ...marca })); continue; }
       if (divisao) {
@@ -560,6 +561,8 @@
       const q = c.quadro, mmPorPx = mmPorTela, tique = 6 * mmPorPx;
       const s = selecionadas();
       if (s) colocar(T, contorno(T, s, (s.leve ? 2 : 3) * mmPorPx, s.leve), s);
+      const segunda = c.caixas.filter(k => k.par && k.tipo !== 'vidro');
+      if (segunda.length) { const k = caixaEnvolvente(segunda); colocar(T, contorno(T, k, 3 * mmPorPx), k); }
       piso(T);
       for (const e of c.eixos) {
         // em pedaços: na perspectiva a ponta fica atrás da câmera e um traço único de 30 m não era desenhado
@@ -626,7 +629,7 @@
     function colocarGizmo() {
       const antes = c.gizmo && c.gizmo.id;
       c.gizmo = null;
-      if (!Gizmo || !c.grupo || !c.camera || c.ferr === 'puxar') return;
+      if (!Gizmo || !c.grupo || !c.camera || c.ferr === 'puxar' || c.caixas.some(k => k.par)) return; // com duas escolhidas não há o que mover pelas setas
       const k = Gizmo.pecaDoGizmo(c.caixas, arrastavel, caixaDaPeca);
       const ativos = k && !k.rotacao ? (avisos.eixosDoGizmo ? avisos.eixosDoGizmo(k.id) || [] : ['x', 'y']).filter(e => e === 'x' || e === 'y' || e === 'z') : [];
       if (!ativos.length) { c.gizmoSobre = null; return; }
@@ -846,6 +849,9 @@
     });
 
     function apertou(e) {
+      // Ctrl (ou Cmd) de verdade, sem outra tecla: se soltar sem andar, soma a peça à seleção (avisos.aoSomar);
+      // andando, é o mover de sempre. Decidido antes da ferramenta Mover, que só imita o Ctrl.
+      const somar = !!avisos.aoSomar && e.button === 0 && !!(e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !Gestos.ehDedo(e);
       e = comFerramenta(e);
       // a cota que está sendo digitada grava antes de a seleção mudar
       if (doc.activeElement && doc.activeElement.className === 'mv-cota') doc.activeElement.blur();
@@ -887,6 +893,7 @@
           e.preventDefault();
           c.arraste = { ...base, tipo: 'peca', id: g.id, eixo: seta, centro: { ...g.centro }, t0,
             copia: modoDeCopia(e) || (c.ferr === 'copiar' ? 'uma' : 'mover'), plano: c.vista === 'livre' ? g.faceFrontal : undefined };
+          if (somar) c.arraste.soma = idEm(e);
           c.gizmoSobre = seta;
           marcarGesto();
           return;
@@ -906,10 +913,12 @@
           if (p) {
             c.arraste = { ...base, tipo: 'peca', id, plano, dx: k.x - p.x, dy: k.y - p.y, copia: comModo(acao) };
             marcarGesto();
-            avisos.aoSelecionar(id);
+            if (somar) c.arraste.soma = id; // a seleção só muda ao saber se foi clique ou arraste
+            else avisos.aoSelecionar(id);
             return;
           }
         }
+        if (somar) { c.arraste = { ...base, tipo: 'clique', soma: idEm(e) }; return; }
         // o dedo gira; o mouse sem modificador só escolhe
         c.arraste = { ...base, tipo: c.dedo ? 'girar' : peloShift ? 'deslocar' : 'clique', escolhe: true };
         marcarGesto();
@@ -928,7 +937,8 @@
       if (acao) c.arraste = { ...base, tipo: 'peca', id: peca.id, ...desvioDoArraste(c.caixas, peca.id, p), copia: comModo(acao) };
       else c.arraste = { ...base, tipo: peloShift ? 'deslocar' : 'nada', escolhe: peloShift };
       marcarGesto();
-      if (c.arraste.tipo !== 'deslocar') avisos.aoSelecionar(achado ? achado.id : null);
+      if (somar) c.arraste.soma = achado ? achado.id : null;
+      else if (c.arraste.tipo !== 'deslocar') avisos.aoSelecionar(achado ? achado.id : null);
     }
     function moveu(e) {
       longo.mover(e);
@@ -936,9 +946,15 @@
       if (!a) { sobreGizmo(e); sobreFace(e); }
       if (!a || a.pointerId !== e.pointerId) return;
       if (e.altKey) Gestos.usouAlt(doc);
-      if (a.tipo === 'nada') return;
+      if (a.tipo === 'nada' && a.soma === undefined) return;
       if (!passoDoArraste(a, e)) return;
       longo.soltar();
+      if (a.soma !== undefined) {
+        // andou: não era Ctrl + clique; a peça arrastada vira a escolhida, como sempre
+        delete a.soma;
+        if (a.tipo === 'peca' && !a.eixo) avisos.aoSelecionar(a.id);
+      }
+      if (a.tipo === 'nada') return;
       if (a.tipo === 'girar' || a.tipo === 'deslocar' || a.tipo === 'clique') {
         const dx = e.clientX - a.x, dy = e.clientY - a.y;
         a.x = e.clientX; a.y = e.clientY;
@@ -982,6 +998,12 @@
       const a = c.arraste;
       if (!a || a.pointerId !== e.pointerId) return;
       largar();
+      if (a.soma !== undefined && !a.andou) {
+        if (a.soma !== null && e.type === 'pointerup') avisos.aoSomar(a.soma);
+        redesenhar();
+        return;
+      }
+      if (a.tipo === 'nada') { redesenhar(); return; }
       if (a.tipo === 'girar' || a.tipo === 'clique' || a.tipo === 'deslocar') {
         if (a.escolhe && !a.andou && e.type === 'pointerup' && c.renderer) avisos.aoSelecionar(idEm(e));
         // o enquadramento pode ter ficado parado durante o arraste

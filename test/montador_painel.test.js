@@ -154,6 +154,8 @@ test('seção Medidas mostra a dica', () => {
   assert.ok(t.textos('mv-movel').includes('Ao mudar a medida total, as peças se ajustam na proporção.'));
 });
 
+const cartoes = linha => linha.children.find(n => n.className === 'mv-encaixe-tipos').children;
+
 test('Encaixes lista os oito encontros do caixote e as opções de cada um', () => {
   const t = montar(novo());
   t.botao('mv-grupos', 'Encaixes').disparar('click');
@@ -162,27 +164,45 @@ test('Encaixes lista os oito encontros do caixote e as opções de cada um', () 
   const encontros = M.encontros(novo());
   assert.equal(lista.children.length, 8);
   for (const [i, linha] of lista.children.entries()) {
-    assert.deepEqual(linha.children.find(n => n.tag === 'label').children[1].children.map(n => n.value), encontros[i].tiposPossiveis);
+    assert.deepEqual(cartoes(linha).map(n => n.value), encontros[i].tiposPossiveis);
+    assert.deepEqual(cartoes(linha).filter(n => n['aria-pressed'] === 'true').map(n => n.value), [encontros[i].atual.tipo]);
   }
   assert.ok(t.textos('mv-encaixes').includes('Meia-esquadria 45°'));
   assert.ok(t.textos('mv-encaixes').includes('Fundo em canal'));
-  const tipoDoFundo = lista.children[2].children.find(n => n.tag === 'label').children[1];
-  t.mudar(tipoDoFundo, 'canal');
+  cartoes(lista.children[2]).find(n => n.value === 'canal').disparar('click');
   assert.equal(t.achar('mv-encaixes', 'Canal (mm)').value, '8');
   t.mudar(t.achar('mv-encaixes', 'Canal (mm)'), '10');
   assert.equal(t.rascunho().movel.encaixes[0].canal, 10);
 });
 
-test('Propriedades mostra só os três encontros da lateral e substitui Montagem no tampo e na base', () => {
+test('guia Encaixes: os três encontros da lateral, fora das Propriedades; editar e trocar de peça mantêm a guia', () => {
   const t = montar(novo());
+  const linhas = () => t.no('mv-painel-encaixes').children[1].children;
   t.cena.avisos.aoSelecionar(1);
-  const secao = t.secao('mv-propriedades', 'Encaixes');
-  const linhas = secao.children.flatMap(n => [n, ...n.children]).filter(n => n.className === 'mv-encaixe');
-  assert.equal(linhas.length, 3);
-  assert.ok(linhas.every(linha => linha.children[0].textContent.includes('Lateral nº 1')));
-  for (const id of [3, 4]) {
-    t.cena.avisos.aoSelecionar(id);
-    t.secao('mv-propriedades', 'Encaixes');
-    assert.ok(!t.textos('mv-propriedades').includes('Montagem'));
-  }
+  assert.ok(!t.textos('mv-propriedades').includes('Encaixes'), 'o bloco saiu das Propriedades');
+  assert.equal(t.no('mv-painel-encaixes').hidden, true);
+  t.no('mv-ver-encaixes').disparar('click');
+  assert.deepEqual([t.no('mv-painel-encaixes').hidden, t.no('mv-propriedades').hidden, t.no('mv-ver-encaixes')['aria-pressed']], [false, true, 'true']);
+  assert.equal(linhas().length, 3);
+  assert.ok(linhas().every(linha => linha.children[0].textContent.includes('Lateral nº 1')));
+  t.mudar(t.achar('mv-painel-encaixes', 'Folga (mm)'), '2');
+  assert.equal(t.rascunho().movel.encaixes[0].folga, 2);
+  assert.equal(t.no('mv-painel-encaixes').hidden, false, 'editar não troca de guia');
+  assert.equal(t.achar('mv-painel-encaixes', 'Folga (mm)').value, '2');
+  t.cena.avisos.aoSelecionar(3);
+  assert.equal(t.no('mv-painel-encaixes').hidden, false, 'escolher outra peça mantém a guia');
+  assert.ok(linhas().every(linha => linha.children[0].textContent.includes('Tampo')));
+  t.cena.avisos.aoSelecionar(null);
+  assert.equal(linhas().length, 8, 'sem seleção, todos');
+  t.no('mv-ver-propriedades').disparar('click');
+  assert.equal(t.no('mv-painel-encaixes').hidden, true);
+});
+
+test('guia Encaixes: peça sem encontro mostra a frase; escolher uma porta volta às Propriedades', () => {
+  const t = montar(comPortas());
+  t.no('mv-ver-encaixes').disparar('click');
+  t.cena.avisos.aoSelecionar(t.ids[0]);
+  assert.deepEqual([t.no('mv-painel-encaixes').hidden, t.no('mv-propriedades').hidden], [true, false]);
+  t.no('mv-ver-encaixes').disparar('click');
+  assert.ok(t.textos('mv-painel-encaixes').includes('Esta peça não encosta em outra: não há encaixes.'));
 });

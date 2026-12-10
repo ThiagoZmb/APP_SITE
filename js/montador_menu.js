@@ -14,7 +14,7 @@
 
   // o que vale para a peça: duplicar peça e frente (id numérico); copiar arrastando só onde `pode`; apagar sempre.
   // A peça bloqueada não tem menu (nenhum ponteiro a alcança; ela se solta pela lista de peças). No vazio (id null) só "Desbloquear tudo".
-  function itens({ id, pode, armada, duplicar, copiar, apagar, bloquear, haBloqueadas, desbloquearTudo }) {
+  function itens({ id, pode, armada, duplicar, copiar, apagar, bloquear, haBloqueadas, desbloquearTudo, encaixarCom }) {
     const lista = [];
     const todas = () => { if (haBloqueadas) lista.push({ icone: '🔓', rotulo: 'Desbloquear tudo', fn: desbloquearTudo }); };
     if (id === null) { todas(); return lista; }
@@ -23,6 +23,8 @@
     if (typeof id !== 'string') lista.push({ icone: '➕', rotulo: 'Duplicar', fn: duplicar });
     if (pode) copia('Copiar', false);
     if (pode && pode.todas) copia('Copiar todas', true);
+    // o caminho sem Ctrl para escolher duas peças (no toque, é o único)
+    if (encaixarCom) lista.push({ icone: '🔗', rotulo: 'Encaixar com…', fn: encaixarCom });
     if (bloquear) lista.push({ icone: '🔒', rotulo: 'Bloquear peça', fn: () => bloquear(true) });
     todas();
     lista.push({ icone: '🗑️', rotulo: 'Apagar', fn: apagar, perigo: true });

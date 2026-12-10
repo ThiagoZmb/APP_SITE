@@ -556,5 +556,5 @@
     return validar(movel, blocos, validarSobreposicao).blocos;
   }
 
-  return { encontros, chaveDe, aplicar, validar, resolverEncontros, sobreposicaoNova, textoSobreposicaoEncaixe };
+  return { encontros, chaveDe, eixoDaChapa, aplicar, validar, resolverEncontros, sobreposicaoNova, textoSobreposicaoEncaixe };
 });

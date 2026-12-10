@@ -39,7 +39,10 @@
     return p && p.espessura ? p.espessura : null;
   }
 
-  function nomeDe(movel, id) {
+  // o nome que a pessoa deu ou, sem ele, o automático
+  const nomeDe = (movel, id) => Movel.nomeProprio(movel, id) || nomeAutomatico(movel, id);
+
+  function nomeAutomatico(movel, id) {
     if (id === 'rodape') return 'Rodapé';
     if (typeof id === 'string') return nomeDoLado(id.slice(5));
     const p = movel.pecas.find(q => q.id === id);
@@ -123,6 +126,14 @@
       frentes: [...frentes], portas: medidas.filter(m => m.tipo !== 'gaveta').length, comErro: medidas.filter(m => m.erro).length };
   }
 
+  // mensagens das contas citam "peça nº N": troca pelo nome dado à peça, quando há um
+  function comNomes(movel, texto) {
+    const citar = (id, senao) => { const nome = Movel.nomeProprio(movel, id); return nome ? `“${nome}”` : senao; };
+    return String(texto)
+      .replace(/(peças) nº (\d+) e nº (\d+)/gi, (t, p, a, b) => `${p} ${citar(a, 'nº ' + a)} e ${citar(b, 'nº ' + b)}`)
+      .replace(/(peça) nº (\d+)/gi, (t, p, id) => `${p} ${citar(id, 'nº ' + id)}`);
+  }
+
   // linha do rodapé da tela (altura antes da largura)
   function status(movel, id) {
     const i = id === null || id === undefined ? null : peca(movel, id);
@@ -131,5 +142,5 @@
     return `Selecionado: ${i.nome} (${medidas})`;
   }
 
-  return { NOME_PECA, NOME_LADO, nomeDoLado, nomeDe, peca, resumo, status, m2, m3, metros };
+  return { NOME_PECA, NOME_LADO, nomeDoLado, nomeDe, nomeAutomatico, comNomes, peca, resumo, status, m2, m3, metros };
 });

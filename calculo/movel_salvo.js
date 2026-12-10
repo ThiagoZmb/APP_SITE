@@ -58,6 +58,9 @@
     const bloqueadas = [...new Set(m.bloqueadas || [])].filter(i => typeof i === 'string' || existentes.has(i));
     if (bloqueadas.length) s.bloqueadas = bloqueadas;
     if (Array.isArray(m.encaixes)) s.encaixes = Movel.limparEncaixes(m);
+    // nomes dados às peças: só quando há algum (móvel antigo não ganha o campo)
+    const nomes = Movel.limparNomes(m);
+    if (Object.keys(nomes).length) s.nomes = nomes;
     return s;
   }
 

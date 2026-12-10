@@ -615,7 +615,7 @@
         #toasts .toast { max-width: 380px; font-size: 14px; }
     </style>
     <link rel="stylesheet" href="css/auditoria_calculo.css?v=202611230900">
-    <link rel="stylesheet" href="css/montador.css?v=202612200100">
+    <link rel="stylesheet" href="css/montador.css?v=202612200300">
     <script src="js/layout.js?v=202612091200" defer></script>
 </head>
 <body>
@@ -1209,13 +1209,14 @@
                 </div>
                 <aside id="mv-cartao" class="mv-painel" aria-label="Ferramentas – Propriedades">
                     <div class="mv-painel-topo"><span>Ferramentas – Propriedades</span><button type="button" id="mv-cartao-fechar" aria-label="Recolher o painel" aria-controls="mv-cartao-corpo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>
-                    <div class="mv-ferramentas" role="toolbar" aria-label="Ferramentas">
+                    <div class="mv-ferramentas mv-ferramentas-5" role="toolbar" aria-label="Ferramentas">
                         <button type="button" id="mv-ver-aberturas" aria-pressed="false" title="Aberturas"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V3h10v18M3 21h18M15 5l4 2v12l-4 2M12 12h.01"/></svg><span>Aberturas</span></button>
                         <button type="button" id="mv-ver-pecas" aria-pressed="false" title="Peças"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Peças</span></button>
                         <button type="button" id="mv-ver-movel" aria-pressed="false" title="Móvel"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18H5zM12 3v18M9.5 11v2M14.5 11v2"/></svg><span>Móvel</span></button>
+                        <button type="button" id="mv-ver-encaixes" aria-pressed="false" title="Encaixes"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v10h10v6H4zM4 20l6-6"/></svg><span>Encaixes</span></button>
                         <button type="button" id="mv-ver-propriedades" aria-pressed="false" title="Propriedades"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"/></svg><span>Propriedades</span></button>
                     </div>
-                    <div class="mv-cartao-corpo" id="mv-cartao-corpo"><p class="mv-painel-titulo" id="mv-cartao-titulo"></p><div id="mv-propriedades"></div><div id="mv-movel"></div><div id="mv-lista"></div><div id="mv-aberturas"></div></div>
+                    <div class="mv-cartao-corpo" id="mv-cartao-corpo"><p class="mv-painel-titulo" id="mv-cartao-titulo"></p><div id="mv-propriedades"></div><div id="mv-movel"></div><div id="mv-lista"></div><div id="mv-aberturas"></div><div id="mv-painel-encaixes" hidden></div></div>
                 </aside>
             </div>
         </div>
@@ -1349,23 +1350,24 @@
     <script src="calculo/porta_movel.js?v=202612031500"></script>
     <script src="js/porta_movel_tela.js?v=202612031500"></script>
     <script src="js/menu_contexto.js?v=202611271000"></script>
-    <script src="calculo/movel_encaixes.js?v=202612200003"></script>
-    <script src="calculo/movel.js?v=202612200007"></script>
+    <script src="calculo/movel_encaixes.js?v=202612200300"></script>
+    <script src="calculo/movel.js?v=202612200300"></script>
     <script src="calculo/movel_frentes.js?v=202612050900"></script>
-    <script src="calculo/movel_info.js?v=202612150000"></script>
+    <script src="calculo/movel_info.js?v=202612200300"></script>
     <script src="calculo/movel_aberturas.js?v=202612150000"></script>
     <script src="js/montador_lote.js?v=202612052200"></script>
-    <script src="js/montador_menu.js?v=202612160000"></script>
-    <script src="calculo/movel_salvo.js?v=202612200007"></script>
+    <script src="js/montador_menu.js?v=202612200300"></script>
+    <script src="calculo/movel_salvo.js?v=202612200300"></script>
     <script src="js/montador_envio.js?v=202612052200"></script>
     <script src="js/gizmo3d.js?v=202612190200"></script>
     <script src="js/dobradica3d.js?v=202612200100"></script>
-    <script src="js/montador3d.js?v=202612200100"></script>
+    <script src="js/montador3d.js?v=202612200300"></script>
     <script src="js/montador_biblioteca.js?v=202612200100"></script>
-    <script src="js/montador_paineis.js?v=202612200007"></script>
+    <script src="js/montador_encaixe_desenho.js?v=202612200300"></script>
+    <script src="js/montador_paineis.js?v=202612200300"></script>
     <script src="js/montador_simulador.js?v=202612150000"></script>
     <script src="js/montador_salvos.js?v=202612200000"></script>
-    <script src="js/montador_tela.js?v=202612200100"></script>
+    <script src="js/montador_tela.js?v=202612200300"></script>
     <script src="calculo/estrutura.js?v=202612200000"></script>
     <script src="calculo/estrutura_pecas.js?v=202612070000"></script>
     <script src="calculo/estrutura_materiais.js?v=202612070000"></script>

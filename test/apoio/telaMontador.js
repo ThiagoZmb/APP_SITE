@@ -50,10 +50,13 @@ function tela({ guardado = {}, webgl = false, criarCena, biblioteca, confirmar =
     Object.entries({ 'mv-altura': a, 'mv-largura': l, 'mv-profundidade': p, 'mv-modelo': modelo }).forEach(([id, v]) => { no(id).value = v; });
     no('mv-criar').disparar('click');
   };
+  // cartões de tipo de encaixe dentro de `id`: o primeiro com aquele tipo, e o que está marcado no primeiro encontro
+  const cartaoDeTipo = (id, tipo) => { const b = todos(no(id)).find(n => n.className === 'mv-encaixe-tipo' && n.value === tipo); assert.ok(b, `cartão ${tipo} em ${id}`); return b; };
+  const tipoMarcado = id => { const b = todos(no(id)).find(n => n.className === 'mv-encaixe-tipo' && n['aria-pressed'] === 'true'); return b ? b.value : null; };
   const rascunho = () => M.restaurar(mapa.get('montador_movel_rascunho'));
   // o painel mostra o resumo do móvel (nada escolhido)
   const semSelecao = () => textos('mv-propriedades').includes('Resumo do móvel');
-  return { no, ctl, mapa, aplicados, textos, achar, botao, secao, mudar, criarMovel, rascunho, tecla, menu, semSelecao };
+  return { cartaoDeTipo, tipoMarcado, no, ctl, mapa, aplicados, textos, achar, botao, secao, mudar, criarMovel, rascunho, tecla, menu, semSelecao };
 }
 
 module.exports = { tela, domFalso };

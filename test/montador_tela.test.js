@@ -112,7 +112,7 @@ test('orcamentos.html: IDs, scripts na ordem, altura antes da largura e a ligaç
   for (const id of ['mv-formulario', 'mv-abrir', 'mv-pendentes', 'mv-camada', 'mv-fechar', 'mv-inicio', 'mv-altura', 'mv-largura', 'mv-profundidade', 'mv-modelo', 'mv-criar', 'mv-erro',
     'mv-corpo', 'mv-pecas', 'mv-quadro', 'mv-msg', 'mv-propriedades', 'mv-movel', 'mv-frente', 'mv-girar', 'mv-abrir-frentes', 'mv-desfazer', 'mv-cotas', 'mv-novo',
     'mv-titulo-medidas', 'mv-cartao-corpo', 'mv-barra-acoes', 'mv-ver-movel', 'mv-ver-pecas', 'mv-levar', 'mv-modelo-caixote', 'mv-modelo-tamponado', 'mv-modelo-vazio', 'mv-vista', 'mv-menos', 'mv-fundo', 'mv-palco', 'mv-mais',
-    'mv-resumo', 'mv-cartao', 'mv-cartao-titulo', 'mv-cartao-fechar', 'mv-lista', 'mv-aberturas', 'mv-ver-aberturas', 'mv-ver-propriedades', 'mv-status-sel', 'mv-pesquisa', 'mv-pesquisa-vazio', 'mv-faixa-biblioteca', 'mv-grupos', 'mv-salvar', 'mv-biblioteca-abrir', 'mv-biblioteca-inicio', 'mv-salvos']) assert.equal(html.split(`id="${id}"`).length, 2, id);
+    'mv-resumo', 'mv-cartao', 'mv-cartao-titulo', 'mv-cartao-fechar', 'mv-lista', 'mv-aberturas', 'mv-ver-aberturas', 'mv-ver-encaixes', 'mv-painel-encaixes', 'mv-ver-propriedades', 'mv-status-sel', 'mv-pesquisa', 'mv-pesquisa-vazio', 'mv-faixa-biblioteca', 'mv-grupos', 'mv-salvar', 'mv-biblioteca-abrir', 'mv-biblioteca-inicio', 'mv-salvos']) assert.equal(html.split(`id="${id}"`).length, 2, id);
   assert.doesNotMatch(html, /mv-acoes-peca|id="mv-duplicar"|id="mv-copiar|id="mv-apagar"/, 'a barrinha flutuante saiu');
   const ordem = ['js/gestos3d.js', 'js/menu_contexto.js', 'calculo/movel.js', 'calculo/movel_frentes.js', 'calculo/movel_info.js', 'calculo/movel_aberturas.js', 'js/montador_menu.js', 'calculo/movel_salvo.js', 'js/montador_envio.js', 'js/montador3d.js', 'js/montador_biblioteca.js', 'js/montador_paineis.js', 'js/montador_simulador.js', 'js/montador_salvos.js', 'js/montador_tela.js'].map(s => html.indexOf(`<script src="${s}`));
   assert.ok(ordem.every((p, i) => p > 0 && (!i || p > ordem[i - 1])), String(ordem));
@@ -320,17 +320,17 @@ test('menu do botão direito: seleciona a peça e abre no ponteiro; Duplicar e A
   t.cena.avisos.aoMenu(2, 400, 300);
   assert.deepEqual([t.menu.atual.x, t.menu.atual.y, t.menu.atual.titulo], [400, 300, 'Lateral nº 2']);
   assert.ok(t.textos('mv-propriedades').includes('Lateral'));
-  assert.deepEqual(t.menu.rotulos(), ['Duplicar', 'Copiar', 'Bloquear peça', 'Apagar']);
+  assert.deepEqual(t.menu.rotulos(), ['Duplicar', 'Copiar', 'Encaixar com…', 'Bloquear peça', 'Apagar']);
   t.menu.escolher('Apagar');
   assert.equal(t.rascunho().movel.pecas.length, 4);
   t.cena.avisos.aoMenu(5, 1, 1);
-  assert.deepEqual(t.menu.rotulos(), ['Duplicar', 'Bloquear peça', 'Apagar']);
+  assert.deepEqual(t.menu.rotulos(), ['Duplicar', 'Encaixar com…', 'Bloquear peça', 'Apagar']);
   t.menu.escolher('Duplicar');
   assert.match(t.no('mv-msg').textContent, /sobre a peça/);
   assert.equal(t.rascunho().movel.pecas.length, 4);
   t.botao('mv-pecas', 'Rodapé').disparar('click');
   t.cena.avisos.aoMenu('rodape', 1, 1);
-  assert.deepEqual([t.menu.atual.titulo, t.menu.rotulos()], ['Rodapé', ['Bloquear peça', 'Apagar']]);
+  assert.deepEqual([t.menu.atual.titulo, t.menu.rotulos()], ['Rodapé', ['Encaixar com…', 'Bloquear peça', 'Apagar']]);
 });
 test('duplicar lateral sobreposta avisa e preserva seleção, rascunho e histórico', () => {
   const base = M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'caixote' }).movel;
@@ -362,10 +362,11 @@ test('apagar e encaixar recusados avisam sem gravar nem limpar a seleção', () 
   const encaixe = comCena({ montador_movel_rascunho: M.serializar(base) });
   encaixe.no('mv-abrir').disparar('click');
   encaixe.cena.clicar(4);
-  encaixe.mudar(encaixe.achar('mv-propriedades', 'Tipo'), '45');
+  encaixe.no('mv-ver-encaixes').disparar('click');
+  encaixe.cartaoDeTipo('mv-painel-encaixes', '45').disparar('click');
   assert.equal(encaixe.no('mv-msg').textContent, 'Meia-esquadria só em canto, com as duas chapas da mesma espessura.');
-  assert.ok(encaixe.textos('mv-propriedades').includes('Base'));
-  assert.equal(encaixe.achar('mv-propriedades', 'Tipo').value, 'a');
+  assert.ok(encaixe.textos('mv-painel-encaixes').some(x => x.includes('Base')));
+  assert.equal(encaixe.tipoMarcado('mv-painel-encaixes'), 'a');
   assert.deepEqual(encaixe.rascunho().movel, base);
   assert.equal(encaixe.no('mv-desfazer').disabled, true);
 });
@@ -738,7 +739,7 @@ test('alterar encaixes grava e redesenha, zera a folga no 45° e permite desfaze
   t.mudar(t.achar('mv-encaixes', 'Folga (mm)'), '2');
   assert.equal(t.rascunho().movel.encaixes[0].folga, 2);
   assert.notDeepEqual(t.cena.caixas, antes);
-  t.mudar(t.achar('mv-encaixes', 'Tipo'), '45');
+  t.cartaoDeTipo('mv-encaixes', '45').disparar('click');
   assert.deepEqual(t.rascunho().movel.encaixes[0], { chave: '1|3|x', tipo: '45', folga: 0, canal: 8 });
   assert.equal(t.achar('mv-encaixes', 'Folga (mm)').disabled, true);
   assert.ok(t.cena.caixas.some(c => c.forma));

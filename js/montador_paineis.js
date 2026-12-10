@@ -5,11 +5,11 @@
 (function (raiz, fabrica) {
   const noNode = typeof module === 'object' && module.exports;
   const lib = noNode
-    ? fabrica(require('../calculo/movel.js'), require('../calculo/movel_frentes.js'), require('./montador3d.js'), require('../calculo/movel_info.js'), require('../calculo/movel_aberturas.js'))
-    : fabrica(raiz.Movel, raiz.MovelFrentes, raiz.Montador3D, raiz.MovelInfo, raiz.MovelAberturas);
+    ? fabrica(require('../calculo/movel.js'), require('../calculo/movel_frentes.js'), require('./montador3d.js'), require('../calculo/movel_info.js'), require('../calculo/movel_aberturas.js'), require('./montador_encaixe_desenho.js'))
+    : fabrica(raiz.Movel, raiz.MovelFrentes, raiz.Montador3D, raiz.MovelInfo, raiz.MovelAberturas, raiz.MontadorEncaixeDesenho);
   if (noNode) module.exports = lib;
   else raiz.MontadorPaineis = lib;
-})(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, Cena, Info, Aberturas) {
+})(typeof self !== 'undefined' ? self : this, function (Movel, Frentes, Cena, Info, Aberturas, Desenho) {
   'use strict';
 
   const { NOME_PECA, nomeDoLado } = Info;
@@ -18,18 +18,18 @@
   const BORDAS = [['cima', 'Borda de cima'], ['baixo', 'Borda de baixo'], ['esq', 'Borda esquerda'], ['dir', 'Borda direita']];
   const LADOS_TAMPONADO = [['cima', 'Em cima'], ['baixo', 'Embaixo'], ['esquerdo', 'À esquerda'], ['direito', 'À direita']];
   const DA_CAIXA = ['lateral', 'tampo', 'base', 'fundo'];
-  const TITULOS = { peca: 'Propriedades', movel: 'Móvel', lista: 'Peças do móvel', aberturas: 'Aberturas' };
+  const TITULOS = { peca: 'Propriedades', movel: 'Móvel', lista: 'Peças do móvel', aberturas: 'Aberturas', encaixes: 'Encaixes' };
   // botão da lista de ferramentas de cada conteúdo
-  const FERRAMENTAS = { peca: 'mv-ver-propriedades', movel: 'mv-ver-movel', lista: 'mv-ver-pecas', aberturas: 'mv-ver-aberturas' };
-  const SECOES_ABERTAS = ['Medidas', 'p:Dimensões', 'p:Cotas', 'p:Materiais / Área', 'p:Outras', 'p:Encaixes', 'r:Dimensões', 'r:Materiais / Área', 'r:Peças', 'r:Portas e gavetas'];
+  const FERRAMENTAS = { peca: 'mv-ver-propriedades', movel: 'mv-ver-movel', lista: 'mv-ver-pecas', aberturas: 'mv-ver-aberturas', encaixes: 'mv-ver-encaixes' };
+  const SECOES_ABERTAS = ['Medidas', 'p:Dimensões', 'p:Cotas', 'p:Materiais / Área', 'p:Outras', 'r:Dimensões', 'r:Materiais / Área', 'r:Peças', 'r:Portas e gavetas'];
   const copia = o => JSON.parse(JSON.stringify(o));
   // 'tamp-<lado>' -> lado; outros ids -> null
   const ladoTamponado = id => String(id).startsWith('tamp-') ? String(id).slice(5) : null;
-  const textoDaFrente = f => `${NOME_FRENTE[f.tipo]} nº ${f.id}: ${f.erro ? 'com erro' : `${f.altura} × ${f.largura}`}`;
+  const textoDaFrente = (movel, f) => `${Movel.nomeProprio(movel, f.id) || `${NOME_FRENTE[f.tipo]} nº ${f.id}`}: ${f.erro ? 'com erro' : `${f.altura} × ${f.largura}`}`;
 
   // tudo o que dá para escolher no móvel, por grupo
   function arvore(movel) {
-    const item = (id, texto) => Movel.bloqueada(movel, id) ? { id, texto, bloqueada: true } : { id, texto };
+    const item = (id, automatico, texto = Movel.nomeProprio(movel, id) || automatico) => Movel.bloqueada(movel, id) ? { id, texto, bloqueada: true } : { id, texto };
     const peca = p => item(p.id, `${NOME_PECA[p.tipo]} nº ${p.id}`);
     const caixa = movel.pecas.filter(p => DA_CAIXA.includes(p.tipo)).map(peca);
     for (const [lado] of LADOS_TAMPONADO) if (movel.tamponado[lado].ligado) caixa.push(item('tamp-' + lado, nomeDoLado(lado)));
@@ -37,7 +37,7 @@
     return [
       { grupo: 'Caixa', itens: caixa },
       { grupo: 'MDF', itens: movel.pecas.filter(p => !DA_CAIXA.includes(p.tipo)).map(peca) },
-      { grupo: 'Portas', itens: Frentes.medir(movel).map(f => item(f.id, textoDaFrente(f))) }
+      { grupo: 'Portas', itens: Frentes.medir(movel).map(f => { const texto = textoDaFrente(movel, f); return item(f.id, texto, texto); }) }
     ];
   }
 
@@ -148,26 +148,34 @@
       if (i.fita !== null) dado(alvo, 'Fita na borda da frente', Info.metros(i.fita));
       alvo.appendChild(elem('p', 'mv-dica', 'Áreas, volume e fita são estimativas pelo desenho, sem perda de corte.'));
     }
+    // nome da peça: vazio = o automático (que aparece apagado no campo)
+    function campoNome(alvo, id) {
+      const m = ctx.movel(), i = elem('input');
+      i.type = 'text'; i.maxLength = Movel.NOME_MAX; i.value = Movel.nomeProprio(m, id);
+      i.setAttribute('placeholder', Info.nomeAutomatico(m, id));
+      i.addEventListener('change', () => ctx.tentar(Movel.renomear(ctx.movel(), id, i.value)));
+      campo(alvo, 'Nome', i);
+    }
     function titulo(alvo, nome, i) {
       alvo.appendChild(elem('h4', '', nome));
+      campoNome(alvo, i.id);
       alvo.appendChild(elem('p', 'mv-dica', i.nome));
       for (const corte of i.cortes || []) alvo.appendChild(elem('p', 'mv-medida', corte));
     }
 
     // ---------- a peça escolhida ----------
-    const nomeDaPeca = (m, id) => {
-      const p = m.pecas.find(q => q.id === id);
-      return p ? `${NOME_PECA[p.tipo]} nº ${id}` : 'Borda do móvel';
-    };
+    const nomeDaPeca = (m, id) => m.pecas.some(q => q.id === id) ? Info.nomeDe(m, id) : 'Borda do móvel';
     const nomesSinteticos = {
       'tamp-esquerdo': 'Tamponamento esq.', 'tamp-direito': 'Tamponamento dir.',
       'tamp-cima': 'Tamponamento cima', 'tamp-baixo': 'Tamponamento baixo', rodape: 'Rodapé'
     };
-    function linhasDeEncaixes(alvo, m, encontros) {
+    const nomeCurto = (m, id) => Movel.nomeProprio(m, id) || nomesSinteticos[id] || Info.nomeDe(m, id);
+    function linhasDeEncaixes(alvo, m, encontros, vazio = 'Nenhum encontro.') {
       alvo.replaceChildren();
-      if (!encontros.length) alvo.appendChild(elem('p', 'mv-dica', 'Nenhum encontro.'));
-      for (const { chave, a, b, atual, tiposPossiveis } of encontros) {
-        const nomeA = nomesSinteticos[a] || Info.nomeDe(m, a), nomeB = nomesSinteticos[b] || Info.nomeDe(m, b);
+      if (!encontros.length) alvo.appendChild(elem('p', 'mv-dica', vazio));
+      for (const encontro of encontros) {
+        const { chave, a, b, atual, tiposPossiveis } = encontro;
+        const nomeA = nomeCurto(m, a), nomeB = nomeCurto(m, b);
         const rotulos = { a: `${nomeA} passa`, b: `${nomeB} passa`, '45': 'Meia-esquadria 45°',
           canal: 'Fundo em canal', sobreposto: 'Fundo sobreposto' };
         const linha = alvo.appendChild(elem('div', 'mv-encaixe'));
@@ -179,14 +187,44 @@
         linha.addEventListener('mouseenter', () => ctx.destacarEncaixe([a, b]));
         linha.addEventListener('mouseleave', () => ctx.destacarEncaixe([]));
         const editar = mudanca => Movel.encaixar(ctx.movel(), chave, { ...atual, ...mudanca });
-        escolha(linha, 'Tipo', tiposPossiveis.map(tipo => [tipo, rotulos[tipo]]), atual.tipo,
-          tipo => editar({ tipo, folga: tipo === '45' ? 0 : atual.folga }));
+        // onde é, de que cor é cada peça e um cartão desenhado para cada tipo que vale aqui
+        const d = Desenho.descrever(m, encontro);
+        if (d) {
+          linha.appendChild(elem('span', 'mv-encaixe-local', d.rotulo));
+          const cores = linha.appendChild(elem('div', 'mv-encaixe-cores'));
+          d.pecas.forEach((p, i) => cores.appendChild(elem('span', `mv-encaixe-cor mv-encaixe-cor${i + 1}`, nomeCurto(m, p.id))));
+        }
+        const cartoes = linha.appendChild(elem('div', 'mv-encaixe-tipos'));
+        cartoes.setAttribute('role', 'group');
+        cartoes.setAttribute('aria-label', `Tipo de encaixe: ${nomeA} e ${nomeB}`);
+        for (const tipo of tiposPossiveis) {
+          const cartaoDoTipo = botao(cartoes, '', () => ctx.tentar(editar({ tipo, folga: tipo === '45' ? 0 : atual.folga })), 'mv-encaixe-tipo');
+          cartaoDoTipo.id = `mvc-${linha.id}-${tipo}`;
+          cartaoDoTipo.value = tipo;
+          cartaoDoTipo.setAttribute('aria-pressed', String(atual.tipo === tipo));
+          const figura = d && Desenho.svg(doc, Desenho.formas(d, tipo));
+          if (figura) cartaoDoTipo.appendChild(figura);
+          cartaoDoTipo.appendChild(elem('span', '', rotulos[tipo]));
+        }
         entrada(linha, 'Folga (mm)', atual.folga, v => editar({ folga: Movel.inteiro(v) })).disabled = atual.tipo === '45';
         if (atual.tipo === 'canal') entrada(linha, 'Canal (mm)', atual.canal, v => editar({ canal: Movel.inteiro(v) }));
       }
     }
-    function encaixesDaPeca(alvo, m, id) {
-      linhasDeEncaixes(bloco(alvo, 'Encaixes'), m, Movel.encontros(m).filter(e => e.a === id || e.b === id));
+    // a guia Encaixes: com duas peças escolhidas, só o encontro delas; com uma, os dela; sem seleção, todos
+    function guiaDeEncaixes(m, id, outra) {
+      const alvo = no('mv-painel-encaixes');
+      alvo.replaceChildren();
+      const todos = Movel.encontros(m);
+      const deId = (e, i) => e.a === i || e.b === i;
+      alvo.appendChild(elem('p', 'mv-dica', id === null ? 'Todos os encaixes do móvel. Escolha uma peça para ver só os dela.'
+        : outra !== null ? `Encaixe entre ${nomeCurto(m, id)} e ${nomeCurto(m, outra)}.`
+        : `Encaixes de ${nomeCurto(m, id)}. Ctrl + clique em outra peça mostra só o encaixe das duas.`));
+      const linhas = alvo.appendChild(elem('div', outra !== null ? 'mv-encaixe-dupla' : ''));
+      linhas.id = 'mv-painel-encaixes-linhas';
+      const quais = id === null ? todos : todos.filter(e => deId(e, id) && (outra === null || deId(e, outra)));
+      linhasDeEncaixes(linhas, m, quais, id === null ? 'Nenhum encontro entre as peças.'
+        : outra !== null ? 'Estas duas peças não se encostam: não há encaixe entre elas.'
+        : 'Esta peça não encosta em outra: não há encaixes.');
     }
     function propriedadesDaPeca(alvo, m, p) {
       const i = Info.peca(m, p.id);
@@ -214,7 +252,6 @@
       if (eixo !== 'z') entrada(cotas, 'Recuo atrás (mm)', p.recuoTras || 0, editar('recuoTras'));
       limites(cotas, i.limites);
       areas(bloco(alvo, 'Materiais / Área'), i);
-      encaixesDaPeca(alvo, m, p.id);
       if (p.tipo === 'prateleira') marca(bloco(alvo, 'Outras'), 'Divide a frente', p.divideFrente, v => mudar(n => { n.pecas.find(q => q.id === p.id).divideFrente = v; }));
     }
     const textoDaAbertura = (m, id) => {
@@ -268,7 +305,6 @@
       const material = bloco(alvo, 'Materiais / Área');
       areas(material, i);
       campoCor(material, m, 'revestimento', 'Cor do revestimento e rodapé');
-      encaixesDaPeca(alvo, m, id);
       if (lado) {
         const outras = bloco(alvo, 'Outras');
         recuoDaCaixa(outras, m);
@@ -376,8 +412,10 @@
         if (!g.itens.length) continue;
         alvo.appendChild(elem('h4', '', g.grupo));
         for (const i of g.itens) {
-          botao(alvo, i.bloqueada ? `🔒 ${i.texto}` : i.texto, () => ctx.selecionar(i.id), 'mv-item');
-          if (i.bloqueada) botao(alvo, Number.isInteger(i.id) ? `Desbloquear nº ${i.id}` : `Desbloquear ${i.texto}`, () => ctx.desbloquear(i.id), 'btn-mini mv-solta');
+          // Ctrl (ou Cmd) + clique soma a peça à escolhida, como no desenho
+          const b = botao(alvo, i.bloqueada ? `🔒 ${i.texto}` : i.texto, e => e && (e.ctrlKey || e.metaKey) ? ctx.somar(i.id) : ctx.selecionar(i.id), 'mv-item');
+          b.setAttribute('aria-pressed', String(i.id === ctx.sel() || i.id === ctx.par()));
+          if (i.bloqueada) botao(alvo, Number.isInteger(i.id) && !Movel.nomeProprio(m, i.id) ? `Desbloquear nº ${i.id}` : `Desbloquear ${i.texto}`, () => ctx.desbloquear(i.id), 'btn-mini mv-solta');
         }
       }
     }
@@ -396,7 +434,7 @@
         botao(alvo, `${g.qtd} × ${g.frente}: ${g.altura} × ${g.largura}${qual}`, () => ctx.selecionar(primeira.id), 'mv-chip');
         g.avisos.forEach(a => alvo.appendChild(elem('p', 'mv-aviso', a)));
       }
-      for (const f of medidas.filter(q => q.erro)) botao(alvo, textoDaFrente(f), () => ctx.selecionar(f.id), 'mv-chip mv-chip-erro');
+      for (const f of medidas.filter(q => q.erro)) botao(alvo, textoDaFrente(m, f), () => ctx.selecionar(f.id), 'mv-chip mv-chip-erro');
       alvo.hidden = !medidas.length;
       const total = grupos.reduce((s, g) => s + g.qtd, 0), levar = no('mv-levar');
       levar.textContent = total ? `Levar ao orçamento (${total})` : 'Levar ao orçamento';
@@ -404,7 +442,7 @@
     }
 
     return {
-      // modo: 'peca' (propriedades, ou o resumo sem seleção) | 'movel' | 'lista' | 'aberturas'
+      // modo: 'peca' (propriedades, ou o resumo sem seleção) | 'movel' | 'lista' | 'aberturas' | 'encaixes'
       desenhar(modo) {
         const m = ctx.movel();
         no('mv-cartao-titulo').textContent = TITULOS[modo] || '';
@@ -412,10 +450,13 @@
         no('mv-movel').hidden = modo !== 'movel';
         no('mv-lista').hidden = modo !== 'lista';
         no('mv-aberturas').hidden = modo !== 'aberturas';
+        no('mv-painel-encaixes').hidden = modo !== 'encaixes';
         for (const [qual, id] of Object.entries(FERRAMENTAS)) no(id).setAttribute('aria-pressed', String(modo === qual));
         propriedades(m, ctx.sel());
         configuracoes(m);
         lista(m);
+        if (modo === 'encaixes') guiaDeEncaixes(m, ctx.sel(), ctx.par());
+        else no('mv-painel-encaixes').replaceChildren();
         resumo(m);
       },
       encaixes() {
