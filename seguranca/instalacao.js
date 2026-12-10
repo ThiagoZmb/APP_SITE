@@ -247,6 +247,12 @@ const TABELAS = [
      enviado_por VARCHAR(100) NULL,
      enviado_em DATETIME NULL
    ) ${OPCOES}`,
+  // Foto do item de estoque (rotas/estoque_imagem.js): codigo = estoque.CODIGO, sem FK; a tabela antiga `estoque` não muda
+  `CREATE TABLE IF NOT EXISTS \`web_estoque_imagens\` (
+     codigo INT NOT NULL PRIMARY KEY,
+     imagem LONGBLOB NOT NULL,
+     atualizado_em DATETIME NOT NULL
+   ) ${OPCOES}`,
   // Biblioteca de seções de perfis para o 3D do orçamento: uma linha por perfil (codigo = cadastro_de_produtos.CODIGO). `secao` = JSON do esquema versão 2 (calculo/perfil_secoes.js)
   `CREATE TABLE IF NOT EXISTS \`web_perfil_secoes\` (
      codigo INT NOT NULL PRIMARY KEY,

@@ -41,6 +41,8 @@ const { registrarEstoqueMovimentos } = require('./rotas/estoque_movimentos');
 const { registrarPedidosCompra } = require('./rotas/pedidos_compra');
 const { aCaminhoPorProduto } = require('./rotas/pedidos_compra_banco');
 const { registrarEstoqueQr } = require('./rotas/estoque_qr');
+const { registrarEstoqueImagem, temImagemEstoque, apagarImagemEstoque } = require('./rotas/estoque_imagem');
+const { emTransacao } = require('./rotas/transacao');
 const { registrarRegras } = require('./rotas/regras');
 const { registrarEstoqueAnalises } = require('./rotas/estoque_analises');
 const composicaoPedido = require('./calculo/composicao_pedido');
@@ -1382,7 +1384,10 @@ registro.rota('get', '/estoque/resumo', ['estoque.ver'], async (req, res) => {
 // txt_codigo_TextChanged: ficha completa do produto
 registro.rota('get', '/estoque/item/:codigo', ['estoque.ver'], async (req, res) => {
   try {
-    const [rows] = await pool.execute('SELECT * FROM estoque WHERE CODIGO = ? LIMIT 1', [req.params.codigo]);
+    const [[rows], temImagem] = await Promise.all([
+      pool.execute('SELECT * FROM estoque WHERE CODIGO = ? LIMIT 1', [req.params.codigo]),
+      temImagemEstoque(pool, req.params.codigo)
+    ]);
     if (!rows.length) return res.status(404).json({ error: 'Produto não encontrado' });
     const r = rows[0];
     res.json(semValores(req, {
@@ -1391,7 +1396,7 @@ registro.rota('get', '/estoque/item/:codigo', ['estoque.ver'], async (req, res) 
       unidade: r.UNIDADE ?? '', situacao: r.SITUACAO ?? '', qtd: numEstq(r.QTD_ESTOQUE), minimo: numEstq(r.MIN_ESTOQUE),
       frete: numEstq(r.FRETE), ipi: numEstq(r.IPI), perda: numEstq(r.PERDA), valor: numEstq(r.VALOR),
       altura: numEstq(r.ALTURA), largura: numEstq(r.LARGURA), tamanho: numEstq(r.TAMANHO),
-      aguardando: r.AGUARDANDO ?? '', observacao: r.OBSERVACAO ?? ''
+      aguardando: r.AGUARDANDO ?? '', observacao: r.OBSERVACAO ?? '', temImagem
     }, ['valor', 'frete', 'ipi']));
   } catch (err) {
     console.error('Erro /estoque/item:', err.message);
@@ -1436,11 +1441,17 @@ registro.rota('post', '/estoque/salvar', ['estoque.editar'], preservarDoBanco({
          WHERE CODIGO = ?`, [...valores, codigo]);
       return res.json({ ok: true, codigo, acao: 'atualizado', mensagem: 'O registro foi atualizado com sucesso !' });
     }
-    const [r] = await pool.execute(
-      `INSERT INTO estoque (CODIGO_BARRA, FORNECEDOR, COD_FORNECEDOR, NOME_PRODUTO_FORNECEDOR, NOME_PRODUTO, CLASSE, UNIDADE, SITUACAO,
-       QTD_ESTOQUE, MIN_ESTOQUE, FRETE, IPI, PERDA, VALOR, ALTURA, LARGURA, TAMANHO, AGUARDANDO, OBSERVACAO)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'',?)`, valores);
-    res.json({ ok: true, codigo: r.insertId, acao: 'inserido', mensagem: 'O registro foi inserido com sucesso !' });
+    // item e limpeza de foto antiga no mesmo código entram juntos (ou nenhum dos dois)
+    const novo = await emTransacao(pool, res, '/estoque/salvar', async conn => {
+      const [r] = await conn.execute(
+        `INSERT INTO estoque (CODIGO_BARRA, FORNECEDOR, COD_FORNECEDOR, NOME_PRODUTO_FORNECEDOR, NOME_PRODUTO, CLASSE, UNIDADE, SITUACAO,
+         QTD_ESTOQUE, MIN_ESTOQUE, FRETE, IPI, PERDA, VALOR, ALTURA, LARGURA, TAMANHO, AGUARDANDO, OBSERVACAO)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'',?)`, valores);
+      await apagarImagemEstoque(conn, r.insertId);
+      return r.insertId;
+    });
+    if (novo === undefined) return; // emTransacao já respondeu o erro
+    res.json({ ok: true, codigo: novo, acao: 'inserido', mensagem: 'O registro foi inserido com sucesso !' });
   } catch (err) {
     console.error('Erro /estoque/salvar:', err.message);
     res.status(500).json({ error: 'Ocorreu um erro ao salvar o produto!' });
@@ -1915,6 +1926,7 @@ registrarPortalUsuarios({ portal: registro.portal, pool, sessoes: sessoesPortal,
 registrarEstoqueMovimentos({ rota: registro.rota, pool });
 registrarPedidosCompra({ rota: registro.rota, pool });
 registrarEstoqueQr({ rota: registro.rota, pool });
+registrarEstoqueImagem({ rota: registro.rota, pool });
 registrarRegras({ rota: registro.rota, pool });
 registrarPedOrc({ rota: registro.rota, pool });
 registrarEntregas({ rota: registro.rota, pool });
