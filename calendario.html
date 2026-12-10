@@ -12,13 +12,13 @@
     <meta name="apple-mobile-web-app-title" content="Elegance">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <title>Elegance Dashboard - Calendário de pedidos</title>
-    <link rel="stylesheet" href="css/calendario.css?v=202612011400">
+    <link rel="stylesheet" href="css/calendario.css?v=202612101200">
     <link rel="stylesheet" href="css/lote.css?v=202611281200">
     <link rel="stylesheet" href="css/tema.css?v=202612061500">
     <script src="js/situacoes.js?v=202612051000" defer></script>
     <script src="js/layout.js?v=202612091200" defer></script>
     <script src="js/entregas_comum.js?v=202611281000" defer></script>
-    <script src="js/calendario_comum.js?v=202612011400" defer></script>
+    <script src="js/calendario_comum.js?v=202612101200" defer></script>
     <script src="js/menu_contexto.js?v=202611271000" defer></script>
     <script src="js/inicio_menu.js?v=202612081000" defer></script>
     <script src="js/escolha_data_entrega.js?v=202611281000" defer></script>
@@ -31,8 +31,10 @@
     <script src="js/checklist_pedido.js?v=202611051700" defer></script>
     <script src="js/desenho_pedido.js?v=202611231500" defer></script>
     <script src="js/impressao_pdf.js?v=202611231000" defer></script>
+    <script src="calculo/agenda_horario.js?v=202612021200" defer></script>
+    <script src="js/agenda_comum.js?v=202612101200" defer></script>
     <script src="js/calendario_lote.js?v=202612011400" defer></script>
-    <script src="js/calendario.js?v=202612011400" defer></script>
+    <script src="js/calendario.js?v=202612101200" defer></script>
 </head>
 <body>
     <div class="container">
@@ -82,7 +84,7 @@
                 <div id="cal-lista" class="cal-lista"></div>
                 <div id="cal-folha" class="cal-folha"></div>
                 <div id="cal-lote-resumo" class="cal-lote-resumo" tabindex="-1" hidden></div>
-                <p class="cinza cal-ajuda">Clique com o botão direito em um pedido (ou use a tecla de menu / Shift+F10) para alterar a data de pronto, mudar a situação e abrir PDFs. Na visão Lista, marque as caixas (ou Ctrl+clique; Shift+clique marca uma faixa) para alterar vários pedidos de uma vez; Esc limpa a seleção.</p>
+                <p class="cinza cal-ajuda">Arraste um pedido pela alça de pontinhos para outro dia para mudar a data de pronto. Clique com o botão direito em um pedido (ou use a tecla de menu / Shift+F10) para alterar a data de pronto, mudar a situação e abrir PDFs. Na visão Lista, marque as caixas (ou Ctrl+clique; Shift+clique marca uma faixa) para alterar vários pedidos de uma vez; Esc limpa a seleção.</p>
             </section>
         </main>
     </div>

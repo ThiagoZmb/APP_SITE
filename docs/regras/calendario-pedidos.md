@@ -2,7 +2,7 @@
 
 Telas: `calendario.html` / `calendario.js` (mês inteiro) e `calendario_dia.html` / `calendario_dia.js` (um dia), com `calendario_comum.js` (funções puras de tela, menu) e `calendario.css`.
 Servidor: `rotas/calendario.js` (registrado em `index.js`) e `calculo/calendario.js` (funções puras). Testes: `test/calendario_calculo.test.js`, `test/calendario_rotas.test.js`, `test/calendario_tela.test.js`.
-Somente leitura: o calendário nunca grava; quem grava são as ações do menu do botão direito e as ações em lote (seção "Ações em lote"), que usam as mesmas rotas já existentes (`POST /ped_orc/Pedido/:n/data_pronto` e `.../situacao`).
+As rotas do calendário são somente leitura; quem grava são as ações do menu do botão direito, as ações em lote (seção "Ações em lote") e o arraste para outro dia (seção "Arrastar para outra data"), que usam as mesmas rotas já existentes (`POST /ped_orc/Pedido/:n/data_pronto` e `.../situacao`).
 
 ## Data usada
 - `ped_orc.DATA_PRONTO` (a data prometida de ficar pronto): a mesma que o cartão "Previsão de finalização de pedidos" de `inicio.html` mostra e que "Alterar data de pronto" muda. Só `TIPO = 'Pedido'`; orçamento nunca entra.
@@ -89,6 +89,15 @@ As duas telas usam o `InicioMenu` da página Início (não há cópia): `<li dat
 Mudança feita em `inicio_menu.js`: opção `voltar` (página para a qual "Editar pedido" volta; padrão `inicio.html`, então o Início não mudou). O calendário passa a própria página com a query.
 Scripts que o menu exige em cada tela: `inicio_menu.js`, `escolha_data_entrega.js`, `alterar_data_pronto.js`, `danfe_pedido.js`, `etiqueta_zebra.js`, `checklist_pedido.js` (e `entregas_comum.js`, de onde vêm a API autenticada, o toast e `esc`). A CSP é a mesma do Início (iframe de blob para imprimir; serviço local 127.0.0.1:3917 para a Zebra).
 
+## Arrastar para outra data (2026-12-10)
+- Em `calendario.html`, quem tem `pedidos.data_pronto` vê uma **alça de pontinhos** em cada pedido não cancelado; arrastá-la para outro dia muda `DATA_PRONTO`. Vale na Lista (soltar sobre o bloco de outro dia; só os dias que têm pedido aparecem ali), na grade (qualquer dia do mês exibido, inclusive vazio; dias de outro mês não recebem), na lista de dias do celular e no resultado da pesquisa. A página do dia não tem arraste.
+- O arraste é o das agendas (`ligarArraste` de `agenda_comum.js`, que ganhou só a opção `textoDe`): Pointer Events, mouse começa ao mover, toque ao segurar a alça; Esc, `pointercancel` ou soltar fora de um dia desfazem; a tela rola perto da borda; o dia de destino fica tracejado. Só a alça arrasta (`touch-action: none` só nela): clique, caixa do lote, menu do botão direito e rolagem por toque não mudam. Clique na alça não abre o dia.
+- Grava sem pergunta, pela mesma rota do menu (`POST /ped_orc/Pedido/:n/data_pronto`; `criarMovedor` em `calendario_comum.js`), então permissão, estados, recusa de cancelado e auditoria são os de sempre. Soltar no mesmo dia não envia nada; enquanto um envio está pendente (ou o lote está rodando) outro arraste é recusado. Erro/409: aviso e o pedido fica onde estava. Sucesso: aviso e recarrega. Não toca em situação, data de entrega nem `web_entregas`.
+- Como alternativa por teclado continua o menu "Alterar data de pronto".
+
+## Prefixo "RA" (data reagendada)
+Pedido com `data_pronto_alterada` na auditoria com data anterior (`de`) aparece como "RA 23533" na Lista e, desde 2026-12-10, também na etiqueta da grade/celular e na página do dia (no lugar do "#"). Mudanças feitas no VB não são registradas.
+
 ## Ações em lote (2026-11-19)
 - **O que é**: na visão **Lista** de `calendario.html` (inclusive o resultado da pesquisa), cada linha tem uma caixa de seleção; com 1 ou mais marcados aparece a barra fixa "N selecionados | Alterar data de pronto | Mudar situação… | Limpar seleção". Marcar: caixa, **Ctrl/Cmd+clique** na linha, **Shift+clique** (marca/desmarca a faixa desde o último clicado, na ordem da tela). **Esc** limpa a seleção (não age se a pesquisa, o menu do botão direito ou uma janela estiverem em uso). A página do dia (`calendario_dia.html`) e a grade **não** têm seleção; o menu do botão direito continua sendo de um pedido só (menu de lote ficou de fora de propósito).
 - **Permissão**: a seleção só liga para quem tem `pedidos.data_pronto` ou `pedidos.situacao` (`win.Acesso.pode`); cada botão só aparece com a sua permissão. É só conforto de tela: o que vale é a rota de cada pedido, que confere permissão, estados do usuário e regras de novo.
@@ -101,4 +110,6 @@ Scripts que o menu exige em cada tela: `inicio_menu.js`, `escolha_data_entrega.j
 - Limite conhecido: as chamadas são sequenciais (~200 ms de ida e volta ao banco cada); 50 pedidos levam alguns segundos. Não há teto de seleção.
 
 ## Não verificado
+Arraste (2026-12-10): verificado só no Edge headless com API simulada (mouse e toque simulado); não testado em celular ou tablet real nem contra o servidor/MySQL reais.
+
 Telas (inclusive as ações em lote: caixas, Shift/Ctrl+clique, barra fixa, janelas de data, resumo, foco e leitor de tela, e a execução contra o servidor real; e a pesquisa: destaque, rolagem anterior/próximo e a rolagem automática ao digitar (suave, reduced-motion, margem do topo fixo e da barra fixa, grade/lista/celular), o sticky da barra (navegador sem overflow: clip não o teria), a lupa dentro do campo, a barra em duas linhas no celular, foco e contraste no tema escuro) não foram abertas em navegador real; consulta não rodou em MySQL real; Zebra/DANFE/checklist pelo calendário só por teste do menu.

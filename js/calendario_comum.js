@@ -147,27 +147,60 @@
   const seloEntrega = p => { const i = infoEntrega(p); return i ? `<span class="selo ${i.cor} selo-ent" title="${esc(i.dica)}">${ICONE_CAMINHAO}${esc(i.texto)}</span>` : ''; };
   const etqEntrega = p => { const i = infoEntrega(p); return i ? ` <span class="etq-ent" title="${esc(i.dica)}">${esc(i.curto)}</span>` : ''; };
 
+  // ---------- arrastar o pedido para outro dia = mudar a data de pronto (calendario.html) ----------
+  // Cancelado não muda de data (a mesma regra do menu do botão direito e da rota).
+  const podeArrastarPedido = p => !!p && p.classe !== 'cancelado' && !normalizarBusca(p.situacao).includes('cancel');
+  // data a gravar quando o pedido é solto no dia `dia`; vazio = nada a fazer (mesmo dia, dia inválido, cancelado)
+  const destinoArraste = (p, dia) => (podeArrastarPedido(p) && dataValida(dia) && dia !== String(p.prontoEm || '').slice(0, 10) ? dia : '');
+  // Grava pela MESMA rota do menu "Alterar data de pronto" (permissão e auditoria de lá; é a auditoria que dá o "RA"). Um envio por vez.
+  // Erro (inclusive 409): avisa e não recarrega, o pedido fica onde estava. Sucesso: avisa e recarrega.
+  function criarMovedor({ chamar, toast, recarregar }) {
+    let enviando = false;
+    async function mover(p, dia) {
+      const nova = destinoArraste(p, dia);
+      if (!nova || enviando) return false;
+      enviando = true;
+      try {
+        try {
+          await chamar(`/ped_orc/Pedido/${encodeURIComponent(p.numero)}/data_pronto`, { metodo: 'POST', corpo: { dataPronto: nova } });
+        } catch (err) {
+          toast(`O pedido ${p.numero} não mudou de data: ${err.message}`, 'erro');
+          return false;
+        }
+        toast(`Pedido ${p.numero}: data de pronto alterada para ${dataBR(nova)}.`, 'info');
+        await recarregar();
+        return true;
+      } finally { enviando = false; }
+    }
+    return { mover, ocupado: () => enviando };
+  }
+  // alça de arraste (como nas agendas): só com a alça o clique, a caixa de seleção, o menu e a rolagem por toque continuam iguais
+  const htmlAlca = (p, arrastar) => (arrastar && podeArrastarPedido(p) ? '<span class="cal-alca" title="Arraste para outro dia" aria-hidden="true"></span>' : '');
+  const attrSoltar = (dia, arrastar) => (arrastar ? ` data-soltar="${esc(dia)}"` : '');
+  // "RA 123" = data de pronto já reagendada
+  const numeroComRA = (p, prefixo) => (p.reagendado ? 'RA ' : prefixo) + esc(p.numero);
+
   // Etiqueta do pedido no calendário (classe etq: "chip" já é do tema.css). É um <li data-numero> focável: o InicioMenu abre o menu pelo botão direito, pela tecla de menu e por Shift+F10.
-  function htmlEtiqueta(p, situacao, busca) {
+  function htmlEtiqueta(p, situacao, busca, arrastar) {
     const sit = situacao === 'todos' && SIGLA_CLASSE[p.classe] ? ` <span class="etq-sit">${esc(SIGLA_CLASSE[p.classe])}</span>` : '';
     const rot = rotuloPedido(p) + rotuloAchou(p, busca);
     return `<li class="etq ${corPedido(p)}${p.atrasado ? ' atraso' : ''}${classeAchou(p, busca)}" data-numero="${esc(p.numero)}" tabindex="0" title="${esc(rot)}" aria-label="${esc(rot)}">` +
-      `<span class="etq-num">#${esc(p.numero)}</span> <span class="etq-cli">${esc(abreviar(p.cliente))}</span>${sit}${etqEntrega(p)}` +
+      `${htmlAlca(p, arrastar)}<span class="etq-num">${numeroComRA(p, '#')}</span> <span class="etq-cli">${esc(abreviar(p.cliente))}</span>${sit}${etqEntrega(p)}` +
       (p.atrasado ? ' <span class="etq-atraso">Atrasado</span>' : '') + '</li>';
   }
-  function htmlCelula(c, situacao, busca) {
+  function htmlCelula(c, situacao, busca, arrastar) {
     // quem casou com a pesquisa nunca fica escondido em "+N mais"
     const vistos = c.pedidos.filter((p, i) => i < MAX_ETIQUETAS || pedidoCasa(p, busca)), mais = c.pedidos.length - vistos.length;
     const achou = c.doMes && c.pedidos.some(p => pedidoCasa(p, busca));
     const rotulo = `${dataBR(c.dia)}${c.qtdPedidos ? `: ${c.qtdPedidos} pedido(s)${c.qtdAtrasados ? `, ${c.qtdAtrasados} atrasado(s)` : ''}` : ''}`;
-    return `<div class="cel${c.doMes ? '' : ' fora'}${c.hoje ? ' hoje' : ''}${achou ? ' dia-achou' : ''}"${c.doMes ? ` data-dia="${esc(c.dia)}"` : ''}>` +
+    return `<div class="cel${c.doMes ? '' : ' fora'}${c.hoje ? ' hoje' : ''}${achou ? ' dia-achou' : ''}"${c.doMes ? ` data-dia="${esc(c.dia)}"${attrSoltar(c.dia, arrastar)}` : ''}>` +
       (c.doMes ? `<a class="num" href="${esc(urlDia(c.dia, situacao))}" aria-label="${esc(rotulo + (achou ? ', tem pedido encontrado na pesquisa' : ''))}"${c.hoje ? ' aria-current="date"' : ''}>${c.num}</a>` : `<span class="num">${c.num}</span>`) +
-      (vistos.length ? `<ul class="etqs">${vistos.map(p => htmlEtiqueta(p, situacao, busca)).join('')}</ul>` : '') +
+      (vistos.length ? `<ul class="etqs">${vistos.map(p => htmlEtiqueta(p, situacao, busca, arrastar)).join('')}</ul>` : '') +
       (mais > 0 ? `<a class="mais" href="${esc(urlDia(c.dia, situacao))}">+${mais} mais</a>` : '') + '</div>';
   }
-  function htmlGrade(semanas, situacao, busca) {
+  function htmlGrade(semanas, situacao, busca, arrastar) {
     return `<div class="cal"><div class="cal-sem">${DIAS_SEMANA.map(d => `<span>${d}</span>`).join('')}</div>` +
-      semanas.map(sem => `<div class="cal-linha">${sem.map(c => htmlCelula(c, situacao, busca)).join('')}</div>`).join('') + '</div>';
+      semanas.map(sem => `<div class="cal-linha">${sem.map(c => htmlCelula(c, situacao, busca, arrastar)).join('')}</div>`).join('') + '</div>';
   }
   // Segunda-feira da semana (segunda a domingo, como a lista de Pedidos e Orçamentos) de um dia 'AAAA-MM-DD'; vazio se inválido
   function inicioSemana(dia) {
@@ -182,24 +215,24 @@
     return dias.map(c => { const sem = inicioSemana(c.dia); const nova = !!(sem && anterior && sem !== anterior); if (sem) anterior = sem; return nova ? ' divisor-semana' : ''; });
   }
   // Celular: em vez da grade, uma lista só dos dias que têm pedido
-  function htmlListaDias(semanas, situacao, busca) {
+  function htmlListaDias(semanas, situacao, busca, arrastar) {
     const dias = semanas.flat().filter(c => c.doMes && c.pedidos.length);
     if (!dias.length) return '<p class="vazio">Nenhum pedido previsto neste mês.</p>';
     const sem = classesSemana(dias);
-    return dias.map((c, i) => `<section class="dia-lista${sem[i]}${c.hoje ? ' hoje' : ''}${c.pedidos.some(p => pedidoCasa(p, busca)) ? ' dia-achou' : ''}"><h3><a href="${esc(urlDia(c.dia, situacao))}">${esc(DIAS_SEMANA[new Date(c.dia + 'T00:00:00Z').getUTCDay()])}, ${esc(dataBR(c.dia).slice(0, 5))}</a>` +
+    return dias.map((c, i) => `<section class="dia-lista${sem[i]}${c.hoje ? ' hoje' : ''}${c.pedidos.some(p => pedidoCasa(p, busca)) ? ' dia-achou' : ''}"${attrSoltar(c.dia, arrastar)}><h3><a href="${esc(urlDia(c.dia, situacao))}">${esc(DIAS_SEMANA[new Date(c.dia + 'T00:00:00Z').getUTCDay()])}, ${esc(dataBR(c.dia).slice(0, 5))}</a>` +
       `<span class="cinza">${c.qtdPedidos} pedido(s)${c.qtdAtrasados ? ` · ${c.qtdAtrasados} atrasado(s)` : ''}</span></h3>` +
-      `<ul class="etqs">${c.pedidos.map(p => htmlEtiqueta(p, situacao, busca)).join('')}</ul></section>`).join('');
+      `<ul class="etqs">${c.pedidos.map(p => htmlEtiqueta(p, situacao, busca, arrastar)).join('')}</ul></section>`).join('');
   }
   // Visão em lista, como a folha de papel da produção: cada dia com pedido vira um bloco (data e dia da semana) e uma linha por pedido
   // "P 23392 - Cliente | Cliente final". A linha é <li data-numero>: o menu do botão direito funciona como no calendário.
   // `marcados` (Set de números como texto) só vem quando a seleção em lote está ligada (o usuário pode mudar data de pronto ou situação): aí a linha ganha a caixa de seleção.
-  function htmlLinhaFolha(p, situacao, busca, marcados) {
+  function htmlLinhaFolha(p, situacao, busca, marcados, arrastar) {
     const sel = marcados ? marcados.has(String(p.numero)) : false;
     const caixa = marcados ? `<input type="checkbox" class="sel-pedido" data-sel="${esc(p.numero)}" aria-label="Selecionar o pedido ${esc(p.numero)}"${sel ? ' checked' : ''}> ` : '';
     const sit = situacao === 'todos' && SIGLA_CLASSE[p.classe] ? ` <span class="folha-sit">(${esc(SIGLA_CLASSE[p.classe])})</span>` : '';
     const rot = rotuloPedido(p) + rotuloAchou(p, busca);
-    return `<li class="folha-linha${p.atrasado ? ' atraso' : ''}${classeAchou(p, busca)}${sel ? ' sel' : ''}" data-numero="${esc(p.numero)}" tabindex="0" title="${esc(rot)}" aria-label="${esc(rot)}">` + caixa +
-      `<span class="folha-p">${p.reagendado ? 'RA ' : ''}${esc(p.numero)}</span> - <span class="folha-cli">${esc(p.cliente || '—')}</span>${p.clienteFinal ? ` | <span class="folha-final">${esc(p.clienteFinal)}</span>` : ''}${sit} ${seloSituacao(p)}${seloEntrega(p) ? ' ' + seloEntrega(p) : ''}` +
+    return `<li class="folha-linha${p.atrasado ? ' atraso' : ''}${classeAchou(p, busca)}${sel ? ' sel' : ''}" data-numero="${esc(p.numero)}" tabindex="0" title="${esc(rot)}" aria-label="${esc(rot)}">` + htmlAlca(p, arrastar) + caixa +
+      `<span class="folha-p">${numeroComRA(p, '')}</span> - <span class="folha-cli">${esc(p.cliente || '—')}</span>${p.clienteFinal ? ` | <span class="folha-final">${esc(p.clienteFinal)}</span>` : ''}${sit} ${seloSituacao(p)}${seloEntrega(p) ? ' ' + seloEntrega(p) : ''}` +
       (p.atrasado ? ' <span class="folha-atraso">Atrasado</span>' : '') + '</li>';
   }
   // Texto de acessibilidade do bloco da semana na Lista: "Semana de 30/11 a 06/12" (segunda a domingo). Na tela só aparece o colchete, sem texto.
@@ -207,12 +240,12 @@
     const seg = inicioSemana(dia);
     return `Semana de ${dataBR(seg).slice(0, 5)} a ${dataBR(somarDias(seg, 6)).slice(0, 5)}`;
   }
-  function htmlFolhaDia(c, situacao, busca, marcados) {
-    return `<section class="folha-dia${c.hoje ? ' hoje' : ''}${c.pedidos.some(p => pedidoCasa(p, busca)) ? ' dia-achou' : ''}"><h3><a href="${esc(urlDia(c.dia, situacao))}">${esc(dataBR(c.dia))} (${DIAS_EXTENSO[new Date(c.dia + 'T00:00:00Z').getUTCDay()]})</a></h3>` +
-      `<ul>${c.pedidos.map(p => htmlLinhaFolha(p, situacao, busca, marcados)).join('')}</ul></section>`;
+  function htmlFolhaDia(c, situacao, busca, marcados, arrastar) {
+    return `<section class="folha-dia${c.hoje ? ' hoje' : ''}${c.pedidos.some(p => pedidoCasa(p, busca)) ? ' dia-achou' : ''}"${attrSoltar(c.dia, arrastar)}><h3><a href="${esc(urlDia(c.dia, situacao))}">${esc(dataBR(c.dia))} (${DIAS_EXTENSO[new Date(c.dia + 'T00:00:00Z').getUTCDay()]})</a></h3>` +
+      `<ul>${c.pedidos.map(p => htmlLinhaFolha(p, situacao, busca, marcados, arrastar)).join('')}</ul></section>`;
   }
   // Os dias de uma mesma semana (segunda a domingo) ficam num bloco com um colchete lateral na cor primária (sem texto), para ver de relance o que cai em cada semana.
-  function htmlFolha(semanas, situacao, busca, marcados) {
+  function htmlFolha(semanas, situacao, busca, marcados, arrastar) {
     const dias = semanas.flat().filter(c => c.doMes && c.pedidos.length);
     if (!dias.length) return '<p class="vazio">Nenhum pedido previsto neste mês.</p>';
     const grupos = [];
@@ -225,7 +258,7 @@
       const rot = rotuloSemana(g.dias[0].dia);
       return `<div class="folha-semana" role="group" aria-label="${esc(rot)}">` +
         `<div class="folha-semana-chave" title="${esc(rot)}" aria-hidden="true"></div>` +
-        `<div class="folha-semana-dias">${g.dias.map(c => htmlFolhaDia(c, situacao, busca, marcados)).join('')}</div></div>`;
+        `<div class="folha-semana-dias">${g.dias.map(c => htmlFolhaDia(c, situacao, busca, marcados, arrastar)).join('')}</div></div>`;
     }).join('');
   }
   // alternador "Calendário | Lista" ao lado do título: só os botões (o contêiner #cal-visao é o .tipo-toggle do tema.css, o mesmo de Pedidos | Orçamentos no Início)
@@ -238,7 +271,7 @@
   function htmlLinhaDia(p) {
     const temValor = Object.prototype.hasOwnProperty.call(p, 'valor');
     return `<li class="linha-dia${p.atrasado ? ' atraso' : ''}" data-numero="${esc(p.numero)}" tabindex="0" title="${esc(rotuloPedido(p))}" aria-label="${esc(rotuloPedido(p))}">` +
-      `<span class="ld-num">#${esc(p.numero)}</span>` +
+      `<span class="ld-num">${numeroComRA(p, '#')}</span>` +
       `<div class="ld-meio"><b>${esc(p.cliente || '—')}</b>${p.clienteFinal ? `<small>${esc(p.clienteFinal)}</small>` : ''}</div>` +
       `<div class="ld-sit">${seloSituacao(p)} ${seloEntrega(p)} ${seloAtraso(p)}</div>` +
       (temValor ? `<span class="ld-valor" data-valor>${esc(moeda(p.valor))}</span>` : '') +
@@ -281,5 +314,5 @@
   }
 
   return { MESES, DIAS_SEMANA, SITUACOES, VISOES, COR_CLASSE, MAX_ETIQUETAS, esc, dataBR, dataValida, situacaoValida, visaoValida, htmlFolha, htmlLinhaFolha, htmlVisao, mesValido, mesDe, somarMeses, somarDias, nomeMes, dataExtenso, hojeISO,
-    normalizarBusca, pedidoCasa, localizar, textoBusca, celulasDeBusca, textoBuscaServidor,deveRolarBusca, comportamentoRolagem, alturaBarraFixa, montarGrade, inicioSemana, rotuloSemana, abreviar, moeda, urlDia, urlMes, htmlEtiqueta, htmlCelula, rotuloPedido, textoItens, infoEntrega, seloEntrega, htmlGrade, htmlListaDias, htmlLinhaDia, htmlSituacao, ligarMenu, abrirMenuDaLinha, iniciarComum, C };
+    normalizarBusca, pedidoCasa, localizar, textoBusca, celulasDeBusca, textoBuscaServidor,deveRolarBusca, comportamentoRolagem, alturaBarraFixa, montarGrade, inicioSemana, rotuloSemana, abreviar, moeda, urlDia, urlMes, htmlEtiqueta, htmlCelula, rotuloPedido, textoItens, infoEntrega, seloEntrega, htmlGrade, htmlListaDias, htmlLinhaDia, htmlSituacao, podeArrastarPedido, destinoArraste, criarMovedor, ligarMenu, abrirMenuDaLinha, iniciarComum, C };
 });

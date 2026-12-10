@@ -611,7 +611,8 @@
     // Esc, pointercancel ou soltar fora de um quadro desfazem. Durante o arraste a tela rola perto da borda.
     // `grade` (tela larga): { horarioDe(li), rolador() }. Sobre uma coluna da grade o destino é o dia + o horário que segue o
     // ponteiro em passos de 15 min (mesma duração; do "dia todo", 1h); uma sombra mostra onde vai cair. aoSoltar(li, alvo, { horario }).
-    function ligarArraste({ raiz, podeArrastar: pode, aoNegar, aoSoltar, aoMudar, seletorAlca = '.alca', seletorAlvo = '.quadro', grade = null }) {
+    // `textoDe(li)`: texto do "fantasma" que segue o ponteiro (o calendário de pedidos reaproveita este arraste e não tem textarea).
+    function ligarArraste({ raiz, podeArrastar: pode, aoNegar, aoSoltar, aoMudar, seletorAlca = '.alca', seletorAlvo = '.quadro', grade = null, textoDe = li => li.querySelector('textarea')?.value || '' }) {
       let st = null;
       const sombra = criar('div', 'ag-sombra');
       sombra.setAttribute('aria-hidden', 'true');
@@ -704,7 +705,7 @@
         ev.preventDefault();   // sem seleção de texto nem foco roubado
         if (!pode(li)) { aoNegar?.(li); return; }
         st = { li, alca, id: ev.pointerId, x0: ev.clientX, y0: ev.clientY, x: ev.clientX, y: ev.clientY, ativo: false, alvo: null, horario: null,
-          texto: li.querySelector('textarea')?.value || '', timer: 0, raf: 0,
+          texto: textoDe(li), timer: 0, raf: 0,
           tecla: e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fim(); } } };
         try { alca.setPointerCapture(ev.pointerId); } catch { /* navegador antigo */ }
         doc.addEventListener('keydown', st.tecla, true);

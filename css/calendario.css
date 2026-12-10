@@ -125,6 +125,17 @@ body #cal-corpo:not([data-modo="lista"]) .btn-imprimir { display: none; }
 .etq.achou.atual, .folha-linha.achou.atual { box-shadow: 0 0 0 2px var(--on-primary), 0 0 0 5px var(--text-dark); }
 .etq.achou:focus-visible, .folha-linha.achou:focus-visible { box-shadow: 0 0 0 2px var(--on-primary), 0 0 0 5px var(--text-dark); }
 
+/* arrastar o pedido para outro dia (só com pedidos.data_pronto): alça de pontinhos; o fantasma é o .ag-fantasma do tema.css (o das agendas).
+   touch-action: none só na alça: no resto da linha o toque continua rolando a tela. */
+.cal-alca { display: inline-block; width: 14px; height: 18px; margin-right: 4px; vertical-align: -4px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; padding: 3px 1px; background: radial-gradient(circle, currentColor 1.15px, transparent 1.45px) 0 0 / 4px 4px content-box; opacity: .55; }
+.cal-alca:hover { opacity: 1; }
+.etq .cal-alca { width: 10px; height: 14px; margin-right: 3px; padding: 1px; vertical-align: -3px; }
+li.arrastando { opacity: .35; }
+[data-soltar].alvo-soltar, .cel[data-soltar].alvo-soltar:hover { background: var(--primary-light); outline: 2px dashed var(--primary-color); outline-offset: -2px; }
+@media (max-width: 900px) { .cal-lista .cal-alca { width: 28px; height: 28px; margin: -6px 2px -6px -4px; padding: 8px 9px; vertical-align: middle; } }
+@media (pointer: coarse) { .folha-linha .cal-alca { width: 28px; height: 28px; margin: -4px 2px -4px -4px; padding: 8px 9px; vertical-align: middle; } }
+@media print { .cal-alca { display: none; } }
+
 /* celular: lista dos dias com pedido em vez da grade */
 .cal-lista { display: none; padding: 0 16px 16px; }
 .dia-lista { padding: 12px 0; border-top: 1px solid var(--border-color); }
@@ -149,7 +160,7 @@ body #cal-corpo:not([data-modo="lista"]) .btn-imprimir { display: none; }
 .linha-dia { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--linha-tabela); border-left: 3px solid transparent; }
 .linha-dia:hover { background: var(--hover-linha); }
 .linha-dia.atraso { border-left-color: var(--danger-color); }
-.ld-num { font-family: var(--font-mono); font-weight: 700; color: var(--primary-color); }
+.ld-num { font-family: var(--font-mono); font-weight: 700; color: var(--primary-color); white-space: nowrap; }
 .ld-meio { display: flex; flex-direction: column; min-width: 0; }
 .ld-meio b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ld-meio small { color: var(--text-light); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,6 +1,6 @@
 // ==========================================================================
 // calendario.html — calendário mensal da previsão de finalização dos pedidos (ped_orc.DATA_PRONTO).
-// Rota: GET /calendario/pedidos?mes=AAAA-MM&situacao=abertos|todos. Só leitura; as mudanças (data de pronto, situação) vêm do menu do botão direito.
+// Rota: GET /calendario/pedidos?mes=AAAA-MM&situacao=abertos|todos. As mudanças (data de pronto, situação) vêm do menu do botão direito, do lote e do arraste do pedido para outro dia.
 // Funções puras de tela ficam em calendario_comum.js (testadas em test/calendario_tela.test.js). Regras: docs/regras/calendario-pedidos.md
 // ==========================================================================
 (function (raiz, fabrica) {
@@ -31,6 +31,7 @@
     const podeLote = { dataPronto: !!(win.Acesso && win.Acesso.pode('pedidos.data_pronto')), situacao: !!(win.Acesso && win.Acesso.pode('pedidos.situacao')) };
     const loteLigado = podeLote.dataPronto || podeLote.situacao;
     const marcadosOuNulo = () => (loteLigado ? estado.sel.marcados : null);
+    const arrastar = podeLote.dataPronto;   // arrastar para outro dia = alterar a data de pronto (mesma permissão)
     const ordemTela = () => L.numerosNaOrdem(estado.semanas);
 
     function desenhar(d) {
@@ -43,9 +44,9 @@
       $('cal-situacao').innerHTML = K.htmlSituacao(estado.situacao);
       $('cal-corpo').dataset.modo = estado.visao;   // não pode ser data-visao: é o atributo dos botões e o closest() pegaria o contêiner
       estado.semanas = semanas;
-      $('cal-folha').innerHTML = K.htmlFolha(semanas, estado.situacao, estado.busca, marcadosOuNulo());
-      $('cal-grade').innerHTML = K.htmlGrade(semanas, estado.situacao, estado.busca);
-      $('cal-lista').innerHTML = K.htmlListaDias(semanas, estado.situacao, estado.busca);
+      $('cal-folha').innerHTML = K.htmlFolha(semanas, estado.situacao, estado.busca, marcadosOuNulo(), arrastar);
+      $('cal-grade').innerHTML = K.htmlGrade(semanas, estado.situacao, estado.busca, arrastar);
+      $('cal-lista').innerHTML = K.htmlListaDias(semanas, estado.situacao, estado.busca, arrastar);
       aposDesenho();
       atualizarBusca();
     }
@@ -61,9 +62,9 @@
       estado.semanas = semanas;
       estado.pedidos = new Map();
       for (const dia of d.dias || []) for (const p of dia.pedidos) estado.pedidos.set(String(p.numero), p);
-      $('cal-folha').innerHTML = K.htmlFolha(semanas, estado.situacao, estado.busca, marcadosOuNulo());
+      $('cal-folha').innerHTML = K.htmlFolha(semanas, estado.situacao, estado.busca, marcadosOuNulo(), arrastar);
       $('cal-grade').innerHTML = '';
-      $('cal-lista').innerHTML = K.htmlListaDias(semanas, estado.situacao, estado.busca);
+      $('cal-lista').innerHTML = K.htmlListaDias(semanas, estado.situacao, estado.busca, arrastar);
       aposDesenho();
       atualizarBusca();
     }
@@ -203,7 +204,7 @@
 
     // Clique na caixa (ou Ctrl/Cmd+clique na linha); Shift marca a faixa desde o último clicado
     function aoSelecionar(ev) {
-      if (!loteLigado || estado.emLote) return;
+      if (!loteLigado || estado.emLote || (ev.target.closest && ev.target.closest('.cal-alca'))) return;
       const li = ev.target.closest && ev.target.closest('#cal-folha li[data-numero]');
       if (!li || ev.target.closest('a')) return;
       const caixa = ev.target.closest('.sel-pedido');
@@ -268,7 +269,23 @@
 
     const irParaODia = el => { const cel = el.closest('.cel[data-dia]'); if (cel) win.location.href = K.urlDia(cel.dataset.dia, estado.situacao); };
 
+    // ---------- arrastar o pedido pela alça para outro dia (o mesmo arraste das agendas, agenda_comum.js) ----------
+    if (arrastar && win.AgendaComum) {
+      const movedor = K.criarMovedor({ chamar, toast, recarregar: carregar });
+      const pedidoDe = li => estado.pedidos.get(String(li.dataset.numero));
+      const arraste = win.AgendaComum.criarUi(doc, win).ligarArraste({
+        raiz: $('cal-corpo'), seletorAlca: '.cal-alca', seletorAlvo: '[data-soltar]',
+        textoDe: li => { const p = pedidoDe(li); return p ? `Pedido ${p.numero} · ${p.cliente || '—'}` : ''; },
+        podeArrastar: li => !estado.emLote && !movedor.ocupado() && K.podeArrastarPedido(pedidoDe(li)),
+        aoNegar: () => toast('Aguarde a alteração anterior terminar.', 'info'),
+        aoSoltar: (li, alvo) => { movedor.mover(pedidoDe(li), alvo.dataset.soltar); }
+      });
+      // no toque, segurar a alça não pode abrir o menu do botão direito no meio do arraste
+      $('cal-corpo').addEventListener('contextmenu', ev => { if (arraste.ativo()) { ev.preventDefault(); ev.stopPropagation(); } });
+    }
+
     doc.addEventListener('click', ev => {
+      if (ev.target.closest('.cal-alca')) return;   // soltar a alça não é um clique no dia
       const mes = ev.target.closest('[data-mes]');
       if (mes) { if (estado.achadosSrv) { win.clearTimeout(espera); campo.value = ''; estado.busca = ''; estado.termoRolado = ''; estado.achadosSrv = null; ++estado.seqBusca; } estado.mes = mes.dataset.mes === '0' ? K.mesDe(hoje) : K.somarMeses(estado.mes, Number(mes.dataset.mes)); carregar(); return; }
       const vis = ev.target.closest('[data-visao]');

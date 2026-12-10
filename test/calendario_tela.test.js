@@ -206,7 +206,7 @@ for (const [html, js, ids] of [
     // scripts do menu do botão direito + os da tela, todos com ?v= e defer, e na ordem em que dependem uns dos outros
     const scripts = [...h.matchAll(/<script src="([^"?]+)\?v=\d+" defer><\/script>/g)].map(m => m[1]);
     assert.deepEqual(scripts, ['js/situacoes.js', 'js/layout.js', 'js/entregas_comum.js', 'js/calendario_comum.js', 'js/menu_contexto.js', 'js/inicio_menu.js', 'js/escolha_data_entrega.js', 'js/alterar_data_pronto.js', 'calculo/desconto_pedido.js', 'js/desconto_pedido_tela.js', 'js/historico_pedido_tela.js',
-      'js/danfe_pedido.js', 'js/etiqueta_zebra.js', 'js/checklist_pedido.js', 'js/desenho_pedido.js', 'js/impressao_pdf.js', ...(js === 'js/calendario.js' ? ['js/calendario_lote.js'] : []), js]);
+      'js/danfe_pedido.js', 'js/etiqueta_zebra.js', 'js/checklist_pedido.js', 'js/desenho_pedido.js', 'js/impressao_pdf.js', ...(js === 'js/calendario.js' ? ['calculo/agenda_horario.js', 'js/agenda_comum.js', 'js/calendario_lote.js'] : []), js]);
     assert.equal((h.match(/<script/g) || []).length, scripts.length, 'nenhum script inline');
     assert.doesNotMatch(h, /\son[a-z]+=/i);
     assert.doesNotMatch(h, /\sstyle=/i);
@@ -549,4 +549,86 @@ test('calendario.js: a pesquisa consulta o servidor com busca= (espera de 300 ms
   assert.match(js, /\/calendario\/pedidos\?busca=\$\{encodeURIComponent/);
   assert.match(js, /setTimeout\(\(\) => \{ executarBusca\(true\); \}, 300\)/);
   assert.match(js, /minha !== estado\.seqBusca/);
+});
+
+// ---------- arrastar o pedido para outro dia (data de pronto) e o prefixo RA ----------
+test('arraste: destino só quando muda de dia; cancelado nunca arrasta', () => {
+  const p = ped(7); // prontoEm 2026-11-05
+  assert.equal(K.destinoArraste(p, '2026-11-09'), '2026-11-09');
+  assert.equal(K.destinoArraste(p, '2026-11-05'), '', 'mesmo dia não faz nada');
+  for (const ruim of ['', undefined, '2026-02-30', 'x']) assert.equal(K.destinoArraste(p, ruim), '');
+  assert.equal(K.destinoArraste(ped(8, { situacao: 'Cancelado', classe: 'cancelado' }), '2026-11-09'), '');
+  assert.equal(K.destinoArraste(undefined, '2026-11-09'), '');
+  assert.equal(K.podeArrastarPedido(ped(9, { situacao: 'Entregue', classe: 'entregue' })), true, 'como no menu: só o cancelado não muda de data');
+});
+
+function movedor(resposta) {
+  const log = [];
+  const m = K.criarMovedor({
+    chamar: async (url, op) => { log.push(['chamar', url, op]); return resposta(); },
+    toast: (msg, tipo) => log.push(['toast', tipo, msg]),
+    recarregar: async () => log.push(['recarregar'])
+  });
+  return { m, log };
+}
+
+test('arraste: grava pela rota de "Alterar data de pronto", avisa e recarrega', async () => {
+  const { m, log } = movedor(() => ({ ok: true }));
+  assert.equal(await m.mover(ped(7), '2026-11-09'), true);
+  assert.deepEqual(log[0], ['chamar', '/ped_orc/Pedido/7/data_pronto', { metodo: 'POST', corpo: { dataPronto: '2026-11-09' } }]);
+  assert.equal(log[1][1], 'info');
+  assert.match(log[1][2], /09\/11\/2026/);
+  assert.deepEqual(log[2], ['recarregar']);
+  assert.equal(m.ocupado(), false);
+});
+
+test('arraste: erro/409 avisa e não recarrega; mesmo dia não envia nada', async () => {
+  const { m, log } = movedor(() => { throw new Error('O pedido nº 7 está cancelado e não muda de data.'); });
+  assert.equal(await m.mover(ped(7), '2026-11-09'), false);
+  assert.equal(log.length, 2);
+  assert.equal(log[1][1], 'erro');
+  assert.match(log[1][2], /cancelado/);
+  assert.equal(m.ocupado(), false);
+  assert.equal(await m.mover(ped(7), '2026-11-05'), false);
+  assert.equal(log.length, 2);
+});
+
+test('arraste: segundo envio é bloqueado enquanto o primeiro está pendente', async () => {
+  let soltar;
+  const { m, log } = movedor(() => new Promise(r => { soltar = r; }));
+  const primeiro = m.mover(ped(7), '2026-11-09');
+  assert.equal(m.ocupado(), true);
+  assert.equal(await m.mover(ped(8), '2026-11-10'), false);
+  assert.equal(log.filter(x => x[0] === 'chamar').length, 1);
+  soltar({});
+  assert.equal(await primeiro, true);
+  assert.equal(m.ocupado(), false);
+});
+
+test('arraste: alça e dia de destino só com a permissão; cancelado sem alça; dia de fora do mês não recebe', () => {
+  const sem = K.montarGrade([dia('2026-11-05', [ped(1), ped(2, { situacao: 'Cancelado', classe: 'cancelado' })])], '2026-11', '2026-11-05');
+  for (const h of [K.htmlFolha(sem, 'todos', '', null, true), K.htmlGrade(sem, 'todos', '', true), K.htmlListaDias(sem, 'todos', '', true)]) {
+    assert.equal((h.match(/class="cal-alca"/g) || []).length, 1);
+    assert.match(h, /data-soltar="2026-11-05"/);
+  }
+  for (const h of [K.htmlFolha(sem, 'todos', '', null), K.htmlGrade(sem, 'todos', ''), K.htmlListaDias(sem, 'todos', '')]) assert.doesNotMatch(h, /cal-alca|data-soltar/);
+  const grade = K.htmlGrade(sem, 'todos', '', true);
+  assert.equal((grade.match(/data-soltar=/g) || []).length, 30, 'todos os dias de novembro, inclusive os vazios; os de outro mês não');
+});
+
+test('prefixo RA: Lista, grade e página do dia quando a data foi reagendada', () => {
+  const p = ped(23533, { reagendado: true });
+  assert.match(K.htmlLinhaFolha(p, 'abertos'), /folha-p">RA 23533</);
+  assert.match(K.htmlEtiqueta(p, 'abertos'), /etq-num">RA 23533</);
+  assert.match(K.htmlLinhaDia(p), /ld-num">RA 23533</);
+  assert.match(K.htmlEtiqueta(ped(5), 'abertos'), /etq-num">#5</);
+  assert.match(K.htmlLinhaDia(ped(5)), /ld-num">#5</);
+});
+
+test('calendario.js: arraste só com pedidos.data_pronto, reaproveita o das agendas e soltar a alça não abre o dia', () => {
+  const js = ler('js/calendario.js');
+  assert.match(js, /const arrastar = podeLote\.dataPronto;/);
+  assert.match(js, /win\.AgendaComum\.criarUi\(doc, win\)\.ligarArraste/);
+  assert.match(js, /if \(ev\.target\.closest\('\.cal-alca'\)\) return;/);
+  assert.match(ler('css/calendario.css'), /\.cal-alca \{[^}]*touch-action: none/);
 });
