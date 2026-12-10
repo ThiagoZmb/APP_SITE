@@ -62,6 +62,21 @@ test('duas peças que não se encostam: frase curta', () => {
   assert.ok(t.textos('mv-painel-encaixes').includes('Estas duas peças não se encostam: não há encaixe entre elas.'));
 });
 
+test('Shift+F10 e o menu do ponteiro voltam a uma peça antes de Apagar', () => {
+  const t = montar();
+  t.clicar(1); t.somar(3);
+  t.tecla('F10', { shiftKey: true });
+  assert.deepEqual(t.escolhidas(), [[1], []]);
+  assert.ok(t.menu.rotulos().includes('Apagar'));
+  assert.equal(t.rascunho().movel.pecas.length, 5);
+  t.tecla('Escape');
+  t.somar(3);
+  t.cena.avisos.aoMenu(3, 10, 10);
+  assert.deepEqual(t.escolhidas(), [[3], []]);
+  t.menu.escolher('Apagar');
+  assert.deepEqual(t.rascunho().movel.pecas.map(p => p.id), [1, 2, 4, 5]);
+});
+
 test('menu "Encaixar com…": a peça tocada em seguida vira a segunda', () => {
   const t = montar();
   t.cena.avisos.aoMenu(1, 10, 10);
@@ -79,6 +94,26 @@ test('lista de peças: Ctrl + clique soma', () => {
   t.no('mv-ver-pecas').disparar('click');
   t.botao('mv-lista', 'Tampo nº 3').disparar('click', { ctrlKey: true });
   assert.deepEqual(t.escolhidas(), [[1], [3]]);
+});
+
+test('Encaixar com… mantém o pedido durante o arraste e completa no clique seguinte', () => {
+  for (const [botao, plano] of [['mv-frente', undefined], ['mv-girar', 430]]) {
+    const t = montar(M.inserir(novo(), 'prateleira', 400, 600).movel);
+    t.no(botao).disparar('click');
+    const a = t.cena.avisos;
+    a.aoMenu(1, 10, 10);
+    t.menu.escolher('Encaixar com…');
+    assert.equal(a.aguardaPar(), true);
+    a.aoSelecionar(6, false);
+    a.aoArrastar(6, 400, 700, true, 'mover', plano);
+    a.aoSoltar();
+    assert.deepEqual(t.escolhidas(), [[6], []]);
+    assert.equal(M.blocoLogico(M.resolver(t.rascunho().movel).blocos, 6).y0, 691);
+    assert.equal(a.aguardaPar(), true);
+    if (plano === undefined) a.aoSomar(3);
+    else a.aoSelecionar(3);
+    assert.deepEqual(t.escolhidas(), [[1], [3]]);
+  }
 });
 
 test('só a segunda peça ganha a marca "par" na cena', () => {
@@ -133,6 +168,18 @@ test('todo encontro de um móvel tamponado com rodapé tem desenho para cada tip
   }
 });
 
+test('dois fundos paralelos mostram o rasgo no Canal e o parafuso no Sobreposto', () => {
+  const m = novo('vazio');
+  M.peca(m, 'fundo');
+  M.peca(m, 'fundo', { pos: { de: 'inicio', mm: 9 } });
+  const fundos = descrever(m, '1|2|z');
+  const canal = D.formas(fundos, 'canal'), sobreposto = D.formas(fundos, 'sobreposto');
+  assert.ok(canal.poligonos.some(p => p.pontos.length > 4));
+  assert.ok(sobreposto.poligonos.every(p => p.pontos.length === 4));
+  assert.equal(canal.linhas.length, 0);
+  assert.equal(sobreposto.linhas.length, 1);
+});
+
 test('nome: grava só quando preenchido, aparado em 40; vazio volta ao automático', () => {
   const m = novo();
   assert.equal(Info.nomeDe(m, 3), 'Tampo nº 3');
@@ -152,8 +199,23 @@ test('nome persiste no rascunho e na biblioteca; móvel antigo continua igual; l
   assert.equal(S.validarMovel(novo()).movel.nomes, undefined);
   assert.equal(M.serializar(novo()).includes('nomes'), false);
   const sujo = { ...novo(), nomes: { 3: 'ok', 99: 'órfão', 1: 7, outra: 'x', rodape: 'Saia' } };
-  assert.deepEqual(S.validarMovel(sujo).movel.nomes, { 3: 'ok', rodape: 'Saia' });
+  assert.deepEqual(S.validarMovel(sujo).movel.nomes, { 3: 'ok' });
+  assert.deepEqual(M.restaurar(JSON.stringify({ versao: 1, movel: sujo })).movel.nomes, { 3: 'ok' });
   assert.equal(M.restaurar(M.serializar({ ...novo(), nomes: 'texto' })).movel.nomes, undefined);
+});
+
+test('rodapé apagado perde o nome ao recriar, com ou sem reabertura do rascunho', () => {
+  for (const reabrir of [false, true]) {
+    const t = montar();
+    t.botao('mv-pecas', 'Rodapé').disparar('click');
+    t.mudar(t.achar('mv-propriedades', 'Nome'), 'Saia');
+    assert.equal(t.rascunho().movel.nomes.rodape, 'Saia');
+    t.botao('mv-propriedades', 'Apagar').disparar('click');
+    assert.equal(t.rascunho().movel.nomes, undefined);
+    const destino = reabrir ? montar(t.rascunho().movel) : t;
+    destino.botao('mv-pecas', 'Rodapé').disparar('click');
+    assert.equal(Info.nomeDe(destino.rascunho().movel, 'rodape'), 'Rodapé');
+  }
 });
 
 test('a cópia nasce com o nome automático e as mensagens citam o nome dado', () => {

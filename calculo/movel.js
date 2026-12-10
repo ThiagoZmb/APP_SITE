@@ -1115,7 +1115,7 @@
     if (!objeto(movel.nomes) || Array.isArray(movel.nomes)) return {};
     const existentes = new Set([...movel.pecas, ...movel.frentes].map(p => String(p.id)));
     return Object.fromEntries(Object.entries(movel.nomes)
-      .filter(([id]) => existentes.has(id) || /^(rodape|tamp-(esquerdo|direito|cima|baixo))$/.test(id))
+      .filter(([id]) => existentes.has(id) || (id === 'rodape' && movel.rodape) || /^tamp-(esquerdo|direito|cima|baixo)$/.test(id))
       .map(([id, v]) => [id, textoDoNome(v)]).filter(([, v]) => v));
   }
   function comNomesLimpos(movel) {

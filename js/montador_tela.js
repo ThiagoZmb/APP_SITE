@@ -153,6 +153,7 @@
     function menuPeloTeclado() {
       const r = no('mv-quadro').getBoundingClientRect();
       const p = (cena && cena.posicaoSelecionada && cena.posicaoSelecionada()) || { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      if (sel !== null) selecionar(sel, false, false);
       abrirMenu(p.x, p.y, sel);
     }
     function commit(movel) {
@@ -164,6 +165,7 @@
           if (!ficam.length) delete movel.bloqueadas;
         }
       }
+      if (!movel.rodape && Movel.nomeProprio(movel, 'rodape')) movel = Movel.renomear(movel, 'rodape', '').movel;
       movel = Movel.retirarEncaixesAusentes(movel);
       if (JSON.stringify(movel) !== JSON.stringify(hist.atual())) hist.aplicar(movel);
       if (sel !== null && !existe(movel, sel)) soltarSelecao();
@@ -199,10 +201,10 @@
     }
     // pedido = veio da lista ou do resumo (abre o painel também na tela larga); do desenho, o painel recolhido na tela
     // larga continua recolhido, senão o desenho mudaria de tamanho no meio do gesto
-    const selecionar = (id, pedido) => {
+    const selecionar = (id, pedido, clicou = true) => {
       if (id !== null && hist && Movel.bloqueada(hist.atual(), id)) return aviso(BLOQUEADA);
       if (no('mv-msg').textContent === BLOQUEADA) aviso('');
-      if (pedindoPar !== null) {
+      if (clicou && pedindoPar !== null) {
         // a peça tocada depois de "Encaixar com…" é a segunda; o vazio ou a própria peça desistem
         const primeira = pedindoPar;
         pedindoPar = null; aviso('');
@@ -475,7 +477,7 @@
       tentar({ ok: true, movel: r.movel });
     }
     function apagar() {
-      if (!hist || sel === null) return;
+      if (!hist || sel === null || segunda() !== null) return;
       const id = sel, lado = Paineis.ladoTamponado(id);
       const semLado = () => { const m = mudar(n => { n.tamponado[lado].ligado = false; }).movel; return Movel.redimensionar(m, m); };
       const semPeca = () => {
@@ -526,8 +528,9 @@
     // larga o arraste sem aplicar nada
     function cancelarArraste() { limparArraste(); cartaoNaFrente(true); atualizar(); }
     const avisosDaCena = {
-      aoSelecionar(id) { selecionar(id); },
-      aoSomar(id) { somar(id); },
+      aguardaPar: () => pedindoPar !== null,
+      aoSelecionar(id, clicou) { selecionar(id, false, clicou); },
+      aoSomar(id) { if (pedindoPar !== null) selecionar(id); else somar(id); },
       // modoTeclado: 'uma' | 'todas' | 'mover' | null (a cena fixa ao apertar); planoZ: na vista 3D, a face em que se arrasta
       aoArrastar(id, x, y, semIma, modoTeclado, planoZ) {
         if (!baseArraste) {
@@ -597,7 +600,7 @@
         // a bloqueada não chega aqui pelo ponteiro; se chegar, abrirMenu já a trata como vazio
         if (id === null || Movel.bloqueada(hist.atual(), id)) return abrirMenu(x, y, id);
         if (!existe(hist.atual(), id)) return false;
-        selecionar(id);
+        selecionar(id, false, false);
         return abrirMenu(x, y);
       },
       aoDigitarCota(id, qual, texto) {

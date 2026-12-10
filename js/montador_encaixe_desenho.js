@@ -74,13 +74,26 @@
     const passaA = tipo === 'a';
     const comprimento = d.emPe ? ALTURA : LARGURA, curta = 12;
     const inicio = ((d.emPe ? LARGURA : ALTURA) - ea - eb) / 2;
+    const ponto = (c, t) => d.emPe ? [t, c] : [c, t];
+    const contato = inicio + (aPrimeiro ? ea : eb), sentido = aPrimeiro ? 1 : -1;
+    if (tipo === 'canal') {
+      const rasgo = contato + sentido * eb / 2, ponta = contato + sentido * eb;
+      const borda = contato - sentido * ea, fim = comprimento - curta;
+      const p = (cor, pontos) => ({ cor, pontos: pontos.map(([c, t]) => ponto(c, t)) });
+      return { poligonos: [
+        p(2, [[0, contato], [curta, contato], [curta, rasgo], [fim, rasgo], [fim, contato], [comprimento, contato], [comprimento, ponta], [0, ponta]]),
+        p(1, [[curta, borda], [fim, borda], [fim, rasgo], [curta, rasgo]])
+      ], linhas: [] };
+    }
     const faixa = (cor, de, esp, passa) => {
       const c0 = passa ? 0 : curta, c1 = passa ? comprimento : comprimento - curta;
       return d.emPe ? retangulo(cor, de, de + esp, c0, c1) : retangulo(cor, c0, c1, de, de + esp);
     };
     const fa = faixa(1, aPrimeiro ? inicio : inicio + eb, ea, passaA);
     const fb = faixa(2, aPrimeiro ? inicio + ea : inicio, eb, !passaA);
-    return { poligonos: aPrimeiro ? [fa, fb] : [fb, fa], linhas: [] };
+    const linhas = tipo === 'sobreposto'
+      ? [[ponto(comprimento / 2, contato + sentido * eb), ponto(comprimento / 2, contato - sentido * ea / 2)]] : [];
+    return { poligonos: aPrimeiro ? [fa, fb] : [fb, fa], linhas };
   }
 
   // polígonos (coordenadas da figura, y para baixo) do tipo pedido

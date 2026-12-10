@@ -852,6 +852,7 @@
       // Ctrl (ou Cmd) de verdade, sem outra tecla: se soltar sem andar, soma a peça à seleção (avisos.aoSomar);
       // andando, é o mover de sempre. Decidido antes da ferramenta Mover, que só imita o Ctrl.
       const somar = !!avisos.aoSomar && e.button === 0 && !!(e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !Gestos.ehDedo(e);
+      const aguardaPar = avisos.aguardaPar && avisos.aguardaPar();
       e = comFerramenta(e);
       // a cota que está sendo digitada grava antes de a seleção mudar
       if (doc.activeElement && doc.activeElement.className === 'mv-cota') doc.activeElement.blur();
@@ -880,7 +881,8 @@
           c.arraste = { ...base, tipo: 'face', id: f.id, face: f.face, ponto: f.ponto, t0, mm0: coordDaFace(f.k, f.face) };
           c.faceSobre = { id: f.id, face: f.face };
           marcarGesto();
-          avisos.aoSelecionar(f.id);
+          if (aguardaPar) c.arraste.soma = f.id;
+          else avisos.aoSelecionar(f.id, false);
           return;
         }
       }
@@ -893,7 +895,7 @@
           e.preventDefault();
           c.arraste = { ...base, tipo: 'peca', id: g.id, eixo: seta, centro: { ...g.centro }, t0,
             copia: modoDeCopia(e) || (c.ferr === 'copiar' ? 'uma' : 'mover'), plano: c.vista === 'livre' ? g.faceFrontal : undefined };
-          if (somar) c.arraste.soma = idEm(e);
+          if (somar || aguardaPar) c.arraste.soma = idEm(e);
           c.gizmoSobre = seta;
           marcarGesto();
           return;
@@ -913,8 +915,8 @@
           if (p) {
             c.arraste = { ...base, tipo: 'peca', id, plano, dx: k.x - p.x, dy: k.y - p.y, copia: comModo(acao) };
             marcarGesto();
-            if (somar) c.arraste.soma = id; // a seleção só muda ao saber se foi clique ou arraste
-            else avisos.aoSelecionar(id);
+            if (somar || aguardaPar) c.arraste.soma = id; // a seleção só muda ao saber se foi clique ou arraste
+            else avisos.aoSelecionar(id, false);
             return;
           }
         }
@@ -937,7 +939,7 @@
       if (acao) c.arraste = { ...base, tipo: 'peca', id: peca.id, ...desvioDoArraste(c.caixas, peca.id, p), copia: comModo(acao) };
       else c.arraste = { ...base, tipo: peloShift ? 'deslocar' : 'nada', escolhe: peloShift };
       marcarGesto();
-      if (somar) c.arraste.soma = achado ? achado.id : null;
+      if (somar || aguardaPar) c.arraste.soma = achado ? achado.id : null;
       else if (c.arraste.tipo !== 'deslocar') avisos.aoSelecionar(achado ? achado.id : null);
     }
     function moveu(e) {
@@ -952,7 +954,7 @@
       if (a.soma !== undefined) {
         // andou: não era Ctrl + clique; a peça arrastada vira a escolhida, como sempre
         delete a.soma;
-        if (a.tipo === 'peca' && !a.eixo) avisos.aoSelecionar(a.id);
+        if ((a.tipo === 'peca' && !a.eixo) || a.tipo === 'face') avisos.aoSelecionar(a.id, false);
       }
       if (a.tipo === 'nada') return;
       if (a.tipo === 'girar' || a.tipo === 'deslocar' || a.tipo === 'clique') {
@@ -999,7 +1001,10 @@
       if (!a || a.pointerId !== e.pointerId) return;
       largar();
       if (a.soma !== undefined && !a.andou) {
-        if (a.soma !== null && e.type === 'pointerup') avisos.aoSomar(a.soma);
+        if (e.type === 'pointerup') {
+          if (a.soma !== null) avisos.aoSomar(a.soma);
+          else if (avisos.aguardaPar && avisos.aguardaPar()) avisos.aoSelecionar(null);
+        }
         redesenhar();
         return;
       }
