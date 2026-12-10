@@ -137,6 +137,7 @@
         .switch-situacao button.on-inativo { background: var(--text-light); color: white; }
 
         .foto-linha { display: flex; flex-wrap: wrap; gap: 16px; padding: 0 24px 6px; align-items: stretch; }
+        .foto-col { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
         .foto {
             width: 132px; height: 132px; flex-shrink: 0; border-radius: 14px; border: 2px dashed var(--border-color); background: var(--secondary-color);
             display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; position: relative; transition: border-color .2s ease;
@@ -345,8 +346,11 @@
                     </div>
 
                     <div class="foto-linha">
-                        <div class="foto" id="foto" role="button" tabindex="0" title="Clique para escolher a imagem (JPG ou PNG)">
-                            <div class="sem-foto"><b>📷</b>Sem foto<br>clique para enviar</div>
+                        <div class="foto-col">
+                            <div class="foto" id="foto" role="button" tabindex="0" title="Clique para escolher a imagem (JPG ou PNG) ou cole com Ctrl + V">
+                                <div class="sem-foto"><b>📷</b>Sem foto<br>clique para enviar</div>
+                            </div>
+                            <button type="button" class="btn btn-secondary btn-mini" id="foto-colar" data-perm="estoque.editar" title="Cola a imagem copiada (o mesmo que Ctrl + V)">Colar imagem</button>
                         </div>
                         <input type="file" id="arquivo-foto" accept="image/jpeg,image/png" hidden>
                         <div class="estoque-visual">
@@ -760,10 +764,41 @@
         $('arquivo-foto').addEventListener('change', e => {
             const arq = e.target.files[0];
             e.target.value = '';
-            if (!arq) return;
+            if (arq) usarImagem(arq);
+        });
+        // imagem copiada (WhatsApp, internet, captura de tela): Ctrl + V em qualquer lugar da tela
+        document.addEventListener('paste', e => {
+            const dados = e.clipboardData;
+            if (!dados || !Acesso.pode('estoque.editar') || document.querySelector('.modal-fundo.aberto')) return;
+            // num campo de texto, quem copiou texto (ex.: célula de planilha, que vem também como imagem) quer colar o texto
+            if (e.target.closest?.('input, textarea') && dados.getData('text/plain')) return;
+            const item = Array.from(dados.items || []).find(i => i.kind === 'file' && i.type.startsWith('image/'));
+            const arq = item && item.getAsFile();
+            if (arq) { e.preventDefault(); usarImagem(arq); }
+        });
+        // mesmo recurso com o mouse (ou o dedo, no celular)
+        $('foto-colar').addEventListener('click', () => {
+            if (Acesso.pode('estoque.editar')) usarImagem(lerImagemCopiada());
+        });
+        async function lerImagemCopiada() {
+            let imagem = null;
+            try {
+                for (const item of await navigator.clipboard.read()) {
+                    const tipo = item.types.find(t => t.startsWith('image/'));
+                    if (tipo) { imagem = await item.getType(tipo); break; }
+                }
+            } catch {
+                throw new Error('O navegador não liberou a área de transferência. Use Ctrl + V.');
+            }
+            if (!imagem) throw new Error('Não há imagem copiada. Copie a imagem e tente de novo.');
+            return imagem;
+        }
+        // `origem` = arquivo/imagem ou a promessa dele (leitura da área de transferência): a ficha e a ordem da escolha
+        // são anotadas já no pedido, e o Salvar espera desde a leitura
+        function usarImagem(origem) {
             const vez = fotoVez, escolha = ++escolhaFoto;
             const atual = () => vez === fotoVez && escolha === escolhaFoto;
-            compressao = comprimirImagem(arq).then(blob => {
+            compressao = Promise.resolve(origem).then(comprimirImagem).then(blob => {
                 if (!atual()) return true;
                 fotoPendente = blob;
                 mostrarFoto(URL.createObjectURL(blob), true);
@@ -773,7 +808,7 @@
                 if (atual()) toast(err.message, 'erro');
                 return false;
             }).finally(() => { if (atual()) compressao = null; });
-        });
+        }
 
         function limparDados() {
             trocarFoto();
