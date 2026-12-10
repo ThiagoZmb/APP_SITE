@@ -129,7 +129,7 @@
       const bate = !!batendo && batendo.includes(m.id);
       const P = Math.min(PERFIL, m.largura / 3, m.altura / 3);
       const marca = m.id === selecionado ? { selecionada: true } : {};
-      const barra = (x0, x1, y0, y1) => saida.push(caixa({ id: m.id, tipo: 'frente', x0, x1, y0, y1, z0, z1 }, { cor: bate ? CORES.batida : CORES.aluminio, ...marca, ...(rotacao ? { rotacao } : {}) }));
+      const barra = (x0, x1, y0, y1) => saida.push(caixa({ id: m.id, tipo: 'frente', x0, x1, y0, y1, z0, z1 }, { cor: bate ? CORES.batida : CORES.aluminio, ...marca, ...(f.tipo === 'porta' && !rotacao ? { portaArrastavel: true } : {}), ...(rotacao ? { rotacao } : {}) }));
       const primeira = saida.length;
       barra(m.x0, m.x0 + P, m.y0, m.y1);
       barra(m.x1 - P, m.x1, m.y0, m.y1);
@@ -265,8 +265,8 @@
     a.andou = true;
     return true;
   }
-  // peça que se pega para arrastar: as de número, menos o fundo (as frentes e o fantasma não)
-  const arrastavel = k => Number.isInteger(k.id) && !k.fantasma && !['fundo', 'frente', 'vidro', 'erro', 'led'].includes(k.tipo);
+  const arrastavel = k => Number.isInteger(k.id) && !k.fantasma &&
+    (k.portaArrastavel || !['fundo', 'frente', 'vidro', 'erro', 'led'].includes(k.tipo));
   function caixaEnvolvente(partes) {
     const [primeira] = partes;
     if (partes.length <= 1) return primeira;
@@ -657,7 +657,7 @@
       const antes = c.gizmo && c.gizmo.id;
       c.gizmo = null;
       if (!Gizmo || c.ferr === 'puxar' || c.caixas.some(k => k.par)) return; // com duas escolhidas não há o que mover pelas setas
-      const k = Gizmo.pecaDoGizmo(c.caixas, arrastavel, caixaDaPeca);
+      const k = Gizmo.pecaDoGizmo(c.caixas, k => !k.portaArrastavel && arrastavel(k), caixaDaPeca);
       const ativos = k && !k.rotacao ? (avisos.eixosDoGizmo ? avisos.eixosDoGizmo(k.id) || [] : ['x', 'y']).filter(e => e === 'x' || e === 'y' || e === 'z') : [];
       if (!ativos.length) { c.gizmoSobre = null; return; }
       if (antes !== k.id) c.gizmoSobre = null;
@@ -975,11 +975,13 @@
       const folga = folgaMm(e);
       const sel = c.selecionado, frente = sel && c.frentes.find(f => f.id === sel && !f.erro);
       const alca = frente && alcas(frente).find(a => Math.hypot(a.x - p.x, a.y - p.y) <= folga * 2.5);
-      if (alca) { longo.soltar(); c.arraste = { ...base, tipo: 'borda', id: sel, lado: alca.lado }; return; }
       const achado = pegar(c.caixas, p.x, p.y, folga);
       // tamponamento e rodapé se escolhem, mas não se arrastam (id em texto)
-      const peca = achado && arrastavel(achado) ? achado : null;
+      const peca = achado && caixaDaPeca(c.caixas, achado.id);
       const acao = peca && acaoNaPeca(e, { armada: estaArmada(peca.id) });
+      if (alca && !(acao && peca.portaArrastavel && (acao !== 'dedo'))) {
+        longo.soltar(); c.arraste = { ...base, tipo: 'borda', id: sel, lado: alca.lado }; return;
+      }
       if (acao) c.arraste = { ...base, tipo: 'peca', id: peca.id, ...desvioDoArraste(c.caixas, peca.id, p), copia: comModo(acao) };
       else c.arraste = { ...base, tipo: peloShift ? 'deslocar' : 'nada', escolhe: peloShift };
       marcarGesto();

@@ -44,7 +44,7 @@
     let abertas = false, fracoes = {}, animacao = 0, animando = false;
     const semMovimento = () => !!(raiz.matchMedia && raiz.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const proximoQuadro = deps.quadro || (raiz.requestAnimationFrame ? f => { if (semMovimento()) f(null); else raiz.requestAnimationFrame(f); } : null);
-    let previa = null, baseArraste = null, borda = null, guias = [], erroArraste = null;
+    let previa = null, baseArraste = null, borda = null, guias = [], erroArraste = null, avisoArraste = null;
     // Empurrar/Puxar: a face puxada por último ({ id, face }); a cota dela fica clicável para digitar a medida exata
     let puxada = null;
     // aviso do ajuste do rascunho ao contorno das peças: aparece na primeira vez que a camada abre
@@ -112,9 +112,11 @@
       try { armazem.setItem(CHAVE, Movel.serializar(hist.atual(), envio.feitos())); } catch (_) { /* sem armazenamento */ }
       salvos.persistir();
     }
-    // peça que se copia arrastando: as do móvel, menos o fundo (que não se arrasta)
+    // peças que se copiam arrastando e portas de giro
     function copiavel(id) {
-      const p = Number.isInteger(id) && hist && !Movel.bloqueada(hist.atual(), id) && hist.atual().pecas.find(q => q.id === id);
+      const m = hist && hist.atual();
+      const p = Number.isInteger(id) && m && !Movel.bloqueada(m, id) &&
+        (m.pecas.find(q => q.id === id) || m.frentes.find(q => q.id === id && q.tipo === 'porta'));
       return !!cena && !!p && p.tipo !== 'fundo' ? { todas: p.tipo === 'prateleira' } : null;
     }
     function desarmar() {
@@ -181,7 +183,7 @@
     }
     // resultado de uma edição: aplica ou mostra o motivo e repõe o valor anterior
     function tentar(r) {
-      if (r.ok) { aviso(''); commit(r.movel); }
+      if (r.ok) { aviso(r.aviso || ''); commit(r.movel); }
       else { aviso(r.erro); depois(paineis); }
     }
     const mudar = fn => { const m = copia(hist.atual()); fn(m); return { ok: true, movel: m }; };
@@ -393,6 +395,7 @@
       if (ferr === 'puxar') return puxada ? cotaDaFace(m, arrastando) : null;
       if (!arrastando && (!verCotas || segunda() !== null)) return null;
       const id = arrastando ? arrastada : sel;
+      if (m.frentes.some(f => f.id === id)) return null;
       if (Number.isInteger(id) && Movel.bloqueada(m, id)) return null; // a bloqueada não tem cotas clicáveis
       const bloco = copiaEmCurso ? copiaEmCurso.fantasmas[0] : Number.isInteger(id) && Movel.blocoLogico(Movel.resolver(m).blocos, id);
       const f = bloco && Movel.folgas(copiaEmCurso ? hist.atual() : m, bloco, copiaEmCurso ? copiaEmCurso.fantasmas.slice(1) : []);
@@ -474,7 +477,7 @@
       const r = Movel.duplicar(hist.atual(), sel);
       if (r.erro) return tentar({ ok: false, erro: r.erro });
       sel = r.id;
-      tentar({ ok: true, movel: r.movel });
+      tentar({ ok: true, movel: r.movel, aviso: r.aviso });
     }
     function apagar() {
       if (!hist || sel === null || segunda() !== null) return;
@@ -524,7 +527,7 @@
       const baixo = b.lado === 'esq' || b.lado === 'baixo';
       return (baixo ? b[eixo] <= r.caixa[eixo + '0'] + 60 : b[eixo] >= r.caixa[eixo + '1'] - 60) ? 'caixa' : null;
     }
-    function limparArraste() { previa = null; baseArraste = null; borda = null; guias = []; copiando = null; copiaEmCurso = null; arrastada = null; erroArraste = null; }
+    function limparArraste() { previa = null; baseArraste = null; borda = null; guias = []; copiando = null; copiaEmCurso = null; arrastada = null; erroArraste = null; avisoArraste = null; }
     // larga o arraste sem aplicar nada
     function cancelarArraste() { limparArraste(); cartaoNaFrente(true); atualizar(); }
     const avisosDaCena = {
@@ -540,10 +543,19 @@
           arrastada = id;
         }
         const tolerancia = 10 * (cena.mmPorPx() || 2);
-        const r = copiando ? Movel.copiarArrastando(baseArraste, id, copiando === 'todas', x, y, tolerancia, semIma)
+        const porta = baseArraste.frentes.some(f => f.id === id && f.tipo === 'porta');
+        const r = porta ? Frentes.colocarPorta(baseArraste, id, x, y, copiando)
+          : copiando ? Movel.copiarArrastando(baseArraste, id, copiando === 'todas', x, y, tolerancia, semIma)
           : Movel.mover(baseArraste, id, x, y, tolerancia, semIma);
+        if (porta && copiando && r.ok) {
+          const frente = r.movel.frentes.find(f => f.id === r.id);
+          const [z0, z1] = Aberturas.faixaZ(r.movel, { caixa: Movel.caixaDe(r.movel) }, frente);
+          const { x0, x1, y0, y1 } = r.medida;
+          r.fantasmas = [{ id: r.id, tipo: 'frente', x0, x1, y0, y1, z0, z1 }];
+        }
         previa = copiando ? null : r.movel;
         erroArraste = r.ok === false ? r.erro : null;
+        avisoArraste = r.aviso;
         copiaEmCurso = copiando ? r : null;
         guias = planoZ === undefined ? r.guias : r.guias.map(g => ({ ...g, z: planoZ }));
         cartaoNaFrente(false);
@@ -571,7 +583,7 @@
         desenhar();
       },
       aoSoltar() {
-        const movida = previa, b = borda, feita = copiaEmCurso, erro = erroArraste;
+        const movida = previa, b = borda, feita = copiaEmCurso, erro = erroArraste, mensagem = avisoArraste;
         limparArraste();
         cartaoNaFrente(true);
         if (erro) { aviso(erro); return atualizar(); }
@@ -580,10 +592,10 @@
           if (!feita.ids.length) { aviso('A cópia ficaria em cima de outra peça.'); return atualizar(); }
           sel = feita.id === null ? feita.ids[0] : feita.id; mostrarEscolhido(sel, false);
           const nomes = { lateral: 'lateral', tampo: 'tampo', base: 'base', divisoria: 'divisória', prateleira: 'prateleira' };
-          aviso(feita.virou ? `Dentro do móvel, a cópia ${feita.virou.de === 'tampo' ? 'do' : 'da'} ${nomes[feita.virou.de]} virou ${nomes[feita.virou.para]}.` : '');
+          aviso(feita.virou ? `Dentro do móvel, a cópia ${feita.virou.de === 'tampo' ? 'do' : 'da'} ${nomes[feita.virou.de]} virou ${nomes[feita.virou.para]}.` : mensagem || '');
           return commit(feita.movel);
         }
-        if (movida) return commit(movida);
+        if (movida) { if (mensagem) aviso(mensagem); return commit(movida); }
         if (b) {
           const ref = alvoDaBorda(hist.atual(), b);
           if (ref === null) { aviso('Solte a alça sobre uma peça ou na borda do móvel.'); return atualizar(); }

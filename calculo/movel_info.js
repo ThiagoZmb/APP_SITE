@@ -11,12 +11,9 @@
 })(typeof self !== 'undefined' ? self : this, function (Movel, Frentes) {
   'use strict';
 
-  const NOME_PECA = { lateral: 'Lateral', tampo: 'Tampo', base: 'Base', prateleira: 'Prateleira', divisoria: 'Divisória', fundo: 'Fundo', rodape: 'Rodapé',
-    divisaoH: 'Divisão de frentes (deitada)', divisaoV: 'Divisão de frentes (em pé)', porta: 'Porta', gaveta: 'Gaveta', basculante: 'Basculante' };
-  const NOME_LADO = { cima: 'Em cima', baixo: 'Embaixo', esquerdo: 'À esquerda', direito: 'À direita' };
+  const { NOME_PECA, NOME_LADO, nomeDoLado, nomeAutomatico } = Movel;
   const NOME_PONTA = { x0: 'à esquerda', x1: 'à direita', y0: 'embaixo', y1: 'em cima', z0: 'no fundo', z1: 'na frente' };
   const BORDAS = [['cima', 'Cima'], ['baixo', 'Baixo'], ['esq', 'Esquerda'], ['dir', 'Direita']];
-  const nomeDoLado = lado => `Tamponamento ${NOME_LADO[lado].toLowerCase()}`;
 
   const br = (v, casas) => v.toFixed(casas).replace('.', ',');
   const m2 = v => `${br(v, 3)} m²`;
@@ -41,15 +38,6 @@
 
   // o nome que a pessoa deu ou, sem ele, o automático
   const nomeDe = (movel, id) => Movel.nomeProprio(movel, id) || nomeAutomatico(movel, id);
-
-  function nomeAutomatico(movel, id) {
-    if (id === 'rodape') return 'Rodapé';
-    if (typeof id === 'string') return nomeDoLado(id.slice(5));
-    const p = movel.pecas.find(q => q.id === id);
-    if (p) return `${NOME_PECA[p.tipo]} nº ${id}`;
-    const f = movel.frentes.find(q => q.id === id);
-    return f ? `${Frentes.NOMES[f.tipo]} nº ${id}` : '';
-  }
 
   function coberturaDaBorda(movel, medida, vf, lado, juntoDeOutra) {
     if (juntoDeOutra) return `junto de outra frente (folga ${movel.folgaEntre} mm)`;

@@ -239,3 +239,52 @@ test('campo Nome nas Propriedades: grava, aparece na lista, nos encaixes e no ro
   assert.equal(t.rascunho().movel.nomes, undefined);
   assert.ok(t.textos('mv-lista').includes('Tampo nº 3'));
 });
+
+test('nome repetido ganha o primeiro número livre, sem ligar para maiúsculas e espaços', () => {
+  let m = M.renomear(novo(), 1, 'Porta direita').movel;
+  const dois = M.renomear(m, 2, '  porta   DIREITA ');
+  assert.equal(dois.movel.nomes[2], 'porta DIREITA 1');
+  assert.ok(dois.aviso.includes('porta DIREITA 1'));
+  m = M.renomear(m, 2, 'Porta direita').movel;
+  assert.equal(M.renomear(m, 3, 'Porta direita').movel.nomes[3], 'Porta direita 2');
+  assert.equal(M.renomear(m, 3, 'Porta direita 1').movel.nomes[3], 'Porta direita 2');
+  assert.deepEqual(M.renomear(m, 2, 'Porta direita 1'), { ok: true, movel: m }, 'regravar o próprio nome não muda nada');
+  assert.equal(M.renomear(m, 1, 'Porta direita').aviso, undefined);
+});
+
+test('nome repetido: respeita 40 caracteres e os automáticos das outras peças', () => {
+  const longo = 'x'.repeat(M.NOME_MAX);
+  const m = M.renomear(M.renomear(novo(), 1, longo).movel, 2, longo).movel;
+  assert.equal(m.nomes[2], 'x'.repeat(M.NOME_MAX - 2) + ' 1');
+  assert.equal(M.renomear(novo(), 1, 'tampo nº 3').movel.nomes[1], 'tampo nº 3 1');
+  assert.equal(M.renomear(novo(), 3, 'Tampo nº 3').aviso, undefined);
+});
+
+test('o nome automático de peça nova não repete um nome dado', () => {
+  const base = novo(), proximo = base.proximoId;
+  const m = M.renomear(base, 1, `Prateleira nº ${proximo}`).movel;
+  const com = M.inserir(m, 'prateleira', 400, 600).movel;
+  assert.equal(Info.nomeDe(com, proximo), `Prateleira nº ${proximo} 1`);
+  assert.equal(Info.nomeDe(com, 1), `Prateleira nº ${proximo}`);
+  assert.ok(P.arvore(com).flatMap(g => g.itens).some(i => i.texto === `Prateleira nº ${proximo} 1`));
+});
+
+test('móvel antigo com nomes repetidos abre único, sempre igual, e o servidor aceita', () => {
+  const antigo = { ...novo(), nomes: { 1: 'Lado', 2: 'lado', 3: 'Lado 1', 4: 'LADO' } };
+  const aberto = M.restaurar(JSON.stringify({ versao: 1, movel: antigo })).movel;
+  assert.deepEqual(aberto.nomes, { 1: 'Lado', 2: 'lado 2', 3: 'Lado 1', 4: 'LADO 3' });
+  assert.deepEqual(M.restaurar(M.serializar(aberto)).movel.nomes, aberto.nomes);
+  const salvo = S.validarMovel(antigo);
+  assert.equal(salvo.ok, true);
+  assert.deepEqual(salvo.movel.nomes, aberto.nomes);
+});
+
+test('campo Nome repetido mostra o nome que ficou e avisa', () => {
+  const t = montar();
+  t.clicar(1);
+  t.mudar(t.achar('mv-propriedades', 'Nome'), 'Porta direita');
+  t.clicar(2);
+  t.mudar(t.achar('mv-propriedades', 'Nome'), 'Porta direita');
+  assert.equal(t.achar('mv-propriedades', 'Nome').value, 'Porta direita 1');
+  assert.ok(t.no('mv-msg').textContent.includes('Porta direita 1'));
+});

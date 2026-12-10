@@ -1071,18 +1071,46 @@
     return ajuste.ok ? ajuste.movel : { ...copia(movel), erro: ajuste.erro };
   }
 
+  // Decide apenas para a porta que acaba de chegar ao vão.
+  function ajustarDobradica(movel, frente, resolvido, alcancaDireita = true) {
+    if (frente.tipo !== 'porta') return undefined;
+    resolvido = resolvido || resolver(movel);
+    const pilha = movel.frentes.filter(f => chaveVao(f.vao) === chaveVao(frente.vao)).sort((a, b) => a.ordem - b.ordem);
+    const apoio = lado => {
+      const p = pecaDe(movel, frente.vao[lado]);
+      if (!p || !p.espessura || !['lateral', 'divisoria'].includes(p.tipo)) return false;
+      const baixo = blocoLogico(resolvido.blocos, frente.vao.baixo);
+      const cima = blocoLogico(resolvido.blocos, frente.vao.cima);
+      const y0 = baixo ? baixo.y1 : resolvido.caixa.y0, y1 = cima ? cima.y0 : resolvido.caixa.y1;
+      return resolvido.blocos.some(b => b.id === p.id && b.y0 < y1 && y0 < b.y1);
+    };
+    const esq = apoio('esq'), dir = apoio('dir');
+    const atual = frente.dobradica === 'direita' ? 'direita' : 'esquerda';
+    const esquerda = esq && pilha[0] === frente;
+    const direita = dir && alcancaDireita && pilha[pilha.length - 1] === frente;
+    const lado = esquerda === direita ? atual : esquerda ? 'esquerda' : 'direita';
+    if (lado === atual) return undefined;
+    frente.dobradica = lado;
+    if (frente.bordas) {
+      [frente.bordas.esq, frente.bordas.dir] = [frente.bordas.dir, frente.bordas.esq];
+    }
+    return `Dobradiça movida para a ${lado}, onde há apoio.`;
+  }
+
   function duplicar(movel, id) {
     const m = copia(movel), f = m.frentes.find(q => q.id === id), p = pecaDe(m, id);
     if (!f && !p) return { movel: m, id: null };
     const novoId = m.proximoId++;
-    if (f) m.frentes.push({ ...copia(f), id: novoId, ordem: novoId, fixo: null, dobradica: f.dobradica === 'esquerda' ? 'direita' : 'esquerda' });
+    if (f) m.frentes.push({ ...copia(f), id: novoId, ordem: novoId, fixo: null });
     else {
       const c = { ...copia(p), id: novoId };
       m.pecas.push(c);
       if (c.tipo !== 'fundo') { const [s] = faixaDe(caixaDe(m), p); porPosicao(m, c, s + 100); }
     }
     const ajuste = ajustarEdicao(movel, m, novoId);
-    return ajuste.ok ? { movel: ajuste.movel, id: novoId } : { movel, erro: ajuste.erro };
+    if (!ajuste.ok) return { movel, erro: ajuste.erro };
+    const aviso = f && ajustarDobradica(ajuste.movel, ajuste.movel.frentes.find(q => q.id === novoId));
+    return { movel: ajuste.movel, id: novoId, ...(aviso && { aviso }) };
   }
 
   function historico(inicial) {
@@ -1098,25 +1126,94 @@
 
   // nomes dados pela pessoa: movel.nomes = { id: nome } (peça, frente, 'rodape' ou 'tamp-<lado>'). Sem nome próprio vale
   // o automático; o campo só existe quando há algum. A cópia de uma peça nasce com o automático (o id é outro).
+  // Nenhum nome se repete no móvel (sem ligar para maiúsculas e espaços sobrando): o que chega depois ganha um número.
   const NOME_MAX = 40;
+  const NOME_PECA = { lateral: 'Lateral', tampo: 'Tampo', base: 'Base', prateleira: 'Prateleira', divisoria: 'Divisória', fundo: 'Fundo', rodape: 'Rodapé',
+    divisaoH: 'Divisão de frentes (deitada)', divisaoV: 'Divisão de frentes (em pé)', porta: 'Porta', gaveta: 'Gaveta', basculante: 'Basculante' };
+  const NOME_FRENTE = { porta: 'Porta de giro', gaveta: 'Frente de gaveta', basculante: 'Porta basculante' };
+  const NOME_LADO = { cima: 'Em cima', baixo: 'Embaixo', esquerdo: 'À esquerda', direito: 'À direita' };
+  const nomeDoLado = lado => `Tamponamento ${NOME_LADO[lado].toLowerCase()}`;
+  // como o tamponamento aparece onde falta espaço (guia Encaixes)
+  const NOME_CURTO = { 'tamp-esquerdo': 'Tamponamento esq.', 'tamp-direito': 'Tamponamento dir.',
+    'tamp-cima': 'Tamponamento cima', 'tamp-baixo': 'Tamponamento baixo' };
   const textoDoNome = v => typeof v === 'string'
     ? Array.from(v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()).slice(0, NOME_MAX).join('').trim() : '';
   const nomeProprio = (movel, id) => movel.nomes && Object.prototype.hasOwnProperty.call(movel.nomes, id) ? textoDoNome(movel.nomes[id]) : '';
+  const chaveDoNome = nome => nome.normalize('NFC').toLocaleLowerCase('pt-BR');
+  // primeiro "base N" livre; "Porta 1" repetido continua a sequência de "Porta" (o número de "nº 7" faz parte do nome)
+  function comNumero(nome, ocupados) {
+    const final = /^(.*\S) \d+$/.exec(nome);
+    const base = Array.from(final && !/nº$/i.test(final[1]) ? final[1] : nome);
+    for (let n = 1; ; n++) {
+      const numero = ' ' + n;
+      const tentativa = base.slice(0, NOME_MAX - numero.length).join('').trim() + numero;
+      if (!ocupados.has(chaveDoNome(tentativa))) return tentativa;
+    }
+  }
+  function textoAutomatico(movel, id) {
+    if (id === 'rodape') return 'Rodapé';
+    if (typeof id === 'string') return nomeDoLado(id.slice(5));
+    const p = movel.pecas.find(q => q.id === id);
+    if (p) return `${NOME_PECA[p.tipo]} nº ${id}`;
+    const f = movel.frentes.find(q => q.id === id);
+    return f ? `${NOME_FRENTE[f.tipo]} nº ${id}` : '';
+  }
+  // o automático nunca repete um nome dado a outra peça: aí ele é que ganha o número
+  function semRepetir(movel, id, automatico) {
+    const dados = new Set(Object.entries(limparNomes(movel)).filter(([k]) => k !== String(id)).map(([, v]) => chaveDoNome(v)));
+    return dados.has(chaveDoNome(automatico)) ? comNumero(automatico, dados) : automatico;
+  }
+  const nomeAutomatico = (movel, id) => semRepetir(movel, id, textoAutomatico(movel, id));
+  const nomeCurto = (movel, id) => nomeProprio(movel, id) || (NOME_CURTO[id] ? semRepetir(movel, id, NOME_CURTO[id]) : nomeAutomatico(movel, id));
+  // tudo o que as outras peças mostram como nome, dado ou automático
+  function nomesDasOutras(movel, id, dados) {
+    const ids = [...movel.pecas, ...movel.frentes].map(p => p.id);
+    if (movel.rodape) ids.push('rodape');
+    for (const lado of Object.keys(NOME_LADO)) if (movel.tamponado[lado] && movel.tamponado[lado].ligado) ids.push('tamp-' + lado);
+    const nomes = Object.entries(dados).filter(([k]) => k !== String(id)).map(([, v]) => v);
+    for (const outro of ids) {
+      if (String(outro) === String(id) || dados[outro]) continue;
+      nomes.push(textoAutomatico(movel, outro));
+      if (NOME_CURTO[outro]) nomes.push(NOME_CURTO[outro]);
+    }
+    return new Set(nomes.map(chaveDoNome));
+  }
   function renomear(movel, id, texto) {
-    const m = copia(movel), nomes = { ...m.nomes }, nome = textoDoNome(texto);
-    if (nome) nomes[id] = nome;
-    else delete nomes[id];
+    const m = copia(movel), nomes = limparNomes(m);
+    let nome = textoDoNome(texto), aviso = '';
+    delete nomes[id];
+    if (nome) {
+      const ocupados = nomesDasOutras(m, id, nomes);
+      if (ocupados.has(chaveDoNome(nome))) {
+        nome = comNumero(nome, ocupados);
+        aviso = `Já havia uma peça com esse nome: ficou “${nome}”.`;
+      }
+      nomes[id] = nome;
+    }
     if (Object.keys(nomes).length) m.nomes = nomes;
     else delete m.nomes;
-    return { ok: true, movel: m };
+    return { ok: true, movel: m, ...(aviso && { aviso }) };
   }
-  // só os nomes de quem existe no móvel, já limpos
+  // só os nomes de quem existe no móvel, já limpos e sem repetição (móvel antigo: o de menor número mantém o nome)
   function limparNomes(movel) {
     if (!objeto(movel.nomes) || Array.isArray(movel.nomes)) return {};
     const existentes = new Set([...movel.pecas, ...movel.frentes].map(p => String(p.id)));
-    return Object.fromEntries(Object.entries(movel.nomes)
+    const limpos = Object.entries(movel.nomes)
       .filter(([id]) => existentes.has(id) || (id === 'rodape' && movel.rodape) || /^tamp-(esquerdo|direito|cima|baixo)$/.test(id))
-      .map(([id, v]) => [id, textoDoNome(v)]).filter(([, v]) => v));
+      .map(([id, v]) => [id, textoDoNome(v)]).filter(([, v]) => v);
+    const ordem = [...limpos].sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }));
+    const usados = new Set(), repetidos = [], finais = new Map();
+    // primeiro quem já é único, para o número novo não tomar o nome de ninguém
+    for (const [id, v] of ordem) {
+      if (usados.has(chaveDoNome(v))) repetidos.push([id, v]);
+      else { usados.add(chaveDoNome(v)); finais.set(id, v); }
+    }
+    for (const [id, v] of repetidos) {
+      const nome = comNumero(v, usados);
+      usados.add(chaveDoNome(nome));
+      finais.set(id, nome);
+    }
+    return Object.fromEntries(limpos.map(([id]) => [id, finais.get(id)]));
   }
   function comNomesLimpos(movel) {
     if (!objeto(movel) || movel.nomes === undefined) return movel;
@@ -1217,6 +1314,6 @@
 
   return {
     ESPESSURAS, FERRAGENS, MEDIDA_MAX, VERTICAIS, HORIZONTAIS, LADOS, eixoDe, eixoPilha, chaveVao, inteiro, caixaDe, faixaDe, peca, novo, resolver, junta, encaixar, encontros, retirarEncaixesAusentes,
-    vaoEm, ima, inserir, mover, eixosDoMover, prateleirasDoLado, copiarArrastando, bloqueada, bloquear, desbloquearTudo, folgas, afastar, editar, infoFace, puxarFace, limitesDosBlocos, blocoLogico, redimensionar, ajustarAoContorno, textoDoAjuste, prender, apagar, duplicar, historico, limparEncaixes, NOME_MAX, nomeProprio, renomear, limparNomes, serializar, restaurar
+    vaoEm, ima, inserir, mover, eixosDoMover, prateleirasDoLado, copiarArrastando, bloqueada, bloquear, desbloquearTudo, folgas, afastar, editar, infoFace, puxarFace, limitesDosBlocos, blocoLogico, redimensionar, ajustarAoContorno, textoDoAjuste, prender, apagar, duplicar, ajustarDobradica, historico, limparEncaixes, NOME_MAX, NOME_PECA, NOME_FRENTE, NOME_LADO, nomeDoLado, nomeProprio, nomeAutomatico, nomeCurto, renomear, limparNomes, serializar, restaurar
   };
 });

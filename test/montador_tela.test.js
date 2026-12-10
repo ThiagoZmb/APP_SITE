@@ -4,6 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const M = require('../calculo/movel.js');
+const F = require('../calculo/movel_frentes.js');
 const T = require('../js/montador_tela.js');
 const MM = require('../js/montador_menu.js');
 
@@ -484,6 +485,32 @@ function comPrateleiras() {
 }
 const ARME = 'Arraste a peça para copiar.';
 
+test('Shift + arrastar porta para o vão direito troca a dobradiça e avisa ao soltar', () => {
+  const caixa = M.novo({ altura: 1200, largura: 800, profundidade: 450, modelo: 'caixote' }).movel;
+  const dividido = M.inserir(caixa, 'divisaoV', 400, 600).movel;
+  const porta = F.adicionar(dividido, 'porta', 200, 600);
+  porta.movel.frentes[0].bordas.esq = { tipo: 'curva', t: 3 };
+  const t = comCena({ montador_movel_rascunho: M.serializar(porta.movel) });
+  t.no('mv-abrir').disparar('click');
+  t.cena.clicar(porta.id);
+  t.cena.avisos.aoArrastar(porta.id, 600, 600, false, 'uma');
+  assert.equal(t.rascunho().movel.frentes.length, 1);
+  assert.ok(t.cena.caixas.some(c => c.fantasma));
+  t.cena.avisos.aoSoltar();
+  const [original, copia] = t.rascunho().movel.frentes;
+  assert.equal(original.dobradica, 'esquerda');
+  assert.equal(copia.dobradica, 'direita');
+  assert.deepEqual(copia.bordas.dir, original.bordas.esq);
+  assert.deepEqual(t.cena.caixas.find(c => c.id === copia.id && c.dobradicas).dobradicas[0].normal, [-1, 0, 0]);
+  assert.match(t.no('mv-msg').textContent, /Dobradiça movida para a direita/);
+
+  t.mudar(t.achar('mv-propriedades', 'Lado da dobradiça'), 'esquerda');
+  t.cena.avisos.aoArrastar(copia.id, 610, 600, false, 'mover');
+  t.cena.avisos.aoSoltar();
+  t.botao('mv-pecas', 'Prateleira').disparar('click');
+  assert.equal(t.rascunho().movel.frentes[1].dobradica, 'esquerda');
+});
+
 test('Ctrl + Shift + arrastar copia as prateleiras do lado; fantasma de todas e a matriz parada; um passo de desfazer', () => {
   const t = comPrateleiras();
   const matriz = () => t.cena.caixas.filter(c => (c.id === 7 || c.id === 8) && !c.fantasma).map(c => [c.x, c.y]);
@@ -584,7 +611,7 @@ test('Esc no meio do arraste não cria nada, não fecha o cartão nem a camada; 
   assert.equal(t.quantas(), 2);
   assert.equal(t.no('mv-desfazer').disabled, true);
 });
-test('quem se copia: peça arrastável; Copiar todas só em prateleira; nunca fundo, frente, tamponamento ou rodapé', () => {
+test('quem se copia: peça arrastável ou porta de giro; Copiar todas só em prateleira', () => {
   const t = comPrateleiras();
   const rotulos = () => t.textos('mv-propriedades').filter(s => /^Copiar/.test(s));
   t.cena.clicar(1);
@@ -594,7 +621,7 @@ test('quem se copia: peça arrastável; Copiar todas só em prateleira; nunca fu
   t.botao('mv-pecas', 'Rodapé').disparar('click');
   assert.deepEqual(rotulos(), []);
   t.botao('mv-pecas', 'Porta').disparar('click');
-  assert.deepEqual(rotulos(), []);
+  assert.deepEqual(rotulos(), ['Copiar']);
 });
 
 test('barra vertical: ferramenta escolhida vai à cena; órbita liga o 3D; vistas prontas; atalhos; Esc volta a Selecionar', () => {

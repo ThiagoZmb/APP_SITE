@@ -32,6 +32,25 @@ test('tamponado 700x1000: 654 x 476', () => {
 test('vazio: sem peça em volta a frente fica com a folga de embutida', () => {
   assert.deepEqual(dims(com(novo('vazio', 700, 500), 'porta', 1, 250, 350)), [[696, 496]]);
 });
+test('duplicar vira a porta direita se houver chapa e conserva o lado quando não há apoio', () => {
+  for (const [modelo, lado] of [['caixote', 'direita'], ['vazio', 'esquerda']]) {
+    const m = com(novo(modelo, 700, 800), 'porta', 1, 250, 350);
+    const r = M.duplicar(m, m.frentes[0].id);
+    assert.deepEqual(r.movel.frentes.map(f => f.dobradica), ['esquerda', lado]);
+    assert.equal(Boolean(r.aviso), lado === 'direita');
+  }
+});
+test('inserir e mover para um vão com apoio só à direita põem a dobradiça à direita', () => {
+  const m = comPeca(caixa(700, 800), 'divisaoV', { pos: { de: 'inicio', mm: 400 } });
+  const inserida = F.adicionar(m, 'porta', 600, 350);
+  const esquerda = F.adicionar(m, 'porta', 200, 350);
+  const movida = F.colocarPorta(esquerda.movel, esquerda.id, 600, 350, false);
+  for (const r of [inserida, movida]) {
+    assert.ok(r.ok, r.erro);
+    assert.equal(r.movel.frentes[0].dobradica, 'direita');
+    assert.match(r.aviso, /direita/);
+  }
+});
 test('gaveteiro: 4 de 171; fixar uma divide o resto', () => {
   const m = com(caixa(700, 500), 'gaveta', 4, 250, 350);
   const r = F.medir(m);

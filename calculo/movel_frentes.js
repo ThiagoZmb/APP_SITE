@@ -167,7 +167,39 @@
     const m = JSON.parse(JSON.stringify(movel)), id = m.proximoId++;
     const dobradica = pilha.length % 2 ? 'direita' : 'esquerda';
     m.frentes.push({ id, tipo, vao, ordem: id, fixo: null, dobradica, ferragem: null, bordas: { esq: null, dir: null, baixo: null, cima: null } });
-    return { ok: true, movel: m, id };
+    const aviso = Movel.ajustarDobradica(m, m.frentes[m.frentes.length - 1], r);
+    return { ok: true, movel: m, id, aviso };
+  }
+
+  function colocarPorta(movel, id, x, y, copiar) {
+    const origem = movel.frentes.find(f => f.id === id && f.tipo === 'porta');
+    const r = Movel.resolver(movel), vao = vaoEm(movel, x, y, undefined, undefined, r.blocos);
+    const falha = erro => ({ ok: false, erro, movel, guias: [], fantasmas: [] });
+    if (!origem || Movel.bloqueada(movel, id)) return falha('Esta porta não pode ser arrastada.');
+    if (x < r.caixa.x0 || x > r.caixa.x1 || y < r.caixa.y0 || y > r.caixa.y1) return falha('Solte a porta dentro do móvel.');
+    if (!copiar && chaveVao(origem.vao) === chaveVao(vao)) return { ok: true, movel, guias: [] };
+    const m = JSON.parse(JSON.stringify(movel));
+    if (m.frentes.some(f => chaveVao(f.vao) === chaveVao(vao) && f.tipo !== 'porta')) return falha(OUTRA_DIRECAO);
+    const porta = m.frentes.find(f => f.id === id);
+    const destino = copiar ? { ...porta, bordas: { ...porta.bordas }, id: m.proximoId++, fixo: null } : porta;
+    destino.vao = vao;
+    destino.ordem = Math.max(destino.id, ...m.frentes.map(f => f.ordem + 1));
+    if (copiar) m.frentes.push(destino);
+    let alcancaDireita = true;
+    if (destino.fixo) {
+      const todas = pilhas(m), pilha = todas.find(p => p.includes(destino)), indice = pilha.length - 1;
+      if (pilha[indice] === destino && pilha.every(f => f.fixo)) {
+        const vf = faces(m, r, vao);
+        const inicio = vf.esq.mm - cobertura(m, r, todas, pilha, 0, 'esq').mm;
+        const fim = vf.dir.mm + cobertura(m, r, todas, pilha, indice, 'dir').mm;
+        const ocupada = pilha.reduce((total, f) => total + f.fixo, indice * m.folgaEntre);
+        alcancaDireita = fim - inicio - ocupada < 1;
+      }
+    }
+    const aviso = Movel.ajustarDobradica(m, destino, r, alcancaDireita);
+    const medida = medir(m).find(f => f.id === destino.id);
+    if (medida.erro) return falha(medida.erro);
+    return { ok: true, movel: m, id: destino.id, ids: [destino.id], guias: [], aviso, medida };
   }
 
   function agrupar(medidas) {
@@ -184,5 +216,5 @@
     return [...grupos.values()];
   }
 
-  return { LADOS, NOMES, vaoEm, faces, pilhas, medir, adicionar, agrupar };
+  return { LADOS, NOMES, vaoEm, faces, pilhas, medir, adicionar, colocarPorta, agrupar };
 });

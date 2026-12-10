@@ -13,7 +13,7 @@
   'use strict';
 
   const { NOME_PECA, nomeDoLado } = Info;
-  const NOME_FRENTE = { porta: 'Porta de giro', gaveta: 'Frente de gaveta', basculante: 'Porta basculante' };
+  const { NOME_FRENTE } = Movel;
   const DE_PORTA = ['reta', 'curva', 'superCurva'], DE_GAVETA = ['sobreposta', 'embutida'];
   const BORDAS = [['cima', 'Borda de cima'], ['baixo', 'Borda de baixo'], ['esq', 'Borda esquerda'], ['dir', 'Borda direita']];
   const LADOS_TAMPONADO = [['cima', 'Em cima'], ['baixo', 'Embaixo'], ['esquerdo', 'À esquerda'], ['direito', 'À direita']];
@@ -25,19 +25,19 @@
   const copia = o => JSON.parse(JSON.stringify(o));
   // 'tamp-<lado>' -> lado; outros ids -> null
   const ladoTamponado = id => String(id).startsWith('tamp-') ? String(id).slice(5) : null;
-  const textoDaFrente = (movel, f) => `${Movel.nomeProprio(movel, f.id) || `${NOME_FRENTE[f.tipo]} nº ${f.id}`}: ${f.erro ? 'com erro' : `${f.altura} × ${f.largura}`}`;
+  const textoDaFrente = (movel, f) => `${Info.nomeDe(movel, f.id)}: ${f.erro ? 'com erro' : `${f.altura} × ${f.largura}`}`;
 
   // tudo o que dá para escolher no móvel, por grupo
   function arvore(movel) {
-    const item = (id, automatico, texto = Movel.nomeProprio(movel, id) || automatico) => Movel.bloqueada(movel, id) ? { id, texto, bloqueada: true } : { id, texto };
-    const peca = p => item(p.id, `${NOME_PECA[p.tipo]} nº ${p.id}`);
+    const item = (id, texto = Info.nomeDe(movel, id)) => Movel.bloqueada(movel, id) ? { id, texto, bloqueada: true } : { id, texto };
+    const peca = p => item(p.id);
     const caixa = movel.pecas.filter(p => DA_CAIXA.includes(p.tipo)).map(peca);
-    for (const [lado] of LADOS_TAMPONADO) if (movel.tamponado[lado].ligado) caixa.push(item('tamp-' + lado, nomeDoLado(lado)));
-    if (movel.rodape) caixa.push(item('rodape', 'Rodapé'));
+    for (const [lado] of LADOS_TAMPONADO) if (movel.tamponado[lado].ligado) caixa.push(item('tamp-' + lado));
+    if (movel.rodape) caixa.push(item('rodape'));
     return [
       { grupo: 'Caixa', itens: caixa },
       { grupo: 'MDF', itens: movel.pecas.filter(p => !DA_CAIXA.includes(p.tipo)).map(peca) },
-      { grupo: 'Portas', itens: Frentes.medir(movel).map(f => { const texto = textoDaFrente(movel, f); return item(f.id, texto, texto); }) }
+      { grupo: 'Portas', itens: Frentes.medir(movel).map(f => item(f.id, textoDaFrente(movel, f))) }
     ];
   }
 
@@ -165,11 +165,7 @@
 
     // ---------- a peça escolhida ----------
     const nomeDaPeca = (m, id) => m.pecas.some(q => q.id === id) ? Info.nomeDe(m, id) : 'Borda do móvel';
-    const nomesSinteticos = {
-      'tamp-esquerdo': 'Tamponamento esq.', 'tamp-direito': 'Tamponamento dir.',
-      'tamp-cima': 'Tamponamento cima', 'tamp-baixo': 'Tamponamento baixo', rodape: 'Rodapé'
-    };
-    const nomeCurto = (m, id) => Movel.nomeProprio(m, id) || nomesSinteticos[id] || Info.nomeDe(m, id);
+    const { nomeCurto } = Movel;
     function linhasDeEncaixes(alvo, m, encontros, vazio = 'Nenhum encontro.') {
       alvo.replaceChildren();
       if (!encontros.length) alvo.appendChild(elem('p', 'mv-dica', vazio));
