@@ -297,6 +297,8 @@
     <script src="js/checklist_pedido.js?v=202611051700" defer></script>
     <script src="js/desenho_pedido.js?v=202611231500" defer></script>
     <script src="js/impressao_pdf.js?v=202611231000" defer></script>
+    <link rel="stylesheet" href="css/serralheria.css">
+    <script src="js/serralheria.js" defer></script>
     <script src="vendor/jspdf.umd.min.js" defer></script>
     <script src="vendor/jspdf.plugin.autotable.min.js" defer></script>
     <script src="js/impressao_lista.js?v=202611241100" defer></script>
@@ -1094,7 +1096,9 @@
             const sep = () => { if (L.length && !L[L.length - 1].sep) L.push({ sep: true }); };
             add('pedidos.pdf', '📄', 'Abrir PDF', () => abrirPdfAutenticado(urlPdf(numero, false)));
             if (ehPedido) add('pedidos.pdf', '🏭', 'Guia de produção', () => abrirPdfAutenticado(urlPdf(numero, true)));
+            if (ehPedido) add('pedidos.checklist', '✅', 'Abrir checklist', () => window.ChecklistPedido.abrir({ apiBase: API_BASE, loginUrl: LOGIN_URL, token: getToken }));
             if (ehPedido) add('pedidos.pdf', '🪟', 'Vidros (PDF)', () => abrirPdfAutenticado(`${API_BASE}/dados_pdf_vidros?numero=${encodeURIComponent(numero)}`));
+            if (ehPedido) add('pedidos.pdf', '🛠️', 'Folha de serralheria', () => window.FolhaSerralheria.abrir(numero, { apiBase: API_BASE, loginUrl: LOGIN_URL, token: getToken }));
             // desenho (SketchUp) do pedido: PDF da pasta de rede, aberto pelo serviço local do PC da empresa (desenho_pedido.js)
             if (ehPedido) add('pedidos.pdf', '📐', 'Ver desenho', () => window.DesenhoPedido.ver(numero));
             // nota fiscal (DANFE) do pedido: só Pedido (orçamento não tem nota); o servidor confere a permissão e os estados do usuário

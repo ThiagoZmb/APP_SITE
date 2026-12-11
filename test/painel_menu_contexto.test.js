@@ -46,7 +46,7 @@ function menuDoPainel(permissoes, tipoLista, x) {
 test('menu do botão direito: quem só tem pedidos.pdf (perfil Representante) vê somente as opções de PDF', () => {
   const rep = new Set(['pedidos.pdf']);
   const ped = menuDoPainel(rep, 'Pedido', { numero: 1, s: 'pronto', entregaStatus: 'agendada' });
-  assert.deepEqual(ped, ['Abrir PDF', 'Guia de produção', 'Vidros (PDF)', 'Ver desenho', 'Imprimir PDF', 'Imprimir guia de produção', 'Imprimir vidros', 'Imprimir etiquetas (Zebra)', 'Etiquetas Rio de Janeiro (Zebra)']);
+  assert.deepEqual(ped, ['Abrir PDF', 'Guia de produção', 'Vidros (PDF)', 'Folha de serralheria', 'Ver desenho', 'Imprimir PDF', 'Imprimir guia de produção', 'Imprimir vidros', 'Imprimir etiquetas (Zebra)', 'Etiquetas Rio de Janeiro (Zebra)']);
   const orc = menuDoPainel(rep, 'Orçamento', { numero: 2, s: 'aberto', situacao: '' });
   assert.deepEqual(orc, ['Abrir PDF', 'Imprimir orçamento']);
   // sem pedidos.pdf, nada de PDF
@@ -73,9 +73,9 @@ test('perfil Representante inicial: só listar, abrir PDF, clientes e valores (n
   for (const c of ['orcamentos.criar', 'orcamentos.salvar', 'pedidos.situacao', 'pedidos.cancelar', 'pedidos.excluir', 'corte.ver', 'entregas.ver']) assert.ok(!rep.permissoes.includes(c), c);
 });
 
-test('menu do botão direito: "Imprimir checklist" só em Pedido e só com pedidos.checklist', () => {
+test('menu do botão direito: abrir e imprimir checklist só em Pedido e com pedidos.checklist', () => {
   const x = { numero: 1, s: 'pronto' };
-  assert.ok(menuDoPainel(new Set(['pedidos.checklist']), 'Pedido', x).includes('Imprimir checklist'));
-  assert.ok(!menuDoPainel(new Set(['pedidos.pdf']), 'Pedido', x).includes('Imprimir checklist'));
-  assert.ok(!menuDoPainel(new Set(['pedidos.checklist']), 'Orçamento', { numero: 2, s: 'aberto' }).includes('Imprimir checklist'));
+  assert.deepEqual(menuDoPainel(new Set(['pedidos.checklist']), 'Pedido', x), ['Abrir checklist', 'Imprimir checklist']);
+  assert.ok(!menuDoPainel(new Set(['pedidos.pdf']), 'Pedido', x).some(r => r.includes('checklist')));
+  assert.deepEqual(menuDoPainel(new Set(['pedidos.checklist']), 'Orçamento', { numero: 2, s: 'aberto' }), []);
 });

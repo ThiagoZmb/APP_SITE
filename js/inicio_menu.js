@@ -105,7 +105,9 @@
       const sep = () => { if (L.length && !L[L.length - 1].sep) L.push({ sep: true }); };
       add('pedidos.pdf', '📄', 'Abrir PDF', () => window.abrirPdfAutenticado(urlPdf(n, false)));
       add('pedidos.pdf', '🏭', 'Guia de produção', () => window.abrirPdfAutenticado(urlPdf(n, true)));
+      add('pedidos.checklist', '✅', 'Abrir checklist', () => window.ChecklistPedido.abrir(cfg));
       add('pedidos.pdf', '🪟', 'Vidros (PDF)', () => window.abrirPdfAutenticado(urlVidros(n)));
+      add('pedidos.pdf', '🛠️', 'Folha de serralheria', () => window.FolhaSerralheria.abrir(n, cfg));
       // desenho (SketchUp) do pedido: PDF da pasta de rede, aberto pelo serviço local do PC da empresa (desenho_pedido.js)
       add('pedidos.pdf', '📐', 'Ver desenho', () => window.DesenhoPedido.ver(n));
       // nota fiscal (DANFE) do pedido; o servidor confere a permissão e os estados do usuário
