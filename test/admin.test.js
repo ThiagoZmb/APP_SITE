@@ -145,6 +145,31 @@ test('excluir usuário remove dependências e encerra a sessão', async t => {
   assert.equal((await chamar(2, '/auth/verify')).status, 401);
 });
 
+test('excluir usuário revoga todas as sessões dele e guarda o código como já usado', async t => {
+  const { banco, chamar } = await preparar(t);
+  const r = await chamar(1, '/admin/usuarios/2', 'DELETE');
+  assert.equal(r.status, 200, await r.clone().text());
+  const revoga = banco.f.chamadas.filter(c => /UPDATE web_sessoes SET revogada = 1 WHERE usuario_codigo = \?/.test(c.sql));
+  assert.ok(revoga.length >= 1, 'as sessões do excluído são revogadas');
+  assert.deepEqual(revoga[0].params, [2]);
+  const guarda = banco.f.chamadas.find(c => /INSERT (IGNORE )?INTO web_usuarios_excluidos/.test(c.sql));
+  assert.ok(guarda, 'o código excluído fica registrado');
+  assert.equal(guarda.params[0], 2);
+  const seq = banco.f.chamadas.map(c => c.sql);
+  const i = n => seq.findIndex(s => n.test(s));
+  assert.ok(i(/INSERT (IGNORE )?INTO web_usuarios_excluidos/) < i(/^COMMIT$/), 'na mesma transação da exclusão');
+});
+
+test('usuário novo nunca reaproveita o código de um excluído (nem de quem já teve sessão)', async t => {
+  const { banco, chamar } = await preparar(t);
+  banco.f.regras.unshift([/FROM web_usuarios_excluidos/, () => [{ m: 9 }]]);
+  const r = await chamar(1, '/admin/usuarios', 'POST', { nome: 'Novo', senha: 'segredo123', cargo: 'Produção', empresa: 'ELEGANCE', perfilId: 4, estados: '' });
+  assert.equal(r.status, 201, await r.clone().text());
+  assert.deepEqual(await r.json(), { codigo: 10 });
+  const ins = banco.f.chamadas.find(c => /INSERT INTO cliente_usuarios/.test(c.sql));
+  assert.equal(ins.params[0], 10);
+});
+
 test('não exclui a própria conta nem deixa o sistema sem administrador', async t => {
   const { banco, chamar } = await preparar(t);
   const proprio = await chamar(1, '/admin/usuarios/1', 'DELETE');
@@ -233,4 +258,18 @@ test('classe: exceção "liberar" da chave torna o usuário administrativo; "blo
   const por = Object.fromEntries((await (await chamar(1, '/admin/usuarios')).json()).map(u => [u.nome, u.classe]));
   assert.equal(por.Caio, 'administrativo');
   assert.equal(por.Ana, 'so_valores', 'sem a chave perde gráficos e gestão, mas o perfil Interno completo ainda tem valores.ver');
+});
+
+test('excluir usuário: nenhuma consulta pelo pool enquanto a conexão da transação está aberta (sem segunda conexão)', async t => {
+  const { banco, chamar } = await preparar(t);
+  let abertas = 0; const duranteTransacao = [];
+  const obter = banco.f.getConnection;
+  pool.getConnection = async () => { const c = await obter(); abertas++; return { ...c, release() { abertas--; } }; };
+  const exec = pool.execute;
+  pool.execute = async (sql, params) => { if (abertas > 0) duranteTransacao.push(sql); return exec(sql, params); };
+  const r = await chamar(1, '/admin/usuarios/2', 'DELETE');
+  assert.equal(r.status, 200, await r.clone().text());
+  assert.deepEqual(duranteTransacao, []);
+  assert.equal(abertas, 0);
+  assert.equal((await chamar(2, '/auth/verify')).status, 401);
 });

@@ -14,6 +14,8 @@
 - **Front**: `fluxo_divisao.js` (contas puras testadas no Node + ligação da tela). **Não testado no navegador real.**
 - Testes: `test/fluxo_varios.test.js`, `test/fluxo_divisao.test.js`, `test/financeiro_tela.test.js`.
 
+**`POST /fluxo/salvar` (movimento único, 2026-12-14):** sem `id` = inclusão por `INSERT` simples com ID = `MAX(ID)+1` (ID tomado ao mesmo tempo = tenta o seguinte, até 3 vezes, depois 409); com `id` = só `UPDATE` daquele ID (registro sumido = 404; `id` que não é inteiro positivo = 400; vazio ou 0 = inclusão). Nunca sobrescreve outro lançamento. Testes: `test/fluxo_salvar.test.js`.
+
 ## Dividir um movimento existente (Editar movimento, Entrada ou Saída) — 2026-11-16
 
 - **Botão** "✂️ Dividir este valor" no cabeçalho de "Pagamento e documentos", só em *Editar movimento* e com `financeiro.lancar`. Liga/desliga ("✖ Cancelar divisão"). Ao ligar abre o bloco "Dividir este valor" com a **Parcela 2** e leva o foco ao valor da parcela 1.

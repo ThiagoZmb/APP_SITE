@@ -30,8 +30,8 @@ test('banco e forma de pagamento mostram todas as opções ao focar (editar banc
   assert.match(html, /campo\.value === '' && campo\.dataset\.anterior\) campo\.value = campo\.dataset\.anterior/);
 });
 
-test('o servidor grava o banco enviado ao atualizar um movimento (ON DUPLICATE KEY UPDATE BANCO=VALUES(BANCO))', () => {
+test('o servidor grava o banco enviado ao atualizar um movimento (UPDATE ... BANCO = ? pelo ID)', () => {
   const idx = fs.readFileSync(path.join(__dirname, '..', 'index.js'), 'utf8');
-  assert.match(idx, /BANCO=VALUES\(BANCO\)/);
+  assert.match(idx, /UPDATE fluxo_de_caixa SET DATA = \?[\s\S]*BANCO = \?[\s\S]*WHERE ID = \?/);
   assert.match(idx, /formaPgto, txtEstq\(b\.banco, 100\)/);
 });

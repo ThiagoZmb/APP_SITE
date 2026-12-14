@@ -713,7 +713,7 @@
 
         // ============ FORMATAÇÃO ============
         const $ = id => document.getElementById(id);
-        const escapeHtml = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };
+        const escapeHtml = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const moeda = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
         function lerNumero(t) {
             const s = String(t ?? '').replace(/[R$\s]/g, '');
@@ -804,7 +804,7 @@
                     <span class="nome">${escapeHtml(it.nome)}</span>
                     <span class="val">${moeda(it.total)}</span>
                     <span class="barra-g"><span style="width:${(it.total / maior * 100).toFixed(1)}%;background:${cor}"></span></span>
-                    <span class="info">${pct.toFixed(1).replace('.', ',')}% · ${it.qtd} lanç.${it.pago < it.total ? ' · ' + moeda(it.total - it.pago) + ' a pagar' : ''}</span>
+                    <span class="info">${pct.toFixed(1).replace('.', ',')}% · ${escapeHtml(it.qtd)} lanç.${it.pago < it.total ? ' · ' + moeda(it.total - it.pago) + ' a pagar' : ''}</span>
                 </li>`;
             }).join('') : '<li class="vazio-g">Nenhuma saída lançada neste mês 🎉</li>';
 
@@ -881,9 +881,9 @@
                 $('tbody').innerHTML = lista.map(it => {
                     const e = ehEntrada(it);
                     const vencido = ehAberto(it.situacao) && it.data < hoje;
-                    return `<tr data-id="${it.id}" class="${e ? 'entrada' : 'saida'}${it.data === hoje ? ' linha-hoje' : ''}${marcados.has(it.id) ? ' marcado' : ''}">
+                    return `<tr data-id="${escapeHtml(it.id)}" class="${e ? 'entrada' : 'saida'}${it.data === hoje ? ' linha-hoje' : ''}${marcados.has(it.id) ? ' marcado' : ''}">
                         <td class="sel"><input type="checkbox" class="chk" ${marcados.has(it.id) ? 'checked' : ''} aria-label="Selecionar"></td>
-                        <td class="nowrap">${dataBR(it.data)}</td>
+                        <td class="nowrap">${escapeHtml(dataBR(it.data))}</td>
                         <td><div class="nome-mov"><span class="mov ${e ? 'e' : 's'}">${e ? '↓' : '↑'}</span><span class="nm">${escapeHtml(e ? it.cliente : it.fornecedor)}</span></div>
                             ${it.observacao ? `<div class="obs-linha" title="${escapeHtml(it.observacao)}">${escapeHtml(it.observacao)}</div>` : ''}</td>
                         <td class="col-opc">${escapeHtml(it.pedido)}</td>
@@ -956,13 +956,17 @@
             carregarGastos();
             if (ok) toast(`${ok} registro(s) excluído(s)`, 'ok');
         }
+        const celulaCsv = (valor, numerico) => {
+            let texto = String(valor ?? '');
+            if (!numerico && typeof valor === 'string' && /^[=+\-@\t\r]/.test(texto)) texto = "'" + texto;
+            return `"${texto.replace(/"/g, '""')}"`;
+        };
         // EnviarParaExcel: exporta as linhas escolhidas (CSV que o Excel abre direto)
         function enviarParaExcel(ids) {
             const cab = ['ID', 'Data', 'Entrada', 'Saída', 'Pedido', 'PDV', 'Pre nota', 'Nota fiscal', 'Forma de pagamento', 'Banco', 'Situação Pgto', 'Valor', 'Observação'];
-            const cel = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
             const linhas = itens.filter(it => ids.includes(it.id)).map(it => [it.id, dataBR(it.data), it.cliente, it.fornecedor, it.pedido, it.pdv,
-                it.preNota, it.notaFiscal, it.formaPgto, it.banco, it.situacao, paraCampo(it.valor), it.observacao].map(cel).join(';'));
-            const blob = new Blob(['﻿' + [cab.map(cel).join(';'), ...linhas].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+                it.preNota, it.notaFiscal, it.formaPgto, it.banco, it.situacao, paraCampo(it.valor), it.observacao].map((valor, coluna) => celulaCsv(valor, coluna === 11)).join(';'));
+            const blob = new Blob(['﻿' + [cab.map(valor => celulaCsv(valor)).join(';'), ...linhas].join('\r\n')], { type: 'text/csv;charset=utf-8' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
             a.download = `fluxo_de_caixa_${hojeISO()}.csv`;
@@ -1007,7 +1011,7 @@
                 </button>`).join('')).join('');
             const pessoa = um ? (ehEntrada(um) ? um.cliente : um.fornecedor) : '';
             menu.innerHTML = `
-                <div class="ctx-cab"><b>${escapeHtml(nome)}</b><small>${um ? `${dataBR(um.data)} · ${escapeHtml(um.situacao || '—')} · ` : ''}${moeda(soma)}</small></div>
+                <div class="ctx-cab"><b>${escapeHtml(nome)}</b><small>${um ? `${escapeHtml(dataBR(um.data))} · ${escapeHtml(um.situacao || '—')} · ` : ''}${moeda(soma)}</small></div>
                 <button class="ctx-item" role="menuitem" data-acao="editar" ${um ? '' : 'disabled'}><span class="ic">✏️</span>Editar movimento<span class="atalho">Enter</span></button>
                 <button class="ctx-item" role="menuitem" data-acao="novo" data-perm="financeiro.lancar"><span class="ic">＋</span>Novo movimento</button>
                 <div class="ctx-sep"></div>
@@ -1121,10 +1125,9 @@
                     .sort((a, b) => a.data.localeCompare(b.data));
                 if (!linhas.length) { toast('Nenhum movimento neste mês para exportar.', 'info'); return; }
                 const cab = ['DATA', 'RAZAO_FABRICANTE', 'RAZAO_SOCIAL', 'PRE_NOTA_FISCAL', 'NOTA_FISCAL', 'FORMA_PGTO', 'BANCO', 'SITUACAO', 'VALOR', 'OBSERVACAO_GERAL'];
-                const cel = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
                 const corpo = linhas.map(it => [dataBR(it.data), it.fornecedor, it.cliente, it.preNota, it.notaFiscal, it.formaPgto,
-                    it.banco, it.situacao, paraCampo(it.valor), it.observacao].map(cel).join(';'));
-                const blob = new Blob(['\ufeff' + [cab.map(cel).join(';'), ...corpo].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+                    it.banco, it.situacao, paraCampo(it.valor), it.observacao].map((valor, coluna) => celulaCsv(valor, coluna === 8)).join(';'));
+                const blob = new Blob(['\ufeff' + [cab.map(valor => celulaCsv(valor)).join(';'), ...corpo].join('\r\n')], { type: 'text/csv;charset=utf-8' });
                 const a = document.createElement('a');
                 a.href = URL.createObjectURL(blob);
                 a.download = `Exportacao_FluxoCaixa_${mesISO()}.csv`;

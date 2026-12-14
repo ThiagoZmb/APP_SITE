@@ -420,11 +420,7 @@
             return auth ? auth.token : '';
         }
 
-        function escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text == null ? '' : String(text);
-            return div.innerHTML;
-        }
+        function escapeHtml(text) { return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
         // ✅ Fetch com Bearer + redirecionamento em 401
         async function fetchAutenticado(url) {
@@ -838,16 +834,16 @@
             $('cf-aviso-entregas').hidden = !nEnt;
             $('cf-aviso-entregas').textContent = nEnt ? `${nEnt} entrega(s) pendente(s)` : '';
             $('cf-pedidos').innerHTML = pedidos.map(p => `
-                <tr data-num="${p.numero}">
-                    <td><input type="checkbox" class="chk" data-num="${p.numero}" aria-label="Selecionar pedido"></td>
+                <tr data-num="${escapeHtml(p.numero)}">
+                    <td><input type="checkbox" class="chk" data-num="${escapeHtml(p.numero)}" aria-label="Selecionar pedido"></td>
                     <td><b style="color:var(--primary-color)">${escapeHtml(p.numero)}</b></td><td>${escapeHtml(p.clienteFinal || '-')}</td>
-                    <td>${dataBR(p.data)}</td><td>${escapeHtml(p.entrega || '-')}</td><td class="td-valor">${moeda(p.valor)}</td>
+                    <td>${escapeHtml(dataBR(p.data))}</td><td>${escapeHtml(p.entrega || '-')}</td><td class="td-valor">${moeda(p.valor)}</td>
                     <td>${escapeHtml(p.observacao || '-')}</td><td>${p.situacao ? Situacoes.selo('pedido', p.situacao) : '-'} ${seloEntrega(p.entregaStatus)}${seloAndamento(p)}</td>
                     <td>${p.financeiro ? Situacoes.selo('financeiro', p.financeiro) : '-'}</td>
                 </tr>`).join('') || '<tr><td colspan="9" class="vazio">Nenhum pedido em aberto</td></tr>';
             $('cf-fluxo').innerHTML = fluxo.map(f => `
-                <tr data-id="${f.id}">
-                    <td>${escapeHtml(f.id)}</td><td>${dataBR(f.data)}</td><td>${escapeHtml(f.pedido || '-')}</td><td>${escapeHtml(f.notaFiscal || '-')}</td>
+                <tr data-id="${escapeHtml(f.id)}">
+                    <td>${escapeHtml(f.id)}</td><td>${escapeHtml(dataBR(f.data))}</td><td>${escapeHtml(f.pedido || '-')}</td><td>${escapeHtml(f.notaFiscal || '-')}</td>
                     <td class="td-valor">${moeda(f.valor)}</td><td>${escapeHtml(f.observacao || '-')}</td>
                     <td>${f.situacao ? Situacoes.selo('financeiro', f.situacao) : '-'}</td>
                 </tr>`).join('') || '<tr><td colspan="7" class="vazio">Nenhum lançamento em aberto</td></tr>';

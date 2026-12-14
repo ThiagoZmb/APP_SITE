@@ -499,15 +499,15 @@
                 && (!termo || m.modelo.toLowerCase().includes(termo)) && (!classe || m.classe === classe)
                 && (filtroSit === 'todos' || (filtroSit === 'divergente' ? m.divergente : m.situacao === filtroSit)));
             $('tab-materiais').querySelector('tbody').innerHTML = lista.length ? lista.map(m => `
-                <tr data-codigo="${m.codigo}">
+                <tr data-codigo="${esc(m.codigo)}">
                     <td><b>${esc(m.modelo)}</b>${m.ativo ? '' : ' <small>(inativo)</small>'}${m.motivos.map(x => `<span class="motivo">${esc(x)}</span>`).join('')}${m.usaCadastro ? '<span class="diverge">sem nota de compra: valor do cadastro do estoque</span>' : ''}</td>
                     <td class="col-opc">${esc(m.classe)}</td>
                     <td>${UN[m.unidade] || ''}</td>
                     <td class="num" data-valor><b>${moeda(m.custo)}</b>${m.divergente ? `<span class="diverge">↕️ ${numBR(Math.round(m.divergencia))}% do estoque</span>` : ''}</td>
                     <td class="num col-opc" data-valor>${moeda(m.precoMedio)}</td>
                     <td class="col-opc">${m.percentuais.map(p => `${esc(p.ipi ?? 0)}% / ${esc(p.frete ?? 0)}% / ${esc(p.perda || 0)}%`).join('<br>') || '—'}</td>
-                    <td class="col-opc">${dataBR(m.ultimaCompra)}</td>
-                    <td class="num col-opc">${m.qtdCompras || 0}</td>
+                    <td class="col-opc">${esc(dataBR(m.ultimaCompra))}</td>
+                    <td class="num col-opc">${esc(m.qtdCompras || 0)}</td>
                     <td>${Situacoes.selo('custo', m.situacao, SITUACAO[m.situacao])}${m.informado ? ' <span class="selo info" title="Custo informado (sem estoque)">✍️ informado</span>' : ''}</td>
                     <td class="num col-opc" data-valor>${moeda(m.valorFixo)}</td>
                 </tr>`).join('') : '<tr><td colspan="10" class="vazio">Nenhum material com esses filtros</td></tr>';
@@ -536,7 +536,7 @@
                 $('det-passos').innerHTML = (d.passos || []).map(p => `<li>${esc(p)}</li>`).join('') || '<li class="sem-calculo">Sem cálculo: resolva o que está no aviso acima.</li>';
                 $('det-ligacoes').innerHTML = htmlComposicao(d);
                 $('det-unidade').value = d.unidade || ''; // unidade em uso (da classe ou a corrigida)
-                const linhaCompra = (c, ignorada) => `<tr class="${ignorada ? 'ignorada' : ''}"><td>${esc(c.nf)}</td><td>${dataBR(c.data)}</td><td>${esc(c.fornecedor)}</td>
+                const linhaCompra = (c, ignorada) => `<tr class="${ignorada ? 'ignorada' : ''}"><td>${esc(c.nf)}</td><td>${esc(dataBR(c.data))}</td><td>${esc(c.fornecedor)}</td>
                     <td class="num">${numBR(c.qtd)}</td><td class="num" data-valor>${moeda(c.valor)}</td><td class="num" data-valor>${ignorada ? '—' : moeda(c.precoConvertido)}</td>
                     <td>${ignorada ? `ignorada: ${esc(c.motivo)}` : ''}</td></tr>`;
                 const linhas = [...(d.usadas || []).map(c => linhaCompra(c, false)), ...(d.ignoradas || []).map(c => linhaCompra(c, true))];
@@ -545,16 +545,16 @@
             } catch (e) { mostrarErro('Não foi possível abrir o material: ' + e.message); }
         }
         // ---- composição: material = Σ quantidade × componente (quantidade na unidade de venda do produto) ----
-        const linhaItem = (l, remover) => `<div class="comp-item" ${remover ? `data-lig="${l.id}"` : ''}>• ${l.existe
+        const linhaItem = (l, remover) => `<div class="comp-item" ${remover ? `data-lig="${esc(l.id)}"` : ''}>• ${l.existe
             ? `<b>${esc(l.nome)}</b> <small>(${esc(l.fornecedor || '')})</small> — ${esc(l.frase)}`
-            : `<span class="motivo">item de compra não encontrado (código ${l.estoqueCodigo})</span>`}
+            : `<span class="motivo">item de compra não encontrado (código ${esc(l.estoqueCodigo)})</span>`}
             ${remover ? `<button type="button" class="btn-mini comp-item-remover" data-perm="precos.editar" aria-label="Desfazer ligação">✕</button>` : ''}</div>`;
         const pctTexto = v => String(v).replace('.', ',');
         const nomeComp = (c, i) => c.nome || `Componente ${i + 1}`;
         // item dentro de um componente: nome, conversão, qtd por 1 unidade do produto e "qtd × custo = subtotal"
-        const linhaItemComp = (l, calc, un, ed) => `<div class="comp-item linha-item ${!calc || calc.custo == null ? 'falta' : calc.fonte === 'cadastro' ? 'aviso' : ''}" data-lig="${l.id}">
+        const linhaItemComp = (l, calc, un, ed) => `<div class="comp-item linha-item ${!calc || calc.custo == null ? 'falta' : calc.fonte === 'cadastro' ? 'aviso' : ''}" data-lig="${esc(l.id)}">
             <div class="item-nome"><div>${l.existe ? `<b>${esc(l.nome)}</b> <small>(${esc(l.fornecedor || '')}) — ${esc(l.frase)}</small>`
-                : `<span class="motivo">item de compra não encontrado (código ${l.estoqueCodigo})</span>`}</div>
+                : `<span class="motivo">item de compra não encontrado (código ${esc(l.estoqueCodigo)})</span>`}</div>
                 <button type="button" class="btn-mini comp-item-remover" data-perm="precos.editar" aria-label="Desfazer ligação" title="Tirar este item">✕</button></div>
             <div class="item-linha"><span class="campo-qtd">qtd <input type="text" inputmode="decimal" class="item-qtd" value="${pctTexto(l.quantidade ?? 1)}" aria-label="Quantidade de ${esc(l.nome || '')}" ${ed}>
                 <span class="item-qtd-rotulo">${un} por 1 ${un} do produto</span></span>
@@ -572,7 +572,7 @@
                 ${c.motivos.length ? `<div class="comp-motivo pd-alerta erro"><span>⚠️</span><div>${c.motivos.map(esc).join(' · ')}</div></div>` : ''}
                 ${c.custoInformado != null ? `<div class="comp-informado-linha linha-item">✍️ custo informado: R$ <input type="text" inputmode="decimal" class="comp-informado" value="${pctTexto(c.custoInformado)}"
                         aria-label="Custo informado de ${esc(nomeComp(c, i))}" ${ed}> por ${un}
-                        <span class="comp-informado-quando">em ${dataBR(c.informadoEm)} por ${esc(c.informadoPor || '—')}</span></div>`
+                        <span class="comp-informado-quando">em ${esc(dataBR(c.informadoEm))} por ${esc(c.informadoPor || '—')}</span></div>`
                     : c.ligacoes.map(l => linhaItemComp(l, (c.itens || []).find(it => it.ligacaoId === l.id), un, ed)).join('')}
                 <div class="comp-acoes bloco-rodape">${c.id == null ? '' : (c.custoInformado != null
                     ? '<button type="button" class="btn-mini comp-usar-estoque" data-perm="precos.editar">Usar itens do estoque</button>'
@@ -694,13 +694,13 @@
                 tab.querySelector('thead').innerHTML = '<tr><th>Material de venda</th><th>Item comprado (sugestão)</th><th>Fator</th><th></th></tr>';
                 tab.querySelector('tbody').innerHTML = lista.length ? lista.map(m => {
                     const s0 = m.sugestoes[0];
-                    return `<tr data-material="${m.codigo}">
+                    return `<tr data-material="${esc(m.codigo)}">
                         <td><b>${esc(m.modelo)}</b><br><small>${esc(m.classe)} · vendido por ${UN[m.unidade]}</small></td>
                         <td>${m.sugestoes.length ? `<select class="lig-alternativa" aria-label="Item comprado">${m.sugestoes.map(s =>
-                            `<option value="${s.estoqueCodigo}" data-unidade="${esc(s.unidadeCompra || '')}" data-fator="${s.fatorSugerido ?? ''}">${esc(s.nome)} — ${esc(s.fornecedor || '')}</option>`).join('')}</select>
+                            `<option value="${esc(s.estoqueCodigo)}" data-unidade="${esc(s.unidadeCompra || '')}" data-fator="${esc(s.fatorSugerido ?? '')}">${esc(s.nome)} — ${esc(s.fornecedor || '')}</option>`).join('')}</select>
                             <span class="selo forca ${s0.forca === 'forte' ? 'ok' : 'aviso'}">${s0.forca === 'forte' ? 'nome igual' : 'nome parecido'}</span>` : '<select class="lig-alternativa" aria-label="Item comprado" style="display:none"></select><span class="sem-sug">sem sugestão</span>'}
                             <br><button type="button" class="btn-mini lig-buscar">🔍 buscar no estoque</button></td>
-                        <td><input type="number" class="lig-fator" min="0" step="any" value="${s0 && s0.fatorSugerido != null ? s0.fatorSugerido : ''}" aria-label="Fator" data-perm="precos.editar">
+                        <td><input type="number" class="lig-fator" min="0" step="any" value="${esc(s0 && s0.fatorSugerido != null ? s0.fatorSugerido : '')}" aria-label="Fator" data-perm="precos.editar">
                             <span class="lig-frase"></span></td>
                         <td class="lig-acoes-td"><div class="lig-acoes"><button type="button" class="btn-mini prim lig-confirmar" data-perm="precos.editar">Confirmar</button>
                             <button type="button" class="btn-mini lig-sem-compra" data-perm="precos.editar">Sem custo de compra</button>
@@ -710,19 +710,19 @@
                 tab.querySelectorAll('tr[data-material]').forEach(atualizarFrase);
             } else if (grupo === 'confirmadas') {
                 tab.querySelector('thead').innerHTML = '<tr><th>Material de venda</th><th>Itens comprados</th><th></th></tr>';
-                tab.querySelector('tbody').innerHTML = lista.length ? lista.map(m => `<tr data-material="${m.codigo}">
+                tab.querySelector('tbody').innerHTML = lista.length ? lista.map(m => `<tr data-material="${esc(m.codigo)}">
                     <td><b>${esc(m.modelo)}</b><br><small>vendido por ${UN[m.unidade]}</small></td>
                     <td>${(m.componentes && m.componentes.length ? m.componentes : [{ ligacoes: m.ligacoes, simples: true }]).map((c, i) =>
                         (c.simples ? '' : `<div class="lig-componente"><b>${esc(nomeComp(c, i))}</b></div>`)
                         + c.ligacoes.map(l => `<div>${l.existe ? `<b>${esc(l.nome)}</b> <small>(${esc(l.fornecedor || '')})</small> — ${esc(l.frase)}${c.simples ? '' : ` · qtd ${pctTexto(l.quantidade ?? 1)}`}`
-                        : `<span class="motivo">⚠️ item de compra não encontrado (código ${l.estoqueCodigo})</span>`}
-                        <button type="button" class="btn-mini lig-desfazer" data-id="${l.id}" data-perm="precos.editar">Desfazer</button></div>`).join('')).join('')}</td>
+                        : `<span class="motivo">⚠️ item de compra não encontrado (código ${esc(l.estoqueCodigo)})</span>`}
+                        <button type="button" class="btn-mini lig-desfazer" data-id="${esc(l.id)}" data-perm="precos.editar">Desfazer</button></div>`).join('')).join('')}</td>
                     <td class="lig-acoes-td"><div class="lig-acoes"><button type="button" class="btn-mini lig-mais" data-perm="precos.editar">+ outro item de compra</button>
                         <button type="button" class="btn-mini lig-compor" data-perm="precos.editar">🧩 Compor com vários itens</button></div></td></tr>`).join('')
                     : `<tr><td class="vazio">${termo ? 'Nenhum material encontrado para a busca' : 'Nenhuma ligação confirmada'}</td></tr>`;
             } else {
                 tab.querySelector('thead').innerHTML = '<tr><th>Material de venda</th><th></th></tr>';
-                tab.querySelector('tbody').innerHTML = lista.length ? lista.map(m => `<tr data-material="${m.codigo}"><td><b>${esc(m.modelo)}</b></td>
+                tab.querySelector('tbody').innerHTML = lista.length ? lista.map(m => `<tr data-material="${esc(m.codigo)}"><td><b>${esc(m.modelo)}</b></td>
                     <td><button type="button" class="btn-mini lig-com-compra" data-perm="precos.editar">Voltar a ter custo de compra</button></td></tr>`).join('')
                     : `<tr><td class="vazio">${termo ? 'Nenhum material encontrado para a busca' : 'Nenhum material marcado'}</td></tr>`;
             }
@@ -835,7 +835,7 @@
             const sel = tr.querySelector('select.lig-alternativa');
             sel.style.display = '';
             tr.querySelector('.sem-sug')?.remove();
-            sel.insertAdjacentHTML('afterbegin', `<option value="${item.codigo}" data-unidade="${esc(item.unidade || '')}" data-fator="${fator ?? ''}">${esc(item.nome)} — ${esc(item.fornecedor || '')}</option>`);
+            sel.insertAdjacentHTML('afterbegin', `<option value="${esc(item.codigo)}" data-unidade="${esc(item.unidade || '')}" data-fator="${esc(fator ?? '')}">${esc(item.nome)} — ${esc(item.fornecedor || '')}</option>`);
             sel.value = String(item.codigo);
             tr.querySelector('input.lig-fator').value = fator ?? '';
             atualizarFrase(tr);
@@ -913,6 +913,6 @@
             mostrarAba(['ligacoes', 'precos'].includes(aba) ? aba : 'custos');
         });
     </script>
-    <script src="js/custos_precos.js?v=202610251700"></script>
+    <script src="js/custos_precos.js?v=202612141200"></script>
 </body>
 </html>

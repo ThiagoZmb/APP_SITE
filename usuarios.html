@@ -348,14 +348,14 @@
             const tbody = $('lista-usuarios').querySelector('tbody');
             if (!lista.length) { tbody.innerHTML = `<tr><td colspan="7" class="vazio">${usuarios.length ? 'Nenhum usuário encontrado' : 'Nenhum usuário cadastrado'}</td></tr>`; return; }
             tbody.innerHTML = lista.map(u => {
-                return `<tr data-codigo="${u.codigo}">
+                return `<tr data-codigo="${esc(u.codigo)}">
                     <td><b>${esc(u.nome)}</b></td>
                     <td>${esc(u.cargo || '—')}</td>
                     <td>${esc(u.perfil?.nome || '—')}</td>
                     <td>${seloClasse(u.classe)}</td>
                     <td>${u.estados.length ? esc(u.estados.join(', ')) : 'Todos'}</td>
                     <td>${situacaoDe(u)}</td>
-                    <td>${u.qtdExcecoes ? `<span class="selo aviso">${u.qtdExcecoes} ${u.qtdExcecoes === 1 ? 'exceção' : 'exceções'}</span>` : ''}</td>
+                    <td>${u.qtdExcecoes ? `<span class="selo aviso">${esc(u.qtdExcecoes)} ${u.qtdExcecoes === 1 ? 'exceção' : 'exceções'}</span>` : ''}</td>
                 </tr>`;
             }).join('');
         }
@@ -627,15 +627,15 @@
                         }
                         itens.push(grupos.length ? grupos.map(g => `<span class="selo neutro">${g.ini === g.fim ? SIGLA[g.ini] : SIGLA[g.ini] + ' a ' + SIGLA[g.fim]} ${esc(g.i)}–${esc(g.f)}</span>`).join('') : '<span class="selo perigo">Nenhum dia liberado</span>');
                     } else itens.push('<span class="selo neutro">Sem limite de horário</span>');
-                    itens.push(p.inatividadeMin ? `<span class="selo neutro">Sai após ${p.inatividadeMin} min parado</span>` : '<span class="selo neutro">Sem limite de inatividade</span>');
+                    itens.push(p.inatividadeMin ? `<span class="selo neutro">Sai após ${esc(p.inatividadeMin)} min parado</span>` : '<span class="selo neutro">Sem limite de inatividade</span>');
                     return itens.join('');
                 };
                 const cartao = p => `
-                    <div class="cartao${p.ativo ? '' : ' desativado'}" data-id="${p.id}">
+                    <div class="cartao${p.ativo ? '' : ' desativado'}" data-id="${esc(p.id)}">
                         <b>${esc(p.nome)}</b>
                         <p>${esc(p.descricao || '')}</p>
                         <div class="rodape">
-                            <span class="selo neutro">${p.qtdUsuarios} ${p.qtdUsuarios === 1 ? 'usuário' : 'usuários'}</span>
+                            <span class="selo neutro">${esc(p.qtdUsuarios)} ${p.qtdUsuarios === 1 ? 'usuário' : 'usuários'}</span>
                             <span class="selo ${p.permissoes.includes('valores.ver') ? 'aviso' : 'neutro'}">${p.permissoes.length} de ${total} permissões</span>
                             ${p.ativo ? '' : '<span class="selo neutro">Desativado</span>'}
                         </div>
@@ -681,8 +681,8 @@
             $('h-dias').innerHTML = NOMES_DIA.map((n, d) => {
                 const j = h ? h[String(d)] : (d >= 1 && d <= 5 ? { inicio: PADRAO[0], fim: PADRAO[1] } : null);
                 return `<div class="h-dia" data-dia="${d}"><label class="chk"><input type="checkbox" class="h-lib"${j ? ' checked' : ''}> ${n}</label>` +
-                    `<input type="time" class="h-ini" value="${j ? j.inicio : PADRAO[0]}"${j ? '' : ' disabled'} aria-label="${n}: início"><span>até</span>` +
-                    `<input type="time" class="h-fim" value="${j ? j.fim : PADRAO[1]}"${j ? '' : ' disabled'} aria-label="${n}: fim"></div>`;
+                    `<input type="time" class="h-ini" value="${esc(j ? j.inicio : PADRAO[0])}"${j ? '' : ' disabled'} aria-label="${n}: início"><span>até</span>` +
+                    `<input type="time" class="h-fim" value="${esc(j ? j.fim : PADRAO[1])}"${j ? '' : ' disabled'} aria-label="${n}: fim"></div>`;
             }).join('');
             mostrarFichaPerfil(true);
             $('p-nome').focus();

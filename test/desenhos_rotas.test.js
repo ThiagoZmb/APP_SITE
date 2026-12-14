@@ -76,6 +76,7 @@ test('desenho: sem permissão de salvar 403; usuário restrito a outro estado 40
 
 test('desenho: perfil que monta sem ver valores também envia (o desenho não é dinheiro)', async t => {
   const banco = comPedido();
-  const c = await prepararPedOrc(t, { banco, perfil: 'Monta sem valores' });
+  // desenho de PEDIDO exige pedidos.criar (a mesma permissão de gravar o pedido); valores.ver continua dispensado
+  const c = await prepararPedOrc(t, { banco, perfil: 'Monta pedido sem valores' });
   assert.equal((await put(c, 1, png())).status, 200);
 });

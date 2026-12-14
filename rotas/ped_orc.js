@@ -3,6 +3,7 @@
 // e listas de apoio da tela (acessórios permitidos, itens do sistema de correr).
 // ==========================================================================
 const { semValores } = require('../seguranca/valores');
+const { CATALOGO } = require('../seguranca/permissoes');
 const { criarLeitor, lerCliente, precoAcessorio, valoresAcessorio, pintadoComOPerfil, dadosPintados, precoComAcessorios, precoSerralheria, fatorHistorico, ErroPreco, ErroCadastro } = require('../calculo/precos');
 const { larguraRealDoVao, acessoriosDoSistema, folhasDoItem, agruparFolhas, medidasVidro, medidasPerfil, exigePerfil, temSistemaCorrer, ErroEngenharia } = require('../calculo/engenharia');
 const { linhaComercial } = require('../calculo/linhas_vb');
@@ -24,7 +25,8 @@ const { encerrarEntregasDoPedido } = require('./entregas');   // menu Entregue/R
 const { STATUS_ENCERRAVEIS, STATUS_EM_CURSO } = require('../calculo/entregas');   // etapas de produção: cancelar desmarca o automático do corte; excluir apaga (número reaproveitado)
 
 const TIPOS = ['Orçamento', 'Pedido'];
-const SITUACOES_PEDIDO = ['Em Produção', 'Entregue', 'Cancelado', 'Retirado'];
+// 'Pronto' é gravado pela web (menu de situação, etapa "Pedido finalizado"): salvar mantendo Pronto continua Pronto
+const SITUACOES_PEDIDO = ['Em Produção', 'Pronto', 'Entregue', 'Cancelado', 'Retirado'];
 const FINANCEIROS = ['Recebido', 'A Receber', 'Atrasado', 'Sem custo'];
 // "Transformar em pedido": pedido novo nasce Em Produção (Entregue/Retirado exigem DATA_ENTREGA e a baixa das entregas; Cancelado não faz sentido; Pronto passa pelo menu de situação)
 const SITUACOES_VIRAR_PEDIDO = ['Em Produção'];
@@ -158,6 +160,45 @@ async function sistemasDoDocumento(db, linhas) {
   const lidos = await Promise.all([...nomes].map(nome => lerSistemaCorrer(db, nome, 2)));
   [...nomes].forEach((nome, i) => { const s = lidos[i]; if (s) sistemas[nome] = { descontoAltura: s.descontoAltura, itens: s.itens }; });
   return sistemas;
+}
+
+// ---- salvar um PEDIDO não contorna as ações com permissão própria (situação, cancelar, receber, desconto adicional) ----
+// Só MUDAR exige a permissão: manter o gravado (atualizar) ou o padrão do pedido novo (Em Produção, A Receber, desconto do documento de
+// origem ou 0) passa com pedidos.criar. Editar pedido já Cancelado, Entregue/Retirado ou Recebido/Sem custo exige a permissão daquele estado.
+const PERMS_ACOES_PEDIDO = ['pedidos.situacao', 'pedidos.cancelar', 'clientes.receber', 'pedidos.desconto'];
+const PADRAO_PEDIDO_NOVO = { situacao: 'Em Produção', financeiro: 'A Receber' };
+const semCaixa = v => String(v ?? '').trim().toLowerCase();
+const nomePermissao = codigo => (CATALOGO.find(p => p.codigo === codigo) || {}).nome || codigo;
+const exigir = (codigo, msg) => new ErroUsuario(403, `${msg} É preciso a permissão "${nomePermissao(codigo)}".`, { faltando: [codigo] });
+// gravado: cabeçalho travado (atualizar) ou null (pedido novo); descontoBase: desconto que pode ser mantido sem pedidos.desconto
+// pedido já Cancelado, Entregue/Retirado ou Recebido/Sem custo: editar (itens, cabeçalho ou desenho) exige a permissão daquele estado
+function conferirEstadoFechado(permissoes, numero, gravado) {
+  const tem = c => permissoes.has(c);
+  const sit = semCaixa(gravado.SITUACAO), fin = semCaixa(gravado.FINANCEIRO);
+  if (sit === 'cancelado' && !tem('pedidos.cancelar')) return exigir('pedidos.cancelar', `O pedido nº ${numero} está Cancelado e não pode ser editado por você.`);
+  if ((sit === 'entregue' || sit === 'retirado') && !tem('pedidos.situacao'))
+    return exigir('pedidos.situacao', `O pedido nº ${numero} já está "${String(gravado.SITUACAO).trim()}" e não pode ser editado por você.`);
+  if ((fin === 'recebido' || fin === 'sem custo') && !tem('clientes.receber'))
+    return exigir('clientes.receber', `O financeiro do pedido nº ${numero} está "${String(gravado.FINANCEIRO).trim()}" e o pedido não pode ser editado por você.`);
+  return null;
+}
+function conferirAcoesDoPedido(permissoes, { numero, gravado, situacao, financeiro, desconto, descontoBase }) {
+  const tem = c => permissoes.has(c);
+  if (gravado) { const fechado = conferirEstadoFechado(permissoes, numero, gravado); if (fechado) return fechado; }
+  // gravado vazio (pedido antigo do VB) vale como o padrão: escolher "Em Produção"/"A Receber" nele não é mudança
+  const sitBase = String(gravado?.SITUACAO ?? '').trim() || PADRAO_PEDIDO_NOVO.situacao;
+  if (semCaixa(situacao) !== semCaixa(sitBase)) {
+    const codigo = semCaixa(situacao) === 'cancelado' || semCaixa(sitBase) === 'cancelado' ? 'pedidos.cancelar' : 'pedidos.situacao';
+    if (!tem(codigo)) return exigir(codigo, `Para salvar o pedido com a situação "${situacao}" (${gravado ? 'gravada' : 'padrão do pedido novo'}: "${sitBase}"), volte a situação para "${sitBase}".`);
+  }
+  const finBase = String(gravado?.FINANCEIRO ?? '').trim() || PADRAO_PEDIDO_NOVO.financeiro;
+  if (semCaixa(financeiro) !== semCaixa(finBase) && !tem('clientes.receber'))
+    return exigir('clientes.receber', `Para salvar o pedido com o financeiro "${financeiro}" (${gravado ? 'gravado' : 'padrão do pedido novo'}: "${finBase}"), volte o financeiro para "${finBase}".`);
+  if (Math.abs(desconto - descontoBase) > 0.00005 && !tem('pedidos.desconto')) {
+    const pct = v => String(Math.round(v * 10000) / 10000).replace('.', ',');
+    return exigir('pedidos.desconto', `Para mudar o desconto adicional do pedido de ${pct(descontoBase)}% para ${pct(desconto)}%, volte o desconto para ${pct(descontoBase)}%.`);
+  }
+  return null;
 }
 
 class ErroItem extends Error {
@@ -674,6 +715,9 @@ function registrarPedOrc({ rota, pool }) {
   rota('put', '/ped_orc/:tipo/:numero/desenho/:item', ['orcamentos.criar', 'orcamentos.salvar'], lerPng, async (req, res) => {
       const tipo = req.params.tipo, numero = Number(req.params.numero), item = Number(req.params.item);
       if (!TIPOS.includes(tipo) || !(Number.isInteger(numero) && numero > 0) || !(Number.isInteger(item) && item > 0)) return res.status(400).json({ error: 'Documento ou item inválido.' });
+      // desenho de PEDIDO sai no PDF e na Guia de Produção: mesma permissão de gravar o pedido (gravarDocumento)
+      if (tipo === 'Pedido' && !req.acesso?.permissoes?.has('pedidos.criar'))
+        return res.status(403).json({ error: 'Sem permissão para alterar o desenho de um pedido.', faltando: ['pedidos.criar'] });
       const png = req.body;
       // não basta a assinatura: o pdfkit decodifica o PNG de forma assíncrona e uma exceção ali derruba o servidor (ver calculo/png.js)
       const v = validarPng(png);
@@ -685,6 +729,11 @@ function registrarPedOrc({ rota, pool }) {
         if ((req.acesso?.estados || []).length) {
           const [cli] = await pool.execute('SELECT ESTADO FROM cadastro_clientes WHERE RAZAO_SOCIAL = ? LIMIT 1', [linhas.cab.RAZAO_SOCIAL]);
           if (foraDosEstados(req, cli[0]?.ESTADO)) return res.status(403).json({ error: MSG_SEM_ACESSO });
+        }
+        // pedido fechado: a mesma autorização de editar o pedido pelo salvar
+        if (tipo === 'Pedido') {
+          const fechado = conferirEstadoFechado(req.acesso.permissoes, numero, linhas.cab);
+          if (fechado) return res.status(fechado.status).json({ error: fechado.message, ...fechado.extra });
         }
         await pool.execute(
           `INSERT INTO web_item_desenhos (tipo, numero, item, png, carimbo, criado_em) VALUES (?, ?, ?, ?, ?, ?)
@@ -796,6 +845,26 @@ function registrarPedOrc({ rota, pool }) {
           if (foraDosEstados(req, cli[0]?.ESTADO)) throw new ErroUsuario(403, MSG_SEM_ACESSO);
         }
       }
+      // pedido: situação, financeiro e desconto só MUDAM com a permissão de cada ação (quem tem todas não paga leitura a mais)
+      const perms = req.acesso?.permissoes || new Set();
+      if (tipo === 'Pedido' && !PERMS_ACOES_PEDIDO.every(c => perms.has(c))) {
+        const gravado = b.modo === 'atualizar' ? linhasSrc.cab : null;
+        // desconto que pode ser mantido: o gravado, o do documento de origem (cópia ou orçamento virando pedido) ou 0; o corpo montado
+        // pelo próprio servidor (virar_pedido) já traz o desconto do orçamento gravado
+        // origem de outro cliente (ou inexistente) não empresta desconto: só o documento atualizado ou uma origem do MESMO cliente
+        const mesmoCliente = c => !!c && String(c.RAZAO_SOCIAL ?? '').trim() === String(cliente.razaoSocial ?? '').trim();
+        let descontoBase = origemServidor ? descontoPct : 0;
+        if (linhasSrc && (gravado || mesmoCliente(linhasSrc.cab))) descontoBase = parseFloat(linhasSrc.cab.DESCONTO) || 0;
+        else if (!origemServidor && descontoPct !== 0 && !perms.has('pedidos.desconto')) {
+          const oc = [b.origemConversao, b.origemDesenhos].find(o => o && o.tipo === 'Orçamento' && Number.isInteger(o.numero) && o.numero > 0);
+          if (oc) {
+            const [[orc]] = await conn.execute('SELECT * FROM ped_orc WHERE NUMERO = ? AND TIPO = ?', [oc.numero, 'Orçamento']);
+            if (mesmoCliente(orc)) { await conferirEstadosDoCliente(conn, req, orc.RAZAO_SOCIAL); descontoBase = parseFloat(orc.DESCONTO) || 0; }
+          }
+        }
+        const recusa = conferirAcoesDoPedido(perms, { numero: b.numero, gravado, situacao: b.situacao, financeiro: b.financeiro, desconto: descontoPct, descontoBase });
+        if (recusa) throw recusa;
+      }
       // transformar Orçamento em Pedido: os itens são gerados do zero (sem `origem`), mas os desenhos do orçamento acompanham os itens que não
       // mudaram (`desenhoDe` = item de origem). Lidos ANTES de gravar; só valem se o carimbo do orçamento ainda bate com os itens dele.
       let desenhosConv = [];
@@ -835,7 +904,9 @@ function registrarPedOrc({ rota, pool }) {
         DATA: b.modo === 'atualizar' && b.manterData && linhasSrc.cab.DATA ? linhasSrc.cab.DATA : agoraLocal(),
         DATA_PRONTO: tipo === 'Pedido' || validarData(b.dataEntrega) ? b.dataEntrega : hojeLocal(), SUB_TOTAL: subTotal, DESCONTO: descontoPct, TOTAL: arred2(subTotal * (100 - descontoPct) / 100),
         OBS_GERAL: corta(b.obsGeral, 5000), SITUACAO: tipo === 'Pedido' ? b.situacao : 'Aguardando resposta',
-        FINANCEIRO: tipo === 'Pedido' ? b.financeiro : '', REPRESENTANTE: cliente.representante, DATA_ENTREGA: null
+        FINANCEIRO: tipo === 'Pedido' ? b.financeiro : '', REPRESENTANTE: cliente.representante,
+        // atualizar mantendo a mesma situação (ex.: Entregue/Retirado) não apaga a data de entrega gravada
+        DATA_ENTREGA: b.modo === 'atualizar' && tipo === 'Pedido' && semCaixa(b.situacao) === semCaixa(linhasSrc.cab.SITUACAO) ? (linhasSrc.cab.DATA_ENTREGA ?? null) : null
       };
       // data de pronto anterior (cabeçalho travado), capturada ANTES do UPDATE/regravação
       const dataAntes = b.modo === 'atualizar' && linhasSrc ? String(linhasSrc.cab.DATA_PRONTO ?? '').slice(0, 10) : '';

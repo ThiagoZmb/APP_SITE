@@ -475,7 +475,7 @@
         }
 
         // ============ FORMATAÇÃO ============
-        const escapeHtml = t => { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; };
+        const escapeHtml = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const moeda = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
         const numero = v => (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
         // aceita "1.234,56", "R$ 10,50" ou "10.5"

@@ -46,6 +46,11 @@ O catálogo (`GET /admin/permissoes`) agora traz, por permissão, `descricao` (o
 
 `entregas.html`/`entregas.js` (cada botão com a sua; o "Salvar" da agenda ficou sem `data-perm` porque serve a Agendar e a Reagendar), `entrega_editar.js` (`podeReagendar`), `inicio_menu.js` e `painel_inicial.html` (desconto, data de pronto e "Programar entrega" = `entregas.criar`).
 
+## Salvar pedido x ações próprias (2026-12-14)
+
+- `POST /ped_orc/salvar` (e "transformar em pedido") com tipo Pedido: só **mudar** situação (`pedidos.situacao`; de/para Cancelado = `pedidos.cancelar`), financeiro (`clientes.receber`) ou desconto adicional (`pedidos.desconto`) exige a permissão; manter o gravado, o padrão do pedido novo (Em Produção, A Receber) ou o desconto de um documento de origem que existe e é do mesmo cliente não exige. Editar pedido já Cancelado, Entregue/Retirado ou Recebido/Sem custo (inclusive o desenho) exige a permissão daquele estado. Recusa = 403 `{ error, faltando }`. Orçamento: o desconto adicional continua livre. `PUT /ped_orc/Pedido/:n/desenho/:item` exige `pedidos.criar`. "Pronto" é aceito no salvar (manter não exige nada) e salvar mantendo a situação preserva a `DATA_ENTREGA`. Testes: `test/ped_orc_salvar_permissoes.test.js`.
+- Usuário excluído (`DELETE /admin/usuarios/:codigo`): as sessões dele são revogadas na mesma transação e o código vai para `web_usuarios_excluidos`; `POST /admin/usuarios` nunca reaproveita esse código nem o de quem já teve sessão (`web_sessoes`). O VB, que também cria usuário com MAX+1, não conhece essa tabela.
+
 ## Testes
 
 `test/permissoes_acoes.test.js` (rotas, Editar entrega, migração), `test/permissoes.test.js` (catálogo, descrições, administrativa, perfis iniciais), `test/data_pronto.test.js`, `test/desconto_pedido*.test.js`, `test/entregas_*.test.js` (perfis "Programador", "Programador sem reagendar" e "Só agendar" em `test/apoio/bancoEntregas.js`).

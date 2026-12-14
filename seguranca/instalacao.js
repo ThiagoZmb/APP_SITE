@@ -50,6 +50,13 @@ const TABELAS = [
      revogada TINYINT NOT NULL DEFAULT 0,
      KEY idx_sessao_usuario (usuario_codigo)
    ) ${OPCOES}`,
+  // códigos de usuários excluídos pela web: POST /admin/usuarios nunca os reaproveita (cliente_usuarios do VB não muda)
+  `CREATE TABLE IF NOT EXISTS \`web_usuarios_excluidos\` (
+     codigo INT NOT NULL PRIMARY KEY,
+     nome VARCHAR(190) NULL,
+     excluido_em DATETIME NOT NULL,
+     excluido_por VARCHAR(190) NULL
+   ) ${OPCOES}`,
   // ----- movimentação de estoque (as tabelas do VB continuam as mesmas) -----
   `CREATE TABLE IF NOT EXISTS \`web_estoque_ligacoes\` (
      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,

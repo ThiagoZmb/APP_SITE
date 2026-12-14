@@ -1857,7 +1857,9 @@ registro.rota('get', '/fluxo/historico', ['financeiro.ver', 'valores.ver'], asyn
   }
 });
 
-// SalvarToolStripMenuItem_Click: mesmas validações; INSERT ... ON DUPLICATE KEY UPDATE pelo ID
+// SalvarToolStripMenuItem_Click: mesmas validações. Com id = edição: UPDATE só daquele ID (sumiu = 404). Sem id = inclusão: INSERT simples
+// com ID = MAX(ID)+1; se outro lançamento pegou o mesmo ID ao mesmo tempo, tenta o seguinte (nunca sobrescreve uma linha existente).
+const TENTATIVAS_ID_FLUXO = 3;
 registro.rota('post', '/fluxo/salvar', ['financeiro.lancar', 'valores.ver'], async (req, res) => {
   const b = req.body || {};
   const erro = msg => res.status(400).json({ error: msg });
@@ -1874,23 +1876,38 @@ registro.rota('post', '/fluxo/salvar', ['financeiro.lancar', 'valores.ver'], asy
   const nome = txtEstq(b.nome) || null;
   const fabricante = b.movimento === 'Saída' ? nome : null;
   const social = b.movimento === 'Entrada' ? nome : null;
+  // mesmos valores, na mesma ordem, para o UPDATE e para o INSERT (o ID vai no fim ou no começo)
+  const campos = [data, fabricante, social, txtEstq(b.pedido, 50), txtEstq(b.pdv, 50), txtEstq(b.preNota, 50), txtEstq(b.notaFiscal, 50),
+    formaPgto, txtEstq(b.banco, 100), situacao, valor, txtEstq(b.observacao, 2000), classificacao];
   try {
-    let id = parseInt(b.id, 10) || 0;
-    if (!id) {
-      const [[mx]] = await pool.execute('SELECT MAX(ID) AS m FROM fluxo_de_caixa');
-      id = (parseInt(mx.m, 10) || 0) + 1;   // Contar_Registros
+    // id: vazio/0/ausente = inclusão; qualquer outra coisa precisa ser um inteiro positivo (nunca "12abc" virando 12 nem lixo virando inclusão)
+    const idTexto = b.id === undefined || b.id === null ? '' : String(b.id).trim();
+    if (idTexto !== '' && idTexto !== '0' && !/^[1-9]\d{0,9}$/.test(idTexto)) return erro('Registro inválido: reabra o movimento e tente de novo.');
+    const idEdicao = idTexto === '' ? 0 : Number(idTexto);
+    if (idEdicao) {
+      const [r] = await pool.execute(
+        `UPDATE fluxo_de_caixa SET DATA = ?, RAZAO_FABRICANTE = ?, RAZAO_SOCIAL = ?, PEDIDO = ?, PDV = ?, PRE_NOTA_FISCAL = ?, NOTA_FISCAL = ?,
+           FORMA_PGTO = ?, BANCO = ?, SITUACAO = ?, VALOR = ?, OBSERVACAO_GERAL = ?, COD_CLASSIFICACAO = ? WHERE ID = ?`, [...campos, idEdicao]);
+      // mysql2 conta as linhas que casaram (não só as que mudaram): 0 = o registro não existe mais
+      if (!r || !r.affectedRows) return res.status(404).json({ error: 'Registro não encontrado. Ele pode ter sido excluído; atualize a lista e tente de novo.' });
+      return res.json({ ok: true, id: idEdicao, mensagem: 'Registro salvo com sucesso!' });
     }
-    await pool.execute(
-      `INSERT INTO fluxo_de_caixa (ID, DATA, RAZAO_FABRICANTE, RAZAO_SOCIAL, PEDIDO, PDV, PRE_NOTA_FISCAL, NOTA_FISCAL, FORMA_PGTO,
-         BANCO, SITUACAO, VALOR, OBSERVACAO_GERAL, COD_CLASSIFICACAO)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-       ON DUPLICATE KEY UPDATE DATA=VALUES(DATA), RAZAO_FABRICANTE=VALUES(RAZAO_FABRICANTE), RAZAO_SOCIAL=VALUES(RAZAO_SOCIAL),
-         PEDIDO=VALUES(PEDIDO), PDV=VALUES(PDV), PRE_NOTA_FISCAL=VALUES(PRE_NOTA_FISCAL), NOTA_FISCAL=VALUES(NOTA_FISCAL),
-         FORMA_PGTO=VALUES(FORMA_PGTO), BANCO=VALUES(BANCO), SITUACAO=VALUES(SITUACAO), VALOR=VALUES(VALOR),
-         OBSERVACAO_GERAL=VALUES(OBSERVACAO_GERAL), COD_CLASSIFICACAO=VALUES(COD_CLASSIFICACAO)`,
-      [id, data, fabricante, social, txtEstq(b.pedido, 50), txtEstq(b.pdv, 50), txtEstq(b.preNota, 50), txtEstq(b.notaFiscal, 50),
-       formaPgto, txtEstq(b.banco, 100), situacao, valor, txtEstq(b.observacao, 2000), classificacao]);
-    res.json({ ok: true, id, mensagem: 'Registro salvo com sucesso!' });
+    for (let tentativa = 1; ; tentativa++) {
+      const [[mx]] = await pool.execute('SELECT MAX(ID) AS m FROM fluxo_de_caixa');
+      const id = (parseInt(mx?.m, 10) || 0) + 1;   // Contar_Registros
+      try {
+        await pool.execute(
+          `INSERT INTO fluxo_de_caixa (ID, DATA, RAZAO_FABRICANTE, RAZAO_SOCIAL, PEDIDO, PDV, PRE_NOTA_FISCAL, NOTA_FISCAL, FORMA_PGTO,
+             BANCO, SITUACAO, VALOR, OBSERVACAO_GERAL, COD_CLASSIFICACAO)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, [id, ...campos]);
+        return res.json({ ok: true, id, mensagem: 'Registro salvo com sucesso!' });
+      } catch (err) {
+        if (!(err && err.errno === 1062)) throw err;
+        if (tentativa >= TENTATIVAS_ID_FLUXO) {
+          return res.status(409).json({ error: 'Outro lançamento foi gravado ao mesmo tempo e o registro não foi salvo. Tente de novo.' });
+        }
+      }
+    }
   } catch (err) {
     console.error('Erro /fluxo/salvar:', err.message);
     res.status(500).json({ error: 'Erro ao salvar no fluxo de caixa.' });

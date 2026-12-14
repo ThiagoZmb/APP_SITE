@@ -630,10 +630,10 @@
             $('a-graficos').href = `painel_inicial.html?cliente=${encodeURIComponent(c.razaoSocial)}`;
 
             // listas
-            $('t-maiores').innerHTML = r.maiores.map(x => `<tr><td><b style="color:var(--primary-color)">${esc(x.numero)}</b></td><td>${BR(x.data)}</td><td>${esc(x.clienteFinal || '-')}</td>
+            $('t-maiores').innerHTML = r.maiores.map(x => `<tr><td><b style="color:var(--primary-color)">${esc(x.numero)}</b></td><td>${esc(BR(x.data))}</td><td>${esc(x.clienteFinal || '-')}</td>
                 <td>${Situacoes.selo('pedido', x.situacao)}</td><td class="num"><b>${moeda(x.valor)}</b></td></tr>`).join('') || '<tr><td colspan="5" class="vazio">Nenhum pedido em 12 meses</td></tr>';
             $('t-oport').innerHTML = r.oportunidades.slice(0, 12).map(x => { const idade = diasEntre(x.dt, hoje);
-                return `<tr><td><b style="color:var(--primary-color)">${esc(x.numero)}</b></td><td>${BR(x.data)}</td><td>${esc(x.clienteFinal || '-')}</td>
+                return `<tr><td><b style="color:var(--primary-color)">${esc(x.numero)}</b></td><td>${esc(BR(x.data))}</td><td>${esc(x.clienteFinal || '-')}</td>
                 <td><span class="selo ${idade > 30 ? 'aviso' : 'neutro'}">${idade} dia(s)</span></td><td class="num"><b>${moeda(x.valor)}</b></td></tr>`; }).join('')
                 || '<tr><td colspan="5" class="vazio">Nenhum orçamento nos últimos 60 dias</td></tr>';
             const totOport = r.oportunidades.reduce((s, x) => s + x.valor, 0);

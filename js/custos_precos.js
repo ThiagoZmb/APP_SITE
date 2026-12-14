@@ -87,13 +87,13 @@ function renderPrecos() {
         const avisos = m.avisos.map(a => `<span class="prc-aviso">${a.startsWith('custo desatualizado') ? '🕒' : '⚠️'} ${esc(a)}</span>`).join('');
         const corpo = m.sugerido == null && m.minimo == null
             ? `<td colspan="9" class="prc-motivo">${m.motivos.map(esc).join(' · ')}</td>`
-            : `<td class="num">${moeda(m.custo)}<small>/${UN[m.unidade] || m.unidade}</small></td>
+            : `<td class="num">${moeda(m.custo)}<small>/${esc(UN[m.unidade] || m.unidade)}</small></td>
                <td class="num col-opc">${moeda(m.minimo)}</td><td class="num col-opc">${moeda(m.equilibrio)}</td><td class="num col-opc">${moeda(m.alvo)}</td>
                <td class="num">${moeda(m.atual)}<span class="seta">→</span><span class="novo">${moeda(novo)}</span>${m.motivos.length ? `<span class="prc-motivo" style="display:block">${m.motivos.map(esc).join(' · ')}</span>` : ''}</td>
                <td class="num ${variacao > 0 ? 'var-sobe' : variacao < 0 ? 'var-desce' : ''}">${variacao == null ? '—' : (variacao > 0 ? '+' : '') + variacao.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%'}</td>
                <td class="num col-opc">${margemTxt(m.margemAtual)}</td><td class="num col-opc">${margemTxt(m.margemPior)}</td>
-               <td class="col-opc">${m.origemMargem ? `<span class="origem-${m.origemMargem}">${pctBR(m.M)} ${ORIGEM[m.origemMargem]}</span>` : ''}</td>`;
-        return `<tr data-codigo="${m.codigo}"><td><input type="checkbox" class="prc-marcar" aria-label="Gravar ${esc(m.modelo)}" ${selecao.has(m.codigo) ? 'checked' : ''} ${marcavel ? '' : 'disabled'}></td>
+               <td class="col-opc">${m.origemMargem ? `<span class="origem-${esc(m.origemMargem)}">${pctBR(m.M)} ${ORIGEM[m.origemMargem]}</span>` : ''}</td>`;
+        return `<tr data-codigo="${esc(m.codigo)}"><td><input type="checkbox" class="prc-marcar" aria-label="Gravar ${esc(m.modelo)}" ${selecao.has(m.codigo) ? 'checked' : ''} ${marcavel ? '' : 'disabled'}></td>
             <td>${esc(m.modelo)}${avisos}</td><td class="col-opc">${esc(m.classe)}</td>${corpo}</tr>`;
     }).join('');
     atualizarBotaoGravar();
@@ -121,9 +121,9 @@ function abrirPremissas() {
     $('pp-msg').textContent = '';
     $('dlg-precos-param').showModal();
 }
-const linhaEncargo = (e = null) => `<tr ${e ? `data-id="${e.id}"` : 'data-novo'}>
+const linhaEncargo = (e = null) => `<tr ${e ? `data-id="${esc(e.id)}"` : 'data-novo'}>
     <td><input type="text" class="enc-nome" maxlength="60" value="${esc(e?.nome || '')}" aria-label="Nome do encargo"></td>
-    <td><span class="campo-pct"><input type="text" inputmode="decimal" class="enc-pct" value="${e ? String(e.pct).replace('.', ',') : ''}" aria-label="Percentual do encargo"> %</span></td>
+    <td><span class="campo-pct"><input type="text" inputmode="decimal" class="enc-pct" value="${esc(e ? String(e.pct).replace('.', ',') : '')}" aria-label="Percentual do encargo"> %</span></td>
     <td><input type="checkbox" class="enc-ativo" ${!e || e.ativo ? 'checked' : ''} aria-label="Ativo"></td>
     <td><button type="button" class="btn-mini enc-excluir" aria-label="Excluir encargo">✕</button></td></tr>`;
 
@@ -238,10 +238,10 @@ async function abrirDetalhePreco(codigo) {
         $('sim-valor').value = linha && selecao.has(linha.codigo) ? String(selecao.get(linha.codigo)).replace('.', ',') : (p.atual == null ? '' : String(p.atual).replace('.', ','));
         simular();
         const podeDesfazer = podePreco('precos.gravar');
-        $('dp-historico').querySelector('tbody').innerHTML = d.historico.length ? d.historico.map(h => `<tr data-id="${h.id}">
+        $('dp-historico').querySelector('tbody').innerHTML = d.historico.length ? d.historico.map(h => `<tr data-id="${esc(h.id)}">
             <td>${esc(dataBR(h.gravadoEm))} ${esc(String(h.gravadoEm).slice(11, 16))}${h.desfeitoEm ? '<br><small>desfeito</small>' : ''}</td><td>${esc(h.gravadoPor)}</td>
             <td class="num">${moeda(h.valorAnterior)}</td><td class="num">${moeda(h.valorNovo)}</td>
-            <td>${h.ultimo && !h.desfeitoEm && podeDesfazer ? `<button type="button" class="btn-mini hist-desfazer" data-id="${h.id}">Desfazer</button>` : ''}</td></tr>`).join('')
+            <td>${h.ultimo && !h.desfeitoEm && podeDesfazer ? `<button type="button" class="btn-mini hist-desfazer" data-id="${esc(h.id)}">Desfazer</button>` : ''}</td></tr>`).join('')
             : '<tr><td colspan="5" class="vazio">Nenhuma gravação pela web.</td></tr>';
         $('det-preco').classList.add('aberto'); $('det-fundo').classList.add('aberto');
     } catch (e) { mostrarErro(e.message); }
@@ -294,7 +294,7 @@ function abrirGravar() {
     if (itens.length > MAX_GRAVAR) { mostrarErro(`Grave no máximo ${MAX_GRAVAR} materiais por vez: use os filtros ou desmarque alguns.`); return; }
     $('dlg-gravar-tabela').querySelector('tbody').innerHTML = itens.map(({ m, valorNovo }) => {
         const v = m.atual ? (valorNovo - m.atual) / m.atual * 100 : null;
-        return `<tr data-codigo="${m.codigo}"><td>${esc(m.modelo)}</td><td class="num">${moeda(m.valorFixo)} → <b>${moeda(valorNovo)}</b></td>
+        return `<tr data-codigo="${esc(m.codigo)}"><td>${esc(m.modelo)}</td><td class="num">${moeda(m.valorFixo)} → <b>${moeda(valorNovo)}</b></td>
             <td class="num">${v == null ? '—' : (v > 0 ? '+' : '') + v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%'}</td></tr>`;
     }).join('');
     $('dlg-gravar-titulo').textContent = `Gravar VALOR_FIXO de ${itens.length} material(is) no cadastro`;
@@ -314,7 +314,7 @@ async function confirmarGravar() {
         if (res.status === 409 && json.conflitos) {
             $('dlg-gravar-msg').textContent = json.error;
             for (const c of json.conflitos) {
-                const tr = $('tab-precos').querySelector(`tr[data-codigo="${c.codigo}"]`);
+                const tr = $('tab-precos').querySelector(`tr[data-codigo="${CSS.escape(String(c.codigo))}"]`);
                 if (!tr) continue;
                 tr.classList.add('conflito');
                 tr.children[1].insertAdjacentHTML('beforeend', `<span class="prc-motivo" style="display:block">valor agora: ${moeda(c.atual)}</span>`);

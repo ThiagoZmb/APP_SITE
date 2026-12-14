@@ -18,12 +18,15 @@ const PERFIS = {
   'Vendedor': doPerfil('Vendedor'),
   'Estoquista': doPerfil('Estoquista'),
   'Monta sem valores': ['orcamentos.criar', 'orcamentos.salvar'],
+  'Monta pedido sem valores': ['orcamentos.criar', 'orcamentos.salvar', 'pedidos.criar'],
   'Monta sem salvar': ['orcamentos.criar', 'valores.ver'],
   // só a ação de ajustar o desconto adicional do pedido (permissão própria desde 2026-11-17)
   'Ajusta desconto': ['pedidos.desconto', 'valores.ver'],
   // situação e data de pronto do pedido são ações separadas desde 2026-11-17
   'Só situação': ['pedidos.ver', 'pedidos.situacao'],
   'Só data de pronto': ['pedidos.ver', 'pedidos.data_pronto'],
+  // salva pedido, mas sem mudar situação, cancelar, receber nem desconto do pedido (o salvar não pode contornar essas ações)
+  'Salva pedido': ['pedidos.ver', 'orcamentos.criar', 'orcamentos.salvar', 'pedidos.criar', 'valores.ver'],
   'Representante SP': doPerfil('Administrador'),
   'Representante': doPerfil('Representante')
 };

@@ -117,7 +117,7 @@
       const c = celula(e.nome, ef, pode);
       const salvando = ctx.salvando && ctx.salvando.has(`${p.numero}|${e.codigo}`);
       const minha = ctx.destacar && ctx.minhas && ctx.minhas.has(e.codigo);
-      return `<td class="etp-c${minha ? ' etp-minha' : ''}"><button type="button" class="etp-cel ${c.classe}${salvando ? ' salvando' : ''}" data-numero="${esc(p.numero)}" data-etapa="${e.codigo}" data-nome="${esc(e.curto || e.nome)}"`
+      return `<td class="etp-c${minha ? ' etp-minha' : ''}"><button type="button" class="etp-cel ${c.classe}${salvando ? ' salvando' : ''}" data-numero="${esc(p.numero)}" data-etapa="${esc(e.codigo)}" data-nome="${esc(e.curto || e.nome)}"`
         + ` title="${esc(c.titulo)}" aria-label="${esc(`Pedido ${p.numero}, ${c.titulo}`)}"${c.bloqueado || c.inerte ? ' aria-disabled="true"' : ''}${salvando ? ' aria-busy="true"' : ''}>`
         + `<span>${esc(c.texto)}</span>${c.sub ? `<small>${esc(c.sub)}</small>` : ''}</button></td>`;
     }).join('');
@@ -179,7 +179,7 @@
     const doNumero = n => estado.pedidos.find(p => String(p.numero) === String(n));
 
     // controles
-    $('etp-falta').innerHTML = '<option value="">Qualquer etapa</option>' + ETAPAS_PADRAO.map(e => `<option value="${e.codigo}">Falta: ${esc(e.nome)}</option>`).join('');
+    $('etp-falta').innerHTML = '<option value="">Qualquer etapa</option>' + ETAPAS_PADRAO.map(e => `<option value="${esc(e.codigo)}">Falta: ${esc(e.nome)}</option>`).join('');
     $('etp-falta').value = estado.filtros.falta;
     $('etp-abertos').checked = estado.filtros.abertos;
     const marcarMinha = () => { const b = $('etp-minha'); b.setAttribute('aria-pressed', String(estado.filtros.minha)); b.classList.toggle('btn-primary', estado.filtros.minha); b.classList.toggle('btn-secondary', !estado.filtros.minha); };
@@ -222,7 +222,8 @@
       corpo.querySelectorAll('tr.etp-vazio-linha').forEach(x => x.remove());
       if (!lista.length) corpo.insertAdjacentHTML('beforeend', `<tr class="etp-vazio-linha"><td class="etp-vazio" colspan="${6 + estado.etapas.length}">${estado.pedidos.length ? 'Nenhum pedido com esse filtro.' : 'Nenhum pedido em produção.'}</td></tr>`);
       if (foco && !(doc.activeElement && corpo.contains(doc.activeElement))) {
-        const sel = foco.mais ? `[data-mais="${foco.numero}"]` : foco.guia ? `[data-guia="${foco.numero}"]` : `[data-numero="${foco.numero}"][data-etapa="${foco.etapa}"]`;
+        const numero = CSS.escape(String(foco.numero));
+        const sel = foco.mais ? `[data-mais="${numero}"]` : foco.guia ? `[data-guia="${numero}"]` : `[data-numero="${numero}"][data-etapa="${CSS.escape(String(foco.etapa))}"]`;
         const alvo = corpo.querySelector(sel);
         if (alvo) alvo.focus({ preventScroll: true });
       }

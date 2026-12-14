@@ -515,14 +515,14 @@
             const tbody = $('e-itens').querySelector('tbody');
             tbody.innerHTML = linhasEntrada.length ? linhasEntrada.map((l, i) => `
                 <tr data-i="${i}">
-                    <td>${l.item}</td>
+                    <td>${esc(l.item)}</td>
                     <td class="e-prod">${l.produto
                         ? `<b>${esc(l.produto.nome)}</b> ${seloOrigem(l)}
                            <button type="button" class="btn btn-secundario btn-mini e-trocar" title="Escolher outro item do estoque para esta linha">trocar produto</button>${avisoCodigoNovo(l)}`
                         : `${l.anterior ? `<small class="e-antes">Escolha o novo produto (antes: ${esc(l.anterior.produto.nome)})</small>
                               <button type="button" class="btn btn-secundario btn-mini e-cancelar-troca">cancelar</button>` : ''}
                            <div class="busca"><input class="e-busca" placeholder="Buscar produto" autocomplete="off"><div class="sugestoes" hidden></div></div>
-                           <div class="e-acoes-linha">${(l.sugestoes || []).map(sg => `<button type="button" class="btn btn-secundario btn-mini e-usar" data-codigo="${sg.codigo}" title="Nome parecido com o da nota">Usar: ${esc(sg.nome)}</button>`).join('')}
+                           <div class="e-acoes-linha">${(l.sugestoes || []).map(sg => `<button type="button" class="btn btn-secundario btn-mini e-usar" data-codigo="${esc(sg.codigo)}" title="Nome parecido com o da nota">Usar: ${esc(sg.nome)}</button>`).join('')}
                            ${(l.sugestoes || []).length || l.anterior ? '' : '<button type="button" class="btn btn-secundario btn-mini e-cadastrar" data-perm="estoque.editar valores.ver">＋ Cadastrar</button>'}</div>`}
                         <span class="pendencia"></span></td>
                     <td><input class="e-nome" value="${esc(l.nomeFabricante)}" maxlength="190">${l.codFabricante ? `<small class="dica e-cod">cód. ${esc(l.codFabricante)}</small>` : ''}</td>
@@ -673,7 +673,7 @@
             $('modal-titulo').textContent = 'Este item já existe no estoque?';
             $('modal-corpo').innerHTML = `<p class="dica">Antes de cadastrar, confira se o item já existe: se for um destes, só o código do fornecedor mudou.</p>
                 <div id="c-candidatos" class="e-acoes-linha" style="flex-direction:column;align-items:stretch;margin-top:10px">${[...candidatos.values()].map(p =>
-                    `<button type="button" class="btn btn-secundario" data-codigo="${p.codigo}" style="text-align:left">Usar este: <b>${esc(p.produto)}</b> <small class="dica">${esc(p.fornecedor || '')} ${p.codFornecedor ? '· cód. ' + esc(p.codFornecedor) : ''}</small></button>`).join('')}</div>`;
+                    `<button type="button" class="btn btn-secundario" data-codigo="${esc(p.codigo)}" style="text-align:left">Usar este: <b>${esc(p.produto)}</b> <small class="dica">${esc(p.fornecedor || '')} ${p.codFornecedor ? '· cód. ' + esc(p.codFornecedor) : ''}</small></button>`).join('')}</div>`;
             $('modal-ok').textContent = 'Não é nenhum destes, cadastrar novo'; $('modal-cancelar').textContent = 'Cancelar'; $('modal-cancelar').hidden = false; $('modal-ok').disabled = false;
             $('modal').classList.add('aberto');
             const fechar = () => { $('modal').classList.remove('aberto'); $('modal-ok').onclick = $('modal-cancelar').onclick = null; };
@@ -785,7 +785,7 @@
         const saida = { itens: [], chave: novaChave() }; // itens: [{ codigo, produto, unidade, atual, qtd }]
         function renderSaida() {
             $('s-lista').querySelector('tbody').innerHTML = saida.itens.length ? saida.itens.map(it => `
-                <tr data-codigo="${it.codigo}">
+                <tr data-codigo="${esc(it.codigo)}">
                     <td>${esc(it.produto)}</td>
                     <td class="num s-atual">${num(it.atual)} ${esc(it.unidade)}</td>
                     <td class="num"><input class="qtd s-qtd" inputmode="numeric" value="${numCampo(it.qtd)}" aria-label="Quantidade de saída de ${esc(it.produto)}"></td>
@@ -797,7 +797,7 @@
         function atualizarSaida() {
             let ok = saida.itens.length > 0;
             for (const it of saida.itens) {
-                const tr = $('s-lista').querySelector(`tr[data-codigo="${it.codigo}"]`);
+                const tr = $('s-lista').querySelector(`tr[data-codigo="${CSS.escape(String(it.codigo))}"]`);
                 const excede = Number.isInteger(it.qtd) && it.qtd > it.atual;
                 tr?.classList.toggle('excede', excede);
                 if (!Number.isInteger(it.qtd) || it.qtd < 1 || excede) ok = false;
@@ -835,7 +835,7 @@
             $('s-data').value = hojeISO();
             criarBuscaProduto($('s-busca'), $('s-sugestoes'), p => {
                 if (!saida.itens.some(x => x.codigo === p.codigo)) { saida.itens.push({ codigo: p.codigo, produto: p.produto, unidade: p.unidade, atual: p.qtd, qtd: NaN }); renderSaida(); }
-                $('s-lista').querySelector(`tr[data-codigo="${p.codigo}"] input.s-qtd`)?.focus();
+                $('s-lista').querySelector(`tr[data-codigo="${CSS.escape(String(p.codigo))}"] input.s-qtd`)?.focus();
             });
             renderSaida();
             listaSaidas.recarregar();
@@ -1035,13 +1035,13 @@
             redesenhandoPrevisao = true;
             try { $('an-previsao').querySelector('tbody').innerHTML = itens.length ? itens.map(i => {
                 const texto = ALERTA[i.alerta] || i.alerta;
-                return `<tr data-codigo="${i.codigo}">
+                return `<tr data-codigo="${esc(i.codigo)}">
                     <td>${esc(i.produto)}<small class="pendencia" style="color:var(--text-light)">${esc(i.classe)} · ABC ${esc(i.abc)}</small></td>
                     <td class="num">${num(i.qtd)} <small>${esc(i.unidade)}</small></td>
                     <td class="num">${num(i.consumoDia)}</td>
                     <td class="num">${i.diasCobertura === null ? '—' : num(i.diasCobertura)}</td>
-                    <td>${dataBR(i.dataFalta)}</td>
-                    <td class="num">${editar ? `<button type="button" class="btn btn-secundario btn-mini an-prazo" title="Prazo de reposição em dias (clique para alterar)">${i.prazoDias}</button>` : i.prazoDias}</td>
+                    <td>${esc(dataBR(i.dataFalta))}</td>
+                    <td class="num">${editar ? `<button type="button" class="btn btn-secundario btn-mini an-prazo" title="Prazo de reposição em dias (clique para alterar)">${esc(i.prazoDias)}</button>` : esc(i.prazoDias)}</td>
                     <td>${Situacoes.selo('estoque_previsao', i.alerta, texto + (i.alerta === 'poucos_dados' ? ` (${a.diasDados} dias)` : ''))}</td>
                     <td class="num">${pct(i.tendencia)}</td>
                 </tr>`;
@@ -1110,7 +1110,7 @@
             const dias = d => Math.round((Date.parse(a.hoje) - Date.parse(d)) / 864e5);
             $('an-parados').querySelector('.an-conteudo').innerHTML = parados.length ? '<ul class="an-lista">' + parados.map(i => `
                 <li><span>${esc(i.produto)} <small class="dica">${num(i.qtd)} ${esc(i.unidade)}</small></span>
-                    <span class="dica">${i.ultimaSaida ? `última saída ${dataBR(i.ultimaSaida)} (há ${dias(i.ultimaSaida)} dias)` : 'nunca saiu'}</span>
+                    <span class="dica">${i.ultimaSaida ? `última saída ${esc(dataBR(i.ultimaSaida))} (há ${dias(i.ultimaSaida)} dias)` : 'nunca saiu'}</span>
                     ${i.valor !== undefined ? `<b data-valor>${moeda(i.qtd * i.valor)}</b>` : ''}</li>`).join('') + '</ul>'
                 : '<p class="vazio">Nenhum item parado</p>';
         });

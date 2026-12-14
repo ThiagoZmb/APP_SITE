@@ -29,7 +29,11 @@
   }
 
   // CSV como no piloto: ; e BOM; texto que começaria uma fórmula na planilha ganha um apóstrofo na frente
-  const celula = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const celula = v => {
+    let s = String(v ?? '');
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  };
   function csvHistorico(lista, epiId) {
     const linhas = [['Data', 'Funcionário', 'EPI', 'C.A.', 'Qtd', 'Observação', 'Situação', 'Foto']];
     for (const e of lista) for (const i of e.itens) {

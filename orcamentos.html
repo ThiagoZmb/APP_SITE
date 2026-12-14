@@ -677,7 +677,7 @@
                     </div>
                 </div>
                 <div class="cab-par" id="ped-campos-pedido" style="display:none">
-                    <div class="cab-campo"><label for="ped-situacao">Situação do pedido</label><select id="ped-situacao"><option value="">—</option><option>Cancelado</option><option>Em Produção</option><option>Entregue</option><option>Retirado</option></select></div>
+                    <div class="cab-campo"><label for="ped-situacao">Situação do pedido</label><select id="ped-situacao"><option value="">—</option><option>Cancelado</option><option>Em Produção</option><option>Pronto</option><option>Entregue</option><option>Retirado</option></select></div>
                     <div class="cab-campo"><label for="ped-financeiro">Situação financeiro</label><select id="ped-financeiro"><option value="">—</option><option>Recebido</option><option>A Receber</option><option>Atrasado</option><option>Sem custo</option></select></div>
                 </div>
                 </div>
@@ -1418,7 +1418,7 @@
             if (!res.ok) throw new Error(`Erro HTTP: ${res.status}`);
             return res.json();
         }
-        function escapeHtml(t) { const d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
+        function escapeHtml(t) { return String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
         function formatCurrency(v) {
             return parseFloat(v || 0).toLocaleString('pt-BR', {
                 style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2
@@ -3851,7 +3851,7 @@
                         <td><b>${i + 1}</b></td>
                         <td><span class="badge-frente bf-serralheria">${escapeHtml(it.frente)}</span></td>
                         <td><span class="cadeado" title="${escapeHtml('Só o VB edita este item: ' + it.motivo + (it.detalheTecnico ? ' [' + it.detalheTecnico + ']' : ''))}">🔒</span>${escapeHtml(it.descricao)}${it.detalheTecnico ? `<div class="detalhe-tecnico">Detalhe técnico: ${escapeHtml(it.detalheTecnico)}</div>` : ''}${(Number(it.altura) > 0 || Number(it.largura) > 0) ? medidasDoCard(it) : ''}</td>
-                        <td>${it.qtd}</td>
+                        <td>${escapeHtml(it.qtd)}</td>
                         <td>${formatCurrency(it.valor)}</td>
                         <td><b>${formatCurrency(it.qtd * it.valor)}</b></td>
                         <td class="col-pct">${escapeHtml(textoHistorico(it.historico) || '-')}</td>
@@ -3862,7 +3862,7 @@
                         <td><b>${i + 1}</b></td>
                         <td><span class="badge-frente ${BADGE_FRENTE[it.frente] || 'bf-serralheria'}">${escapeHtml(it.frente === 'Avulso' ? (it.detalhes?.categoria || 'Avulso') : it.frente)}</span></td>
                         <td>${escapeHtml(descricaoDoCard(it))}${it.frente === 'Porta de Correr' ? chipSistema(it.detalhes?.sistema) : ''}${medidasDoCard(it)}<small class="peso-item" data-peso="${i}" hidden></small></td>
-                        <td>${it.qtd}</td>
+                        <td>${escapeHtml(it.qtd)}</td>
                         <td>${formatCurrency(it.valor)}</td>
                         <td><b>${formatCurrency(it.qtd * it.valor)}</b></td>
                         <td class="col-pct">${escapeHtml(textoHistorico(it.historico) || '-')}</td>
@@ -4066,7 +4066,7 @@
             document.querySelector('#quadro-complementos tbody').innerHTML = complementosSerr.map((c, i) => `
                 <tr data-id="${escapeHtml(c.id)}">
                     <td>${escapeHtml(c.tipo)}</td><td>${escapeHtml(c.descricao)}</td><td>${escapeHtml(c.unidade)}</td>
-                    <td><input type="text" inputmode="numeric" data-inteiro class="cp-qtd" value="${c.qtd}" data-i="${i}"></td>
+                    <td><input type="text" inputmode="numeric" data-inteiro class="cp-qtd" value="${escapeHtml(c.qtd)}" data-i="${i}"></td>
                     <td data-valor>${c.valorUnitario != null ? formatCurrency(c.valorUnitario) : '—'}</td>
                     <td data-valor>${c.valorTotal != null ? formatCurrency(c.valorTotal) : '—'}</td>
                     <td><button type="button" class="btn-mini cp-remover" data-i="${i}" title="Remover complemento">🗑️</button></td>
@@ -4102,11 +4102,11 @@
                     <td><b>${i + 1}</b></td>
                     <td>${escapeHtml(p.produto)}<br><small>${escapeHtml(p.material)}</small></td>
                     <td>${escapeHtml([p.acabSerr, p.corSerr].filter(Boolean).join(' / ') || '—')}</td>
-                    <td>${p.altura || 0} × ${p.largura || 0} × ${p.profundidade || 0}</td>
-                    <td>${p.qtd || 1}</td>
-                    <td>${p.qtdAltura || 1}/${p.qtdLargura || 1}/${p.qtdProfundidade || 1}</td>
+                    <td>${escapeHtml(p.altura || 0)} × ${escapeHtml(p.largura || 0)} × ${escapeHtml(p.profundidade || 0)}</td>
+                    <td>${escapeHtml(p.qtd || 1)}</td>
+                    <td>${escapeHtml(p.qtdAltura || 1)}/${escapeHtml(p.qtdLargura || 1)}/${escapeHtml(p.qtdProfundidade || 1)}</td>
                     <td>${metrosBR(metrosPeca(p))}</td>
-                    <td>${p.soldas || 0} soldas</td>
+                    <td>${escapeHtml(p.soldas || 0)} soldas</td>
                     <td data-valor>${p.valor != null ? formatCurrency(p.valor * (p.qtd || 1)) : '—'}</td>
                     <td><button type="button" class="btn-mini peca-editar" title="Editar peça">✏️</button>
                         <button type="button" class="btn-mini peca-remover" title="Remover peça">🗑️</button></td>
@@ -4371,8 +4371,8 @@
             document.querySelector('#quadro-acessorios tbody').innerHTML = acessoriosItem.map((a, i) => `
                 <tr data-nome="${escapeHtml(a.nome)}" data-origem="${escapeHtml(a.origem)}">
                     <td>${escapeHtml(a.nome)}</td>
-                    <td><input type="text" inputmode="numeric" data-inteiro class="ac-qtd" value="${a.qtd}" data-i="${i}" ${a.origem === ORIGEM_SIS ? `title="Quantidade do sistema: ${a.qtdMax || a.qtd}; pode ser alterada"` : ''}></td>
-                    <td>${a.tamanho || 0}</td>
+                    <td><input type="text" inputmode="numeric" data-inteiro class="ac-qtd" value="${escapeHtml(a.qtd)}" data-i="${i}" ${a.origem === ORIGEM_SIS ? `title="Quantidade do sistema: ${escapeHtml(a.qtdMax || a.qtd)}; pode ser alterada"` : ''}></td>
+                    <td>${escapeHtml(a.tamanho || 0)}</td>
                     <td data-valor>${a.valorUnitario != null ? formatCurrency(a.valorUnitario) : '—'}</td>
                     <td data-valor>${a.valorTotal != null ? formatCurrency(a.valorTotal) : '—'}</td>
                     <td>${a.origem === ORIGEM_SIS ? '' : `<button type="button" class="btn-mini ac-remover" data-i="${i}" title="Remover acessório">🗑️</button>`}</td>

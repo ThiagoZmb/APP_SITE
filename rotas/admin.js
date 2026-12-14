@@ -151,9 +151,12 @@ function registrarAdmin({ rota, pool, acesso, bcrypt, sessoes }) {
       const hash = await bcrypt.hash(senha, CUSTO_BCRYPT);
       conn = await pool.getConnection();
       await conn.beginTransaction();
-      // CODIGO não é auto-incremento: reserva o próximo com trava, para não colidir com o VB
+      // CODIGO não é auto-incremento: reserva o próximo com trava, para não colidir com o VB. Nunca reaproveita o código de um usuário
+      // excluído pela web (web_usuarios_excluidos) nem de quem já teve sessão (web_sessoes): sessões, tarefas e autoria seguem pelo código.
       const [[mx]] = await conn.execute('SELECT MAX(CODIGO) AS m FROM cliente_usuarios FOR UPDATE');
-      const codigo = (parseInt(mx.m, 10) || 0) + 1;
+      const [[usados]] = await conn.execute(
+        `SELECT GREATEST(COALESCE((SELECT MAX(codigo) FROM web_usuarios_excluidos), 0), COALESCE((SELECT MAX(usuario_codigo) FROM web_sessoes), 0)) AS m`);
+      const codigo = Math.max(parseInt(mx?.m, 10) || 0, parseInt(usados?.m, 10) || 0) + 1;
       await conn.execute(
         `INSERT INTO cliente_usuarios (CODIGO, NOME, CARGO, SENHA, SITUACAO, RAZAO_SOCIAL, DATA_CADASTRO)
          VALUES (?, ?, ?, ?, 'ATIVO', ?, CURDATE())`, [codigo, nome, cargo, hash, empresa]);
@@ -227,7 +230,7 @@ function registrarAdmin({ rota, pool, acesso, bcrypt, sessoes }) {
     const codigo = parseInt(req.params.codigo, 10) || 0;
     if (codigo <= 0) return erro(res, 404, 'Usuário não encontrado.');
     if (codigo === Number(req.user.id)) return erro(res, 409, 'Você não pode excluir sua própria conta.');
-    let conn;
+    let conn, excluido = false;
     try {
       const [[usuario]] = await pool.execute('SELECT CODIGO, NOME FROM cliente_usuarios WHERE CODIGO = ? LIMIT 1', [codigo]);
       if (!usuario) return erro(res, 404, 'Usuário não encontrado.');
@@ -245,16 +248,25 @@ function registrarAdmin({ rota, pool, acesso, bcrypt, sessoes }) {
         await conn.rollback();
         return erro(res, 404, 'Usuário não encontrado.');
       }
+      // as sessões abertas do excluído deixam de valer, e o código fica marcado como usado (POST /admin/usuarios não o reaproveita)
+      await conn.execute('UPDATE web_sessoes SET revogada = 1 WHERE usuario_codigo = ? AND revogada = 0', [codigo]);
+      await conn.execute('INSERT IGNORE INTO web_usuarios_excluidos (codigo, nome, excluido_em, excluido_por) VALUES (?, ?, NOW(), ?)',
+        [codigo, usuario.NOME, req.user.nome]);
       await auditar(conn, { quem: req.user.nome, acao: 'usuario_excluido', alvo: usuario.NOME, detalhe: { codigo } });
       await conn.commit();
-      acesso.limpar(codigo);
-      res.json({ ok: true });
+      excluido = true;
     } catch (err) {
       if (conn) await conn.rollback().catch(() => {});
       falha(res, 'DELETE /admin/usuarios/:codigo', err);
     } finally {
       if (conn) conn.release();
     }
+    if (!excluido) return;
+    // depois de devolver a conexão (nunca pedir uma segunda segurando a primeira): limpa o acesso e o cache de validação das sessões
+    // neste processo; no banco elas já foram revogadas dentro da transação
+    acesso.limpar(codigo);
+    await sessoes.revogarTodas(codigo).catch(err => console.error('Erro ao revogar sessões do usuário excluído:', err.code || err.message));
+    res.json({ ok: true });
   });
 
   rota('post', '/admin/usuarios/:codigo/senha', ADMIN, async (req, res) => {
