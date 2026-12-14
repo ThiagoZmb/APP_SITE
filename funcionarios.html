@@ -119,14 +119,26 @@
         .linha3b { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.7fr) 84px; gap: 12px; }
         @media (max-width: 768px) { .linha3b { grid-template-columns: 1fr; } }
         .cep-grupo { display: flex; gap: 6px; } .cep-grupo input { flex: 1; min-width: 0; } .cep-grupo button { flex: none; }
+        #documentos { border-top: 1px solid var(--border-color); margin-top: 18px; }
+        #documentos-lista article { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--border-color); overflow-wrap: anywhere; }
+        #documentos-lista img { width: 100%; max-width: 180px; height: 100px; object-fit: contain; background: var(--bg); }
+        #documentos-lista p, #documentos-status { color: var(--text-mid); }
+        .documento-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+        #documento-ampliado { margin: auto; max-width: min(94vw, 900px); padding: 16px; color: var(--text-dark); background: var(--white); border: 1px solid var(--border-color); border-radius: var(--radius); }
+        #documento-ampliado::backdrop { background: color-mix(in srgb, var(--bg) 62%, transparent); }
+        #documento-imagem { display: block; max-width: 100%; max-height: 74vh; margin: 12px auto; object-fit: contain; }
         #form h2 { font-size: 22px; margin-bottom: 14px; }
+        body .btn.btn-perigo { color: var(--danger-fg) !important; }
+        body .btn.btn-perigo:hover { background: var(--danger-bg) !important; border-color: var(--danger-borda) !important; }
     </style>
     <link rel="stylesheet" href="css/tema.css?v=202612061500">
     <script src="js/olho_resumos.js?v=202611191200"></script>
     <script src="js/situacoes.js?v=202612051000"></script>
     <script src="js/layout.js?v=202612091200" defer></script>
-    <script src="js/entregas_comum.js?v=202611201000" defer></script>
-    <script src="js/funcionarios.js?v=202611191400" defer></script>
+    <script src="js/entregas_comum.js?v=202612141200" defer></script>
+    <script src="js/camera_captura.js?v=202611271000" defer></script>
+    <script src="js/funcionario_documentos.js?v=202612141200" defer></script>
+    <script src="js/funcionarios.js?v=202612141200" defer></script>
 </head>
 <body>
     <div class="container">
@@ -215,6 +227,38 @@
                             <button type="button" class="btn btn-secondary" id="btn-cancelar">Fechar</button>
                         </div>
                     </form>
+                    <section id="documentos" data-perm="funcionarios.ver" data-perm-algum="funcionarios.documentos funcionarios.documentos_editar" hidden>
+                        <h3>Documentos</h3>
+                        <div data-perm="funcionarios.ver funcionarios.documentos_editar">
+                            <div class="form-group">
+                                <label for="documentos-tipo">Tipo de documento</label>
+                                <select id="documentos-tipo">
+                                    <option>RG</option><option>CPF</option><option>CNH</option>
+                                    <option>Carteira de trabalho</option><option>Comprovante de residência</option>
+                                    <option>Título de eleitor</option><option>Certidão</option><option>Exame (ASO)</option>
+                                    <option>Contrato</option><option>Outro</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="documentos-descricao">Descrição (opcional)</label>
+                                <input id="documentos-descricao" maxlength="120" autocomplete="off">
+                            </div>
+                            <input id="documentos-arquivo" type="file" accept="image/*" multiple hidden>
+                            <input id="documentos-camera" type="file" accept="image/*" capture="environment" hidden>
+                            <div class="documento-acoes">
+                                <button type="button" class="btn btn-secondary" id="documentos-escolher">Anexar fotos</button>
+                                <button type="button" class="btn btn-secondary" id="documentos-fotografar">Fotografar</button>
+                                <button type="button" class="btn btn-secondary" id="documentos-tentar" hidden>Tentar novamente</button>
+                            </div>
+                        </div>
+                        <p id="documentos-status" role="status"></p>
+                        <div id="documentos-lista" data-perm="funcionarios.ver funcionarios.documentos"></div>
+                    </section>
+                    <dialog id="documento-ampliado" aria-labelledby="documento-titulo" data-perm="funcionarios.ver funcionarios.documentos">
+                        <strong id="documento-titulo"></strong>
+                        <img id="documento-imagem" alt="">
+                        <button type="button" class="btn btn-secondary" id="documento-fechar" autofocus>Fechar</button>
+                    </dialog>
                 </section>
             </div>
         </main>

@@ -71,9 +71,9 @@
         return a;
       } catch { return null; }
     }
-    async function chamar(caminho, { metodo = 'GET', corpo, binario, mime, blob } = {}) {
+    async function chamar(caminho, { metodo = 'GET', corpo, binario, mime, blob, cabecalhos } = {}) {
       const auth = getAuth();
-      const headers = { Authorization: 'Bearer ' + (auth ? auth.token : '') };
+      const headers = { ...cabecalhos, Authorization: 'Bearer ' + (auth ? auth.token : '') };
       let body;
       if (binario) { body = binario; headers['Content-Type'] = mime; } else if (corpo !== undefined) { body = JSON.stringify(corpo); headers['Content-Type'] = 'application/json'; }
       let res;

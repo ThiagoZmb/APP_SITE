@@ -724,6 +724,21 @@ const TABELAS = [
      removida_por VARCHAR(190) NULL,
      UNIQUE KEY uq_epi_foto_chave (entrega_id, chave)
    ) ${OPCOES}`,
+  `CREATE TABLE IF NOT EXISTS web_funcionario_documentos (
+     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+     funcionario_codigo INT NOT NULL,
+     tipo VARCHAR(40) NOT NULL,
+     descricao VARCHAR(120) NULL,
+     mime VARCHAR(30) NOT NULL,
+     dados LONGBLOB NOT NULL,
+     chave VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+     criado_em DATETIME NOT NULL,
+     criado_por VARCHAR(190) NOT NULL,
+     removida_em DATETIME NULL,
+     removida_por VARCHAR(190) NULL,
+     UNIQUE KEY uq_funcionario_documento_chave (funcionario_codigo, chave),
+     KEY ix_funcionario_documento_ativo (funcionario_codigo, removida_em, id)
+   ) ${OPCOES}`,
   // Produtos prontos paramétricos (2026-12-01): modelos cadastrados e a fotografia do item montado em cada documento
   `CREATE TABLE IF NOT EXISTS \`web_pp_modelos\` (
      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -1181,6 +1196,9 @@ async function darAoAdministrador(pool, marcador, permissoes) {
 
 // Semana compartilhada: a permissão começa só no perfil Administrador
 const acrescentarPermissoesTarefasAdmin = pool => darAoAdministrador(pool, 'permissoes_tarefas_admin', ['tarefas_admin.usar']);
+
+// documentos de funcionários começam só no perfil Administrador
+const acrescentarPermissoesFuncionarioDocumentos = pool => darAoAdministrador(pool, 'permissoes_funcionario_documentos', ['funcionarios.documentos', 'funcionarios.documentos_editar']);
 
 // EPIs: ver, registrar e gerir começam só no perfil Administrador (o dono libera para os demais)
 const acrescentarPermissoesEpi = pool => darAoAdministrador(pool, 'permissoes_epi', ['epi.ver', 'epi.registrar', 'epi.gerir']);
@@ -1726,4 +1744,4 @@ const acrescentarPermissoesPedidosAcoes = pool => desdobrarPermissoes(pool, 'per
 const REGRAS_COMPRAS = [{ de: 'estoque.editar', para: ['compras.ver', 'compras.criar'] }];
 const acrescentarPermissoesCompras = pool => desdobrarPermissoes(pool, 'permissoes_compras', REGRAS_COMPRAS);
 
-module.exports = { acrescentarPermissoesMoveisBiblioteca, acrescentarPermissoesAcabamentos, acrescentarPermissoesAmbientes, acrescentarPermissoesKitsCorrer, acrescentarPermissoesProdutosProntos, acrescentarPermissoesEpi, acrescentarPermissoesCompras, acrescentarPermissoesTarefasAdmin, unificarCategoriasAgendas, MARCADOR_CATEGORIAS, desdobrarPermissoes, REGRAS_ENTREGAS_ACOES, REGRAS_PEDIDOS_ACOES, acrescentarPermissoesEntregasAcoes, acrescentarPermissoesPedidosAcoes, acrescentarPermissoesProdutosDependencias, acrescentarPermissoesChecklistEntregas, acrescentarPermissoesAdministrativo, acrescentarPermissoesIndicadores, acrescentarPermissoesEtapas, acrescentarPermissoesPerfisDesenho, semearPerfilSecoes, acrescentarPermissoesChecklist, acrescentarPermissoesPortal, acrescentarPermissoesOrcSituacao, instalarTabelas, acrescentarPermissoesNotas, acrescentarPermissoesComprasNfe,acrescentarPermissoesPesos, acrescentarPermissoesDanfe, acrescentarPermissoesAtendimento, acrescentarPermissoesCorte, acrescentarPermissoesGestao, acrescentarPermissoesTintas, acrescentarPermissoesSituacao, acrescentarPermissoesCadastros, migrarAcessos, garantirAdministrador, acrescentarPermissoesEstoque, acrescentarPermissoesEntregas, acrescentarPermissoesPedOrc, acrescentarPermissoesPrecos, acrescentarPermissoesPrecosGravar, acrescentarPermissoesCancelarExcluir };
+module.exports = { acrescentarPermissoesFuncionarioDocumentos, acrescentarPermissoesMoveisBiblioteca, acrescentarPermissoesAcabamentos, acrescentarPermissoesAmbientes, acrescentarPermissoesKitsCorrer, acrescentarPermissoesProdutosProntos, acrescentarPermissoesEpi, acrescentarPermissoesCompras, acrescentarPermissoesTarefasAdmin, unificarCategoriasAgendas, MARCADOR_CATEGORIAS, desdobrarPermissoes, REGRAS_ENTREGAS_ACOES, REGRAS_PEDIDOS_ACOES, acrescentarPermissoesEntregasAcoes, acrescentarPermissoesPedidosAcoes, acrescentarPermissoesProdutosDependencias, acrescentarPermissoesChecklistEntregas, acrescentarPermissoesAdministrativo, acrescentarPermissoesIndicadores, acrescentarPermissoesEtapas, acrescentarPermissoesPerfisDesenho, semearPerfilSecoes, acrescentarPermissoesChecklist, acrescentarPermissoesPortal, acrescentarPermissoesOrcSituacao, instalarTabelas, acrescentarPermissoesNotas, acrescentarPermissoesComprasNfe,acrescentarPermissoesPesos, acrescentarPermissoesDanfe, acrescentarPermissoesAtendimento, acrescentarPermissoesCorte, acrescentarPermissoesGestao, acrescentarPermissoesTintas, acrescentarPermissoesSituacao, acrescentarPermissoesCadastros, migrarAcessos, garantirAdministrador, acrescentarPermissoesEstoque, acrescentarPermissoesEntregas, acrescentarPermissoesPedOrc, acrescentarPermissoesPrecos, acrescentarPermissoesPrecosGravar, acrescentarPermissoesCancelarExcluir };

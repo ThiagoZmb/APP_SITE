@@ -61,6 +61,8 @@ const CATALOGO = [
   { codigo: 'entregas.checklist', nome: 'Imprimir o checklist externo da entrega (PDF para conferência e assinatura do cliente); editar os campos também exige Programar entregas', area: 'Entregas' },
   { codigo: 'fornecedores.ver', nome: 'Ver fornecedores', area: 'Cadastros' },
   { codigo: 'fornecedores.editar', nome: 'Cadastrar e editar fornecedores', area: 'Cadastros' },
+  { codigo: 'funcionarios.documentos', nome: 'Ver fotos de documentos de funcionários', area: 'Cadastros' },
+  { codigo: 'funcionarios.documentos_editar', nome: 'Enviar e remover fotos de documentos de funcionários', area: 'Cadastros' },
   { codigo: 'funcionarios.ver', nome: 'Ver funcionários (dados pessoais; salário e encargos também exigem Valores financeiros)', area: 'Cadastros' },
   { codigo: 'funcionarios.editar', nome: 'Cadastrar e editar funcionários (salário e encargos também exigem Valores financeiros)', area: 'Cadastros' },
   { codigo: 'tintas.ver', nome: 'Ver tintas (o valor também exige Valores financeiros)', area: 'Cadastros' },
@@ -155,6 +157,8 @@ const DESCRICOES = {
   'entregas.checklist': 'Abre o PDF do checklist externo da entrega (automático, editado ou em branco).',
   'fornecedores.ver': 'Lista e abre fornecedores.',
   'fornecedores.editar': 'Cadastra e edita fornecedores.',
+  'funcionarios.documentos': 'Lista e abre as fotos de documentos de funcionários. Exige Ver funcionários.',
+  'funcionarios.documentos_editar': 'Envia e oculta fotos de documentos de funcionários. Exige Ver funcionários.',
   'funcionarios.ver': 'Lista e abre funcionários (salário só com Valores financeiros).',
   'funcionarios.editar': 'Cadastra e edita funcionários.',
   'tintas.ver': 'Lista as tintas.',
@@ -210,7 +214,7 @@ const TODAS = CATALOGO.map(p => p.codigo);
 
 const PERFIS_INICIAIS = [
   { nome: 'Administrador', descricao: 'Acesso total, inclusive usuários e permissões', permissoes: TODAS.filter(c => c !== 'atendimento.modo') },
-  { nome: 'Interno completo', descricao: 'Tudo, menos administrar usuários', permissoes: TODAS.filter(c => c !== 'acabamentos.gerir' && c !== 'ambientes.gerir' && c !== 'kits_correr.gerir' && c !== 'moveis_biblioteca.gerir' && c !== 'admin.usuarios' && c !== 'pedidos.criar' && c !== 'pedidos.cancelar' && c !== 'pedidos.situacao' && c !== 'pedidos.data_pronto' && c !== 'pedidos.excluir' &&c !== 'precos.editar' && c !== 'precos.gravar' && c !== 'entregas.baixar' && c !== 'funcionarios.ver' && c !== 'funcionarios.editar' && c !== 'gestao.ver' && c !== 'gestao.editar' && c !== 'corte.parametros' && c !== 'danfe.enviar' && c !== 'danfe.vincular' && c !== 'portal.gerir' && c !== 'etapas.finalizar' && c !== 'etapas.gerir' && c !== 'indicadores.ver' && c !== 'produtos.dependencias' && c !== 'tarefas_admin.usar' && c !== 'produtos_prontos.gerir' && !c.startsWith('epi.')) },
+  { nome: 'Interno completo', descricao: 'Tudo, menos administrar usuários', permissoes: TODAS.filter(c => c !== 'acabamentos.gerir' && c !== 'ambientes.gerir' && c !== 'kits_correr.gerir' && c !== 'moveis_biblioteca.gerir' && c !== 'admin.usuarios' && c !== 'pedidos.criar' && c !== 'pedidos.cancelar' && c !== 'pedidos.situacao' && c !== 'pedidos.data_pronto' && c !== 'pedidos.excluir' &&c !== 'precos.editar' && c !== 'precos.gravar' && c !== 'entregas.baixar' && c !== 'funcionarios.ver' && c !== 'funcionarios.editar' && !c.startsWith('funcionarios.documentos') && c !== 'gestao.ver' && c !== 'gestao.editar' && c !== 'corte.parametros' && c !== 'danfe.enviar' && c !== 'danfe.vincular' && c !== 'portal.gerir' && c !== 'etapas.finalizar' && c !== 'etapas.gerir' && c !== 'indicadores.ver' && c !== 'produtos.dependencias' && c !== 'tarefas_admin.usar' && c !== 'produtos_prontos.gerir' && !c.startsWith('epi.')) },
   { nome: 'Vendedor', descricao: 'Pedidos, orçamentos e clientes, com valores',
     permissoes: ['paineis.ver', 'pedidos.ver', 'pedidos.pdf', 'orcamentos.criar', 'orcamentos.salvar', 'pedidos.desconto', 'clientes.ver', 'clientes.editar', 'valores.ver', 'atendimento.modo'] },
   { nome: 'Estoquista', descricao: 'Estoque sem valores financeiros', permissoes: ['estoque.ver', 'estoque.movimentar'] },

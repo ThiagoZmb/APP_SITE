@@ -146,6 +146,7 @@ async function abrirFuncionario(detalhe, salarioMinimo = 1621) {
   const win = { document: doc, setTimeout: (f) => 0, clearTimeout() {}, URLSearchParams,
     localStorage: { getItem: () => JSON.stringify({ token: 't', user: { nome: 'x' }, exp: Date.now() + 1e6 }), removeItem() {} },
     Acesso: { pode: () => true },
+    FuncionarioDocumentos: { iniciar: () => ({ selecionar() {} }) },
     fetch: async url => resposta(url.includes('/funcionarios/cargos') ? { cargos: [] } : url.endsWith('/funcionarios/' + detalhe.codigo) ? { funcionario: detalhe, salarioMinimo }
       : { funcionarios: [{ codigo: detalhe.codigo, nome: detalhe.nome, cargo: 'X', situacao: 'Ativo', telefone: '', admissao: '2024-01-01' }], custoTotal: 1, salarioMinimo }) };
   P.iniciar(win);
@@ -176,7 +177,7 @@ test('funcionários (tela): abrir quem NÃO recebe insalubridade (0, "0", "0.0",
 
 test('funcionários (tela): o ?v= do funcionarios.js mudou junto com a lógica (senão o navegador usa o JS antigo em cache)', () => {
   const f = fs.readFileSync(path.join(__dirname, '..', 'funcionarios.html'), 'utf8');
-  assert.match(f, /funcionarios\.js\?v=202611191400/);
+  assert.match(f, /funcionarios\.js\?v=202612141200/);
 });
 
 test('funcionários (tela): sem salário mínimo cadastrado, quem recebe insalubridade fica com pendência visível (campo vazio, aviso, custo parcial)', async () => {

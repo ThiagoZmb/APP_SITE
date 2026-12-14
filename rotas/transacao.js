@@ -9,7 +9,7 @@ const TENTATIVAS = 3;
 
 // Roda `trabalho(conn)` numa transação; ErroUsuario vira a resposta com a mensagem, outros erros viram 500.
 // Em deadlock (por exemplo, o VB gravando ao mesmo tempo) a transação é refeita do zero, até 3 vezes.
-async function emTransacao(pool, res, rotaNome, trabalho) {
+async function emTransacao(pool, res, rotaNome, trabalho, { logDetalhe = true } = {}) {
   for (let tentativa = 1; ; tentativa++) {
     let conn;
     try {
@@ -22,7 +22,7 @@ async function emTransacao(pool, res, rotaNome, trabalho) {
       if (conn) await conn.rollback().catch(() => {});
       if (ehConcorrencia(err) && tentativa < TENTATIVAS) continue;
       if (err instanceof ErroUsuario) res.status(err.status).json({ error: err.message, ...(err.extra || {}) });
-      else { console.error(`Erro ${rotaNome}:`, err.message); if (!res.headersSent) res.status(500).json({ error: 'Erro de servidor' }); }
+      else { console.error(`Erro ${rotaNome}:`, logDetalhe ? err.message : 'Falha na transação'); if (!res.headersSent) res.status(500).json({ error: 'Erro de servidor' }); }
       return undefined;
     } finally {
       if (conn) conn.release();

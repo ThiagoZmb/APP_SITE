@@ -83,6 +83,8 @@
     const toast = C.criarToast(doc, win);
     const pode = p => !!(win.Acesso && win.Acesso.pode(p));
     const comValores = () => pode('valores.ver');
+    const documentos = win.FuncionarioDocumentos.iniciar(win, chamar, pode);
+    let selecao = 0;
 
     async function carregar() {
       const q = new win.URLSearchParams();
@@ -143,13 +145,19 @@
       $('erro-form').textContent = '';
       ajustarDemissao();
       travarForm();
+      documentos.selecionar(f?.codigo);
       desenharLista();
     }
     async function abrir(codigo) {
+      const pedido = ++selecao;
+      documentos.selecionar(null);
+      $('form').hidden = true;
+      $('vazio-painel').hidden = false;
       try { const d = await chamar('/funcionarios/' + encodeURIComponent(codigo));
+        if (pedido !== selecao) return;
         if ('salarioMinimo' in d) estado.salarioMinimo = typeof d.salarioMinimo === 'number' ? d.salarioMinimo : null;
         mostrarForm(d.funcionario); }
-      catch (err) { toast(err.message, 'erro'); }
+      catch (err) { if (pedido === selecao) toast(err.message, 'erro'); }
     }
     function lerForm() {
       const f = {};
@@ -165,13 +173,14 @@
       const erros = validarForm(f, { comValores: cv });
       $('erro-form').textContent = erros.join(' ');
       if (erros.length) return;
+      const pedido = selecao;
       estado.ocupado = true; $('btn-salvar').disabled = true;
       try {
         const r = await chamar('/funcionarios/salvar', { metodo: 'POST', corpo: corpoSalvar(f, estado.atual ? estado.atual.codigo : null, { comValores: cv, salarioMinimo: estado.salarioMinimo }) });
         toast(r.criado ? 'Funcionário cadastrado.' : 'Funcionário atualizado.', 'ok');
         await carregar();
-        await abrir(r.codigo);
-      } catch (err) { $('erro-form').textContent = err.message; }
+        if (pedido === selecao) await abrir(r.codigo);
+      } catch (err) { if (pedido === selecao) $('erro-form').textContent = err.message; }
       finally { estado.ocupado = false; $('btn-salvar').disabled = false; }
     }
 
@@ -200,7 +209,7 @@
       estado.temporizador = win.setTimeout(carregar, 250);
     });
     $('filtro-situacao').addEventListener('change', ev => { estado.situacao = ev.target.value; carregar(); });
-    $('btn-novo').addEventListener('click', () => mostrarForm(null));
+    $('btn-novo').addEventListener('click', () => { selecao++; mostrarForm(null); });
     $('form').addEventListener('submit', salvar);
     $('btn-cep').addEventListener('click', buscarCep);
     $(ID('cep')).addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); buscarCep(); } });
@@ -208,7 +217,7 @@
     $(ID('salarioBase')).addEventListener('input', recalcular);
     $(ID('insalubridade')).addEventListener('change', recalcular);
     for (const [k] of DINHEIRO) $(ID(k)).addEventListener('input', recalcular);
-    $('btn-cancelar').addEventListener('click', () => { estado.atual = null; $('form').hidden = true; $('vazio-painel').hidden = false; desenharLista(); });
+    $('btn-cancelar').addEventListener('click', () => { selecao++; documentos.selecionar(null); estado.atual = null; $('form').hidden = true; $('vazio-painel').hidden = false; desenharLista(); });
     // Cargo: o <datalist> do navegador só mostra as opções que casam com o texto já escrito. Ao focar/clicar no campo (ou na seta) com texto,
     // guarda o texto e esvazia o campo para a lista mostrar TODAS as opções; ao digitar, filtra normal; sem escolher nada, o texto volta ao sair.
     const cargo = $(ID('cargo'));

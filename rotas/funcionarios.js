@@ -3,6 +3,7 @@
 // esses campos e, ao salvar, mantém os valores que já estão gravados. A coluna SENHA do VB nunca sai nem é alterada por aqui (novo funcionário
 // entra com SENHA vazia, como o VB sem senha digitada); DARF também não é tocado. NIVEL recebe o cargo, como o VB.
 // Não há exclusão pela web: o funcionário sai de uso pela situação (Inativo ou Demitido).
+const { registrarFuncionarioDocumentos } = require('./funcionario_documentos');
 const { emTransacao, ErroUsuario, agoraLocal, hojeLocal } = require('./transacao');
 const { semValores, podeVerValores, preservarValores } = require('../seguranca/valores');
 const { validarFuncionario, SITUACOES_FUNCIONARIO, DINHEIRO_FUNCIONARIO, CAMPOS_DINHEIRO_FUNCIONARIO, calcularEncargos, custoTotalFuncionario, insalubridadePendente, salarioMinimoValido } = require('../calculo/cadastros');
@@ -31,6 +32,7 @@ function completo(r) {
 }
 
 function registrarFuncionarios({ rota, pool }) {
+  registrarFuncionarioDocumentos({ rota, pool });
   const auditar = (conn, req, acao, alvo, detalhe) => conn.execute('INSERT INTO web_auditoria (quando, quem, acao, alvo, detalhe) VALUES (?, ?, ?, ?, ?)',
     [agoraLocal(), req.acesso?.nome || '', acao, alvo, JSON.stringify(detalhe)]);
   const codigoDe = req => { const n = Number(req.params.codigo); return Number.isInteger(n) && n > 0 ? n : null; };
