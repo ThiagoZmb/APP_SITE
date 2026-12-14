@@ -47,6 +47,11 @@
   // depois de recarregar: só continuam selecionados os pedidos que ainda estão na tela (o resto saiu do mês/filtro); ordem da tela
   const manterVisiveis = (marcados, ordem) => ordem.filter(n => marcados.has(n));
 
+  // Arraste: puxar a alça de um SELECIONADO leva todos os selecionados (ordem da tela); a de um não selecionado leva só ele
+  const numerosDoArraste = (marcados, ordem, arrastado) => (marcados && marcados.has(String(arrastado)) ? manterVisiveis(marcados, ordem) : [String(arrastado)]);
+  // dos números do grupo, os que de fato mudam de data ao soltar em `dia` (os que já estão nele não são enviados)
+  const faltamMover = (numeros, pedidos, dia) => (dia ? numeros.filter(n => String((pedidos.get(n) || {}).prontoEm || '').slice(0, 10) !== dia) : []);
+
   const textoSelecionados = n => (n === 1 ? '1 selecionado' : `${n} selecionados`);
 
   // Corpo do POST /situacao a partir da escolha de EscolhaDataEntrega ('hoje' | 'manter' | 'pronto' | 'data:AAAA-MM-DD'); só Entregue/Retirado levam data
@@ -154,5 +159,5 @@
     return r;
   }
 
-  return { perguntarData, perguntarSituacao, rodarLote, SITUACOES_LOTE, MAX_FALHAS_VISIVEIS, numerosNaOrdem, intervalo, aplicarSelecao, manterVisiveis, textoSelecionados, corpoSituacao, motivoErro, executarLote, resumoLote, numerosAlterados, htmlResumo, htmlBarra };
+  return { perguntarData, perguntarSituacao, rodarLote, SITUACOES_LOTE, MAX_FALHAS_VISIVEIS, numerosNaOrdem, intervalo, aplicarSelecao, manterVisiveis, numerosDoArraste, faltamMover, textoSelecionados, corpoSituacao, motivoErro, executarLote, resumoLote, numerosAlterados, htmlResumo, htmlBarra };
 });

@@ -165,7 +165,8 @@
     $('cal-busca-prox').addEventListener('click', () => irParaAchado(1));
 
     async function carregar() {
-      if (estado.achadosSrv) return executarBusca(false);   // pesquisa ativa: recarregar (situação, menu) refaz a pesquisa
+      // pesquisa ativa: recarregar (situação, menu, arraste) refaz a pesquisa; o mês guardado pode ter ficado velho, então limpar a pesquisa busca de novo
+      if (estado.achadosSrv) { estado.dadosMes = null; return executarBusca(false); }
       const minha = ++estado.consulta;
       try { win.history.replaceState(null, '', K.urlMes(estado.mes, estado.situacao, estado.visao)); } catch { /* sem history: a tela segue */ }
       $('cal-corpo').setAttribute('aria-busy', 'true');
@@ -227,12 +228,14 @@
       let r;
       try {
         r = await L.rodarLote(numeros, chamarUm, { descricao, nomes, painel: resumoLote, esc: K.esc });
-      } finally { estado.emLote = false; }
-      estado.sel = { marcados: new Set(r.numerosFalha), ancora: '' };   // os que falharam continuam selecionados, para tentar de novo
-      toast(r.titulo, r.todosOk ? 'info' : 'erro');
-      await carregar();   // recarrega o mês (ou a pesquisa) mantendo filtros; o pedido pode ter mudado de dia
-      $('cal-corpo').removeAttribute('aria-busy');
-      aposDesenho();
+        estado.sel = { marcados: new Set(r.numerosFalha), ancora: '' };   // os que falharam continuam selecionados, para tentar de novo
+        toast(r.titulo, r.todosOk ? 'info' : 'erro');
+        await carregar();   // recarrega o mês (ou a pesquisa) mantendo filtros; o pedido pode ter mudado de dia
+      } finally {   // só libera depois de recarregar: antes disso a tela ainda mostra as datas antigas
+        estado.emLote = false;
+        $('cal-corpo').removeAttribute('aria-busy');
+        aposDesenho();
+      }
       return r;
     }
 
@@ -278,12 +281,20 @@
     if (arrastar && win.AgendaComum) {
       const movedor = K.criarMovedor({ chamar, toast, recarregar: carregar });
       const pedidoDe = li => estado.pedidos.get(String(li.dataset.numero));
+      // a seleção só vale onde há caixas (a Lista, #cal-folha); na grade e no celular o arraste é sempre de um pedido
+      const grupoDe = li => (li.closest('#cal-folha') ? L.numerosDoArraste(estado.sel.marcados, ordemTela(), li.dataset.numero) : [String(li.dataset.numero)]);
       arraste = win.AgendaComum.criarUi(doc, win).ligarArraste({
         raiz: $('cal-corpo'), seletorAlca: '.cal-alca', seletorAlvo: '[data-soltar]',
-        textoDe: li => { const p = pedidoDe(li); return p ? `Pedido ${p.numero} · ${p.cliente || '—'}` : ''; },
+        textoDe: li => { const p = pedidoDe(li), n = grupoDe(li).length; return n > 1 ? `${n} pedidos selecionados` : p ? `Pedido ${p.numero} · ${p.cliente || '—'}` : ''; },
         podeArrastar: li => !estado.emLote && !movedor.ocupado() && K.podeArrastarPedido(pedidoDe(li)),
         aoNegar: () => toast('Aguarde a alteração anterior terminar.', 'info'),
-        aoSoltar: (li, alvo) => { movedor.mover(pedidoDe(li), alvo.dataset.soltar); }
+        aoSoltar: (li, alvo) => {
+          const dia = alvo.dataset.soltar, grupo = grupoDe(li);
+          if (estado.emLote) { toast('Aguarde a alteração anterior terminar.', 'info'); return; }   // lote começado pelo teclado durante o gesto
+          if (grupo.length === 1) { movedor.mover(pedidoDe(li), dia); return; }
+          const numeros = L.faltamMover(grupo, estado.pedidos, dia);   // vários: o mesmo caminho do lote (um por vez, com resumo das falhas)
+          if (numeros.length) executarAcao(`data de pronto ${K.dataBR(dia)}`, numeros, n => chamar(`/ped_orc/Pedido/${encodeURIComponent(n)}/data_pronto`, { metodo: 'POST', corpo: { dataPronto: dia } }));
+        }
       });
       // no toque, segurar a alça não pode abrir o menu do botão direito no meio do arraste
       $('cal-corpo').addEventListener('contextmenu', ev => { if (arraste.ativo()) { ev.preventDefault(); ev.stopPropagation(); } });

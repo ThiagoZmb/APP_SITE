@@ -147,3 +147,18 @@ test('calendario.html: carrega o lote antes do calendario.js, tem a barra e o re
   assert.ok(!js.includes('/lote'));   // nenhuma rota nova
   assert.ok(js.includes("pode('pedidos.data_pronto')") && js.includes("pode('pedidos.situacao')"));
 });
+
+test('arraste em grupo: alça de um selecionado leva todos os selecionados (ordem da tela); de um não selecionado leva só ele', () => {
+  const ordem = ['1', '2', '3', '4'];
+  const marcados = new Set(['4', '2', '9']); // 9 saiu da tela
+  assert.deepEqual(L.numerosDoArraste(marcados, ordem, 4), ['2', '4']);
+  assert.deepEqual(L.numerosDoArraste(marcados, ordem, '3'), ['3']);
+  assert.deepEqual(L.numerosDoArraste(new Set(), ordem, '3'), ['3']);
+  assert.deepEqual(L.numerosDoArraste(null, ordem, '3'), ['3']);
+});
+
+test('arraste em grupo: quem já está no dia de destino não é enviado; dia vazio não envia ninguém', () => {
+  const pedidos = new Map([['1', { prontoEm: '2026-12-17' }], ['2', { prontoEm: '2026-12-16 00:00:00' }], ['3', { prontoEm: '' }]]);
+  assert.deepEqual(L.faltamMover(['1', '2', '3'], pedidos, '2026-12-16'), ['1', '3']);
+  assert.deepEqual(L.faltamMover(['1', '2'], pedidos, ''), []);
+});
