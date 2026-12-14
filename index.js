@@ -520,6 +520,19 @@ registro.rota('get', '/clientes/lista', [{ algum: ['clientes.ver', 'pedidos.ver'
   }
 });
 
+// observações do cadastro, para a janela que abre em orcamentos.html ao escolher o cliente
+registro.rota('get', '/clientes/observacao/:codigo', [{ algum: ['clientes.ver', 'orcamentos.criar'] }], async (req, res) => {
+  try {
+    const [r] = await pool.execute('SELECT OBSERVACAO, ESTADO FROM cadastro_clientes WHERE CODIGO = ? LIMIT 1', [req.params.codigo]);
+    if (!r.length) return res.status(404).json({ error: 'Cliente não encontrado' });
+    if (foraDosEstados(req, res, r[0].ESTADO)) return;
+    res.json({ observacao: String(r[0].OBSERVACAO ?? '').trim() });
+  } catch (err) {
+    console.error('Erro /clientes/observacao:', err.message);
+    res.status(500).json({ error: 'Erro de servidor' });
+  }
+});
+
 // ================= RANKINGS DOS ÚLTIMOS 12 MESES (só pedidos) =================
 // filtro comum: pedidos dos últimos 12 meses, nos estados do usuário; opcional por cliente
 function filtroPedidos12m(req) {

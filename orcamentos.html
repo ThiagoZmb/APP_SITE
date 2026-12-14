@@ -222,6 +222,12 @@
         .correr-modo.pendente { background: var(--warning-bg); border-color: var(--warning-borda); color: var(--warning-fg); }
         .correr-modo:empty { display: none; }
         html body #sel-cliente { background-color: var(--bg) !important; border: 2px solid var(--primary-borda) !important; min-height: 40px !important; font-size: 15px !important; font-weight: 700 !important; color: var(--text-dark) !important; box-shadow: 0 2px 8px -3px rgba(40, 140, 70, .45) !important; }
+        #obs-cliente { margin: auto; width: min(92vw, 560px); max-height: 80vh; padding: 20px; overflow: auto; color: var(--text-dark); background: var(--white); border: 2px solid var(--primary-borda); border-radius: var(--radius); }
+        #obs-cliente::backdrop { background: color-mix(in srgb, var(--bg) 70%, transparent); }
+        #obs-cliente h2 { font-size: 18px; margin: 0 0 4px; }
+        #obs-cliente-nome { color: var(--text-mid); margin: 0 0 14px; }
+        #obs-cliente-texto { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; margin: 0 0 18px; }
+        #obs-cliente-ok { display: block; margin-left: auto; }
         html body #sel-cliente:focus { border-color: var(--primary-color) !important; box-shadow: 0 0 0 3px var(--primary-ring) !important; }
         html body label[for="sel-cliente"] { font-size: 14px !important; font-weight: 700 !important; color: var(--text-dark) !important; }
         /* Título do cartão: "1 Cliente" + tipo à esquerda, número do documento à direita (no fluxo, sem position:absolute). */
@@ -1312,6 +1318,12 @@
         </div>
         <div id="es-salvos" class="mvs-fundo" hidden></div>
     </div>
+    <dialog id="obs-cliente" aria-labelledby="obs-cliente-titulo">
+        <h2 id="obs-cliente-titulo">Observações do cliente</h2>
+        <p id="obs-cliente-nome"></p>
+        <p id="obs-cliente-texto"></p>
+        <button type="button" class="btn btn-primary" id="obs-cliente-ok" autofocus>OK</button>
+    </dialog>
     <script src="js/situacoes.js?v=202612051000"></script>
     <script src="js/importar_itens.js?v=202610261800"></script>
     <script src="js/desenhos.js?v=202610272200"></script>
@@ -1340,6 +1352,7 @@
     <script src="js/apresentacao3d.js?v=202612140000"></script>
     <script src="js/alteracao_valor.js?v=202611041200"></script>
     <script src="js/virar_pedido.js?v=202611231000"></script>
+    <script src="js/obs_cliente.js?v=202612141600"></script>
     <script src="js/impressao_pdf.js?v=202611231000"></script>
     <script src="js/peso_tela.js?v=202610290900"></script>
     <script src="js/regras_tela.js?v=202612021900"></script>
@@ -5184,6 +5197,7 @@
         document.addEventListener('DOMContentLoaded', () => { if (!$s('ped-data').value) $s('ped-data').value = hojeISO(); }); // documento novo nasce com a data de hoje
         document.addEventListener('DOMContentLoaded', configurarTipo); // layout.js (defer) já definiu o Acesso
         document.getElementById('desconto').addEventListener('input', atualizarTotais);
+        ObsCliente.iniciar(window, codigo => fetchAutenticado(`${API_BASE}/clientes/observacao/${encodeURIComponent(codigo)}`));
         document.getElementById('sel-cliente').addEventListener('change', () => {
             descontoJaAplicado = false; // recém selecionado: reavalia após o 1º cálculo
             atualizarTravaDesconto();
