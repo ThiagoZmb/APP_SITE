@@ -729,6 +729,7 @@ const TABELAS = [
      funcionario_codigo INT NOT NULL,
      tipo VARCHAR(40) NOT NULL,
      descricao VARCHAR(120) NULL,
+     data_documento DATE NULL,
      mime VARCHAR(30) NOT NULL,
      dados LONGBLOB NOT NULL,
      chave VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
@@ -847,6 +848,9 @@ const TABELAS = [
 async function instalarTabelas(pool) {
   for (const sql of TABELAS) await pool.execute(sql);
   // web_pesos criada antes de origem/confianca (de onde veio o peso): acrescenta as colunas na tabela da web (nunca em tabela do VB)
+  const [[fd]] = await pool.execute(
+    "SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'web_funcionario_documentos' AND COLUMN_NAME = 'data_documento'");
+  if (!Number(fd?.n)) await pool.execute('ALTER TABLE web_funcionario_documentos ADD COLUMN data_documento DATE NULL AFTER descricao');
   const [[po] = []] = await pool.execute(
     "SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'web_pesos' AND COLUMN_NAME = 'origem'");
   if (!Number(po?.n)) await pool.execute("ALTER TABLE web_pesos ADD COLUMN origem VARCHAR(30) NOT NULL DEFAULT 'manual' AFTER valor");

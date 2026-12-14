@@ -39,9 +39,9 @@ test('documentos: validação, isolamento, idempotência, limite e remoção aud
     if (sql.includes('web_auditoria')) { auditoria.push(p); return [{}]; }
     assert.match(sql, /web_funcionario_documentos/);
     if (sql.startsWith('INSERT')) {
-      const [funcionario_codigo, tipo, descricao, mime, dados, chave, criado_em, criado_por] = p;
+      const [funcionario_codigo, tipo, descricao, data_documento, mime, dados, chave, criado_em, criado_por] = p;
       const id = fotos.length + 1;
-      fotos.push({ id, funcionario_codigo, tipo, descricao, mime, dados, chave, criado_em, criado_por });
+      fotos.push({ id, funcionario_codigo, tipo, descricao, data_documento, mime, dados, chave, criado_em, criado_por });
       return [{ insertId: id }];
     }
     if (sql.includes('chave = ?')) return [fotos.filter(f => f.funcionario_codigo === p[0] && f.chave === p[1])];
@@ -57,7 +57,7 @@ test('documentos: validação, isolamento, idempotência, limite e remoção aud
     }
     assert.doesNotMatch(sql, /\bdados\b|SELECT \*/);
     return [fotos.filter(f => f.funcionario_codigo === p[0] && !f.removida_em)
-      .map(({ id, tipo, descricao, criado_em, criado_por }) => ({ id, tipo, descricao, criado_em, criado_por }))];
+      .map(({ id, tipo, descricao, data_documento, criado_em, criado_por }) => ({ id, tipo, descricao, data_documento, criado_em, criado_por }))];
   };
   t.mock.method(pool, 'execute', execute);
   t.mock.method(pool, 'getConnection', async () => ({
@@ -69,7 +69,7 @@ test('documentos: validação, isolamento, idempotência, limite e remoção aud
   const chamar = (path = BASE, method = 'GET', body, meta = {}, mime = 'image/jpeg') => fetch(servidor.url + path, {
     method, body, headers: { Authorization: 'Bearer ' + token, ...(body && {
       'Content-Type': mime,
-      'X-Documento': encodeURIComponent(JSON.stringify({ tipo: 'RG', descricao: 'informação privada', chave: 'chave-teste-1', ...meta }))
+      'X-Documento': encodeURIComponent(JSON.stringify({ tipo: 'RG', descricao: 'informação privada', data: '1996-02-29', chave: 'chave-teste-1', ...meta }))
     }) }
   });
   const enviar = (meta, body = JPEG, path = BASE, mime) => chamar(path, 'PUT', body, meta, mime);
@@ -82,6 +82,7 @@ test('documentos: validação, isolamento, idempotência, limite e remoção aud
   permissoes = EDITAR;
   assert.equal((await enviar({ tipo: 'Inválido' })).status, 400);
   assert.equal((await enviar({ descricao: 'x'.repeat(121) })).status, 400);
+  for (const data of ['2021-02-29', '29/02/2020', 20200229]) assert.equal((await enviar({ data })).status, 400);
   assert.equal((await enviar({}, Buffer.from('texto'))).status, 400);
   assert.equal((await enviar({}, JPEG, BASE, 'image/png')).status, 400);
   assert.equal((await enviar({}, Buffer.alloc(1024 * 1024 + 1))).status, 413);
@@ -96,6 +97,7 @@ test('documentos: validação, isolamento, idempotência, limite e remoção aud
   const { documentos } = await lista.json();
   assert.equal(documentos[0].tipo, 'RG');
   assert.equal(documentos[0].criado_por, 'Ana');
+  assert.equal(documentos[0].data_documento, '1996-02-29');
   assert.equal(documentos[0].dados, undefined);
   const imagem = await chamar(BASE + '/1');
   assert.equal(imagem.headers.get('cache-control'), 'no-store');

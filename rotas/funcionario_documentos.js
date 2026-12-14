@@ -2,6 +2,7 @@ const express = require('express');
 const { emTransacao, ErroUsuario, agoraLocal } = require('./transacao');
 const { validarAnexo } = require('../calculo/entregas');
 const { chaveValida } = require('../calculo/epis');
+const { dataValida } = require('../calculo/notas_fiscais');
 
 const TIPOS = ['RG', 'CPF', 'CNH', 'Carteira de trabalho', 'Comprovante de residência', 'Título de eleitor',
   'Certidão', 'Exame (ASO)', 'Contrato', 'Outro'];
@@ -23,9 +24,9 @@ function lerImagem(req, res, next) {
 
 function lerMetadados(req) {
   try {
-    const { tipo, descricao = '', chave } = JSON.parse(decodeURIComponent(req.get('X-Documento') || ''));
-    if (TIPOS.includes(tipo) && typeof descricao === 'string' && descricao.length <= 120 && chaveValida(chave)) {
-      return { tipo, descricao: descricao.trim() || null, chave };
+    const { tipo, descricao = '', data = '', chave } = JSON.parse(decodeURIComponent(req.get('X-Documento') || ''));
+    if (TIPOS.includes(tipo) && typeof descricao === 'string' && descricao.length <= 120 && chaveValida(chave) && (data === '' || (typeof data === 'string' && dataValida(data)))) {
+      return { tipo, descricao: descricao.trim() || null, data: data || null, chave };
     }
   } catch { /* metadados inválidos */ }
   return null;
@@ -55,7 +56,7 @@ function registrarFuncionarioDocumentos({ rota, pool }) {
 
   ler(BASE, async (req, res, codigo) => {
     const [documentos] = await pool.execute(
-      'SELECT id, tipo, descricao, criado_em, criado_por FROM web_funcionario_documentos WHERE funcionario_codigo = ? AND removida_em IS NULL ORDER BY id DESC',
+      'SELECT id, tipo, descricao, data_documento, criado_em, criado_por FROM web_funcionario_documentos WHERE funcionario_codigo = ? AND removida_em IS NULL ORDER BY id DESC',
       [codigo]);
     res.json({ documentos });
   });
@@ -73,7 +74,7 @@ function registrarFuncionarioDocumentos({ rota, pool }) {
     const codigo = idDe(req.params.codigo);
     if (!codigo) return res.status(404).json({ error: 'Funcionário não encontrado.' });
     const meta = lerMetadados(req);
-    if (!meta) return res.status(400).json({ error: 'Tipo, descrição ou chave de envio inválidos.' });
+    if (!meta) return res.status(400).json({ error: 'Tipo, descrição, data ou chave de envio inválidos.' });
     const mime = req.get('Content-Type');
     const validacao = validarAnexo(req.body, mime);
     if (!validacao.ok) return res.status(400).json({ error: validacao.motivo });
@@ -86,8 +87,8 @@ function registrarFuncionarioDocumentos({ rota, pool }) {
         'SELECT COUNT(*) AS qtd FROM web_funcionario_documentos WHERE funcionario_codigo = ? AND removida_em IS NULL', [codigo]);
       if (Number(qtd) >= LIMITE) throw new ErroUsuario(409, 'Este funcionário já tem 40 fotos ativas.');
       const [ins] = await conn.execute(
-        'INSERT INTO web_funcionario_documentos (funcionario_codigo, tipo, descricao, mime, dados, chave, criado_em, criado_por) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [codigo, meta.tipo, meta.descricao, mime, req.body, meta.chave, agoraLocal(), req.acesso.nome]);
+        'INSERT INTO web_funcionario_documentos (funcionario_codigo, tipo, descricao, data_documento, mime, dados, chave, criado_em, criado_por) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [codigo, meta.tipo, meta.descricao, meta.data, mime, req.body, meta.chave, agoraLocal(), req.acesso.nome]);
       await auditar(conn, req, 'funcionario_documento_enviado', codigo, ins.insertId, meta.tipo);
       return { id: ins.insertId };
     }, { logDetalhe: false });

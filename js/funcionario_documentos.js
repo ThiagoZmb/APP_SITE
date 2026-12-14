@@ -53,7 +53,8 @@
           const titulo = doc.createElement('strong');
           titulo.textContent = f.tipo;
           const detalhes = doc.createElement('p');
-          detalhes.textContent = [raiz.EntregasComum.dataHoraBR(f.criado_em), f.criado_por, f.descricao].filter(Boolean).join(' · ');
+          detalhes.textContent = [f.data_documento && 'Documento de ' + String(f.data_documento).slice(0, 10).split('-').reverse().join('/'),
+            'Enviado em ' + raiz.EntregasComum.dataHoraBR(f.criado_em), f.criado_por, f.descricao].filter(Boolean).join(' · ');
           const acoes = doc.createElement('div');
           acoes.className = 'documento-acoes';
           const ampliar = botao('Ampliar', () => {
@@ -107,7 +108,7 @@
       limparLista();
       secao.hidden = !codigo || !pode('funcionarios.ver') ||
         !(pode('funcionarios.documentos') || pode('funcionarios.documentos_editar'));
-      arquivo.value = camera.value = $('documentos-descricao').value = '';
+      arquivo.value = camera.value = $('documentos-descricao').value = $('documentos-data').value = '';
       $('documentos-tipo').selectedIndex = 0;
       status.textContent = '';
       tentar.hidden = true;
@@ -159,8 +160,9 @@
       if (!atual || atual !== sessaoEscolha || atual.enviando || !ev.target.files.length) return;
       const tipo = $('documentos-tipo').value;
       const descricao = $('documentos-descricao').value;
+      const data = $('documentos-data').value;
       atual.pendentes = Array.from(ev.target.files, arquivo => ({
-        arquivo, meta: { tipo, descricao, chave: raiz.CameraCaptura.novaChave(win) }
+        arquivo, meta: { tipo, descricao, data, chave: raiz.CameraCaptura.novaChave(win) }
       }));
       ev.target.value = '';
       enviar(atual);

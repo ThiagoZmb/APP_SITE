@@ -75,4 +75,4 @@ function validarCancelamento(b = {}) {
   return { erros, motivo };
 }
 
-module.exports = { TIPOS_NOTA, chaveValida, normalizarNumero, validarNota, validarCancelamento };
+module.exports = { TIPOS_NOTA, chaveValida, normalizarNumero, validarNota, validarCancelamento, dataValida };
