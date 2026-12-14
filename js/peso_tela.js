@@ -47,12 +47,13 @@
   // Resposta do servidor → um resultado por item da lista da tela { kg, parcial, pendencias, motivo }.
   // Item 🔒 sai sem peso (motivo) e, se for porta, deixa o total parcial.
   function resultadosDaLista(itens, indices, resposta) {
-    const saida = (itens || []).map(it => ({ kg: null, parcial: false, pendencias: null, motivo: it && it.travado ? 'item bloqueado (só o VB edita)' : '' }));
+    const saida = (itens || []).map(it => ({ kg: null, kgUnit: null, parcial: false, pendencias: null, motivo: it && it.travado ? 'item bloqueado (só o VB edita)' : '' }));
     const rs = resposta && Array.isArray(resposta.itens) ? resposta.itens : [];
     indices.forEach((pos, k) => {
       const r = rs[k];
       if (!r) return;
-      saida[pos] = { kg: r.pesoKg === null || r.pesoKg === undefined ? null : Number(r.pesoKg), parcial: !!r.parcial,
+      saida[pos] = { kg: r.pesoKg === null || r.pesoKg === undefined ? null : Number(r.pesoKg),
+        kgUnit: r.pesoPorUnidadeKg === null || r.pesoPorUnidadeKg === undefined ? null : Number(r.pesoPorUnidadeKg), parcial: !!r.parcial,
         pendencias: Array.isArray(r.pendencias) ? r.pendencias : null, motivo: r.motivo || '' };
     });
     return saida;
@@ -75,6 +76,15 @@
     return { texto: base + (r.parcial && Number(r.kg) > 0 ? ' parcial' : ''), titulo, parcial: !!r.parcial };
   }
 
+  // Peso do item na lista, com o unitário e o total: { texto, titulo, parcial }; sem peso = null (não mostra nada)
+  function rotuloDetalhado(r) {
+    if (!r || r.kg === null || r.kg === undefined) return null;
+    const rot = rotuloItem(r);
+    if (r.parcial && !(Number(r.kg) > 0)) return { ...rot, texto: 'Peso: ' + rot.texto };
+    const unit = r.kgUnit === null || r.kgUnit === undefined ? '' : 'Peso unitário: ' + formatarKg(r.kgUnit) + ' · ';
+    return { ...rot, texto: unit + 'Peso total: ' + formatarKg(r.kg) + (r.parcial ? ' (parcial)' : '') };
+  }
+
   // Texto do peso total: "Peso total: 12,35 kg (parcial)" ou ''
   function rotuloTotal(t) {
     if (!t || t.kg === null || !Number.isFinite(t.kg)) return '';
@@ -92,5 +102,5 @@
     return itemParaPeso(f);
   }
 
-  return { MAX_ITENS, formatarKg, itemParaPeso, prepararConsulta, chaveDe, resultadosDaLista, totalDoDocumento, rotuloItem, rotuloTotal, itemDoFormulario };
+  return { MAX_ITENS, formatarKg, itemParaPeso, prepararConsulta, chaveDe, resultadosDaLista, totalDoDocumento, rotuloItem, rotuloDetalhado, rotuloTotal, itemDoFormulario };
 });

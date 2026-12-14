@@ -978,7 +978,8 @@
                         <div class="grid-form grid-valores">
                             <div class="form-group"><label>Valor unitário</label><input type="text" id="f-valor" placeholder="0,00" readonly></div>
                             <div class="form-group"><label title="Unitário × quantidade">Total do item</label><input type="text" id="f-total-item" placeholder="0,00" readonly></div>
-                            <div class="form-group" id="grupo-peso-item" hidden><label for="f-peso-item" title="Peso de perfil, divisor, puxador, vidro e barras de serralheria do item (quantidade incluída); acessórios e trilhos ficam fora">Peso do item</label><input type="text" id="f-peso-item" readonly></div>
+                            <div class="form-group" id="grupo-peso-unit" hidden><label for="f-peso-unit" title="Peso de 1 unidade do item">Peso unitário</label><input type="text" id="f-peso-unit" readonly></div>
+                            <div class="form-group" id="grupo-peso-item" hidden><label for="f-peso-item" title="Peso de perfil, divisor, puxador, vidro e barras de serralheria do item (quantidade incluída); acessórios e trilhos ficam fora">Peso total do item</label><input type="text" id="f-peso-item" readonly></div>
                         </div>
                         </div>
                         <div class="nota-pct" id="nota-pct"></div>
@@ -1017,7 +1018,7 @@
                         <input type="number" id="desconto" min="0" max="100" value="0" style="width:90px;padding:8px;border:1px solid var(--border-color);border-radius:8px;text-align:right;">
                     </div>
                     <div class="grupo"><div class="rotulo">Total</div><div class="valor" id="tot-geral">R$ 0,00</div></div>
-                    <div class="grupo" id="grupo-peso-doc" hidden><div class="rotulo" title="Peso das portas e da serralheria do documento (acessórios e trilhos fora)">Peso</div><div class="valor" id="tot-peso" style="font-size:16px">—</div></div>
+                    <div class="grupo" id="grupo-peso-doc" hidden><div class="rotulo" title="Soma do peso de todos os itens (portas e serralheria; acessórios, trilhos, venda avulsa e produto pronto ficam fora)">Peso total dos itens</div><div class="valor" id="tot-peso" style="font-size:16px">—</div></div>
                 </div>
                 <div style="font-size:12px;color:var(--text-light);text-align:right;margin-top:6px;" id="desconto-aviso"></div>
                 <div class="acoes-linha acoes-topo acoes-rodape" role="toolbar" aria-label="Ações do documento">
@@ -1360,7 +1361,7 @@
     <script src="js/virar_pedido.js?v=202611231000"></script>
     <script src="js/obs_cliente.js?v=202612141600"></script>
     <script src="js/impressao_pdf.js?v=202611231000"></script>
-    <script src="js/peso_tela.js?v=202612141700"></script>
+    <script src="js/peso_tela.js?v=202612141800"></script>
     <script src="js/regras_tela.js?v=202612021900"></script>
     <script src="js/leitura_pdf.js?v=202610262000"></script>
     <script src="js/auditoria_calculo.js?v=202611191400"></script>
@@ -2004,9 +2005,9 @@
         function desenharPeso() {
             document.querySelectorAll('#itens-tbody [data-peso]').forEach(el => {
                 const r = pesosItens[Number(el.dataset.peso)];
-                const rot = r && r.kg !== null && r.kg !== undefined ? PesoTela.rotuloItem(r) : null;
+                const rot = PesoTela.rotuloDetalhado(r);
                 el.hidden = !rot;
-                el.textContent = rot ? 'Peso: ' + rot.texto : '';
+                el.textContent = rot ? rot.texto : '';
                 el.title = rot ? rot.titulo : '';
                 el.classList.toggle('parcial', !!(rot && rot.parcial));
             });
@@ -2032,7 +2033,7 @@
         // item em montagem: mesmos campos que a tela manda ao salvar, lidos do formulário sem mexer em nada
         function itemFormPeso() {
             const g = val;
-            if (frenteAtual === 'Serralheria') return PesoTela.itemDoFormulario({ frente: frenteAtual, qtd: qtdEfetiva(), pecas: pecasSerr.map(pecaParaEnvio) });
+            if (frenteAtual === 'Serralheria') return PesoTela.itemDoFormulario({ frente: frenteAtual, qtd: qtdSerralheriaItem(), pecas: pecasSerr.map(pecaParaEnvio) });
             return PesoTela.itemDoFormulario({ frente: frenteAtual, qtd: qtdEfetiva(), altura: parseFloat(g('f-altura')) || 0, largura: parseFloat(g('f-largura')) || 0,
                 furos: ehPortaComFuros() ? { lista: [...furosLista], lados: [...ladosFuros] } : { lista: [], lados: [] },
                 detalhes: { perfil: g('f-perfil'), acabamento: g('f-acab'), cor: g('f-cor'), puxador: g('f-puxador'), tipoPuxador: tipoPuxadorDaPorta(),
@@ -2051,6 +2052,9 @@
             const mostrar = r => {
                 const rot = r && r.pesoKg !== null && r.pesoKg !== undefined ? PesoTela.rotuloItem({ kg: r.pesoKg, parcial: r.parcial, pendencias: r.pendencias }) : null;
                 grupo.hidden = !rot; campo.value = rot ? rot.texto : ''; campo.title = rot ? rot.titulo : '';
+                const unitario = rot && !(r.parcial && !(r.pesoKg > 0)) ? PesoTela.formatarKg(r.pesoPorUnidadeKg) : '';
+                document.getElementById('grupo-peso-unit').hidden = !unitario;
+                document.getElementById('f-peso-unit').value = unitario;
                 const novo = rot && rot.texto !== '—' ? rot.texto : '';
                 pesoFormTexto = novo;
                 // peso em tempo real no título do card de visualização, bem à direita (não vai mais dentro do desenho)

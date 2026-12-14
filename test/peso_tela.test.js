@@ -132,3 +132,17 @@ test('orcamentos.html: mexer na lista de peças da serralheria atualiza o peso d
   const renderPecas = ler('orcamentos.html').replace(/\r\n/g, '\n').match(/function renderPecas\(\) \{[\s\S]*?\n        \}/)[0];
   assert.match(renderPecas, /if \(frenteAtual === 'Serralheria'\) atualizarPesoForm\(\);/);
 });
+
+test('peso detalhado: unitário e total na lista, dois campos no item em montagem e total de todos os itens', () => {
+  const lista = [porta({ qtd: 2 })];
+  const r = P.resultadosDaLista(lista, [0], { itens: [{ pesoPorUnidadeKg: 11.125, pesoKg: 22.25, parcial: false, pendencias: [] }] });
+  assert.equal(r[0].kgUnit, 11.125);
+  assert.deepEqual(P.rotuloDetalhado(r[0]), { texto: 'Peso unitário: 11,13 kg · Peso total: 22,25 kg', titulo: '', parcial: false });
+  const parcial = P.rotuloDetalhado({ kg: 3, kgUnit: 1.5, parcial: true, pendencias: [{ produto: 'V', motivo: 'Peso não cadastrado.' }] });
+  assert.equal(parcial.texto, 'Peso unitário: 1,50 kg · Peso total: 3,00 kg (parcial)');
+  assert.match(parcial.titulo, /V: Peso não cadastrado\./);
+  assert.equal(P.rotuloDetalhado({ kg: 0, kgUnit: 0, parcial: true, pendencias: [] }).texto, 'Peso: sem peso cadastrado');
+  assert.equal(P.rotuloDetalhado({ kg: null }), null);
+  const h = ler('orcamentos.html');
+  for (const trecho of ['id="f-peso-unit"', 'id="grupo-peso-unit"', '>Peso total dos itens<', 'PesoTela.rotuloDetalhado(r)']) assert.ok(h.includes(trecho), trecho);
+});
