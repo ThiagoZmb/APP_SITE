@@ -187,6 +187,28 @@ function pesoItem(folhas = [], qtdPortas = 1, tabela) {
   return consolidar(partes, pendencias);
 }
 
+// Peso de um conjunto de serralheria: cada peça é feita de barras do material (perfil, kg/m).
+// Metros da peça = a mesma metragem cobrada no preço (cada medida x nº de barras; calculo/precos.js); `qtd` = quantas peças iguais.
+// Complementos (acessórios) ficam fora. `metros` = 0 quando nenhuma peça tem medida.
+function pesoSerralheria(pecas = [], tabela) {
+  const partes = [], pendencias = [];
+  let total = 0;
+  for (const p of pecas) {
+    const barras = n => medida(n) > 0 ? medida(n) : 1;
+    const metros = (medida(p.altura) * barras(p.qtdAltura) + medida(p.largura) * barras(p.qtdLargura) + medida(p.profundidade) * barras(p.qtdProfundidade)) / 1000
+      * (medida(p.qtd) > 0 ? medida(p.qtd) : 1);
+    if (!(metros > 0)) continue;
+    total += metros;
+    const material = txt(p.material);
+    if (!material) { pendencias.push({ tipo: 'perfil', produto: '', motivo: 'Peça sem material.' }); continue; }
+    const c = buscar(tabela, 'perfil', material);
+    if (!c || !(Number(c.kgPorUnidade) > 0)) pendencias.push({ tipo: 'perfil', produto: material, motivo: 'Peso não cadastrado.' });
+    else if (c.unidadePeso !== 'kg_m') pendencias.push({ tipo: 'perfil', produto: material, motivo: `Peso cadastrado em ${c.unidadePeso}, esperado kg_m.` });
+    else partes.push({ tipo: 'perfil', produto: material, kg: arred3(metros * Number(c.kgPorUnidade)) });
+  }
+  return { ...consolidar(partes, pendencias), metros: total };
+}
+
 // Peso do documento: itens = [{ item, folhas, qtdPortas }]. Devolve também o peso de cada item.
 function pesoDocumento(itens = [], tabela) {
   const partes = [], pendencias = [], porItem = [];
@@ -199,4 +221,4 @@ function pesoDocumento(itens = [], tabela) {
   return { ...consolidar(partes, pendencias), itens: porItem };
 }
 
-module.exports = { TIPOS_PESO, ORIGENS_PESO, CONFIANCAS_PESO, chaveProduto, UNIDADES_PESO, UNIDADES_POR_TIPO, validarPeso, espessuraDoNome, montarTabela, pesoFolha, pesoItem, pesoDocumento };
+module.exports = { TIPOS_PESO, ORIGENS_PESO, CONFIANCAS_PESO, chaveProduto, UNIDADES_PESO, UNIDADES_POR_TIPO, validarPeso, espessuraDoNome, montarTabela, pesoFolha, pesoItem, pesoSerralheria, pesoDocumento };

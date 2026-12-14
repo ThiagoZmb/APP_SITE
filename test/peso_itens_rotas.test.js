@@ -77,16 +77,46 @@ test('nenhum peso cadastrado: tudo pendência e parcial', async t => {
   assert.equal(j.parcial, true);
 });
 
-test('serralheria e avulso: null com motivo, fora do total e sem marcar parcial', async t => {
+const peca = (mudar = {}) => ({ produto: 'Estante', material: 'Metalon 20x20', qtd: 1, altura: 2000, largura: 500, profundidade: 300, qtdAltura: 4, qtdLargura: 4, qtdProfundidade: 4, ...mudar });
+const comMetalon = [...PESOS, { tipo: 'perfil', produto: 'Metalon 20x20', unidade_peso: 'kg_m', valor: 0.5 }];
+
+test('serralheria: metros de barra de cada peça x kg/m do material x quantidade de peças', async t => {
+  const { chamar } = await prepararPedOrc(t, { banco: banco(comMetalon) });
+  // peça 1: (2 x 4 + 0,5 x 4 + 0,3 x 4) = 11,2 m x 2 peças = 22,4 m · peça 2: 1 m · 23,4 m x 0,5 = 11,7 kg
+  const j = await (await chamarPeso(chamar, [{ frente: 'Serralheria', qtd: 2, pecas: [peca({ qtd: 2 }), peca({ altura: 1000, largura: 0, profundidade: 0, qtdAltura: 1 })] }, giro()])).json();
+  assert.deepEqual(j.itens[0], { pesoPorUnidadeKg: 5.85, pesoKg: 11.7, parcial: false, pendencias: [] });
+  assert.equal(j.pesoDocumentoKg, 42.696);
+  assert.equal(j.parcial, false);
+});
+
+test('serralheria: forma antiga (sem lista de peças) usa as medidas do item', async t => {
+  const { chamar } = await prepararPedOrc(t, { banco: banco(comMetalon) });
+  const j = await (await chamarPeso(chamar, [{ frente: 'Serralheria', qtd: 3, altura: 1000, largura: 1000, detalhes: { material: 'Metalon 20x20' } }])).json();
+  assert.equal(j.itens[0].pesoKg, 3); // 2 m x 0,5 x 3
+});
+
+test('serralheria: material sem peso ou vazio = pendência e parcial; sem medidas = null', async t => {
+  const { chamar } = await prepararPedOrc(t, { banco: banco(comMetalon) });
+  const j = await (await chamarPeso(chamar, [{ frente: 'Serralheria', qtd: 1, pecas: [peca(), peca({ material: 'Tubo sem peso' }), peca({ material: '' })] },
+    { frente: 'Serralheria', qtd: 1, pecas: [peca({ altura: 0, largura: 0, profundidade: 0 })] }])).json();
+  assert.equal(j.itens[0].pesoKg, 5.6);
+  assert.equal(j.itens[0].parcial, true);
+  assert.deepEqual(j.itens[0].pendencias, [{ tipo: 'perfil', produto: 'Tubo sem peso', motivo: 'Peso não cadastrado.' }, { tipo: 'perfil', produto: '', motivo: 'Peça sem material.' }]);
+  assert.equal(j.itens[1].pesoKg, null);
+  assert.match(j.itens[1].motivo, /sem medidas/);
+  assert.equal(j.parcial, true);
+});
+
+test('avulso: null com motivo, fora do total e sem marcar parcial', async t => {
   const { chamar } = await prepararPedOrc(t, { banco: banco() });
-  const j = await (await chamarPeso(chamar, [{ frente: 'Serralheria', qtd: 1, detalhes: {} }, correr({}, { largurasFolhas: [800, 1000] }), { frente: 'Avulso', qtd: 3, detalhes: {} }])).json();
+  const j = await (await chamarPeso(chamar, [{ frente: 'Avulso', qtd: 1, detalhes: {} }, correr({}, { largurasFolhas: [800, 1000] }), { frente: 'Avulso', qtd: 3, detalhes: {} }])).json();
   for (const i of [0, 2]) {
     assert.deepEqual(j.itens[i], { pesoPorUnidadeKg: null, pesoKg: null, parcial: false, pendencias: null, motivo: 'sem cálculo de peso para este tipo' });
   }
   assert.equal(j.pesoDocumentoKg, 14.4);
   assert.equal(j.parcial, false);
-  // só serralheria: sem total
-  const so = await (await chamarPeso(chamar, [{ frente: 'Serralheria', qtd: 1 }])).json();
+  // só avulso: sem total
+  const so = await (await chamarPeso(chamar, [{ frente: 'Avulso', qtd: 1 }])).json();
   assert.equal(so.pesoDocumentoKg, null);
   assert.equal(so.parcial, false);
 });

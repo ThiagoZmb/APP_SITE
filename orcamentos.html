@@ -978,7 +978,7 @@
                         <div class="grid-form grid-valores">
                             <div class="form-group"><label>Valor unitário</label><input type="text" id="f-valor" placeholder="0,00" readonly></div>
                             <div class="form-group"><label title="Unitário × quantidade">Total do item</label><input type="text" id="f-total-item" placeholder="0,00" readonly></div>
-                            <div class="form-group" id="grupo-peso-item" hidden><label for="f-peso-item" title="Peso de perfil, divisor, puxador e vidro do item (quantidade incluída); acessórios e trilhos ficam fora">Peso do item</label><input type="text" id="f-peso-item" readonly></div>
+                            <div class="form-group" id="grupo-peso-item" hidden><label for="f-peso-item" title="Peso de perfil, divisor, puxador, vidro e barras de serralheria do item (quantidade incluída); acessórios e trilhos ficam fora">Peso do item</label><input type="text" id="f-peso-item" readonly></div>
                         </div>
                         </div>
                         <div class="nota-pct" id="nota-pct"></div>
@@ -1017,7 +1017,7 @@
                         <input type="number" id="desconto" min="0" max="100" value="0" style="width:90px;padding:8px;border:1px solid var(--border-color);border-radius:8px;text-align:right;">
                     </div>
                     <div class="grupo"><div class="rotulo">Total</div><div class="valor" id="tot-geral">R$ 0,00</div></div>
-                    <div class="grupo" id="grupo-peso-doc" hidden><div class="rotulo" title="Peso das portas do documento (acessórios e trilhos fora)">Peso</div><div class="valor" id="tot-peso" style="font-size:16px">—</div></div>
+                    <div class="grupo" id="grupo-peso-doc" hidden><div class="rotulo" title="Peso das portas e da serralheria do documento (acessórios e trilhos fora)">Peso</div><div class="valor" id="tot-peso" style="font-size:16px">—</div></div>
                 </div>
                 <div style="font-size:12px;color:var(--text-light);text-align:right;margin-top:6px;" id="desconto-aviso"></div>
                 <div class="acoes-linha acoes-topo acoes-rodape" role="toolbar" aria-label="Ações do documento">
@@ -1360,7 +1360,7 @@
     <script src="js/virar_pedido.js?v=202611231000"></script>
     <script src="js/obs_cliente.js?v=202612141600"></script>
     <script src="js/impressao_pdf.js?v=202611231000"></script>
-    <script src="js/peso_tela.js?v=202610290900"></script>
+    <script src="js/peso_tela.js?v=202612141700"></script>
     <script src="js/regras_tela.js?v=202612021900"></script>
     <script src="js/leitura_pdf.js?v=202610262000"></script>
     <script src="js/auditoria_calculo.js?v=202611191400"></script>
@@ -2032,6 +2032,7 @@
         // item em montagem: mesmos campos que a tela manda ao salvar, lidos do formulário sem mexer em nada
         function itemFormPeso() {
             const g = val;
+            if (frenteAtual === 'Serralheria') return PesoTela.itemDoFormulario({ frente: frenteAtual, qtd: qtdEfetiva(), pecas: pecasSerr.map(pecaParaEnvio) });
             return PesoTela.itemDoFormulario({ frente: frenteAtual, qtd: qtdEfetiva(), altura: parseFloat(g('f-altura')) || 0, largura: parseFloat(g('f-largura')) || 0,
                 furos: ehPortaComFuros() ? { lista: [...furosLista], lados: [...ladosFuros] } : { lista: [], lados: [] },
                 detalhes: { perfil: g('f-perfil'), acabamento: g('f-acab'), cor: g('f-cor'), puxador: g('f-puxador'), tipoPuxador: tipoPuxadorDaPorta(),
@@ -4117,6 +4118,7 @@
                 ? `<span>Peças: <b>${formatCurrency(somaPecas)}</b></span><span>Complementos: <b>${formatCurrency(somaComp)}</b></span><span>Conjunto: <b>${formatCurrency(somaPecas + somaComp)}</b></span>` : '';
             document.getElementById('btn-peca-inserir').textContent = pecaEditando >= 0 ? `✔ Atualizar peça ${pecaEditando + 1}` : '➕ Inserir peça na lista';
             document.getElementById('btn-peca-cancelar').style.display = pecaEditando >= 0 ? '' : 'none';
+            if (frenteAtual === 'Serralheria') atualizarPesoForm();
         }
         const precificandoPecasSerr = new WeakSet();
         function qtdSerralheriaItem() {

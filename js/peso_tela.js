@@ -19,9 +19,16 @@
   }
 
   // Só o que o peso precisa (o corpo do salvar não é reaproveitado: o peso NUNCA vai no salvar).
-  // Serralheria e Avulso vão só com a frente (o servidor responde "sem cálculo de peso").
+  // Serralheria vai com as medidas e o material das peças; Avulso e Produto pronto só com a frente ("sem cálculo de peso").
+  const CAMPOS_PECA = ['material', 'qtd', 'altura', 'largura', 'profundidade', 'qtdAltura', 'qtdLargura', 'qtdProfundidade'];
+  const soCampos = o => Object.fromEntries(CAMPOS_PECA.filter(c => o && o[c] !== undefined).map(c => [c, o[c]]));
   function itemParaPeso(it) {
     if (!it) return null;
+    if (it.frente === 'Serralheria') {
+      if (Array.isArray(it.pecas) && it.pecas.length) return { frente: it.frente, qtd: it.qtd, pecas: it.pecas.map(soCampos) };
+      // forma antiga: o próprio item é a única peça
+      return { ...soCampos(it), frente: it.frente, qtd: it.qtd, ...(it.detalhes ? { detalhes: { material: it.detalhes.material } } : {}) };
+    }
     if (!FRENTES_PORTA.includes(it.frente)) return { frente: it.frente, qtd: it.qtd };
     return { frente: it.frente, qtd: it.qtd, altura: it.altura, largura: it.largura, furos: it.furos, detalhes: it.detalhes };
   }
@@ -54,7 +61,8 @@
   // Total do documento a partir da resposta (+ itens 🔒 de porta = parcial). null = nada a mostrar.
   function totalDoDocumento(itens, resposta) {
     if (!resposta || resposta.pesoDocumentoKg === null || resposta.pesoDocumentoKg === undefined) return null;
-    const travadoPorta = (itens || []).some(it => it && it.travado && /porta|gaveta/i.test(String(it.frente || '')));
+    // (item travado de serralheria vem com o TIPO_PRODUTO do banco: "Metalons")
+    const travadoPorta = (itens || []).some(it => it && it.travado && /porta|gaveta|serralheria|metalon/i.test(String(it.frente || '')));
     return { kg: Number(resposta.pesoDocumentoKg), parcial: !!resposta.parcial || travadoPorta };
   }
 
@@ -75,8 +83,10 @@
   }
 
   // Item do formulário em montagem → item para a consulta (campos lidos da tela pelo chamador).
-  // Só vale com perfil, altura e largura (mesma condição do cálculo de preço); senão null (esconde o peso).
+  // Porta: só vale com perfil, altura e largura (mesma condição do cálculo de preço). Serralheria: com peça na lista.
+  // Senão null (esconde o peso).
   function itemDoFormulario(f) {
+    if (f && f.frente === 'Serralheria') return Array.isArray(f.pecas) && f.pecas.length ? itemParaPeso(f) : null;
     if (!f || !FRENTES_PORTA.includes(f.frente)) return null;
     if (!f.detalhes || !f.detalhes.perfil || !(Number(f.altura) > 0) || !(Number(f.largura) > 0)) return null;
     return itemParaPeso(f);

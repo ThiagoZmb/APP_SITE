@@ -1249,4 +1249,4 @@ function registrarPedOrc({ rota, pool }) {
   });
 }
 
-module.exports = { registrarPedOrc, lerSistemaCorrer, lerDocumento, gruposDoItem, ErroItem, FRENTES_PORTA, MAX_QTD_ITEM, auditarDoc, conferirEstadosDoCliente, docParaAcao, aplicarSituacaoPedido, aplicarDataPronto };
+module.exports = { pecasDoItem, registrarPedOrc, lerSistemaCorrer, lerDocumento, gruposDoItem, ErroItem, FRENTES_PORTA, MAX_QTD_ITEM, auditarDoc, conferirEstadosDoCliente, docParaAcao, aplicarSituacaoPedido, aplicarDataPronto };

@@ -23,7 +23,7 @@ test('prepararConsulta: só os campos do peso (sem preço, descrição ou histó
   assert.deepEqual(c.indices, [0, 2, 3]);
   assert.deepEqual(Object.keys(c.corpo), ['itens']);
   assert.deepEqual(Object.keys(c.corpo.itens[0]).sort(), ['altura', 'detalhes', 'frente', 'furos', 'largura', 'qtd']);
-  assert.deepEqual(c.corpo.itens[1], { frente: 'Serralheria', qtd: 3 });
+  assert.deepEqual(c.corpo.itens[1], { frente: 'Serralheria', qtd: 3, pecas: [{}, {}, {}] });
   assert.ok(!JSON.stringify(c.corpo).includes('valor'));
   assert.equal(c.longo, false);
   assert.equal(P.prepararConsulta(Array(101).fill(porta())).longo, true);
@@ -67,6 +67,18 @@ test('itemDoFormulario: só porta com perfil, altura e largura', () => {
   assert.equal(P.itemDoFormulario({ ...f, detalhes: { perfil: '' } }), null);
   assert.equal(P.itemDoFormulario({ ...f, frente: 'Serralheria' }), null);
   assert.equal(P.itemDoFormulario(null), null);
+});
+
+test('serralheria: vão só as peças (sem valor nem cor) e o formulário precisa ter peça na lista', () => {
+  const peca = { produto: 'Estante', material: 'M', acabSerr: 'x', valor: 9, qtd: 2, altura: 1, largura: 2, profundidade: 3, qtdAltura: 4, qtdLargura: 5, qtdProfundidade: 6, soldas: 1 };
+  const esperado = { material: 'M', qtd: 2, altura: 1, largura: 2, profundidade: 3, qtdAltura: 4, qtdLargura: 5, qtdProfundidade: 6 };
+  assert.deepEqual(P.itemParaPeso({ frente: 'Serralheria', qtd: 1, valor: 5, pecas: [peca] }), { frente: 'Serralheria', qtd: 1, pecas: [esperado] });
+  assert.deepEqual(P.itemParaPeso({ frente: 'Serralheria', qtd: 1, altura: 10, detalhes: { material: 'M', corSerr: 'z' } }),
+    { frente: 'Serralheria', qtd: 1, altura: 10, detalhes: { material: 'M' } });
+  assert.ok(P.itemDoFormulario({ frente: 'Serralheria', qtd: 1, pecas: [peca] }));
+  assert.equal(P.itemDoFormulario({ frente: 'Serralheria', qtd: 1, pecas: [] }), null);
+  const lista = [{ travado: true, frente: 'Metalons', qtd: 1 }];
+  assert.deepEqual(P.totalDoDocumento(lista, { pesoDocumentoKg: 1, parcial: false }), { kg: 1, parcial: true });
 });
 
 test('orcamentos.html: elementos do peso (item em montagem, lista, total), script e consulta', () => {
@@ -114,4 +126,9 @@ test('peso do item em montagem fica no título do card de visualização, na dir
   assert.ok(h.includes("sp.textContent = novo ? 'Peso: ' + novo : ''"));
   const desenho = h.slice(h.indexOf('function desenharVisualizacao'), h.indexOf('function desenharVisualizacao') + 6000);
   assert.ok(!desenho.includes("'Peso: '"), 'o canvas não escreve mais o peso');
+});
+
+test('orcamentos.html: mexer na lista de peças da serralheria atualiza o peso do item', () => {
+  const renderPecas = ler('orcamentos.html').replace(/\r\n/g, '\n').match(/function renderPecas\(\) \{[\s\S]*?\n        \}/)[0];
+  assert.match(renderPecas, /if \(frenteAtual === 'Serralheria'\) atualizarPesoForm\(\);/);
 });

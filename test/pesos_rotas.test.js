@@ -87,6 +87,20 @@ test('pesos: /pesos/produtos lista os nomes do VB por tipo e marca os já cadast
   assert.equal((await chamar('/pesos/produtos')).status, 400);
 });
 
+test('pesos: itens da classe Perfil AC sem peso aparecem na lista (semPeso) e nas sugestões', async t => {
+  const banco = bancoPesos();
+  banco.semear.produto('Metalon 30', 'Perfil AC'); banco.semear.produto('Metalon 20', 'Perfil AC'); banco.semear.produto('Metalon velho', 'Perfil AC', 'Inativo');
+  banco.semear.peso({ tipo: 'perfil', produto: 'metalon 20' });
+  const { chamar } = await prepararPesos(t, { banco, perfil: 'Somente ver pesos' });
+  const sem = async url => (await (await chamar(url)).json()).semPeso;
+  assert.deepEqual(await sem('/pesos'), [{ tipo: 'perfil', produto: 'Metalon 30' }]);
+  assert.deepEqual(await sem('/pesos?tipo=perfil&q=30'), [{ tipo: 'perfil', produto: 'Metalon 30' }]);
+  assert.deepEqual(await sem('/pesos?q=zzz'), []);
+  assert.deepEqual(await sem('/pesos?tipo=vidro'), []);
+  const j = await (await chamar('/pesos/produtos?tipo=perfil')).json();
+  assert.deepEqual(j.produtos.map(p => p.nome), ['Metalon 20', 'Metalon 30']);
+});
+
 test('pesos: permissões — só ver não grava; sem acesso recebe 403', async t => {
   const so = await prepararPesos(t, { perfil: 'Somente ver pesos' });
   assert.equal((await salvar(so.chamar, PESO)).status, 403);

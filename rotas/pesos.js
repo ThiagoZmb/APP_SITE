@@ -2,7 +2,7 @@
 // Peso NÃO é dinheiro: as rotas não exigem `valores.ver` e nenhum nome de campo pode casar com REGEX_VALOR (use kgPorUnidade, unidadePeso...).
 // Auditoria guarda só nomes de campos, nunca o peso.
 const { emTransacao, ErroUsuario, agoraLocal } = require('./transacao');
-const { TIPOS_PESO, UNIDADES_PESO, UNIDADES_POR_TIPO, ORIGENS_PESO, validarPeso } = require('../calculo/peso');
+const { TIPOS_PESO, UNIDADES_PESO, UNIDADES_POR_TIPO, ORIGENS_PESO, validarPeso, chaveProduto } = require('../calculo/peso');
 
 const VER = ['pesos.ver'];
 const EDITAR = ['pesos.editar'];
@@ -10,7 +10,7 @@ const LIMITE_LISTA = 2000;
 const like = s => '%' + String(s).replace(/[\\%_]/g, c => '\\' + c) + '%';
 // de onde vêm os nomes disponíveis para cadastrar (CLASSE de cadastro_de_produtos; mesmas classes dos catálogos do orçamento)
 const CLASSES_POR_TIPO = {
-  perfil: ['Perfil', 'Divisor'],
+  perfil: ['Perfil', 'Divisor', 'Perfil AC'], // Perfil AC = barras da serralheria
   puxador: ['Puxador'],
   vidro: ['Revestimento'],
   acessorio: ['Acessórios', 'Acessório']
@@ -21,6 +21,9 @@ const linha = r => ({ id: Number(r.id), tipo: r.tipo, produto: r.produto, unidad
   atualizadoPor: r.atualizado_por || '', atualizadoEm: r.atualizado_em ? String(r.atualizado_em) : '' });
 
 function registrarPesos({ rota, pool }) {
+  const nomesDoCadastro = async classes => (await pool.execute(
+    `SELECT DISTINCT MODELO AS nome FROM cadastro_de_produtos WHERE SITUACAO = 'Ativo' AND CLASSE IN (${classes.map(() => '?').join(',')}) ORDER BY MODELO`, classes))[0]
+    .map(n => n.nome).filter(n => n);
   const auditar = (conn, req, acao, alvo, detalhe) => conn.execute('INSERT INTO web_auditoria (quando, quem, acao, alvo, detalhe) VALUES (?, ?, ?, ?, ?)',
     [agoraLocal(), req.acesso?.nome || '', acao, alvo, JSON.stringify(detalhe)]);
   const idDe = req => { const n = Number(req.params.id); return Number.isInteger(n) && n > 0 ? n : null; };
@@ -32,10 +35,16 @@ function registrarPesos({ rota, pool }) {
       const where = [], params = [];
       if (TIPOS_PESO.includes(tipo)) { where.push('tipo = ?'); params.push(tipo); }
       if (q) { where.push('produto LIKE ?'); params.push(like(q)); }
-      const [linhas] = await pool.execute(
+      // os Perfil AC (serralheria) entram na lista mesmo sem peso, para a pessoa informar
+      const comSemPeso = !TIPOS_PESO.includes(tipo) || tipo === 'perfil';
+      const [[linhas], barras] = await Promise.all([pool.execute(
         `SELECT id, tipo, produto, unidade_peso, valor, origem, confianca, atualizado_por, atualizado_em FROM web_pesos
-         ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY tipo, produto LIMIT ${LIMITE_LISTA}`, params);
-      res.json({ pesos: linhas.map(linha), tipos: TIPOS_PESO, unidades: UNIDADES_PESO, unidadesPorTipo: UNIDADES_POR_TIPO, origens: ORIGENS_PESO, limitada: linhas.length >= LIMITE_LISTA });
+         ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY tipo, produto LIMIT ${LIMITE_LISTA}`, params),
+        comSemPeso ? nomesDoCadastro(['Perfil AC']) : []]);
+      const jaTem = new Set(linhas.filter(l => l.tipo === 'perfil').map(l => chaveProduto(l.produto)));
+      const semPeso = barras.filter(n => !jaTem.has(chaveProduto(n)) && chaveProduto(n).includes(chaveProduto(q)))
+        .map(produto => ({ tipo: 'perfil', produto }));
+      res.json({ semPeso, pesos: linhas.map(linha), tipos: TIPOS_PESO, unidades: UNIDADES_PESO, unidadesPorTipo: UNIDADES_POR_TIPO, origens: ORIGENS_PESO, limitada: linhas.length >= LIMITE_LISTA });
     } catch (err) { erro500(res, 'GET /pesos', err); }
   });
 
@@ -44,13 +53,11 @@ function registrarPesos({ rota, pool }) {
     const tipo = String(req.query.tipo ?? '');
     if (!TIPOS_PESO.includes(tipo)) return res.status(400).json({ error: 'Tipo inválido.' });
     try {
-      const classes = CLASSES_POR_TIPO[tipo];
-      const [nomes] = await pool.execute(
-        `SELECT DISTINCT MODELO AS nome FROM cadastro_de_produtos WHERE SITUACAO = 'Ativo' AND CLASSE IN (${classes.map(() => '?').join(',')}) ORDER BY MODELO`, classes);
+      const nomes = await nomesDoCadastro(CLASSES_POR_TIPO[tipo]);
       const [feitos] = await pool.execute('SELECT produto FROM web_pesos WHERE tipo = ?', [tipo]);
       const chave = s => String(s ?? '').trim().toLowerCase();
       const ja = new Set(feitos.map(f => chave(f.produto)));
-      res.json({ tipo, produtos: nomes.map(n => n.nome).filter(n => n).map(nome => ({ nome, cadastrado: ja.has(chave(nome)) })) });
+      res.json({ tipo, produtos: nomes.map(nome => ({ nome, cadastrado: ja.has(chave(nome)) })) });
     } catch (err) { erro500(res, 'GET /pesos/produtos', err); }
   });
 

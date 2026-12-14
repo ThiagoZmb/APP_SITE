@@ -59,7 +59,7 @@
   function iniciar(win) {
     const doc = win.document;
     const $ = id => doc.getElementById(id);
-    const estado = { lista: [], tipo: '', busca: '', atual: null, ocupado: false, temporizador: null, unidadesPorTipo: UNIDADES_PADRAO, tipos: Object.keys(ROTULO_TIPO) };
+    const estado = { lista: [], semPeso: [], tipo: '', busca: '', atual: null, ocupado: false, temporizador: null, unidadesPorTipo: UNIDADES_PADRAO, tipos: Object.keys(ROTULO_TIPO) };
     const { chamar } = C.criarApi(win);
     const toast = C.criarToast(doc, win);
     const podeEditar = () => !!(win.Acesso && win.Acesso.pode('pesos.editar'));
@@ -74,18 +74,22 @@
         if (Array.isArray(d.tipos)) estado.tipos = d.tipos;
         if (d.unidadesPorTipo) estado.unidadesPorTipo = d.unidadesPorTipo;
         estado.lista = Array.isArray(d.pesos) ? d.pesos : [];
+        estado.semPeso = Array.isArray(d.semPeso) ? d.semPeso : [];
         if (!$('filtro-tipo').options[1]) {
           $('filtro-tipo').innerHTML = '<option value="">Todos os tipos</option>' + estado.tipos.map(t => `<option value="${esc(t)}">${esc(ROTULO_TIPO[t] || t)}</option>`).join('');
           opcoes($('p-tipo'), estado.tipos, t => ROTULO_TIPO[t] || t);
         }
-      } catch (err) { toast(err.message, 'erro'); estado.lista = []; }
+      } catch (err) { toast(err.message, 'erro'); estado.lista = []; estado.semPeso = []; }
       desenharLista();
     }
     function desenharLista() {
       const alvo = $('lista');
-      $('qtd').textContent = estado.lista.length ? `${estado.lista.length} registro(s)` : '';
-      if (!estado.lista.length) { alvo.innerHTML = '<p class="vazio">Nenhum peso cadastrado.</p>'; return; }
+      const faltam = estado.semPeso.length;
+      $('qtd').textContent = estado.lista.length || faltam ? `${estado.lista.length} registro(s)` + (faltam ? ` · ${faltam} sem peso` : '') : '';
+      if (!estado.lista.length && !faltam) { alvo.innerHTML = '<p class="vazio">Nenhum peso cadastrado.</p>'; return; }
       alvo.innerHTML = '<table><thead><tr><th>Tipo</th><th>Produto</th><th class="num">Peso</th><th>Origem</th></tr></thead><tbody>' +
+        estado.semPeso.map((p, i) => `<tr data-sem="${i}"><td>${esc(ROTULO_TIPO[p.tipo] || p.tipo)}</td><td><b>${esc(p.produto)}</b></td>` +
+          '<td class="num cinza">—</td><td><span class="selo aviso">sem peso</span></td></tr>').join('') +
         estado.lista.map(p => {
           const s = seloOrigem(p.origem, p.confianca);
           return `<tr data-id="${esc(p.id)}"${estado.atual && estado.atual.id === p.id ? ' class="selecionado"' : ''}>` +
@@ -119,13 +123,14 @@
       if (estado.atual) { $('p-tipo').disabled = true; $('p-produto').disabled = true; }
       $('btn-excluir').hidden = !ok || !estado.atual;
     }
-    function mostrarForm(p) {
+    // `sem` = linha "sem peso" clicada: cadastro novo já com o tipo e o produto
+    function mostrarForm(p, sem) {
       estado.atual = p;
       $('vazio-painel').hidden = true; $('form').hidden = false;
       $('titulo-form').textContent = p ? p.produto : 'Novo peso';
-      $('p-tipo').value = p ? p.tipo : (estado.tipo || estado.tipos[0]);
+      $('p-tipo').value = p ? p.tipo : sem ? sem.tipo : (estado.tipo || estado.tipos[0]);
       atualizarUnidades(p ? p.unidadePeso : '');
-      $('p-produto').value = p ? p.produto : '';
+      $('p-produto').value = p ? p.produto : sem ? sem.produto : '';
       $('p-valor').value = p ? paraTela(p.kgPorUnidade) : '';
       $('p-origem').value = p && ORIGENS_ESCOLHA.includes(p.origem) ? p.origem : 'pesado';
       const aviso = $('aviso-estimado');
@@ -174,7 +179,13 @@
     }
 
     // ---------- eventos ----------
-    $('lista').addEventListener('click', ev => { const tr = ev.target.closest('tr[data-id]'); if (tr) abrir(tr.getAttribute('data-id')); });
+    $('lista').addEventListener('click', ev => {
+      const tr = ev.target.closest('tr[data-id], tr[data-sem]');
+      if (!tr) return;
+      if (tr.hasAttribute('data-id')) return abrir(tr.getAttribute('data-id'));
+      mostrarForm(null, estado.semPeso[Number(tr.getAttribute('data-sem'))]);
+      if (!$('p-valor').disabled) $('p-valor').focus();
+    });
     $('busca').addEventListener('input', ev => {
       estado.busca = ev.target.value.trim();
       win.clearTimeout(estado.temporizador);
