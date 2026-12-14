@@ -544,6 +544,12 @@
         html body #quadro-medidas .grid-form > .form-group { flex: 0 0 160px; min-width: 0; }
         html body #quadro-medidas .grid-form > #wrap-pares { flex-basis: auto; }
         html body #quadro-medidas .grid-form > .form-group input[type="text"] { width: 100%; }
+        /* o quadro começa minimizado (só o título, que é o botão de abrir e fechar) */
+        html body #quadro-medidas > h4 > button { flex: 1; display: flex; align-items: center; gap: 8px; min-height: 28px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; cursor: pointer; }
+        html body #quadro-medidas > h4 > button::after { content: '▾'; margin-left: auto; font-size: 14px; }
+        html body #quadro-medidas.recolhido > h4 > button::after { content: '▸'; }
+        html body #quadro-medidas.recolhido > h4 { margin-bottom: -10px !important; border-bottom: 0 !important; }
+        html body #quadro-medidas.recolhido > :not(h4) { display: none !important; }
         /* kits de porta de correr: quadro no topo do sistema e janelas (kit_correr_tela.js) */
         .kit-correr { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 12px; }
         html body .kit-correr > .form-group { flex: 1 1 240px; min-width: 0; margin: 0; }
@@ -752,8 +758,8 @@
                         <div class="grid-form pp-bloco" id="pp-cores"></div>
                     </div>
                     <!-- MEDIDAS -->
-                    <div class="secao-item" id="quadro-medidas">
-                        <h4 id="tit-medidas">📐 Medidas e quantidade</h4>
+                    <div class="secao-item recolhido" id="quadro-medidas">
+                        <h4><button type="button" id="tit-medidas" aria-expanded="false">📐 Medidas e quantidade</button></h4>
                         <!-- MONTADOR DE MÓVEIS (montador_tela.js; giro, basculante e frente de gaveta): a camada fica no fim da página -->
                         <div id="mv-formulario" class="mv-formulario" hidden>
                             <button type="button" class="btn-mini" id="mv-abrir">🪚 Montar móvel</button>
@@ -1460,7 +1466,7 @@
                 coletar: () => ({ item: coletarForm(),
                     editadas: acessoriosItem.filter(a => a.origem === ORIGEM_SIS && a.qtdMax != null && a.qtd !== a.qtdMax).map(a => a.nome) }),
                 aplicar: item => aplicarKitCorrer(item),
-                focarMedida: () => { const altura = document.getElementById('f-altura'); altura.focus(); altura.select(); },
+                focarMedida: () => { abrirMedidas(); const altura = document.getElementById('f-altura'); altura.focus(); altura.select(); },
                 reservar: () => reservarFormParaKit(),
                 liberar: () => liberarFormDoKit(),
                 contexto: () => frenteAtual + '|' + val('sel-cliente') + '|' + editandoIndex
@@ -3589,6 +3595,12 @@
             if (![...sel.options].some(o => o.value === 'Sem sistema')) sel.add(new Option('Sem sistema', 'Sem sistema'), sel.options[1] || null);
             sel.value = 'Sem sistema';
         }
+        // "Medidas e quantidade": aberto = true abre, false minimiza
+        function abrirMedidas(aberto = true) {
+            document.getElementById('quadro-medidas').classList.toggle('recolhido', !aberto);
+            document.getElementById('tit-medidas').setAttribute('aria-expanded', String(aberto));
+        }
+        document.getElementById('tit-medidas').addEventListener('click', e => abrirMedidas(e.currentTarget.getAttribute('aria-expanded') !== 'true'));
         function limparForm() {
             clearTimeout(timerPreco); seqPreco++; definirPrecoPendente(false); // resposta atrasada não escreve no formulário limpo
             edicaoPreco = null;
@@ -3753,7 +3765,7 @@
             if (kitSemSistema && ehCorrer() && !val('f-sistema')) { avisar('O sistema de correr do kit não existe mais: escolha o sistema (ou "Sem sistema") antes de adicionar.'); return false; }
             if (!temClienteSelecionado()) { avisar('Selecione o cliente antes de adicionar itens.'); return false; }
             if (frenteAtual === 'Serralheria') {
-                if (medidasSerrPreenchidas()) { avisar('Há uma peça nas medidas que ainda não está na lista. Clique em "Inserir peça na lista" (ou limpe as medidas) antes de adicionar o conjunto.'); return false; }
+                if (medidasSerrPreenchidas()) { abrirMedidas(); avisar('Há uma peça nas medidas que ainda não está na lista. Clique em "Inserir peça na lista" (ou limpe as medidas) antes de adicionar o conjunto.'); return false; }
                 if (!pecasSerr.length) { avisar('Insira ao menos uma peça na lista do conjunto.'); return false; }
             }
             // a posição do puxador de cada folha só se define no desenho: avisa se alguma folha ficou sem (no correr, folha sem puxador é válida)
@@ -3772,7 +3784,7 @@
                 return false;
             }
             const item = coletarForm();
-            if (item.valor <= 0) { avisar('Informe o valor do item (ele é calculado automaticamente ao escolher perfil/material e medidas).'); return false; }
+            if (item.valor <= 0) { abrirMedidas(); avisar('Informe o valor do item (ele é calculado automaticamente ao escolher perfil/material e medidas).'); return false; }
             // valor salvo intacto (edição sem recálculo) já tem a % da lista: grava igual; valor do motor é a BASE: a % entra uma vez
             Object.assign(item, AuditoriaCalculo.valorAoAtualizar({ valorCampo: item.valor, editando: editandoIndex >= 0,
                 campoTemSalvo: !!(edicaoPreco && edicaoPreco.campoTemSalvo), antigo: editandoIndex >= 0 ? itens[editandoIndex] : null,
@@ -3887,6 +3899,7 @@
             document.getElementById('frente-prefixo').hidden = it.frente === 'Serralheria';
             aplicarVisibilidadeCampos();
             preencherForm(it);
+            abrirMedidas();
             editandoIndex = i;
             document.getElementById('btn-adicionar').textContent = '💾 Atualizar item';
             document.getElementById('nota-pct').textContent = it.historico
@@ -4658,6 +4671,7 @@
         }
         function limparDocumento() {
             itens = []; docAberto = null;
+            abrirMedidas(false);
             limparForm(); // também zera o item em montagem (medidas, peças, complementos, acessórios, trilhos…) e sai do modo "Atualizar item"
             ['ped-cliente-final', 'ped-obs', 'ped-entrega', 'ped-situacao', 'ped-financeiro'].forEach(id => { $s(id).value = ''; });
             $s('desconto').value = 0;
