@@ -1416,7 +1416,7 @@
                 headers: { 'Authorization': 'Bearer ' + getToken(), ...(opts.headers || {}) }
             });
             if (res.status === 401) { localStorage.removeItem('auth'); window.location.href = LOGIN_URL; throw new Error('Sessão expirada'); }
-            if (!res.ok) throw new Error(`Erro HTTP: ${res.status}`);
+            if (!res.ok) throw Object.assign(new Error(`Erro HTTP: ${res.status}`), { status: res.status, servidor: (await res.json().catch(() => null))?.error });
             return res.json();
         }
         function escapeHtml(t) { return String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -4744,6 +4744,11 @@
             return true;
         }
         let timerBuscaAbrir = null;
+        // o motivo que o servidor mandou (ex.: "Sistema iniciando") aparece na janela, para não ficar só "Erro ao buscar"
+        function mensagemErroBusca(e) {
+            if (!e || !e.status) return 'Erro ao buscar: sem resposta do servidor. Confira a internet e tente de novo em um minuto.';
+            return e.servidor ? `Erro ao buscar (${e.status}): ${e.servidor}` : `Erro ao buscar (${e.status}). Tente de novo em instantes.`;
+        }
         async function buscarParaAbrir() {
             const lista = $s('abrir-lista');
             const q = new URLSearchParams({ tipo: $s('abrir-tipo').value, q: $s('abrir-busca').value.trim() });
@@ -4752,8 +4757,8 @@
                 lista.innerHTML = r.length ? r.map(d => `<li tabindex="0" data-tipo="${escapeHtml(d.tipo)}" data-numero="${escapeHtml(d.numero)}">
                     <b>${escapeHtml(d.numero)}</b><span>${escapeHtml(d.cliente)}</span><span>${escapeHtml(d.clienteFinal || '')}</span></li>`).join('')
                     : '<li class="vazio">Nada encontrado</li>';
-            } catch {
-                lista.innerHTML = '<li class="vazio">Erro ao buscar</li>';
+            } catch (e) {
+                lista.innerHTML = `<li class="vazio">${escapeHtml(mensagemErroBusca(e))}</li>`;
             }
         }
         function abrirJanelaAbrir() {
