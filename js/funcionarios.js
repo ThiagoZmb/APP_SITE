@@ -1,6 +1,6 @@
 // ==========================================================================
 // funcionarios.html — cadastro de funcionários (tabela do VB funcionarios).
-// Rotas: GET /funcionarios, GET /funcionarios/cargos, GET /funcionarios/:codigo, POST /funcionarios/salvar.
+// Rotas: GET /funcionarios, GET /funcionarios/cargos, GET /funcionarios/:codigo, POST /funcionarios/salvar, PUT /funcionarios/insalubridade.
 // Salário e encargos só aparecem (e só são enviados) para quem tem `valores.ver`; o servidor também confere.
 // A senha do VB nunca vem para a web. Dado vindo da API só entra na tela por esc() ou value/textContent.
 // ==========================================================================
@@ -25,12 +25,12 @@
   const CALCULADOS = ['fgts', 'ferias', 'feriasFgts', 'decimo', 'decimoFgts', 'insalubridadeValor'];
   const arred = n => Math.round((n + Number.EPSILON) * 100) / 100;
   const numero = v => { const n = Number(String(v ?? '').trim().replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : 0; };
-  // insalubridade = 20% do salário mínimo (vem do servidor, tabela dados_gerais do VB); sem salário mínimo = null (pendente)
-  const salarioMinimoValido = v => typeof v === 'number' && Number.isFinite(v) && v > 0;
-  function calcularEncargos(salarioBase, recebeInsalubridade, salarioMinimo) {
+  // insalubridade = valor único que vem do servidor (tabela dados_gerais); sem ele = null (pendente)
+  const valorValido = v => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  function calcularEncargos(salarioBase, recebeInsalubridade, valorInsalubridade) {
     const sb = numero(salarioBase);
     const ferias = arred(sb / 12 * 4 / 3), decimo = arred(sb / 12);
-    return { fgts: arred(sb * 0.08), ferias, feriasFgts: arred(ferias * 0.08), decimo, decimoFgts: arred(decimo * 0.08), insalubridadeValor: !recebeInsalubridade ? 0 : salarioMinimoValido(salarioMinimo) ? arred(salarioMinimo * 0.2) : null };
+    return { fgts: arred(sb * 0.08), ferias, feriasFgts: arred(ferias * 0.08), decimo, decimoFgts: arred(decimo * 0.08), insalubridadeValor: !recebeInsalubridade ? 0 : valorValido(valorInsalubridade) ? arred(valorInsalubridade) : null };
   }
 
   // sinalizador 0/1 do VB: aceita true/false, número e texto ('0', '0.0', '1'); qualquer coisa que não seja positiva é "não"
@@ -61,13 +61,13 @@
     }
     return erros;
   }
-  function corpoSalvar(f, codigo, { comValores = false, salarioMinimo = null } = {}) {
+  function corpoSalvar(f, codigo, { comValores = false, valorInsalubridade = null } = {}) {
     const b = {};
     for (const c of CAMPOS) b[c] = txt(f[c]);
     b.insalubridade = sinalizado(f.insalubridade);
     if (comValores) {
       for (const [k] of DINHEIRO) b[k] = txt(f[k]);
-      Object.assign(b, calcularEncargos(f.salarioBase, sinalizado(f.insalubridade), salarioMinimo)); // o servidor recalcula; isto só espelha o que a tela mostra
+      Object.assign(b, calcularEncargos(f.salarioBase, sinalizado(f.insalubridade), valorInsalubridade)); // o servidor recalcula; isto só espelha o que a tela mostra
     }
     if (codigo) b.codigo = codigo;
     return b;
@@ -78,7 +78,7 @@
   function iniciar(win) {
     const doc = win.document;
     const $ = id => doc.getElementById(id);
-    const estado = { lista: [], situacao: 'Ativo', busca: '', atual: null, salarioMinimo: null, custoParcial: false, ocupado: false, temporizador: null };
+    const estado = { lista: [], situacao: 'Ativo', busca: '', atual: null, valorInsalubridade: null, custoParcial: false, ocupado: false, temporizador: null };
     const { chamar } = C.criarApi(win);
     const toast = C.criarToast(doc, win);
     const pode = p => !!(win.Acesso && win.Acesso.pode(p));
@@ -94,7 +94,7 @@
         const d = await chamar('/funcionarios' + (q.toString() ? '?' + q : ''));
         estado.lista = Array.isArray(d.funcionarios) ? d.funcionarios : [];
         estado.custoTotal = typeof d.custoTotal === 'number' ? d.custoTotal : null;
-        if ('salarioMinimo' in d) estado.salarioMinimo = typeof d.salarioMinimo === 'number' ? d.salarioMinimo : null;
+        if ('valorInsalubridade' in d) mostrarInsalubridade(d.valorInsalubridade);
         estado.custoParcial = !!d.custoParcial;
       } catch (err) { toast(err.message, 'erro'); estado.lista = []; estado.custoTotal = null; }
       desenharLista();
@@ -103,12 +103,34 @@
       const alvo = $('lista');
       $('qtd').textContent = estado.lista.length ? `${estado.lista.length} funcionário(s)` : '';
       const cl = $('custo-lista'); // custo total mensal dos listados: o servidor só manda com valores.ver
-      cl.textContent = estado.lista.length && typeof estado.custoTotal === 'number' ? 'Custo total: ' + brl(estado.custoTotal) + (estado.custoParcial ? ' (parcial: salário mínimo não cadastrado)' : '') : '';
+      cl.textContent = estado.lista.length && typeof estado.custoTotal === 'number' ? 'Custo total: ' + brl(estado.custoTotal) + (estado.custoParcial ? ' (parcial: insalubridade sem valor)' : '') : '';
       cl.hidden = !cl.textContent;
       if (!estado.lista.length) { alvo.innerHTML = '<p class="vazio">Nenhum funcionário encontrado.</p>'; return; }
       alvo.innerHTML = '<table><thead><tr><th>Nome</th><th>Cargo</th><th>Telefone</th><th>Admissão</th><th>Situação</th></tr></thead><tbody>' +
         estado.lista.map(f => `<tr data-id="${esc(f.codigo)}"${estado.atual && estado.atual.codigo === f.codigo ? ' class="selecionado"' : ''}>` +
           `<td><b>${esc(f.nome)}</b></td><td>${esc(f.cargo)}</td><td>${esc(f.telefone)}</td><td>${esc(dataBR(f.admissao))}</td><td>${seloSituacao(f.situacao)}</td></tr>`).join('') + '</tbody></table>';
+    }
+
+    // valor único da insalubridade (quadro acima da lista)
+    function mostrarInsalubridade(valor) {
+      estado.valorInsalubridade = typeof valor === 'number' ? valor : null;
+      const el = $('valor-insalubridade');
+      if (el && !estado.editandoInsalubridade) el.value = estado.valorInsalubridade === null ? '' : estado.valorInsalubridade.toFixed(2);
+    }
+    async function salvarInsalubridade(ev) {
+      ev.preventDefault();
+      const botao = $('btn-insalubridade'), valor = Number($('valor-insalubridade').value);
+      if (!valorValido(valor)) { toast('Informe o valor da insalubridade (maior que zero).', 'erro'); return; }
+      botao.disabled = true;
+      try {
+        const r = await chamar('/funcionarios/insalubridade', { metodo: 'PUT', corpo: { valor } });
+        estado.editandoInsalubridade = false;
+        mostrarInsalubridade(r.valorInsalubridade);
+        if (!$('form').hidden) recalcular();
+        toast('Valor da insalubridade salvo.', 'ok');
+        await carregar();
+      } catch (err) { toast(err.message, 'erro'); }
+      finally { botao.disabled = false; }
     }
 
     // ---------- formulário ----------
@@ -122,9 +144,9 @@
     }
     function recalcular() {
       const marcado = $(ID('insalubridade')).checked;
-      const c = calcularEncargos($(ID('salarioBase')).value, marcado, estado.salarioMinimo);
+      const c = calcularEncargos($(ID('salarioBase')).value, marcado, estado.valorInsalubridade);
       for (const k of CALCULADOS) { const el = $(ID(k)); if (el) el.value = c[k] === null ? '' : c[k].toFixed(2); }
-      const pendente = c.insalubridadeValor === null; // recebe insalubridade e não há salário mínimo cadastrado: pendência visível, nunca 0
+      const pendente = c.insalubridadeValor === null; // recebe insalubridade e não há valor definido: pendência visível, nunca 0
       $('aviso-insalubridade').hidden = !pendente;
       const v = {};
       for (const [k] of DINHEIRO) { const el = $(ID(k)); if (el) v[k] = el.value; }
@@ -155,7 +177,7 @@
       $('vazio-painel').hidden = false;
       try { const d = await chamar('/funcionarios/' + encodeURIComponent(codigo));
         if (pedido !== selecao) return;
-        if ('salarioMinimo' in d) estado.salarioMinimo = typeof d.salarioMinimo === 'number' ? d.salarioMinimo : null;
+        if ('valorInsalubridade' in d) mostrarInsalubridade(d.valorInsalubridade);
         mostrarForm(d.funcionario); }
       catch (err) { if (pedido === selecao) toast(err.message, 'erro'); }
     }
@@ -176,7 +198,7 @@
       const pedido = selecao;
       estado.ocupado = true; $('btn-salvar').disabled = true;
       try {
-        const r = await chamar('/funcionarios/salvar', { metodo: 'POST', corpo: corpoSalvar(f, estado.atual ? estado.atual.codigo : null, { comValores: cv, salarioMinimo: estado.salarioMinimo }) });
+        const r = await chamar('/funcionarios/salvar', { metodo: 'POST', corpo: corpoSalvar(f, estado.atual ? estado.atual.codigo : null, { comValores: cv, valorInsalubridade: estado.valorInsalubridade }) });
         toast(r.criado ? 'Funcionário cadastrado.' : 'Funcionário atualizado.', 'ok');
         await carregar();
         if (pedido === selecao) await abrir(r.codigo);
@@ -211,6 +233,8 @@
     $('filtro-situacao').addEventListener('change', ev => { estado.situacao = ev.target.value; carregar(); });
     $('btn-novo').addEventListener('click', () => { selecao++; mostrarForm(null); });
     $('form').addEventListener('submit', salvar);
+    $('form-insalubridade').addEventListener('submit', salvarInsalubridade);
+    $('valor-insalubridade').addEventListener('input', () => { estado.editandoInsalubridade = true; }); // resposta atrasada não apaga o que foi digitado
     $('btn-cep').addEventListener('click', buscarCep);
     $(ID('cep')).addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); buscarCep(); } });
     $(ID('situacao')).addEventListener('change', ajustarDemissao);
@@ -232,5 +256,5 @@
     carregar();
   }
 
-  return { SITUACOES, CAMPOS, DINHEIRO, CALCULADOS, calcularEncargos, salarioMinimoValido, custoTotalMensal, brl, validarForm, corpoSalvar, iniciar };
+  return { SITUACOES, CAMPOS, DINHEIRO, CALCULADOS, calcularEncargos, valorValido, custoTotalMensal, brl, validarForm, corpoSalvar, iniciar };
 });

@@ -37,7 +37,10 @@ function bancoCadastros() {
   const regras = [
     [/INSERT INTO web_auditoria/, (sql, [quando, quem, acao, alvo, detalhe]) => { auditoria.push({ quando, quem, acao, alvo, detalhe: JSON.parse(detalhe) }); return { affectedRows: 1 }; }],
 
-    [/^SELECT VALOR FROM dados_gerais WHERE NOME = 'Salário mínimo'/, () => estado.dadosGerais.filter(l => l.NOME === 'Salário mínimo').map(l => ({ VALOR: l.VALOR }))],
+    [/^SELECT VALOR FROM dados_gerais WHERE NOME = \?/, (sql, [nome]) => estado.dadosGerais.filter(l => l.NOME === nome).map(l => ({ VALOR: l.VALOR }))],
+    [/^SELECT ID FROM dados_gerais WHERE NOME = 'Insalubridade'/, () => estado.dadosGerais.filter(l => l.NOME === 'Insalubridade').map(l => ({ ID: l.ID }))],
+    [/^UPDATE dados_gerais SET VALOR = \? WHERE ID = \?/, (sql, [valor, id]) => { estado.dadosGerais.find(l => l.ID === id).VALOR = valor; return { affectedRows: 1 }; }],
+    [/^INSERT INTO dados_gerais/, (sql, [valor]) => { estado.dadosGerais.push({ ID: 99, NOME: 'Insalubridade', VALOR: valor }); return { insertId: 99, affectedRows: 1 }; }],
 
     // ---- fornecedores ----
     [/^SELECT COD, RAZAO_FABRICANTE, FANTASIA[\s\S]*FROM cadastro_fornecedores/, (sql, params) => {

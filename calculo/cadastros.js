@@ -13,8 +13,8 @@ const DINHEIRO_FUNCIONARIO = [
   ['almoco', 'ALMOCO', 'Almoço'], ['transporte', 'TRANSPORTE', 'Transporte'], ['planoSaude', 'PLANO_SAUDE', 'Plano de saúde'],
   ['segVida', 'SEG_VIDA', 'Seguro de vida'], ['outros', 'OCIOSIDADE', 'Outros']
 ];
-// Insalubridade (R$): a coluna `funcionarios.INSALUBRIDADE` do VB é só um sinalizador 0/1 (o VB calcula o valor como salário mínimo x 20%), então o
-// valor em reais fica na tabela da web `web_funcionarios_valores`; a web nunca grava valor na coluna do VB.
+// Insalubridade (R$): a coluna `funcionarios.INSALUBRIDADE` é só um sinalizador 0/1; o valor em reais é UM só para todos, digitado na tela de
+// funcionários e gravado em `dados_gerais` (NOME = 'Insalubridade'). Enquanto essa linha não existir vale 20% do salário mínimo.
 const CAMPOS_DINHEIRO_FUNCIONARIO = [...DINHEIRO_FUNCIONARIO.map(([k]) => k), 'insalubridadeValor'];
 const CALCULADOS = ['fgts', 'ferias', 'feriasFgts', 'decimo', 'decimoFgts', 'insalubridadeValor'];
 const ALIQUOTA_FGTS = 0.08;
@@ -22,17 +22,20 @@ const ALIQUOTA_INSALUBRIDADE = 0.2;
 const arred = n => Math.round((n + Number.EPSILON) * 100) / 100;
 
 // Encargos calculados (nunca vêm do cliente):
-// FGTS = 8% do salário; férias (1/12) = salário/12 + 1/3 disso; FGTS das férias = 8% das férias; 13º (1/12) = salário/12; FGTS do 13º = 8% do 13º; insalubridade = 20% do SALÁRIO MÍNIMO (como o VB), não do salário base.
-// A insalubridade só vale se o funcionário recebe (sinalizador 0/1 do VB, `recebeInsalubridade`); sem ele é 0. Se recebe mas o salário mínimo não está
-// cadastrado (`dados_gerais`, NOME = 'Salário mínimo'), o valor é `null` = PENDÊNCIA (nunca 0 nem estimativa).
-const salarioMinimoValido = v => Number.isFinite(Number(v)) && Number(v) > 0 && v !== null && v !== '';
-// true quando o funcionário recebe insalubridade mas não há salário mínimo válido para calcular
-const insalubridadePendente = (recebeInsalubridade, salarioMinimo) => !!recebeInsalubridade && !salarioMinimoValido(salarioMinimo);
-function calcularEncargos(salarioBase, recebeInsalubridade = false, salarioMinimo = null) {
+// FGTS = 8% do salário; férias (1/12) = salário/12 + 1/3 disso; FGTS das férias = 8% das férias; 13º (1/12) = salário/12; FGTS do 13º = 8% do 13º; insalubridade = o valor de `valorInsalubridade`, não depende do salário base.
+// A insalubridade só vale se o funcionário recebe (sinalizador 0/1, `recebeInsalubridade`); sem ele é 0. Se recebe mas não há valor digitado nem
+// salário mínimo, o valor é `null` = PENDÊNCIA (nunca 0 nem estimativa).
+const valorValido = v => Number.isFinite(Number(v)) && Number(v) > 0 && v !== null && v !== '';
+// valor em vigor: o digitado (dados_gerais, 'Insalubridade'); sem ele, 20% do salário mínimo; sem os dois, null
+const valorInsalubridade = (digitado, salarioMinimo) =>
+  valorValido(digitado) ? arred(Number(digitado)) : valorValido(salarioMinimo) ? arred(Number(salarioMinimo) * ALIQUOTA_INSALUBRIDADE) : null;
+// true quando o funcionário recebe insalubridade mas não há valor para ela
+const insalubridadePendente = (recebeInsalubridade, valor) => !!recebeInsalubridade && !valorValido(valor);
+function calcularEncargos(salarioBase, recebeInsalubridade = false, insalubridade = null) {
   const sb = Number(salarioBase) || 0;
   const ferias = arred(sb / 12 * 4 / 3), decimo = arred(sb / 12);
   return { fgts: arred(sb * ALIQUOTA_FGTS), ferias, feriasFgts: arred(ferias * ALIQUOTA_FGTS), decimo, decimoFgts: arred(decimo * ALIQUOTA_FGTS),
-    insalubridadeValor: !recebeInsalubridade ? 0 : salarioMinimoValido(salarioMinimo) ? arred(Number(salarioMinimo) * ALIQUOTA_INSALUBRIDADE) : null };
+    insalubridadeValor: !recebeInsalubridade ? 0 : valorValido(insalubridade) ? arred(Number(insalubridade)) : null };
 }
 
 const t = v => String(v ?? '').trim();
@@ -108,11 +111,11 @@ function custoTotalMensal(v = {}) {
 }
 
 // Custo total mensal de um funcionário a partir do que o servidor guarda (salário e benefícios digitados); os encargos são recalculados, como no formulário.
-function custoTotalFuncionario(v = {}, salarioMinimo = null) {
-  return custoTotalMensal({ ...v, ...calcularEncargos(dinheiro(v.salarioBase) || 0, !!Number(v.insalubridade), salarioMinimo) });
+function custoTotalFuncionario(v = {}, insalubridade = null) {
+  return custoTotalMensal({ ...v, ...calcularEncargos(dinheiro(v.salarioBase) || 0, !!Number(v.insalubridade), insalubridade) });
 }
 
-function validarFuncionario(b = {}, { podeValores = false, salarioMinimo = null } = {}) {
+function validarFuncionario(b = {}, { podeValores = false, insalubridade = null } = {}) {
   const erros = [];
   const dados = {
     nome: campo(erros, b.nome, 'Nome', 120, { obrigatorio: true }),
@@ -143,10 +146,10 @@ function validarFuncionario(b = {}, { podeValores = false, salarioMinimo = null 
       const n = dinheiro(b[chave]);
       if (Number.isNaN(n)) erros.push(`${rotulo}: informe um número de 0 a ${LIMITE_DINHEIRO.toLocaleString('pt-BR')}.`); else dados[chave] = n;
     }
-    if (Number.isFinite(dados.salarioBase)) Object.assign(dados, calcularEncargos(dados.salarioBase, dados.insalubridade === 1, salarioMinimo));
+    if (Number.isFinite(dados.salarioBase)) Object.assign(dados, calcularEncargos(dados.salarioBase, dados.insalubridade === 1, insalubridade));
   }
   return { erros, dados };
 }
 
 module.exports = { CLASSES_FORNECEDOR, STATUS_FORNECEDOR, SITUACOES_FUNCIONARIO, DINHEIRO_FUNCIONARIO, CAMPOS_DINHEIRO_FUNCIONARIO,
-  CALCULADOS, ALIQUOTA_FGTS, ALIQUOTA_INSALUBRIDADE, insalubridadePendente, salarioMinimoValido, calcularEncargos, custoTotalMensal, custoTotalFuncionario, dataIso, dinheiro, validarFornecedor, validarFuncionario, soDigitos };
+  CALCULADOS, ALIQUOTA_FGTS, ALIQUOTA_INSALUBRIDADE, insalubridadePendente, valorInsalubridade, valorValido, calcularEncargos, custoTotalMensal, custoTotalFuncionario, dataIso, dinheiro, validarFornecedor, validarFuncionario, soDigitos };

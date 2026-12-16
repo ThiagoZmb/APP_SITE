@@ -126,18 +126,18 @@ test('funcionários (tela): CSS dos desabilitados vence a regra dos campos (espe
 
 test('funcionários (tela): insalubridade só com o checkbox marcado, igual ao servidor', () => {
   assert.equal(P.calcularEncargos(3000, false).insalubridadeValor, 0);
-  assert.equal(P.calcularEncargos(3000, true, 1621).insalubridadeValor, 324.2);
-  assert.equal(P.calcularEncargos(9999, true, 1621).insalubridadeValor, 324.2);
+  assert.equal(P.calcularEncargos(3000, true, 324.2).insalubridadeValor, 324.2);
+  assert.equal(P.calcularEncargos(9999, true, 324.2).insalubridadeValor, 324.2);
   assert.equal(P.calcularEncargos(3000, true, null).insalubridadeValor, null, 'pendência, não zero');
   assert.deepEqual(P.calcularEncargos(2500, true, 1621), calcularEncargos(2500, true, 1621));
   const ok = { nome: 'Ana', situacao: 'Ativo', cargo: 'Auxiliar', admissao: '2025-01-10', salarioBase: '3000' };
-  assert.equal(P.corpoSalvar({ ...ok, insalubridade: true }, null, { comValores: true, salarioMinimo: 1621 }).insalubridadeValor, 324.2);
-  assert.equal(P.corpoSalvar({ ...ok, insalubridade: false }, null, { comValores: true, salarioMinimo: 1621 }).insalubridadeValor, 0);
+  assert.equal(P.corpoSalvar({ ...ok, insalubridade: true }, null, { comValores: true, valorInsalubridade: 324.2 }).insalubridadeValor, 324.2);
+  assert.equal(P.corpoSalvar({ ...ok, insalubridade: false }, null, { comValores: true, valorInsalubridade: 324.2 }).insalubridadeValor, 0);
 });
 
 const normal = t => String(t).replace(/[\s ]+/g, ' ');
 // Roda funcionarios.js de verdade com um DOM mínimo: lista -> clique -> GET /funcionarios/:codigo -> formulário preenchido
-async function abrirFuncionario(detalhe, salarioMinimo = 1621) {
+async function abrirFuncionario(detalhe, valorInsalubridade = 324.2) {
   const els = {};
   const el = id => els[id] || (els[id] = { id, value: '', checked: false, hidden: false, disabled: false, textContent: '', innerHTML: '', ouvintes: {},
     addEventListener(t, fn) { this.ouvintes[t] = fn; }, hasAttribute: () => false, getAttribute: () => null });
@@ -147,8 +147,8 @@ async function abrirFuncionario(detalhe, salarioMinimo = 1621) {
     localStorage: { getItem: () => JSON.stringify({ token: 't', user: { nome: 'x' }, exp: Date.now() + 1e6 }), removeItem() {} },
     Acesso: { pode: () => true },
     FuncionarioDocumentos: { iniciar: () => ({ selecionar() {} }) },
-    fetch: async url => resposta(url.includes('/funcionarios/cargos') ? { cargos: [] } : url.endsWith('/funcionarios/' + detalhe.codigo) ? { funcionario: detalhe, salarioMinimo }
-      : { funcionarios: [{ codigo: detalhe.codigo, nome: detalhe.nome, cargo: 'X', situacao: 'Ativo', telefone: '', admissao: '2024-01-01' }], custoTotal: 1, salarioMinimo }) };
+    fetch: async url => resposta(url.includes('/funcionarios/cargos') ? { cargos: [] } : url.endsWith('/funcionarios/' + detalhe.codigo) ? { funcionario: detalhe, valorInsalubridade }
+      : { funcionarios: [{ codigo: detalhe.codigo, nome: detalhe.nome, cargo: 'X', situacao: 'Ativo', telefone: '', admissao: '2024-01-01' }], custoTotal: 1, valorInsalubridade }) };
   P.iniciar(win);
   for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
   els.lista.ouvintes.click({ target: { closest: () => ({ getAttribute: () => String(detalhe.codigo) }) } });
@@ -177,7 +177,7 @@ test('funcionários (tela): abrir quem NÃO recebe insalubridade (0, "0", "0.0",
 
 test('funcionários (tela): o ?v= do funcionarios.js mudou junto com a lógica (senão o navegador usa o JS antigo em cache)', () => {
   const f = fs.readFileSync(path.join(__dirname, '..', 'funcionarios.html'), 'utf8');
-  assert.match(f, /funcionarios\.js\?v=202612141200/);
+  assert.match(f, /funcionarios\.js\?v=202612161200/);
 });
 
 test('funcionários (tela): sem salário mínimo cadastrado, quem recebe insalubridade fica com pendência visível (campo vazio, aviso, custo parcial)', async () => {

@@ -6,17 +6,22 @@
 const { registrarFuncionarioDocumentos } = require('./funcionario_documentos');
 const { emTransacao, ErroUsuario, agoraLocal, hojeLocal } = require('./transacao');
 const { semValores, podeVerValores, preservarValores } = require('../seguranca/valores');
-const { validarFuncionario, SITUACOES_FUNCIONARIO, DINHEIRO_FUNCIONARIO, CAMPOS_DINHEIRO_FUNCIONARIO, calcularEncargos, custoTotalFuncionario, insalubridadePendente, salarioMinimoValido } = require('../calculo/cadastros');
+const { validarFuncionario, SITUACOES_FUNCIONARIO, DINHEIRO_FUNCIONARIO, CAMPOS_DINHEIRO_FUNCIONARIO, calcularEncargos, custoTotalFuncionario, insalubridadePendente, valorInsalubridade, valorValido, dinheiro } = require('../calculo/cadastros');
 
 const VER = ['funcionarios.ver'];
 const EDITAR = ['funcionarios.editar'];
 const like = s => '%' + String(s).replace(/[\\%_]/g, c => '\\' + c) + '%';
-// Salário mínimo: a mesma fonte do VB (frm_Funcionários.Carregar_Dados_Gerais) = tabela `dados_gerais`, linha NOME = 'Salário mínimo'. Só leitura.
-// Ausente ou inválido = null (a insalubridade vira pendência, nunca 0 nem estimativa).
-async function lerSalarioMinimo(exec) {
-  const [[l] = []] = await exec.execute("SELECT VALOR FROM dados_gerais WHERE NOME = 'Salário mínimo' LIMIT 1");
-  const v = Number(l && l.VALOR);
-  return salarioMinimoValido(v) ? v : null;
+// Tabela `dados_gerais` (NOME, VALOR). Insalubridade em vigor = linha 'Insalubridade' (digitada na tela); sem ela, 20% da linha 'Salário mínimo';
+// linha 'Insalubridade' com valor inválido, ou sem as duas, null (pendência, nunca 0 nem estimativa).
+// undefined = a linha não existe; null = existe com valor inválido
+async function lerDadoGeral(exec, nome) {
+  const [[l] = []] = await exec.execute('SELECT VALOR FROM dados_gerais WHERE NOME = ? LIMIT 1', [nome]);
+  if (!l) return undefined;
+  return valorValido(l.VALOR) ? Number(l.VALOR) : null;
+}
+async function lerInsalubridade(exec) {
+  const [digitado, minimo] = await Promise.all([lerDadoGeral(exec, 'Insalubridade'), lerDadoGeral(exec, 'Salário mínimo')]);
+  return digitado === undefined ? valorInsalubridade(null, minimo) : digitado;
 }
 const dia = v => (v ? String(v).slice(0, 10) : null);
 const num = v => Math.round((Number(v) || 0) * 100) / 100;
@@ -45,7 +50,7 @@ function registrarFuncionarios({ rota, pool }) {
       if (SITUACOES_FUNCIONARIO.includes(situacao)) { where.push('SITUACAO = ?'); params.push(situacao); }
       if (busca) { where.push('(NOME LIKE ? OR CARGO LIKE ? OR CIDADE LIKE ?)'); params.push(like(busca), like(busca), like(busca)); }
       const comValores = podeVerValores(req);
-      const salarioMinimo = comValores ? await lerSalarioMinimo(pool) : null;
+      const insalubridade = comValores ? await lerInsalubridade(pool) : null;
       // com valores.ver traz também as colunas de salário/benefícios só para somar no servidor (nenhuma vai na resposta por funcionário)
       const extra = comValores ? ', INSALUBRIDADE, ' + DINHEIRO_FUNCIONARIO.map(([, c]) => c).join(', ') : '';
       const [linhas] = await pool.execute(
@@ -53,9 +58,9 @@ function registrarFuncionarios({ rota, pool }) {
       const saida = { funcionarios: linhas.map(resumo) };
       if (comValores) { // soma do custo mensal dos listados (filtro e busca já aplicados), em centavos
         const dinheiroDe = l => ({ ...Object.fromEntries(DINHEIRO_FUNCIONARIO.map(([k, c]) => [k, num(l[c])])), insalubridade: Number(l.INSALUBRIDADE) ? 1 : 0 });
-        saida.custoTotal = linhas.reduce((t, l) => t + Math.round(custoTotalFuncionario(dinheiroDe(l), salarioMinimo) * 100), 0) / 100;
-        saida.salarioMinimo = salarioMinimo;
-        saida.custoParcial = linhas.some(l => insalubridadePendente(Number(l.INSALUBRIDADE), salarioMinimo)); // há quem receba insalubridade sem salário mínimo para calcular
+        saida.custoTotal = linhas.reduce((t, l) => t + Math.round(custoTotalFuncionario(dinheiroDe(l), insalubridade) * 100), 0) / 100;
+        saida.valorInsalubridade = insalubridade;
+        saida.custoParcial = linhas.some(l => insalubridadePendente(Number(l.INSALUBRIDADE), insalubridade)); // há quem receba insalubridade sem valor definido
       }
       res.json(saida);
     } catch (err) {
@@ -83,9 +88,9 @@ function registrarFuncionarios({ rota, pool }) {
       if (!r) return res.status(404).json({ error: 'Funcionário não encontrado.' });
       const f = completo(r);
       const saida = {};
-      if (podeVerValores(req)) { // derivado (20% do salário mínimo se tem o sinalizador; null = pendente), não gravado
-        saida.salarioMinimo = await lerSalarioMinimo(pool);
-        f.insalubridadeValor = calcularEncargos(f.salarioBase, f.insalubridade === 1, saida.salarioMinimo).insalubridadeValor;
+      if (podeVerValores(req)) { // valor único para quem tem o sinalizador (null = pendente), não gravado no funcionário
+        saida.valorInsalubridade = await lerInsalubridade(pool);
+        f.insalubridadeValor = calcularEncargos(f.salarioBase, f.insalubridade === 1, saida.valorInsalubridade).insalubridadeValor;
       }
       res.json({ funcionario: semValores(req, f, CAMPOS_DINHEIRO_FUNCIONARIO), ...saida });
     } catch (err) {
@@ -94,11 +99,25 @@ function registrarFuncionarios({ rota, pool }) {
     }
   });
 
+  // valor único da insalubridade (vale para todos que recebem): grava na linha 'Insalubridade' de dados_gerais
+  rota('put', '/funcionarios/insalubridade', [...EDITAR, 'valores.ver'], async (req, res) => {
+    const valor = dinheiro(req.body?.valor);
+    if (!(valor > 0)) return res.status(400).json({ error: 'Informe o valor da insalubridade (maior que zero).' });
+    const r = await emTransacao(pool, res, 'PUT /funcionarios/insalubridade', async conn => {
+      const [[l] = []] = await conn.execute("SELECT ID FROM dados_gerais WHERE NOME = 'Insalubridade' LIMIT 1 FOR UPDATE");
+      if (l) await conn.execute('UPDATE dados_gerais SET VALOR = ? WHERE ID = ?', [valor, l.ID]);
+      else await conn.execute("INSERT INTO dados_gerais (NOME, VALOR) VALUES ('Insalubridade', ?)", [valor]);
+      await auditar(conn, req, 'insalubridade_alterada', 'Insalubridade', {});
+      return { valorInsalubridade: valor };
+    });
+    if (r) res.json({ ok: true, ...r });
+  });
+
   // sem `codigo` no corpo cria; com `codigo` atualiza
   rota('post', '/funcionarios/salvar', EDITAR, async (req, res) => {
     const b = req.body || {};
-    const salarioMinimo = podeVerValores(req) ? await lerSalarioMinimo(pool).catch(() => null) : null;
-    const { erros, dados } = validarFuncionario(b, { podeValores: podeVerValores(req), salarioMinimo });
+    const insalubridade = podeVerValores(req) ? await lerInsalubridade(pool).catch(() => null) : null;
+    const { erros, dados } = validarFuncionario(b, { podeValores: podeVerValores(req), insalubridade });
     if (erros.length) return res.status(400).json({ error: erros.join(' ') });
     const criando = b.codigo === undefined || b.codigo === null || b.codigo === '';
     const codigoAtual = criando ? null : Number(b.codigo);
