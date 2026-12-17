@@ -1126,6 +1126,7 @@ body .olho-resumos[aria-pressed="true"] { color: var(--primary-color); border-co
 .ag-menu-titulo { margin: 0; padding: 6px 10px 4px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-light); }
 .ag-menu-item { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 6px 10px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-dark); font: inherit; text-align: left; cursor: pointer; }
 .ag-menu-item:hover, .ag-menu-item:focus-visible { background: var(--surface-3); outline: none; }
+.ag-menu-item.ag-menu-apagar { color: var(--danger-fg); }
 .ag-menu-rotulo { flex: 1; overflow-wrap: anywhere; }
 .ag-menu-marca { color: var(--primary-color); font-weight: 700; }
 .ag-menu-sep { border: 0; border-top: 1px solid var(--border-color); margin: 6px 0; }

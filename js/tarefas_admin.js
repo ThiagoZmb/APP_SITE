@@ -940,6 +940,7 @@
           destinos: estado.quadros.map(q => ({ quadro: q.quadro, data: q.data, rotulo: q.rotulo })) }),
         aoHorario: AG.podeHorario(item.linha.dados) ? () => abrirHorarioDo(item) : null,
         aoRepetir: AG.podeRepetir(item.linha.dados) ? () => abrirRepetirDo(item) : null,
+        aoApagar: () => { item.input.value = ''; salvar(item, 'enter'); },
         aoCategorias: podeGerir() ? abrirCategorias : null });
     }
     // ---------- "Repetir...": cada data vira um item próprio; o item vai para a primeira data (com a versão; 409 = mostra o atual) ----------

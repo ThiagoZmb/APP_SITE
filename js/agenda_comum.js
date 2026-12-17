@@ -308,7 +308,7 @@
       m.ancora.setAttribute('aria-expanded', 'false');
       if (devolverFoco && m.ancora.isConnected) m.ancora.focus();
     }
-    function abrirMenu({ ancora, categorias, atual, aoEscolher, aoMover, aoHorario, aoRepetir, aoCategorias }) {
+    function abrirMenu({ ancora, categorias, atual, aoEscolher, aoMover, aoHorario, aoRepetir, aoApagar, aoCategorias }) {
       fecharMenu(false);
       const el = criar('div', 'ag-menu');
       el.setAttribute('role', 'menu');
@@ -334,6 +334,7 @@
       opcao('Mover para…', '', false, aoMover, 'menuitem');
       if (aoHorario) opcao('Horário…', '', false, aoHorario, 'menuitem');   // só item salvo dos dias (podeHorario); teclado e celular
       if (aoRepetir) opcao('Repetir…', '', false, aoRepetir, 'menuitem');   // só item que ainda não se repete (podeRepetir)
+      if (aoApagar) { opcao('Apagar item', '', false, aoApagar, 'menuitem'); itens[itens.length - 1].classList.add('ag-menu-apagar'); }   // tira o item (série pergunta o escopo)
       if (aoCategorias) opcao('Editar categorias…', '', false, aoCategorias, 'menuitem');   // só quem gere a lista única
       doc.body.append(el);
       // posição: embaixo do marcador; sem espaço, em cima; nunca fora da tela
