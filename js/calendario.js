@@ -312,6 +312,10 @@
       if (ev.target.closest('a')) return; // número do dia e "+N mais" são links
       irParaODia(ev.target); // clicar no dia (ou numa etiqueta) abre a página do dia
     });
+    doc.addEventListener('change', ev => {
+      const sit = ev.target.closest && ev.target.closest('[data-sit-select]');
+      if (sit) { estado.situacao = K.situacaoValida(sit.value); carregar(); }
+    });
     doc.addEventListener('keydown', ev => { // Enter numa etiqueta abre o dia; o menu abre por botão direito, tecla de menu ou Shift+F10
       if (ev.key === 'Enter' && ev.target.matches && ev.target.matches('li.etq')) irParaODia(ev.target);
     });

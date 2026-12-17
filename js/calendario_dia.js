@@ -62,10 +62,12 @@
     }
 
     doc.addEventListener('click', ev => {
-      const sit = ev.target.closest('[data-sit]');
-      if (sit) { estado.situacao = K.situacaoValida(sit.dataset.sit); carregar(); return; }
       const acoes = ev.target.closest('.ld-acoes');
       if (acoes) K.abrirMenuDaLinha(win, acoes.closest('li[data-numero]'));
+    });
+    doc.addEventListener('change', ev => {
+      const sit = ev.target.closest && ev.target.closest('[data-sit-select]');
+      if (sit) { estado.situacao = K.situacaoValida(sit.value); carregar(); }
     });
     K.ligarMenu(win, { auth: getAuth, recarregar: carregar, docDe: n => estado.pedidos.get(String(n)) });
     carregar();

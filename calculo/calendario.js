@@ -4,7 +4,7 @@
 // Regras completas: docs/regras/calendario-pedidos.md
 // ==========================================================================
 
-const SITUACOES_FILTRO = ['abertos', 'todos'];
+const SITUACOES_FILTRO = ['abertos', 'todos', 'naoprontos'];
 const ANO_MIN = 2000, ANO_MAX = 2100; // fora disso é digitação errada; o VB grava 01/01/0001 quando não há data
 
 const dois = n => String(n).padStart(2, '0');
@@ -59,6 +59,12 @@ function classificarSituacao(s) {
 // "Em aberto" = ainda não saiu da fábrica nem foi cancelado: em produção, pronto aguardando entrega ou situação desconhecida.
 // (Mesmo critério do cartão "Entregas da semana" de inicio.html, que tira Entregue, Retirado e Cancelado.)
 const emAberto = situacao => !['cancelado', 'entregue', 'retirado'].includes(classificarSituacao(situacao));
+
+// "Não prontos" = em aberto e ainda não Pronto (em produção ou situação desconhecida)
+const naoPronto = situacao => emAberto(situacao) && classificarSituacao(situacao) !== 'pronto';
+
+// o pedido passa no filtro do calendário? ('todos' = tudo)
+const passaFiltro = (situacao, filtro) => filtro === 'todos' || (filtro === 'naoprontos' ? naoPronto(situacao) : emAberto(situacao));
 
 // Atrasado = a data de pronto já passou (antes de hoje) e o pedido ainda não foi finalizado: está em produção ou em situação
 // desconhecida. Pronto/Entregue/Retirado já cumpriram a promessa de finalizar; Cancelado não conta.
@@ -260,7 +266,7 @@ function agruparPorDia(pedidos, situacao = 'abertos') {
   const porDia = new Map();
   for (const p of Array.isArray(pedidos) ? pedidos : []) {
     if (!p.prontoEm) continue;
-    if (situacao === 'abertos' && !emAberto(p.situacao)) continue;
+    if (!passaFiltro(p.situacao, situacao)) continue;
     if (!porDia.has(p.prontoEm)) porDia.set(p.prontoEm, []);
     porDia.get(p.prontoEm).push(p);
   }
@@ -270,4 +276,4 @@ function agruparPorDia(pedidos, situacao = 'abertos') {
   });
 }
 
-module.exports = { SITUACOES_FILTRO, diasNoMes, somarDias, validarData, validarMes, validarSituacao, classificarSituacao, emAberto, atrasado, dataISO, montarPedido, agruparPorDia, MAX_ITENS_BALAO, linhaItem, agruparItens, agruparCores, agruparFolhas, resumoEntregaCalendario, validarBusca, MAX_BUSCA, MAX_PEDIDOS_BUSCA };
+module.exports = { SITUACOES_FILTRO, diasNoMes, somarDias, validarData, validarMes, validarSituacao, classificarSituacao, emAberto, naoPronto, passaFiltro, atrasado, dataISO, montarPedido, agruparPorDia, MAX_ITENS_BALAO, linhaItem, agruparItens, agruparCores, agruparFolhas, resumoEntregaCalendario, validarBusca, MAX_BUSCA, MAX_PEDIDOS_BUSCA };

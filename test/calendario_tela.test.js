@@ -118,10 +118,12 @@ test('linha do dia: situação, atraso, valor só se a API mandou, botão Açõe
   assert.doesNotMatch(K.htmlLinhaDia(ped(7)), /Atrasado/);
 });
 
-test('alternador Em aberto | Todos marca o escolhido com aria-pressed', () => {
-  const h = K.htmlSituacao('todos');
-  assert.match(h, /data-sit="abertos"[^>]*aria-pressed="false"[^>]*>Em aberto/);
-  assert.match(h, /data-sit="todos"[^>]*aria-pressed="true"[^>]*>Todos/);
+test('combobox Em aberto | Não prontos | Todos marca o escolhido com selected', () => {
+  const h = K.htmlSituacao('naoprontos');
+  assert.match(h, /<select data-sit-select/);
+  assert.match(h, /<option value="abertos">Em aberto/);
+  assert.match(h, /<option value="naoprontos" selected>Não prontos/);
+  assert.match(h, /<option value="todos">Todos/);
 });
 
 // ---------- menu do botão direito: o mesmo inicio_menu.js, com os dados do calendário ----------
@@ -291,7 +293,7 @@ test('alternador Calendário | Lista e endereço da visão', () => {
 test('alternadores: a opção escolhida tem a classe "ativo" e o contêiner não usa data-visao nem data-sit (o closest() engolia o clique de Em aberto/Todos)', () => {
   assert.match(K.htmlVisao('lista'), /class="toggle-btn active" data-visao="lista"/);
   assert.match(K.htmlVisao('lista'), /class="toggle-btn" data-visao="grade"/);
-  assert.match(K.htmlSituacao('todos'), /class="btn btn-mini btn-primary ativo" data-sit="todos"/);
+  assert.match(K.htmlSituacao('todos'), /<option value="todos" selected>/);
   const js = fs.readFileSync(path.join(__dirname, '..', 'js/calendario.js'), 'utf8');
   assert.match(js, /\$\('cal-corpo'\)\.dataset\.modo = /);
   assert.doesNotMatch(js, /cal-corpo'\)\.dataset\.(visao|sit)\b/);

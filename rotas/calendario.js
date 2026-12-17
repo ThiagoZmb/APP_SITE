@@ -10,7 +10,7 @@
 const { filtroEstados } = require('../seguranca/acesso');
 const { semValores } = require('../seguranca/valores');
 const { hojeLocal } = require('./transacao');
-const { validarData, validarMes, validarSituacao, somarDias, montarPedido, agruparPorDia, validarBusca, dataISO, emAberto, MAX_PEDIDOS_BUSCA } = require('../calculo/calendario');
+const { validarData, validarMes, validarSituacao, somarDias, montarPedido, agruparPorDia, validarBusca, dataISO, passaFiltro, MAX_PEDIDOS_BUSCA } = require('../calculo/calendario');
 const { carregarItensPedidos } = require('./pedido_itens');
 
 const VER = ['pedidos.ver'];
@@ -81,11 +81,11 @@ function registrarCalendario({ rota, pool }) {
     const busca = validarBusca(req.query.busca);
     if (busca) {
       const situacao = validarSituacao(req.query.situacao);
-      if (!situacao) return res.status(400).json({ error: 'Situação inválida. Use abertos ou todos.' });
+      if (!situacao) return res.status(400).json({ error: 'Situação inválida. Use abertos, naoprontos ou todos.' });
       try {
         const hoje = hojeLocal();
         // o filtro "em aberto" é em JS (acentos); só depois o teto de pedidos, para o teto valer para o que será mostrado
-        const todas = (await buscarPorTexto(req, busca.like)).filter(r => dataISO(r.pronto_em) && (situacao === 'todos' || emAberto(r.situacao)));
+        const todas = (await buscarPorTexto(req, busca.like)).filter(r => dataISO(r.pronto_em) && passaFiltro(r.situacao, situacao));
         const linhas = todas.slice(0, MAX_PEDIDOS_BUSCA);
         const dias = agruparPorDia((await enriquecer(req, linhas)).map(r => montarPedido(r, hoje)), situacao);
         res.json(semValores(req, { busca: busca.texto, situacao, hoje, limitado: todas.length > MAX_PEDIDOS_BUSCA, limite: MAX_PEDIDOS_BUSCA, ...resumo(dias), dias }, ['valor']));
@@ -98,7 +98,7 @@ function registrarCalendario({ rota, pool }) {
     const mes = validarMes(req.query.mes);
     if (!mes) return res.status(400).json({ error: 'Mês inválido. Use o formato AAAA-MM.' });
     const situacao = validarSituacao(req.query.situacao);
-    if (!situacao) return res.status(400).json({ error: 'Situação inválida. Use abertos ou todos.' });
+    if (!situacao) return res.status(400).json({ error: 'Situação inválida. Use abertos, naoprontos ou todos.' });
     try {
       const hoje = hojeLocal();
       const linhas = await buscar(req, mes.inicio, mes.fim);
@@ -137,7 +137,7 @@ function registrarCalendario({ rota, pool }) {
     const data = validarData(req.query.data);
     if (!data) return res.status(400).json({ error: 'Data inválida. Use o formato AAAA-MM-DD.' });
     const situacao = validarSituacao(req.query.situacao);
-    if (!situacao) return res.status(400).json({ error: 'Situação inválida. Use abertos ou todos.' });
+    if (!situacao) return res.status(400).json({ error: 'Situação inválida. Use abertos, naoprontos ou todos.' });
     try {
       const hoje = hojeLocal();
       const linhas = await buscar(req, data, somarDias(data, 1));

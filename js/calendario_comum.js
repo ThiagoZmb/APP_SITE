@@ -19,7 +19,7 @@
   const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
   const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   const DIAS_EXTENSO = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
-  const SITUACOES = [{ id: 'abertos', rotulo: 'Em aberto' }, { id: 'todos', rotulo: 'Todos' }];
+  const SITUACOES = [{ id: 'abertos', rotulo: 'Em aberto' }, { id: 'naoprontos', rotulo: 'Não prontos' }, { id: 'todos', rotulo: 'Todos' }];
   // classe do pedido (calculo/calendario.js) -> cor do selo, SEMPRE pelo mapa único (situação desconhecida = neutro); atrasado = perigo
   const COR_CLASSE = { producao: S.cor('pedido', 'em_producao'), pronto: S.cor('pedido', 'pronto'), entregue: S.cor('pedido', 'entregue'), retirado: S.cor('pedido', 'retirado'), cancelado: S.cor('pedido', 'cancelado'), outro: 'neutro' };
   const corPedido = p => (p.atrasado ? S.cor('pedido', 'atrasado') : COR_CLASSE[p.classe] || 'neutro');
@@ -307,10 +307,10 @@
     return { doc, $, getAuth, chamar, toast };
   }
 
-  // alternador "Em aberto | Todos" (botões com aria-pressed); `aoTrocar(id)` roda ao escolher
+  // combobox "Em aberto | Não prontos | Todos"; a tela ouve o `change` de [data-sit-select]
   function htmlSituacao(situacao) {
-    return `<div class="grupo-sit" role="group" aria-label="Quais pedidos mostrar">${SITUACOES.map(s =>
-      `<button type="button" class="btn btn-mini ${s.id === situacao ? 'btn-primary ativo' : 'btn-secondary'}" data-sit="${s.id}" aria-pressed="${s.id === situacao}">${s.rotulo}</button>`).join('')}</div>`;
+    return `<label class="sit-combo"><span class="sr-only">Quais pedidos mostrar</span><select data-sit-select aria-label="Quais pedidos mostrar">${SITUACOES.map(s =>
+      `<option value="${s.id}"${s.id === situacao ? ' selected' : ''}>${s.rotulo}</option>`).join('')}</select></label>`;
   }
 
   return { MESES, DIAS_SEMANA, SITUACOES, VISOES, COR_CLASSE, MAX_ETIQUETAS, esc, dataBR, dataValida, situacaoValida, visaoValida, htmlFolha, htmlLinhaFolha, htmlVisao, mesValido, mesDe, somarMeses, somarDias, nomeMes, dataExtenso, hojeISO,

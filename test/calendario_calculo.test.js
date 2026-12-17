@@ -191,3 +191,11 @@ test('montarPedido: `entrega` só existe quando a linha traz `entregas` (permiss
   assert.equal(K.montarPedido({ ...base, entregas: [] }, '2026-11-05').entrega.estado, 'nenhuma');
   assert.equal('entrega' in K.montarPedido({ ...base, situacao: 'Entregue', entregas: [] }, '2026-11-05'), false);
 });
+
+test('filtro naoprontos: só em produção/desconhecido; tira pronto, entregue, retirado e cancelado', () => {
+  assert.equal(K.validarSituacao('naoprontos'), 'naoprontos');
+  for (const s of ['Em Produção', 'Aguardando', '']) assert.equal(K.passaFiltro(s, 'naoprontos'), true, s);
+  for (const s of ['Pronto', 'Entregue', 'Retirado', 'Cancelado']) assert.equal(K.passaFiltro(s, 'naoprontos'), false, s);
+  assert.equal(K.passaFiltro('Pronto', 'abertos'), true);
+  assert.equal(K.passaFiltro('Cancelado', 'todos'), true);
+});

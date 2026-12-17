@@ -34,7 +34,7 @@ main { grid-area: main; padding: 40px; overflow-y: auto; min-width: 0; }
 :root { --cal-topo-tema: 24px; --cal-fixo-altura: 150px; }
 .cal-fixo { position: sticky; top: var(--cal-topo-tema); z-index: 20; background: var(--white); border-bottom: 1px solid var(--border-color); border-radius: var(--radius) var(--radius) 0 0; min-width: 0; box-shadow: inset 0 2px 0 var(--primary-color), var(--shadow-medium); }
 .cal-fixo .cal-topo { padding-top: 14px; }
-/* barra do topo: navegação, resumo e alternador Em aberto | Todos */
+/* barra do topo: navegação, resumo e combobox de situação */
 .cal-topo { display: flex; align-items: center; gap: 8px; padding: 18px 16px 12px; flex-wrap: wrap; }
 .cal-topo h2 { font-size: 19px; margin: 0 8px; }
 .cal-topo .grupo-sit { margin-left: auto; }

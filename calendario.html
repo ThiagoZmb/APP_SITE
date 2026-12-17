@@ -12,13 +12,13 @@
     <meta name="apple-mobile-web-app-title" content="Elegance">
     <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <title>Elegance Dashboard - Calendário de pedidos</title>
-    <link rel="stylesheet" href="css/calendario.css?v=202612141000">
+    <link rel="stylesheet" href="css/calendario.css?v=202612171000">
     <link rel="stylesheet" href="css/lote.css?v=202611281200">
     <link rel="stylesheet" href="css/tema.css?v=202612061500">
     <script src="js/situacoes.js?v=202612051000" defer></script>
     <script src="js/layout.js?v=202612091200" defer></script>
     <script src="js/entregas_comum.js?v=202611281000" defer></script>
-    <script src="js/calendario_comum.js?v=202612141000" defer></script>
+    <script src="js/calendario_comum.js?v=202612171000" defer></script>
     <script src="js/menu_contexto.js?v=202611271000" defer></script>
     <script src="js/inicio_menu.js?v=2026121102" defer></script>
     <script src="js/escolha_data_entrega.js?v=202611281000" defer></script>
@@ -36,7 +36,7 @@
     <script src="calculo/agenda_horario.js?v=202612021200" defer></script>
     <script src="js/agenda_comum.js?v=202612101200" defer></script>
     <script src="js/calendario_lote.js?v=202612141000" defer></script>
-    <script src="js/calendario.js?v=202612141000" defer></script>
+    <script src="js/calendario.js?v=202612171000" defer></script>
 </head>
 <body>
     <div class="container">
@@ -68,7 +68,6 @@
                     <button type="button" class="btn btn-mini btn-secondary" data-mes="1" aria-label="Próximo mês">›</button>
                     <h2 id="cal-titulo" aria-live="polite"></h2>
                     <span class="cinza" id="cal-resumo"></span>
-                    <div id="cal-situacao"></div>
                     <button type="button" class="btn btn-mini btn-secondary btn-imprimir" data-imprimir aria-label="Imprimir a lista do mês">Imprimir</button>
                 </div>
                 <div class="cal-busca" role="search">
@@ -76,6 +75,7 @@
                     <div class="busca cal-busca-campo">
                         <input type="search" id="cal-busca" placeholder="Nº do pedido, cliente ou cliente final" autocomplete="off" aria-describedby="cal-busca-resultado">
                     </div>
+                    <div id="cal-situacao"></div>
                     <button type="button" class="btn btn-mini btn-secondary" id="cal-busca-limpar" hidden aria-label="Limpar pesquisa">Limpar</button>
                     <button type="button" class="btn btn-mini btn-secondary" id="cal-busca-ant" hidden aria-label="Resultado anterior">‹ Anterior</button>
                     <button type="button" class="btn btn-mini btn-secondary" id="cal-busca-prox" hidden aria-label="Próximo resultado">Próximo ›</button>
