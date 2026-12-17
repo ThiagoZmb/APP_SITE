@@ -1267,6 +1267,8 @@
     // ponteiro (15 min); soltar no "dia todo" de um dia (com a grade na tela) tira o horário; Tarefas e Notas também tiram.
     const horarioDe = li => porLi.get(li)?.linha.dados.horario || null;
     const naoPode = li => { if (porLi.get(li)?.linha.dados.id) toast('Espere o texto ser salvo antes de mover.', 'erro'); };
+    ui.ligarSelecao({ raiz: semana, todos: () => estado.linhas, itemDe: li => porLi.get(li), toast: toast,
+      apagar: async item => { item.input.value = ''; await item.linha.salvarTexto('', 'este'); pintar(item); tirarVazia(item); } });
     ui.ligarArraste({ raiz: semana,
       podeArrastar: li => { const it = porLi.get(li); return !!it && AG.podeArrastar(it); },
       aoNegar: naoPode,

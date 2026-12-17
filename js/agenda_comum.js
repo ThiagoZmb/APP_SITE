@@ -783,8 +783,75 @@
       return { ativo: () => !!st, cancelar: () => fim(true) };
     }
 
+
+    // ---------- seleção múltipla: Ctrl/Cmd + clique marca o item, Shift + clique marca a faixa até o último; barra "Apagar" ----------
+    // `todos()` = itens da tela; `itemDe(li)` = item da <li>; `apagar(item)` apaga UM item (só ele, nunca a série); `toast(texto, tipo)`.
+    function ligarSelecao({ raiz, todos, itemDe, apagar, toast }) {
+      const marcados = new Set();
+      let ancora = null, ocupado = false;
+      const barra = criar('div', 'ag-selbar');
+      barra.setAttribute('role', 'region');
+      barra.setAttribute('aria-label', 'Itens selecionados');
+      barra.hidden = true;
+      const texto = criar('span', 'ag-selbar-texto');
+      texto.setAttribute('aria-live', 'polite');
+      const bApagar = botao('btn ag-perigo btn-mini', 'Apagar', () => apagarMarcados());
+      const bLimpar = botao('btn btn-secondary btn-mini', 'Limpar', () => limpar());
+      barra.append(texto, bApagar, bLimpar);
+      doc.body.append(barra);
+      const selecionavel = it => !!(it && it.linha && it.linha.dados.id && it.li.isConnected);
+      function pintar() {
+        for (const it of [...marcados]) if (!selecionavel(it)) marcados.delete(it);
+        for (const it of todos()) it.li.classList.toggle('selecionada', marcados.has(it));
+        barra.hidden = !marcados.size;
+        texto.textContent = marcados.size === 1 ? '1 item selecionado' : marcados.size + ' itens selecionados';
+      }
+      function limpar() { marcados.clear(); ancora = null; pintar(); }
+      const naOrdem = () => todos().filter(selecionavel).sort((a, b) => (a.li.compareDocumentPosition(b.li) & 4 ? -1 : 1));
+      async function apagarMarcados() {
+        if (ocupado || !marcados.size) return;
+        const lista = naOrdem().filter(it => marcados.has(it));
+        const ok = await confirmar({ titulo: 'Apagar itens', sim: 'Apagar', perigo: true,
+          texto: lista.length === 1 ? 'Apagar o item selecionado?' : 'Apagar os ' + lista.length + ' itens selecionados? Nos que se repetem, só o item marcado é apagado.' });
+        if (!ok) return;
+        ocupado = true;
+        bApagar.disabled = true;
+        let falhas = 0;
+        for (const it of lista) {
+          try { await apagar(it); } catch { /* conta abaixo */ }
+          if (it.linha.dados.id) falhas++;
+        }
+        ocupado = false;
+        bApagar.disabled = false;
+        marcados.clear();
+        ancora = null;
+        pintar();
+        if (toast) toast(falhas ? falhas + ' de ' + lista.length + ' não puderam ser apagados.' : (lista.length === 1 ? 'Item apagado.' : lista.length + ' itens apagados.'), falhas ? 'erro' : 'ok');
+      }
+      raiz.addEventListener('click', ev => {
+        if (!(ev.ctrlKey || ev.metaKey || ev.shiftKey)) return;
+        const li = ev.target.closest && ev.target.closest('li.linha');
+        const it = li && itemDe(li);
+        if (!selecionavel(it)) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (ev.shiftKey && ancora && selecionavel(ancora)) {
+          const ordem = naOrdem(), a = ordem.indexOf(ancora), b = ordem.indexOf(it);
+          if (a >= 0 && b >= 0) for (const x of ordem.slice(Math.min(a, b), Math.max(a, b) + 1)) marcados.add(x);
+        } else if (marcados.has(it)) marcados.delete(it);
+        else marcados.add(it);
+        if (!ev.shiftKey) ancora = it;
+        pintar();
+      }, true);
+      doc.addEventListener('keydown', ev => {
+        if (ev.key === 'Escape' && marcados.size && !menuAtual && janelas === 0) limpar();
+        else if (ev.key === 'Delete' && marcados.size && !ocupado && janelas === 0 && !(ev.target.matches && ev.target.matches('textarea, input'))) { ev.preventDefault(); apagarMarcados(); }
+      });
+      return { limpar, atualizar: pintar, total: () => marcados.size };
+    }
+
     return {
-      confirmar, perguntarEscopo, abrirRepetir, abrirHorario, abrirMenu, fecharMenu, abrirMover, abrirCategorias, desenharLegenda, ligarArraste, ligarRedimensionar,
+      ligarSelecao, confirmar, perguntarEscopo, abrirRepetir, abrirHorario, abrirMenu, fecharMenu, abrirMover, abrirCategorias, desenharLegenda, ligarArraste, ligarRedimensionar,
       montarGrade, marcarAgora, amostra, ligarLateral,
       menuAberto: () => !!menuAtual,
       janelaAberta: () => janelas > 0

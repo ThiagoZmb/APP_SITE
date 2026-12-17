@@ -1271,3 +1271,8 @@ body .btn.ag-perigo, body .btn-mini.ag-cat-excluir { background: var(--danger-bg
 /* na grade, autoria, avisos e dúvidas vêm depois do texto (a faixa é curta e corta o que sobra); a autoria aparece com o foco */
 .agenda .ag-col .linha > .linha-autor, .agenda .ag-col .linha > .linha-aviso, .agenda .ag-col .linha > .linha-duvida, .agenda .ag-col .linha > .linha-hora { order: 5; }
 .agenda .ag-col .linha:not(:focus-within) > .linha-autor { display: none; }
+/* AGENDAS: seleção múltipla (Ctrl/Shift + clique) e barra de ações */
+.agenda .linha.selecionada { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+.ag-selbar { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--white); border: 1px solid var(--border-color); border-radius: 12px; box-shadow: var(--shadow-heavy); font-size: 13.5px; }
+.ag-selbar[hidden] { display: none; }
+.ag-selbar .btn { min-height: 34px; }
